@@ -7,6 +7,10 @@ import { cn } from '@/utils/cn';
 import { splitMentions } from '@/utils/mention';
 import { isTrustedMediaUrl } from '@/utils/trustedMedia';
 
+const isTaskList = (className?: string) => !!className?.includes('contains-task-list');
+/** Danh sách có checklist: bỏ dấu + lề của ul / ol (li checklist tự chừa lề pl-6); mục thường trộn trong checklist lùi ml-6 + giữ dấu chấm / số. */
+const TASK_LIST = 'ml-0 list-none [&>li:not(.task-list-item)]:ml-6';
+
 /** Map thẻ Markdown → class Tailwind (không có plugin typography). */
 const COMPONENTS: Components = {
   h1: ({ node: _n, className, ...p }) => <h1 className={cn('mt-3 mb-1 text-lg font-semibold first:mt-0', className)} {...p} />,
@@ -14,9 +18,11 @@ const COMPONENTS: Components = {
   h3: ({ node: _n, className, ...p }) => <h3 className={cn('mt-2 mb-1 text-sm font-semibold first:mt-0', className)} {...p} />,
   h4: ({ node: _n, ...p }) => <h4 className="mt-2 mb-1 text-sm font-medium first:mt-0" {...p} />,
   p: ({ node: _n, ...p }) => <p className="my-1.5 first:mt-0 last:mb-0" {...p} />,
-  ul: ({ node: _n, ...p }) => <ul className="my-1.5 ml-5 list-disc space-y-0.5 [&_ul]:my-0.5" {...p} />,
-  ol: ({ node: _n, ...p }) => <ol className="my-1.5 ml-5 list-decimal space-y-0.5 [&_ol]:my-0.5" {...p} />,
-  li: ({ node: _n, className, ...p }) => <li className={cn(className?.includes('task-list-item') && '-ml-5 list-none', className)} {...p} />,
+  // remark-gfm gắn class `contains-task-list` / `task-list-item` → gộp bằng cn, không để ghi đè class của mình (TEST-267).
+  ul: ({ node: _n, className, ...p }) => <ul className={cn('my-1.5 ml-5 list-disc space-y-0.5 [&_ul]:my-0.5', isTaskList(className) && cn(TASK_LIST, '[&>li:not(.task-list-item)]:list-disc'), className)} {...p} />,
+  ol: ({ node: _n, className, ...p }) => <ol className={cn('my-1.5 ml-5 list-decimal space-y-0.5 [&_ol]:my-0.5', isTaskList(className) && cn(TASK_LIST, '[&>li:not(.task-list-item)]:list-decimal'), className)} {...p} />,
+  // Checklist: chừa lề trái pl-6 cho checkbox (đặt tuyệt đối) → dòng xuống thẳng hàng với dòng đầu, cả khi chữ nằm trong <p> (danh sách thưa).
+  li: ({ node: _n, className, ...p }) => <li className={cn(className?.includes('task-list-item') && 'relative list-none pl-6', className)} {...p} />,
   a: ({ node: _n, ...p }) => <a className="break-words text-primary underline underline-offset-2" target="_blank" rel="noopener noreferrer" {...p} />,
   blockquote: ({ node: _n, ...p }) => <blockquote className="my-2 border-l-2 pl-3 text-muted-foreground" {...p} />,
   hr: () => <hr className="my-3" />,
@@ -26,10 +32,11 @@ const COMPONENTS: Components = {
     : <a href={src} target="_blank" rel="noopener noreferrer" className="break-words text-primary underline underline-offset-2">[ảnh{alt ? `: ${alt}` : ''}]</a>,
   pre: ({ node: _n, ...p }) => <pre className="my-2 overflow-x-auto rounded-md bg-muted p-3 text-xs [&_code]:bg-transparent [&_code]:p-0" {...p} />,
   code: ({ node: _n, ...p }) => <code className="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]" {...p} />,
-  table: ({ node: _n, ...p }) => <div className="my-2 overflow-x-auto"><table className="w-full border-collapse text-xs" {...p} /></div>,
+  table: ({ node: _n, ...p }) => <div className="my-2 overflow-x-auto"><table className="w-full border-collapse text-xs wrap-normal" {...p} /></div>,
   th: ({ node: _n, ...p }) => <th className="border bg-muted px-2 py-1 text-left font-medium" {...p} />,
   td: ({ node: _n, ...p }) => <td className="border px-2 py-1 align-top" {...p} />,
-  input: ({ node: _n, ...p }) => <input {...p} disabled className="mr-1.5 align-middle" />,
+  // Chỉ có checkbox của checklist (không render HTML thô) — nằm trong lề pl-6 của li, căn giữa dòng đầu (leading-relaxed ≈ 1.625em).
+  input: ({ node: _n, className: _c, ...p }) => <input {...p} disabled className="absolute top-[0.3125em] left-0.5 m-0 size-3.5 accent-primary" />,
 };
 
 /** Id tiêu đề theo dòng nguồn (`{prefix}-L{dòng}`) — để mục lục cuộn tới (khớp `markdownHeadings` của trang gọi). */
@@ -95,7 +102,7 @@ export function Markdown({ text, className, noImages, mentions, headingIds, rend
   const urlTransform = useMemo(() => (keepUrl ? (url: string) => (keepUrl(url) ? url : defaultUrlTransform(url)) : defaultUrlTransform), [keepUrl]);
   const plugins = useMemo<PluggableList>(() => (mentions && mentions.size > 0 ? [remarkGfm, [remarkMentions, mentions]] : [remarkGfm]), [mentions]);
   return (
-    <div className={cn('text-sm leading-relaxed break-words', className)}>
+    <div className={cn('min-w-0 text-sm leading-relaxed wrap-anywhere', className)}>
       <ReactMarkdown remarkPlugins={plugins} components={components} urlTransform={urlTransform}>{text}</ReactMarkdown>
     </div>
   );
