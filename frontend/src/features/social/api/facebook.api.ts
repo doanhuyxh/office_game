@@ -1,7 +1,7 @@
 import { http, httpPost, pageQs } from '@/services/api-client';
 import type { IPaged, IPageQuery } from '@/types/api';
 import type {
-  IFacebookCommentList, IFacebookMedia, IFacebookPage, IFacebookPageDetail, IFacebookPagePost, IFacebookPost, IFacebookPostCounts, IFacebookPostRequest, IFacebookReplyResult,
+  IFacebookCancelResult, IFacebookCommentList, IFacebookMedia, IFacebookPage, IFacebookPageDetail, IFacebookPagePost, IFacebookPost, IFacebookPostCounts, IFacebookPostRequest, IFacebookReplyResult,
   FacebookMediaKind,
 } from '../types/facebook.types';
 
@@ -34,7 +34,8 @@ export const facebookApi = {
   create: (body: IFacebookPostRequest) => httpPost<IFacebookPost>(`${base}/posts`, body),
   /** Sửa bài đã hẹn còn chờ (TEST-208): 409 = đã / đang gửi đi, không sửa được nữa. */
   update: (id: string, body: IFacebookPostRequest) => http<IFacebookPost>(`${base}/posts/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
-  cancel: (id: string) => httpPost<IFacebookPost>(`${base}/posts/${id}/cancel`),
+  /** Huỷ trang chưa đăng (TEST-209): trang job đang đăng không huỷ được → `publishing`; không huỷ được trang nào → 409. */
+  cancel: (id: string) => httpPost<IFacebookCancelResult>(`${base}/posts/${id}/cancel`),
   retry: (targetId: string) => httpPost<IFacebookPost>(`${base}/targets/${targetId}/retry`),
   mediaUrl: (id: string) => http<{ url: string }>(`${base}/media/${id}/url`),
   /** Chi tiết Fanpage + bài đồng bộ từ Facebook (TEST-206): HR / người giữ BM; người khác 404. */

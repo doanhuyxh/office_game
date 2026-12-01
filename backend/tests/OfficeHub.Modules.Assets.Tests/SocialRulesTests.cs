@@ -110,6 +110,72 @@ public class SocialRulesTests
     [InlineData(403, 200, false)]
     public void IsTransient(int http, int? code, bool expected) => Assert.Equal(expected, SocialRules.IsTransient(http, code));
 
+    // TEST-209: đăng bài chỉ tự thử lại khi chắc Facebook chưa nhận; 5xx / mã 1 / 2 → không rõ kết quả; 368 → lỗi ngay
+    [Theory]
+    [InlineData(429, null, SocialPublishError.Retry)]
+    [InlineData(400, 4, SocialPublishError.Retry)]
+    [InlineData(400, 17, SocialPublishError.Retry)]
+    [InlineData(400, 32, SocialPublishError.Retry)]
+    [InlineData(400, 341, SocialPublishError.Retry)]
+    [InlineData(400, 613, SocialPublishError.Retry)]
+    [InlineData(500, 4, SocialPublishError.Retry)]
+    [InlineData(500, null, SocialPublishError.Unknown)]
+    [InlineData(503, null, SocialPublishError.Unknown)]
+    [InlineData(500, 2, SocialPublishError.Unknown)]
+    [InlineData(400, 1, SocialPublishError.Unknown)]
+    [InlineData(400, 2, SocialPublishError.Unknown)]
+    [InlineData(400, 368, SocialPublishError.Fail)]
+    [InlineData(400, 190, SocialPublishError.Fail)]
+    [InlineData(403, 200, SocialPublishError.Fail)]
+    [InlineData(400, 100, SocialPublishError.Fail)]
+    [InlineData(400, null, SocialPublishError.Fail)]
+    public void ClassifyPublishError_OnlyRetriesWhenNotReceived(int http, int? code, SocialPublishError expected) =>
+        Assert.Equal(expected, SocialRules.ClassifyPublishError(http, code));
+
+    [Fact]
+    public void ClassifyPublishError_NoHttpStatus()
+    {
+        Assert.Equal(SocialPublishError.Fail, SocialRules.ClassifyPublishError(null, null)); // dữ liệu lạ từ Facebook
+        Assert.Equal(SocialPublishError.Retry, SocialRules.ClassifyPublishError(null, 32));
+    }
+
+    [Fact]
+    public void VideoTimeout_LongerThanGraph_AndS3LinkOutlivesIt()
+    {
+        Assert.True(SocialRules.VideoPublishTimeout >= TimeSpan.FromMinutes(10));
+        Assert.True(SocialRules.VideoPublishTimeout > SocialRules.GraphTimeout);
+        Assert.True(SocialRules.FetchUrlTtl > SocialRules.VideoPublishTimeout);
+    }
+
+    [Fact]
+    public void StaleMedia_AbandonedAfter1Day_OrphanAfter3Days_AttachedNever()
+    {
+        var stale = SocialRules.StaleMedia(Now).Compile();
+        SocialMedia M(bool ready, double ageDays, Guid? post = null) =>
+            new() { FileName = "a.png", ContentType = "image/png", FileKey = "k", Ready = ready, PostId = post, CreatedAt = Now.AddDays(-ageDays) };
+        Assert.False(stale(M(false, 0.9)));
+        Assert.True(stale(M(false, 1.1)));
+        Assert.False(stale(M(true, 2.9)));
+        Assert.True(stale(M(true, 3.1)));
+        Assert.False(stale(M(true, 30, Guid.NewGuid())));
+        Assert.False(stale(M(false, 30, Guid.NewGuid())));
+    }
+
+    [Fact]
+    public void MediaTooOld_LeavesOneDayBeforeCleanup()
+    {
+        Assert.False(SocialRules.MediaTooOld(Now.AddDays(-1.9), Now));
+        Assert.True(SocialRules.MediaTooOld(Now.AddDays(-2.1), Now));
+        Assert.True(SocialRules.OrphanMediaAfter - SocialRules.MediaAttachWindow >= TimeSpan.FromDays(1));
+    }
+
+    [Fact]
+    public void CancelPublishingNote_OnlyWhenPublishing()
+    {
+        Assert.Null(SocialRules.CancelPublishingNote(0));
+        Assert.Equal("2 trang đang đăng, không huỷ được", SocialRules.CancelPublishingNote(2));
+    }
+
     [Fact]
     public void TokenErrors_OnlyInvalidSession()
     {
@@ -197,6 +263,11 @@ public class SocialRulesTests
     [InlineData(500, 1, false)]
     [InlineData(400, 4, false)]
     [InlineData(429, null, false)]
+    // TEST-209 tách hàm đăng bài: kiểm tra token giữ nguyên hành vi cũ (5xx / 2 / 368 không đánh dấu token lỗi)
+    [InlineData(503, null, false)]
+    [InlineData(400, 2, false)]
+    [InlineData(400, 368, false)]
+    [InlineData(400, 341, false)]
     public void MarksTokenInvalid_NotOnTransient(int http, int? code, bool expected) =>
         Assert.Equal(expected, SocialRules.MarksTokenInvalid(http, code));
 

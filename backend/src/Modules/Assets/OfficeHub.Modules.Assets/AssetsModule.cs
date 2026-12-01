@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using OfficeHub.BuildingBlocks.Modules;
 using OfficeHub.BuildingBlocks.Persistence;
 using OfficeHub.BuildingBlocks.Security;
@@ -35,13 +36,18 @@ public sealed class AssetsModule : IModule
         services.AddEncryptedColumns<AssetsDbContext, Domain.SocialAccount>(nameof(Domain.SocialAccount.TokenEncrypted));
         services.AddEncryptedColumns<AssetsDbContext, Domain.SocialPage>(nameof(Domain.SocialPage.TokenEncrypted));
         services.AddOptions<FacebookSettings>().Bind(config.GetSection(FacebookSettings.Section));
-        services.AddHttpClient(FacebookGraph.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(120));
+        services.AddHttpClient(FacebookGraph.HttpClientName).ConfigureHttpClient((sp, c) =>
+            c.Timeout = sp.GetRequiredService<IOptions<FacebookSettings>>().Value.HttpTimeout ?? Domain.SocialRules.GraphTimeout);
+        // Đăng video bằng file_url: Facebook tải tệp từ S3 rồi mới trả kết quả → timeout riêng ~10 phút (TEST-209)
+        services.AddHttpClient(FacebookGraph.VideoHttpClientName).ConfigureHttpClient((sp, c) =>
+            c.Timeout = sp.GetRequiredService<IOptions<FacebookSettings>>().Value.VideoTimeout ?? Domain.SocialRules.VideoPublishTimeout);
         services.AddScoped<IFacebookGraph, FacebookGraph>();
         services.AddScoped<SocialService>();
         services.AddScoped<SocialCommentService>();
         services.AddSingleton<SocialPublishSignal>();
         services.AddHostedService<SocialPublishJob>();
         services.AddHostedService<SocialTokenCheckJob>();
+        services.AddHostedService<SocialMediaCleanupJob>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)

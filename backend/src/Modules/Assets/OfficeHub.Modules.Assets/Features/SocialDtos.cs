@@ -44,6 +44,9 @@ public sealed record SocialPostDto(Guid Id, string Message, string? Link, DateTi
     SocialPostStatus Status, IReadOnlyList<SocialTargetDto> Targets, IReadOnlyList<SocialMediaDto> Media, bool CanCancel, bool CanEdit = false,
     DateTimeOffset? EditedAt = null, string? EditedByName = null, bool CanDelete = false, DateTimeOffset? DeletedAt = null, string? DeletedByName = null);
 
+/// <summary>Kết quả huỷ bài (TEST-209): bài sau khi huỷ + số trang huỷ được + số trang đang đăng (job đã nhận, không huỷ được).</summary>
+public sealed record SocialCancelResultDto(SocialPostDto Post, int Cancelled, int Publishing);
+
 /// <summary>Số bài đã xoá (khỏi danh sách OfficeHub) cho bộ lọc "Đã xoá (N)" — chỉ HR / Quản trị viên (TEST-214).</summary>
 public sealed record SocialPostCountsDto(int DeletedCount);
 

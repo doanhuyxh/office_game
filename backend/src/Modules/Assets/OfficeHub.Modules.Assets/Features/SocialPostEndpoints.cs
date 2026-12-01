@@ -90,8 +90,7 @@ internal static class SocialPostEndpoints
         if (name.Length == 0) err = "Thiếu tên tệp";
         if (err is not null) return new Validation().Add(err.Contains("tối đa") || err == "Tệp rỗng" ? "size" : "fileName", err).Problem();
         var now = clock.Now;
-        // Dọn link bỏ dở (> 1 ngày chưa xác nhận) — chỉ xoá dòng
-        await db.SocialMedia.Where(m => !m.Ready && m.CreatedAt < now.AddDays(-1)).ExecuteDeleteAsync(ct);
+        // Link bỏ dở / tệp không gắn bài: job SocialMediaCleanupJob dọn mỗi ngày, xoá cả tệp S3 (TEST-209)
         var m = new SocialMedia { Kind = kind, FileName = name, ContentType = contentType, Size = r.Size, CreatedAt = now, CreatedByUserId = me.UserId, FileKey = "" };
         m.FileKey = SocialRules.MediaKey(now, m.Id, name);
         db.SocialMedia.Add(m);
@@ -267,6 +266,7 @@ internal static class SocialPostEndpoints
             v.Add("pageIds", $"Chưa có quyền đăng lên trang \"{p.Name}\" — nhờ HR kiểm tra quyền System User rồi đồng bộ lại");
         if (media.Count != mediaIds.Count || media.Any(m => m.CreatedByUserId != me.UserId || !m.Ready || m.PostId is not null))
             v.Add("mediaIds", "Ảnh / video không hợp lệ hoặc đã dùng cho bài khác — tải lên lại");
+        else if (media.Any(m => SocialRules.MediaTooOld(m.CreatedAt, now))) v.Add("mediaIds", SocialRules.MediaTooOldError);
         if (v.Failed) return v.Problem();
 
         var post = new SocialPost
@@ -335,6 +335,7 @@ internal static class SocialPostEndpoints
                 v.Add("pageIds", $"Chưa có quyền đăng lên trang \"{p.Name}\" — nhờ HR kiểm tra quyền System User rồi đồng bộ lại");
             if (kinds.Count != mediaIds.Count || added.Any(m => m.CreatedByUserId != me.UserId || !m.Ready || m.PostId is not null))
                 v.Add("mediaIds", "Ảnh / video không hợp lệ hoặc đã dùng cho bài khác — tải lên lại");
+            else if (added.Any(m => SocialRules.MediaTooOld(m.CreatedAt, now))) v.Add("mediaIds", SocialRules.MediaTooOldError);
             if (v.Failed) return v.Problem();
 
             post.Message = r.Message?.Trim() ?? "";
@@ -415,27 +416,29 @@ internal static class SocialPostEndpoints
         return TypedResults.Ok((await ToDtosAsync([post], me, db, ct))[0]);
     }
 
-    /// <summary>Huỷ các trang chưa đăng (Chờ). HR, người đăng, người giữ BM của trang.</summary>
-    private static async Task<Results<Ok<SocialPostDto>, ProblemHttpResult>> CancelAsync(Guid id, ClaimsPrincipal user, AssetsDbContext db,
+    /// <summary>
+    /// Huỷ các trang chưa đăng (Chờ). HR, người đăng, người giữ BM của trang. Một câu UPDATE có điều kiện <c>Status = Pending</c> (TEST-209) như
+    /// lúc job nhận đích: đích job vừa nhận (Đang đăng) không bị ghi đè thành "Đã huỷ" — trả số trang huỷ được + số trang đang đăng (không huỷ được).
+    /// Không huỷ được trang nào → 409 (nói rõ nếu còn trang đang đăng).
+    /// </summary>
+    private static async Task<Results<Ok<SocialCancelResultDto>, ProblemHttpResult>> CancelAsync(Guid id, ClaimsPrincipal user, AssetsDbContext db,
         AssetAccess access, AssetClock clock, CancellationToken ct)
     {
         var me = await access.ViewerAsync(user, ct);
         var post = await (await VisibleAsync(me, db, ct, includeDeleted: true)).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (post is null) return Problems.NotFound("bài đăng");
         if (post.DeletedAt is not null) return Problems.Conflict(SocialRules.PostDeletedReason);
-        var held = await HeldPageIdsAsync(me, db, ct);
+        var held = (await HeldPageIdsAsync(me, db, ct)).ToList();
         var all = me.IsHr || post.AuthorUserId == me.UserId;
-        var pending = await db.SocialTargets.Where(t => t.PostId == id && t.Status == SocialTargetStatus.Pending).ToListAsync(ct);
-        var mine = pending.Where(t => all || held.Contains(t.PageId)).ToList();
-        if (mine.Count == 0) return Problems.Conflict("Không còn trang nào đang chờ đăng");
-        foreach (var t in mine)
-        {
-            t.Status = SocialTargetStatus.Cancelled;
-            t.CancelledAt = clock.Now;
-            t.CancelledByName = me.Name;
-        }
-        await db.SaveChangesAsync(ct);
-        return TypedResults.Ok((await ToDtosAsync([post], me, db, ct))[0]);
+        var now = clock.Now;
+        var cancelled = await db.SocialTargets.Where(t => t.PostId == id && t.Status == SocialTargetStatus.Pending && (all || held.Contains(t.PageId)))
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, SocialTargetStatus.Cancelled).SetProperty(t => t.CancelledAt, now)
+                .SetProperty(t => t.CancelledByName, me.Name), ct);
+        var publishing = await db.SocialTargets.CountAsync(t => t.PostId == id && t.Status == SocialTargetStatus.Publishing
+            && (all || held.Contains(t.PageId)), ct);
+        if (cancelled == 0)
+            return Problems.Conflict(SocialRules.CancelPublishingNote(publishing) ?? "Không còn trang nào đang chờ đăng");
+        return TypedResults.Ok(new SocialCancelResultDto((await ToDtosAsync([post], me, db, ct))[0], cancelled, publishing));
     }
 
     /// <summary>Đăng lại một trang bị lỗi (ngay). Người còn quyền đăng lên trang đó (HR / người đang giữ BM).</summary>

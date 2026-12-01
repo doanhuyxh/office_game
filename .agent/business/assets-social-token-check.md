@@ -13,7 +13,7 @@
 ## Khi nào token bị coi là hỏng
 
 - Facebook trả lỗi **không tạm thời** (`SocialRules.MarksTokenInvalid` = không phải `IsTransient`: 190, 102, 200…) → `TokenStatus = Invalid` + lý do; danh sách quyền cũ giữ nguyên.
-- Lỗi mạng / hết giờ chờ / lỗi tạm thời của Facebook (mã 1, 2, 4, 17, 32, 341, 368, 613, HTTP 5xx / 429) → **giữ nguyên trạng thái**, không báo (tránh báo nhầm mỗi 5 giờ). Áp cho mọi lần gọi `CheckAndSyncAsync` (job, HR đồng bộ / thay token / thêm BM).
+- Lỗi mạng / hết giờ chờ / lỗi tạm thời của Facebook (mã 1, 2, 4, 17, 32, 341, 368, 613, HTTP 5xx / 429) → **giữ nguyên trạng thái**, không báo (tránh báo nhầm mỗi 5 giờ). Danh sách này (`SocialRules.IsTransient`) chỉ dùng cho kiểm tra token; đăng bài phân loại riêng (`ClassifyPublishError`, TEST-209 — [assets-social-publish-safety.md](assets-social-publish-safety.md)). Áp cho mọi lần gọi `CheckAndSyncAsync` (job, HR đồng bộ / thay token / thêm BM).
 - Đăng bài bị 190 / 102 (`SocialPublishJob`) → cũng qua cùng hàm.
 
 ## Thông báo (một hàm dùng chung `MarkTokenInvalidAsync`)

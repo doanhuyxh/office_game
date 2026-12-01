@@ -29,7 +29,7 @@ internal enum PagePostAction { Hide, Unhide, Delete }
 
 /// <summary>Nghiệp vụ mạng xã hội dùng chung cho endpoint + job: kiểm tra token, đồng bộ trang, huỷ bài chờ, đăng một đích.</summary>
 internal sealed class SocialService(AssetsDbContext db, IFacebookGraph graph, IFieldEncryptor enc, IFileStorage files, AssetClock clock, AssetOps ops,
-    IAccountService accounts, AssetAccess access)
+    IAccountService accounts, AssetAccess access, ILogger<SocialService> log)
 {
     /// <summary>Kiểm tra token với Facebook rồi đồng bộ danh sách trang. Lỗi → ghi trạng thái token, không ném. Đã SaveChanges.</summary>
     public async Task<string?> CheckAndSyncAsync(SocialAccount a, CancellationToken ct)
@@ -276,34 +276,59 @@ internal sealed class SocialService(AssetsDbContext db, IFacebookGraph graph, IF
 
     /// <summary>
     /// Huỷ các đích đang chờ trên trang của BM: <paramref name="authorEmployeeId"/> != null → chỉ bài của người đó (thu hồi BM);
-    /// null → mọi bài (ngừng dùng BM). Chưa SaveChanges. Trả số đích đã huỷ.
+    /// null → mọi bài (ngừng dùng BM). Trả số đích đã huỷ.
+    /// Một câu UPDATE có điều kiện <c>Status = Pending</c> (TEST-209) như lúc job nhận đích → đích job vừa nhận (Đang đăng) không bị ghi đè thành
+    /// "Đã huỷ" trong khi bài vẫn lên trang. Chạy NGAY (không chờ SaveChanges của người gọi): lỗi sau đó thì bài đã huỷ vẫn huỷ — phía an toàn.
     /// </summary>
-    public async Task<int> CancelPendingAsync(Guid accountId, Guid? authorEmployeeId, string reason, string byName, CancellationToken ct)
+    public Task<int> CancelPendingAsync(Guid accountId, Guid? authorEmployeeId, string reason, string byName, CancellationToken ct)
     {
-        var pageIds = await db.SocialPages.Where(p => p.AccountId == accountId).Select(p => p.Id).ToListAsync(ct);
-        var q = from t in db.SocialTargets
-                join p in db.SocialPosts on t.PostId equals p.Id
-                where pageIds.Contains(t.PageId) && t.Status == SocialTargetStatus.Pending
-                select new { t, p.AuthorEmployeeId };
-        if (authorEmployeeId is { } e) q = q.Where(x => x.AuthorEmployeeId == e);
-        var rows = await q.ToListAsync(ct);
-        foreach (var r in rows)
-        {
-            r.t.Status = SocialTargetStatus.Cancelled;
-            r.t.CancelledAt = clock.Now;
-            r.t.CancelledByName = byName;
-            r.t.Error = reason;
-        }
-        return rows.Count;
+        var now = clock.Now;
+        var pageIds = db.SocialPages.Where(p => p.AccountId == accountId).Select(p => p.Id);
+        var q = db.SocialTargets.Where(t => pageIds.Contains(t.PageId) && t.Status == SocialTargetStatus.Pending);
+        if (authorEmployeeId is { } e) q = q.Where(t => db.SocialPosts.Any(p => p.Id == t.PostId && p.AuthorEmployeeId == e));
+        return q.ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, SocialTargetStatus.Cancelled).SetProperty(t => t.CancelledAt, now)
+            .SetProperty(t => t.CancelledByName, byName).SetProperty(t => t.Error, reason), ct);
     }
 
-    /// <summary>Đích kẹt ở "Đang đăng" (Api dừng giữa chừng) → Lỗi, không tự đăng lại (có thể đã lên trang).</summary>
-    public Task<int> FailStuckAsync(CancellationToken ct)
+    /// <summary>
+    /// Đích kẹt ở "Đang đăng" (Api dừng giữa chừng) → Lỗi "không rõ kết quả", không tự đăng lại (có thể đã lên trang) + chuông người đăng (TEST-209).
+    /// Mỗi đích một UPDATE có điều kiện → đích vừa đăng xong không bị ghi đè, mỗi đích chỉ báo một lần.
+    /// </summary>
+    public async Task<int> FailStuckAsync(CancellationToken ct)
     {
         var cutoff = clock.Now - SocialRules.StuckAfter;
-        return db.SocialTargets.Where(t => t.Status == SocialTargetStatus.Publishing && t.StartedAt < cutoff)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, SocialTargetStatus.Failed)
-                .SetProperty(t => t.Error, "Không rõ kết quả (máy chủ dừng khi đang đăng) — kiểm tra trang trước khi đăng lại"), ct);
+        var stuck = await (from t in db.SocialTargets
+                           join p in db.SocialPosts on t.PostId equals p.Id
+                           join pg in db.SocialPages on t.PageId equals pg.Id
+                           where t.Status == SocialTargetStatus.Publishing && t.StartedAt < cutoff
+                           select new { t.Id, PostId = p.Id, p.AuthorUserId, PageName = pg.Name }).AsNoTracking().ToListAsync(ct);
+        var n = 0;
+        foreach (var x in stuck)
+        {
+            var changed = await db.SocialTargets.Where(t => t.Id == x.Id && t.Status == SocialTargetStatus.Publishing && t.StartedAt < cutoff)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, SocialTargetStatus.Failed).SetProperty(t => t.Error, SocialRules.StuckError), ct);
+            if (changed == 0) continue;
+            n++;
+            await NotifyFailedAsync(x.AuthorUserId, x.PostId, x.PageName, SocialRules.StuckError, ct);
+        }
+        return n;
+    }
+
+    /// <summary>
+    /// Dọn ảnh / video không dùng (TEST-209): link chưa xác nhận quá 1 ngày, tệp đã xác nhận nhưng không gắn bài quá 3 ngày
+    /// (<see cref="SocialRules.StaleMedia"/>). Xoá tệp S3 (key chính + key tạm) TRƯỚC rồi mới xoá dòng; xoá S3 lỗi → giữ dòng cho lần sau.
+    /// </summary>
+    public async Task<int> PurgeStaleMediaAsync(CancellationToken ct)
+    {
+        var stale = SocialRules.StaleMedia(clock.Now);
+        var total = 0;
+        for (var round = 0; round < 50; round++)
+        {
+            var n = await UploadCleanup.PurgeAsync(db.SocialMedia, stale, m => m.FileKey, files, db, ct);
+            total += n;
+            if (n == 0) break;
+        }
+        return total;
     }
 
     public Task<List<Guid>> DueTargetIdsAsync(int take, CancellationToken ct)
@@ -327,6 +352,20 @@ internal sealed class SocialService(AssetsDbContext db, IFacebookGraph graph, IF
                 .SetProperty(t => t.Attempts, t => t.Attempts + 1), ct);
         if (claimed == 0) return false;
 
+        try { await PublishClaimedAsync(targetId, ct); }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            // TEST-209: lỗi ngoài dự kiến (giải mã token, tạo link S3, DB…) → Lỗi ngay với câu chung + chuông, chi tiết chỉ ghi log
+            // (trước đây đích kẹt "Đang đăng" 15 phút rồi báo sai lý do, không chuông).
+            log.LogError(ex, "Lỗi ngoài dự kiến khi đăng đích {TargetId}", targetId);
+            await FailUnexpectedAsync(targetId, ct);
+        }
+        return true;
+    }
+
+    /// <summary>Đã nhận đích (Đang đăng): kiểm tra BM / trang rồi gửi lên Facebook, ghi kết quả.</summary>
+    private async Task PublishClaimedAsync(Guid targetId, CancellationToken ct)
+    {
         var t = await db.SocialTargets.FirstAsync(x => x.Id == targetId, ct);
         var post = await db.SocialPosts.AsNoTracking().FirstAsync(p => p.Id == t.PostId, ct);
         var page = await db.SocialPages.AsNoTracking().FirstAsync(p => p.Id == t.PageId, ct);
@@ -339,7 +378,7 @@ internal sealed class SocialService(AssetsDbContext db, IFacebookGraph graph, IF
         if (blocker is not null)
         {
             await FailAsync(t, post, page, blocker, ct);
-            return true;
+            return;
         }
 
         try
@@ -357,25 +396,53 @@ internal sealed class SocialService(AssetsDbContext db, IFacebookGraph graph, IF
         }
         catch (GraphException ex)
         {
-            if (SocialRules.IsTransient(ex.Error.HttpStatus, ex.Error.Code) && t.Attempts < SocialRules.MaxAttempts)
+            // TEST-209: chỉ tự đăng lại khi chắc Facebook chưa nhận (giới hạn tần suất); 5xx / mã 1 / 2 → không rõ kết quả; 368… → lỗi ngay
+            var kind = SocialRules.ClassifyPublishError(ex.Error.HttpStatus, ex.Error.Code);
+            if (kind == SocialPublishError.Retry && t.Attempts < SocialRules.MaxAttempts)
                 await RetryLaterAsync(t, ex.Error.Message, ct);
             else
             {
                 if (SocialRules.IsTokenError(ex.Error.Code)) await MarkTokenInvalidAsync(account, ex.Error.Message, ct);
-                await FailAsync(t, post, page, ex.Error.Message, ct);
+                await FailAsync(t, post, page, kind == SocialPublishError.Unknown ? $"{SocialRules.UnknownResultError} ({ex.Error.Message})" : ex.Error.Message, ct);
             }
         }
         catch (TaskCanceledException) when (!ct.IsCancellationRequested)
         {
             // Hết thời gian chờ: Facebook có thể đã nhận bài → không tự đăng lại
-            await FailAsync(t, post, page, "Facebook phản hồi quá lâu, không rõ kết quả — kiểm tra trang trước khi đăng lại", ct);
+            await FailAsync(t, post, page, $"{SocialRules.UnknownResultError} (Facebook phản hồi quá lâu)", ct);
         }
         catch (HttpRequestException)
         {
+            // Không kết nối được → Facebook chưa nhận, thử lại được
             if (t.Attempts < SocialRules.MaxAttempts) await RetryLaterAsync(t, "Không kết nối được Facebook", ct);
             else await FailAsync(t, post, page, "Không kết nối được Facebook", ct);
         }
-        return true;
+    }
+
+    /// <summary>
+    /// Đích đang đăng gặp lỗi ngoài dự kiến → Lỗi (<see cref="SocialRules.SystemPublishError"/>) + chuông người đăng. Bỏ thay đổi đang dở của DbContext,
+    /// UPDATE có điều kiện "Đang đăng" (lỗi xảy ra sau khi đã ghi Lỗi thì không báo lại). Chính bước này lỗi (DB mất) → ghi log, đích ở lại
+    /// "Đang đăng" và <see cref="FailStuckAsync"/> xử lý sau 15 phút.
+    /// </summary>
+    private async Task FailUnexpectedAsync(Guid targetId, CancellationToken ct)
+    {
+        try
+        {
+            db.ChangeTracker.Clear();
+            var changed = await db.SocialTargets.Where(t => t.Id == targetId && t.Status == SocialTargetStatus.Publishing)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, SocialTargetStatus.Failed).SetProperty(t => t.Error, SocialRules.SystemPublishError), ct);
+            if (changed == 0) return;
+            var x = await (from t in db.SocialTargets
+                           join p in db.SocialPosts on t.PostId equals p.Id
+                           join pg in db.SocialPages on t.PageId equals pg.Id
+                           where t.Id == targetId
+                           select new { PostId = p.Id, p.AuthorUserId, PageName = pg.Name }).AsNoTracking().FirstAsync(ct);
+            await NotifyFailedAsync(x.AuthorUserId, x.PostId, x.PageName, SocialRules.SystemPublishError, ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            log.LogError(ex, "Không ghi được lỗi cho đích {TargetId} — để job xử lý đích kẹt", targetId);
+        }
     }
 
     private async Task RetryLaterAsync(SocialPostTarget t, string error, CancellationToken ct)
@@ -391,9 +458,13 @@ internal sealed class SocialService(AssetsDbContext db, IFacebookGraph graph, IF
         t.Status = SocialTargetStatus.Failed;
         t.Error = Trim(error, 1000);
         await db.SaveChangesAsync(ct);
-        await ops.NotifyUsersAsync([post.AuthorUserId], NotificationCategories.SocialPost, $"Đăng bài lên \"{page.Name}\" thất bại",
-            $"{error} Xem tại Đăng bài MXH.", email: false, target: NotificationTarget.SocialPost(post.Id));
+        await NotifyFailedAsync(post.AuthorUserId, post.Id, page.Name, error, ct);
     }
+
+    /// <summary>Chuông <c>social_post</c> "Đăng bài lên … thất bại" cho người đăng (chỉ app).</summary>
+    private Task NotifyFailedAsync(Guid authorUserId, Guid postId, string pageName, string error, CancellationToken ct) =>
+        ops.NotifyUsersAsync([authorUserId], NotificationCategories.SocialPost, $"Đăng bài lên \"{pageName}\" thất bại",
+            $"{error} Xem tại Đăng bài MXH.", email: false, target: NotificationTarget.SocialPost(postId));
 
     /// <summary>
     /// Hàm dùng chung cho mọi đường phát hiện token BM hỏng (job 5 giờ, đăng bài lỗi 190 / 102, HR đồng bộ / thay token): đánh dấu lỗi
@@ -471,6 +542,36 @@ internal sealed class SocialTokenCheckJob(IServiceScopeFactory scopes, IOptions<
             }
         }
         if (failed > 0) throw new InvalidOperationException($"{failed} lỗi khi kiểm tra token BM / đồng bộ bài trang (xem log)");
+    }
+}
+
+/// <summary>
+/// Dọn ảnh / video đăng bài không dùng (TEST-209): mỗi ngày (<see cref="SocialRules.MediaCleanupInterval"/>), lần đầu 5 phút sau khi Api khởi động.
+/// <c>Facebook__MediaCleanupInterval</c> (chỉ dùng khi test) rút chu kỳ + lần chạy đầu. Giả định một instance Api.
+/// </summary>
+internal sealed class SocialMediaCleanupJob(IServiceScopeFactory scopes, IOptions<FacebookSettings> settings, ILogger<SocialMediaCleanupJob> log,
+    JobMonitor monitor) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stop)
+    {
+        var testInterval = settings.Value.MediaCleanupInterval is { } t && t > TimeSpan.Zero ? t : (TimeSpan?)null;
+        var interval = testInterval ?? SocialRules.MediaCleanupInterval;
+        var job = monitor.Register("assets.social-media-cleanup", "Tài sản: dọn ảnh / video đăng bài MXH không dùng", interval);
+        await Task.Delay(testInterval ?? TimeSpan.FromMinutes(5), stop);
+        while (!stop.IsCancellationRequested)
+        {
+            try
+            {
+                await job.RunAsync(async () =>
+                {
+                    using var scope = scopes.CreateScope();
+                    var n = await scope.ServiceProvider.GetRequiredService<SocialService>().PurgeStaleMediaAsync(stop);
+                    if (n > 0) log.LogInformation("Đã dọn {Count} ảnh / video đăng bài không dùng", n);
+                });
+            }
+            catch (Exception ex) when (!stop.IsCancellationRequested) { log.LogError(ex, "Lỗi khi dọn ảnh / video đăng bài"); }
+            await Task.Delay(interval, stop);
+        }
     }
 }
 

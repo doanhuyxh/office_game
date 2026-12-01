@@ -17,6 +17,12 @@ public sealed class FacebookSettings
     public string ApiVersion { get; set; } = "v23.0";
     /// <summary>Chỉ dùng khi test: rút chu kỳ job kiểm tra token (mặc định 5 giờ, lần đầu 3 phút sau khởi động), vd <c>00:00:06</c>.</summary>
     public TimeSpan? TokenCheckInterval { get; set; }
+    /// <summary>Chỉ dùng khi test: rút chu kỳ job dọn ảnh / video không dùng (mặc định 1 ngày, lần đầu 5 phút sau khởi động) — TEST-209.</summary>
+    public TimeSpan? MediaCleanupInterval { get; set; }
+    /// <summary>Chỉ dùng khi test: timeout lệnh Graph thường (mặc định <see cref="SocialRules.GraphTimeout"/>) / lệnh đăng video
+    /// (mặc định <see cref="SocialRules.VideoPublishTimeout"/>) — TEST-209.</summary>
+    public TimeSpan? HttpTimeout { get; set; }
+    public TimeSpan? VideoTimeout { get; set; }
 }
 
 internal sealed record GraphError(int? HttpStatus, int? Code, int? Subcode, string Message);
@@ -79,6 +85,8 @@ internal interface IFacebookGraph
 internal sealed class FacebookGraph(IHttpClientFactory factory, IOptions<FacebookSettings> options) : IFacebookGraph
 {
     public const string HttpClientName = "facebook-graph";
+    /// <summary>Client riêng cho lệnh đăng video (timeout dài — Facebook tải tệp từ S3 rồi mới trả kết quả, TEST-209).</summary>
+    public const string VideoHttpClientName = "facebook-graph-video";
     private readonly FacebookSettings _s = options.Value;
 
     private string Url(string path, bool video = false) => $"{(video ? _s.VideoUrl : _s.GraphUrl).TrimEnd('/')}/{_s.ApiVersion}/{path.TrimStart('/')}";
@@ -219,7 +227,8 @@ internal sealed class FacebookGraph(IHttpClientFactory factory, IOptions<Faceboo
         string id;
         if (media.Count == 1 && media[0].Kind == SocialMediaKind.Video)
         {
-            var doc = await PostAsync(Url($"{pageId}/videos", video: true), pageToken, [new("file_url", media[0].Url), new("description", message)], ct);
+            var doc = await PostAsync(Url($"{pageId}/videos", video: true), pageToken, [new("file_url", media[0].Url), new("description", message)], ct,
+                VideoHttpClientName);
             id = Str(doc, "id") ?? throw Unexpected();
         }
         else if (media.Count == 1)
@@ -253,14 +262,16 @@ internal sealed class FacebookGraph(IHttpClientFactory factory, IOptions<Faceboo
 
     private static GraphException Unexpected() => new(new(null, null, null, "Facebook trả về dữ liệu không như mong đợi"));
 
-    private Task<JsonElement> PostAsync(string url, string token, List<KeyValuePair<string, string>> fields, CancellationToken ct) =>
-        SendAsync(HttpMethod.Post, url, token, new FormUrlEncodedContent(fields), ct);
+    private Task<JsonElement> PostAsync(string url, string token, List<KeyValuePair<string, string>> fields, CancellationToken ct,
+        string client = HttpClientName) =>
+        SendAsync(HttpMethod.Post, url, token, new FormUrlEncodedContent(fields), ct, client);
 
-    private async Task<JsonElement> SendAsync(HttpMethod method, string url, string token, HttpContent? body, CancellationToken ct)
+    private async Task<JsonElement> SendAsync(HttpMethod method, string url, string token, HttpContent? body, CancellationToken ct,
+        string client = HttpClientName)
     {
         using var req = new HttpRequestMessage(method, url) { Content = body };
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        using var res = await factory.CreateClient(HttpClientName).SendAsync(req, ct);
+        using var res = await factory.CreateClient(client).SendAsync(req, ct);
         var text = await res.Content.ReadAsStringAsync(ct);
         JsonElement doc;
         try { doc = JsonDocument.Parse(text.Length == 0 ? "{}" : text).RootElement.Clone(); }

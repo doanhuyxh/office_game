@@ -18,7 +18,7 @@
 | `social_posts` | `Message`, `Link`, `ScheduledAt` (null = đăng ngay), tác giả (user / employee / tên), `EditedAt` / `EditedByName`. Sửa được khi chưa trang nào được gửi đi — [assets-social-post-edit.md](assets-social-post-edit.md). `DeletedAt` / `DeletedByName` = xoá mềm — [assets-social-post-delete.md](assets-social-post-delete.md) |
 | `social_post_targets` | mỗi trang một dòng: `Status` Pending → Publishing → Published / Failed; Pending → Cancelled. `DueAt`, `Attempts`, `ExternalPostId`, `Permalink`, `Error`, `Cancelled*` |
 | `social_page_posts` | bài viết hiện có của trang, đồng bộ từ Facebook (100 bài mới nhất + số tương tác) — [assets-social-page-posts.md](assets-social-page-posts.md) |
-| `social_media` | ảnh / video S3 `assets/social/{yyyyMM}/{id}/…`: xin link → PUT → xác nhận (HEAD); gắn `PostId` khi tạo bài |
+| `social_media` | ảnh / video S3 `assets/social/{yyyyMM}/{id}/…`: xin link → PUT → xác nhận (HEAD); gắn `PostId` khi tạo bài (tệp ≤ 2 ngày); không gắn bài → job dọn (TEST-209) |
 
 Trạng thái bài tính từ các đích (`SocialRules.PostStatus`): Đang đăng › Chờ đăng › Đã đăng / Lỗi một phần / Lỗi / Đã huỷ.
 
@@ -43,7 +43,7 @@ Thu hồi BM → huỷ bài **đang chờ** của người bị thu hồi trên 
 ## Job `SocialPublishJob` (Api, 30 giây hoặc ngay khi có bài "Đăng ngay" / đăng lại — `SocialPublishSignal`; giả định một instance)
 
 - Nhận đích nguyên tử (Pending → Publishing, `Attempts + 1`) rồi gọi Graph.
-- Lỗi tạm thời (mã 1, 2, 4, 17, 32, 341, 368, 613, HTTP 5xx / 429) hoặc không kết nối được → thử lại sau 1 rồi 5 phút, tối đa 3 lần. Hết giờ chờ (có thể đã lên trang) → Lỗi, **không** tự đăng lại. Đích kẹt "Đang đăng" > 15 phút (Api dừng giữa chừng) → Lỗi "không rõ kết quả".
+- Chỉ tự thử lại (1 rồi 5 phút, tối đa 3 lần) khi chắc Facebook chưa nhận (429, mã 4 / 17 / 32 / 341 / 613, không kết nối được); 5xx / mã 1 / 2 / hết giờ chờ → Lỗi "không rõ kết quả"; 368… → Lỗi ngay. Lỗi ngoài dự kiến → Lỗi ngay + chuông; đích kẹt > 15 phút → Lỗi + chuông; huỷ chỉ đích còn Chờ; video timeout riêng 10 phút; job dọn ảnh / video không dùng — [assets-social-publish-safety.md](assets-social-publish-safety.md) (TEST-209).
 - Lỗi token (190, 102) → BM "Token lỗi" + báo người giữ + HR + Quản trị viên (hàm chung; job kiểm tra token mỗi 5 giờ — [assets-social-token-check.md](assets-social-token-check.md)). Thiếu quyền (10 / 200) chỉ lỗi bài.
 - Đăng thất bại → chuông `social_post` cho người đăng (chỉ app).
 
@@ -58,7 +58,7 @@ Thu hồi BM → huỷ bài **đang chờ** của người bị thu hồi trên 
 | POST | `/media` `{ fileName, size }` → presigned PUT · `/media/{id}/confirm` · GET `/media/{id}/url` | người có trang |
 | GET/POST | `/posts?page=&pageSize=` (phân trang) · GET `/posts/{id}` | theo quyền ở trên |
 | PUT | `/posts/{id}` (sửa bài còn chờ, body như tạo) | người đăng + HR; 409 khi đã / đang gửi đi (TEST-208) |
-| POST | `/posts/{id}/cancel` · `/targets/{id}/retry` | |
+| POST | `/posts/{id}/cancel` → `{ post, cancelled, publishing }` (TEST-209) · `/targets/{id}/retry` | |
 | DELETE | `/posts/{id}` · GET `/posts?deleted=true` · `/posts/counts` | xoá mềm: người đăng + HR; bài đã xoá chỉ HR xem (TEST-214) |
 | GET | `/pages/{id}` · `/pages/{id}/posts` · POST `/pages/{id}/sync-posts` | HR + người giữ BM, khác → 404 (TEST-206) |
 
@@ -73,7 +73,7 @@ Mỗi nền tảng một trang + một sub-tab (TEST-207) — route, cấu trúc
 
 ## Test
 
-`SocialRulesTests` · `scripts/dev/social-e2e.ts` (máy chủ Graph giả trong cùng tiến trình, PUT S3 — thật hoặc RustFS tạm) 181/181 trên DB tạm 2026-11-23 (TEST-214) — [e2e.md](../e2e.md). **Chưa thử với Facebook thật** (cần chủ dự án tạo app + System User token) và chưa thử tay giao diện trên trình duyệt.
+`SocialRulesTests` · `scripts/dev/social-e2e.ts` (máy chủ Graph giả trong cùng tiến trình, PUT S3 — thật hoặc RustFS tạm) 199/199 trên DB + S3 tạm 2026-12-01 (TEST-209) — [e2e.md](../e2e.md). **Chưa thử với Facebook thật** (cần chủ dự án tạo app + System User token) và chưa thử tay giao diện trên trình duyệt.
 
 ## Chưa làm
 

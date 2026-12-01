@@ -25,6 +25,8 @@ export interface IFacebookPost {
 }
 /** Số đếm cho bộ lọc "Đã xoá (N)" (TEST-214, chỉ HR / Quản trị viên). */
 export interface IFacebookPostCounts { deletedCount: number }
+/** Kết quả huỷ bài (TEST-209): số trang huỷ được + số trang đang đăng (job đã nhận, không huỷ được). */
+export interface IFacebookCancelResult { post: IFacebookPost; cancelled: number; publishing: number }
 /** Chi tiết Fanpage (TEST-206). `canSync` = trang còn trong BM + có page token; `postsSyncing` = đang đồng bộ. */
 export interface IFacebookPageDetail {
   page: IFacebookPage; accountStatus: 'Active' | 'Disabled'; accountTokenStatus: 'None' | 'Valid' | 'Invalid'; holderName: string | null;

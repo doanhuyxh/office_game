@@ -8,7 +8,7 @@ import { formatDateTime } from '@/utils/date';
 import { errorMessage } from '@/utils/errors';
 import { facebookApi } from '../../api/facebook.api';
 import { useFacebookMutation } from '../../hooks/useFacebook';
-import type { IFacebookPost } from '../../types/facebook.types';
+import type { IFacebookCancelResult, IFacebookPost } from '../../types/facebook.types';
 import { POST_STATUS, TARGET_STATUS } from '../../utils/facebook-labels';
 import { FacebookMediaThumb } from '../facebook-media-thumb';
 import { FacebookPostEditDialog } from '../facebook-post-edit-dialog';
@@ -50,9 +50,13 @@ export function FacebookPostCard({ post }: { post: IFacebookPost }) {
             <Button size="sm" variant="ghost" onClick={() => setEditing(true)} data-testid="post-edit"><Pencil /> Sửa</Button>
           )}
           {post.canCancel && (
-            <Button size="sm" variant="ghost" loading={cancel.isPending} onClick={async () => {
-              if (await confirmDialog({ title: 'Huỷ đăng bài?', description: 'Các trang chưa đăng sẽ không đăng nữa. Trang đã đăng giữ nguyên.', confirmText: 'Huỷ đăng', destructive: true,
-                onConfirm: () => cancel.mutateAsync(undefined) })) toast.success('Đã huỷ');
+            <Button size="sm" variant="ghost" loading={cancel.isPending} data-testid="post-cancel" onClick={async () => {
+              let res: IFacebookCancelResult | undefined;
+              if (!await confirmDialog({ title: 'Huỷ đăng bài?', description: 'Các trang chưa đăng sẽ không đăng nữa. Trang đã đăng giữ nguyên.', confirmText: 'Huỷ đăng', destructive: true,
+                onConfirm: async () => { res = await cancel.mutateAsync(undefined); } }) || !res) return;
+              // TEST-209: trang job đang đăng không huỷ được — báo rõ thay vì "Đã huỷ" chung chung
+              if (res.publishing > 0) toast.warning(`Đã huỷ ${res.cancelled} trang · ${res.publishing} trang đang đăng, không huỷ được`);
+              else toast.success('Đã huỷ');
             }}><XCircle /> Huỷ</Button>
           )}
           {post.canDelete && (

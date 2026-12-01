@@ -18,8 +18,14 @@
 // chuyển sang đăng ngay; đã đăng / đã huỷ / chờ thử lại → 409; người ngoài 404, người giữ BM sửa bài HR 403; sửa song song với job → luôn đăng bản cuối). Mất ~4 phút.
 // TEST-214: xoá mềm bài ở /social/facebook (DELETE /posts/{id}: bỏ khỏi danh sách, HR xem ở ?deleted=true + /posts/counts; người giữ BM không phải
 // tác giả 403, người ngoài 404; còn đích chờ 409; xoá lại 200; bài đã xoá Sửa / Huỷ / Đăng lại 409; bài trên trang Fanpage + tệp S3 còn nguyên, không gọi Graph).
+// TEST-209: làm chắc phần đăng bài — chỉ tự thử lại khi chắc Facebook chưa nhận (giới hạn tần suất #32), 5xx / mã 2 → Lỗi "không rõ kết quả",
+// 368 → Lỗi ngay; huỷ bài khi job đang đăng (đích Đang đăng giữ nguyên, API trả số huỷ được / đang đăng); đích kẹt > 15 phút → Lỗi + chuông;
+// lỗi ngoài dự kiến (page token hỏng) → Lỗi ngay + chuông; job dọn ảnh / video không dùng (xoá S3 rồi mới xoá dòng; tệp > 2 ngày không gắn được);
+// lệnh đăng video dùng timeout riêng. Cần thêm cho Api: Facebook__MediaCleanupInterval=00:00:15 Facebook__HttpTimeout=00:00:05
+// Facebook__VideoTimeout=00:00:40 và PG_CONTAINER / PG_USER / PG_DB (sửa thời gian / trạng thái bằng psql trong container DB tạm).
 // TẠO NHÂN VIÊN THẬT → CHỈ chạy trên DB tạm:
-//   E2E_LOCAL_DB=1 API_URL=http://localhost:5180 ADMIN_LOGIN=… ADMIN_PASSWORD=… bun scripts/dev/social-e2e.ts
+//   E2E_LOCAL_DB=1 API_URL=http://localhost:5180 ADMIN_LOGIN=… ADMIN_PASSWORD=… PG_CONTAINER=… PG_USER=… PG_DB=… bun scripts/dev/social-e2e.ts
+import { $ } from 'bun';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { totp } from './totp';
@@ -49,6 +55,8 @@ const PT1 = 'EAAGpageONEtoken00000000000000001', PT2 = 'EAAGpageTWOtoken00000000
 interface Req { method: string; path: string; search: string; auth: string | null; form: Record<string, string> }
 const log: Req[] = [];
 const fake = { transient1002: 1, revoked1001: false, permFail: false, s3Fetch: [] as number[],
+  // TEST-209: lỗi lần lượt cho /feed trang 1002 [HTTP, mã, câu]; độ trễ (ms) của /feed + /videos trang 1001
+  fail1002: [] as [number, number, string][], delayFeed1001: 0, delayVideo1001: 0,
   // TEST-206: bài hiện có của trang 1001 (130 bài cũ + bài đăng từ OfficeHub), số thích cộng thêm, bài mới thêm sau; trang 1002: lỗi khi đọc bài
   published1001: [] as string[], likeBoost: 0, newPosts: 0, posts1002: 'perm' as 'perm' | 'revoked' | 'ok',
   // TEST-211: bài đang ẩn / đã xoá trên Facebook (bài đã xoá VẪN trả trong /published_posts — giả lập Facebook trả trễ), bài đã mất từ trước,
@@ -61,6 +69,7 @@ let seq = 100;
 const err = (status: number, code: number, message: string) => Response.json({ error: { message, type: 'OAuthException', code } }, { status });
 Bun.serve({
   port: FAKE_PORT,
+  idleTimeout: 60, // TEST-209: trả chậm hơn timeout của Api (mặc định Bun ngắt sau 10 giây)
   async fetch(req) {
     const u = new URL(req.url);
     const form: Record<string, string> = req.method === 'POST' ? Object.fromEntries(new URLSearchParams(await req.text())) : {};
@@ -154,7 +163,11 @@ Bun.serve({
       const [, page, edge] = m;
       if (token !== (page === '1001' ? PT1 : page === '1002' ? PT2 : '-')) return err(400, 190, 'Invalid page token');
       if (page === '1001' && fake.revoked1001) return err(400, 190, 'The session has been invalidated because the user changed their password');
-      if (page === '1002' && edge === 'feed' && fake.transient1002 > 0) { fake.transient1002--; return err(500, 2, 'An unexpected error has occurred. Please retry your request later.'); }
+      // Giới hạn tần suất (#32): chắc Facebook chưa nhận → Api tự thử lại (TEST-209: 5xx / mã 2 không còn tự thử lại)
+      if (page === '1002' && edge === 'feed' && fake.transient1002 > 0) { fake.transient1002--; return err(400, 32, '(#32) Page request limit reached'); }
+      if (page === '1002' && edge === 'feed' && fake.fail1002.length > 0) { const [st, code, msg] = fake.fail1002.shift()!; return err(st, code, msg); }
+      if (page === '1001' && edge === 'feed' && fake.delayFeed1001 > 0) await sleep(fake.delayFeed1001);
+      if (page === '1001' && edge === 'videos' && fake.delayVideo1001 > 0) await sleep(fake.delayVideo1001);
       const src = form.url ?? form.file_url;
       if (src) fake.s3Fetch.push((await fetch(s3url(src))).status); // Facebook tự tải tệp từ link S3
       const id = `${page}_${++seq}`;
@@ -699,8 +712,10 @@ const at = new Date(Date.now() + 10 * 60_000).toISOString();
 const sch = await json(holder.cookie, 'POST', '/api/assets/social/facebook/posts', { message: 'Hẹn giờ', pageIds: [P1, P2], scheduledAt: at });
 ok('Hẹn giờ 10 phút → Chờ đăng, có nút huỷ', sch.status === 200 && sch.body.status === 'Scheduled' && sch.body.canCancel, sch.body);
 ok('Người ngoài không huỷ được (404)', (await json(outsider.cookie, 'POST', `/api/assets/social/facebook/posts/${sch.body.id}/cancel`)).status === 404);
-const cc = await json(holder.cookie, 'POST', `/api/assets/social/facebook/posts/${sch.body.id}/cancel`);
-ok('Người đăng huỷ → Đã huỷ', cc.status === 200 && cc.body.status === 'Cancelled' && cc.body.targets.every((t: any) => t.cancelledByName), cc.body);
+const ccRes = await json(holder.cookie, 'POST', `/api/assets/social/facebook/posts/${sch.body.id}/cancel`);
+const cc = { ...ccRes, body: ccRes.body?.post };
+ok('Người đăng huỷ → Đã huỷ (huỷ 2 trang, 0 đang đăng)', cc.status === 200 && cc.body.status === 'Cancelled' && cc.body.targets.every((t: any) => t.cancelledByName)
+  && ccRes.body.cancelled === 2 && ccRes.body.publishing === 0, ccRes.body);
 ok('Huỷ lần nữa → 409', (await json(holder.cookie, 'POST', `/api/assets/social/facebook/posts/${sch.body.id}/cancel`)).status === 409);
 ok('Đăng lại trang không lỗi → 409', (await json(holder.cookie, 'POST', `/api/assets/social/facebook/targets/${cc.body.targets[0].id}/retry`)).status === 409);
 
@@ -745,7 +760,7 @@ ok('Đăng lại trang không lỗi → 409', (await json(holder.cookie, 'POST',
   ok('[214] Bài còn trang chờ đăng: canDelete = false, xoá → 409 kèm lý do "Huỷ"', sp.body?.canDelete === false && sp409.status === 409
     && /Huỷ/.test(sp409.body?.detail ?? ''), [sp.body?.canDelete, sp409.body]);
   const spc = await json(holder.cookie, 'POST', `${FBP}/${sp.body.id}/cancel`);
-  ok('[214] Đã huỷ → canDelete = true', spc.body?.canDelete === true, spc.body);
+  ok('[214] Đã huỷ → canDelete = true', spc.body?.post?.canDelete === true, spc.body);
   ok('[214] Xoá bài đã huỷ → 200', (await del(holder.cookie, sp.body.id)).status === 200);
 
   // Xoá bài đã đăng
@@ -885,6 +900,112 @@ const editSent = feedMsgs('EDIT-');
 ok('[208] Tới giờ mới: đăng đúng nội dung mới, một lần', atNew?.status === 'Published' && editSent.length === 1 && editSent[0].form.message === `EDIT-new ${stamp}`
   && Date.parse(atNew.targets[0].publishedAt) >= Date.parse(newAt), [atNew?.status, editSent.map((r) => r.form.message)]);
 ok('[208] Bài đã đăng sau khi sửa vẫn giữ dấu "đã sửa"', !!atNew?.editedAt && atNew?.canEdit === false);
+
+// ---------------- TEST-209: làm chắc phần đăng bài ----------------
+{
+  const PG = process.env.PG_CONTAINER ?? 'officehub-e2e-pg', PG_USER = process.env.PG_USER ?? 'e2e', PG_DB = process.env.PG_DB ?? 'officehub_e2e';
+  const sql = async (q: string) => (await $`docker exec ${PG} psql -U ${PG_USER} -d ${PG_DB} -tAc ${q}`.text()).trim();
+  const FBP = '/api/assets/social/facebook/posts';
+  const holderNotes = async () => ((await json(holder.cookie, 'GET', '/api/notifications?take=30')).body?.items ?? []) as any[];
+  const failNote = async (postId: string, re: RegExp) => (await holderNotes()).find((n) => n.category === 'social_post' && n.target?.id === postId
+    && /thất bại/.test(n.title) && re.test(n.body));
+
+  // (2) 5xx + mã 2 → Lỗi "không rõ kết quả", không tự đăng lại; 368 → Lỗi ngay
+  log.length = 0;
+  fake.fail1002 = [[500, 2, 'An unexpected error has occurred. Please retry your request later.']];
+  const u5 = await json(holder.cookie, 'POST', FBP, { message: `UNKNOWN-209 ${stamp}`, pageIds: [P2] });
+  const u5d = await waitPost(holder.cookie, u5.body.id, (p) => p.targets[0].status === 'Failed', 20_000);
+  ok('[209] HTTP 500 mã 2 → Lỗi "không rõ kết quả", không tự đăng lại (1 lần gọi), có nút Đăng lại', u5d?.targets[0].status === 'Failed'
+    && u5d.targets[0].attempts === 1 && /^Không rõ kết quả, kiểm tra Trang trước khi đăng lại/.test(u5d.targets[0].error ?? '') && u5d.targets[0].canRetry
+    && feedMsgs('UNKNOWN-209').length === 1, u5d?.targets[0]);
+  const n5 = await failNote(u5.body.id, /Không rõ kết quả/);
+  ok('[209] Người đăng nhận chuông "thất bại" kèm lý do không rõ kết quả', !!n5, (await holderNotes()).slice(0, 3));
+  fake.fail1002 = [[400, 368, 'Bài bị chặn vì vi phạm Tiêu chuẩn cộng đồng']];
+  const p368 = await json(holder.cookie, 'POST', FBP, { message: `POLICY-209 ${stamp}`, pageIds: [P2] });
+  const p368d = await waitPost(holder.cookie, p368.body.id, (p) => p.targets[0].status === 'Failed', 20_000);
+  ok('[209] Mã 368 → Lỗi ngay (không thử lại), giữ lý do của Facebook', p368d?.targets[0].attempts === 1 && p368d.targets[0].error === 'Bài bị chặn vì vi phạm Tiêu chuẩn cộng đồng',
+    p368d?.targets[0]);
+
+  // (3) Huỷ khi job đang đăng một trang: đích Đang đăng giữ nguyên, API báo số trang huỷ được / đang đăng
+  const at209 = new Date(Date.now() + 30 * 60_000).toISOString();
+  const hc = await json(holder.cookie, 'POST', FBP, { message: `CANCEL-209 ${stamp}`, pageIds: [P1, P2], scheduledAt: at209 });
+  const t1 = hc.body.targets.find((t: any) => t.pageId === P1).id, t2 = hc.body.targets.find((t: any) => t.pageId === P2).id;
+  await sql(`update assets.social_post_targets set "Status" = 'Publishing', "StartedAt" = now(), "Attempts" = 1 where "Id" = '${t1}'`);
+  const hcc = await json(holder.cookie, 'POST', `${FBP}/${hc.body.id}/cancel`);
+  const ht1 = hcc.body?.post?.targets.find((t: any) => t.id === t1), ht2 = hcc.body?.post?.targets.find((t: any) => t.id === t2);
+  ok('[209] Huỷ khi 1 trang đang đăng: 200, cancelled 1 + publishing 1; trang đang đăng giữ nguyên, trang chờ → Đã huỷ', hcc.status === 200
+    && hcc.body.cancelled === 1 && hcc.body.publishing === 1 && ht1?.status === 'Publishing' && !ht1.cancelledAt && ht2?.status === 'Cancelled'
+    && hcc.body.post.status === 'Publishing', hcc.body);
+  const hcc2 = await json(holder.cookie, 'POST', `${FBP}/${hc.body.id}/cancel`);
+  ok('[209] Huỷ lần nữa khi chỉ còn trang đang đăng → 409 "1 trang đang đăng, không huỷ được"', hcc2.status === 409
+    && hcc2.body?.detail === '1 trang đang đăng, không huỷ được', hcc2.body);
+
+  // (4a) Đích kẹt "Đang đăng" > 15 phút → job chuyển Lỗi "không rõ kết quả" + chuông người đăng
+  await sql(`update assets.social_post_targets set "StartedAt" = now() - interval '20 minutes' where "Id" = '${t1}'`);
+  const stuck = await waitPost(holder.cookie, hc.body.id, (p) => p.targets.find((t: any) => t.id === t1)?.status === 'Failed', 45_000);
+  const st1 = stuck?.targets.find((t: any) => t.id === t1);
+  ok('[209] Đích kẹt > 15 phút → Lỗi "không rõ kết quả (máy chủ dừng khi đang đăng)"', st1?.status === 'Failed'
+    && st1.error === 'Không rõ kết quả, kiểm tra Trang trước khi đăng lại (máy chủ dừng khi đang đăng)', st1);
+  ok('[209] Đích kẹt → người đăng nhận chuông thất bại', !!(await failNote(hc.body.id, /máy chủ dừng khi đang đăng/)), (await holderNotes()).slice(0, 3));
+
+  // (4b) Lỗi ngoài dự kiến (page token không giải mã được) → Lỗi ngay với câu chung + chuông; chi tiết chỉ ở log
+  const p2Token = await sql(`select "TokenEncrypted" from assets.social_pages where "Id" = '${P2}'`);
+  await sql(`update assets.social_pages set "TokenEncrypted" = 'v2:khong-co-khoa:AAAA' where "Id" = '${P2}'`);
+  log.length = 0;
+  const ux = await json(holder.cookie, 'POST', FBP, { message: `SYSERR-209 ${stamp}`, pageIds: [P2] });
+  const uxd = await waitPost(holder.cookie, ux.body.id, (p) => p.targets[0].status !== 'Pending' && p.targets[0].status !== 'Publishing', 20_000);
+  ok('[209] Lỗi ngoài dự kiến → Lỗi ngay (không kẹt "Đang đăng"), câu chung không lộ chi tiết, không gọi Graph', uxd?.targets[0].status === 'Failed'
+    && uxd.targets[0].error === 'Lỗi hệ thống khi đăng, liên hệ quản trị viên — kiểm tra Trang trước khi đăng lại' && feedMsgs('SYSERR-209').length === 0,
+    uxd?.targets[0]);
+  ok('[209] Lỗi ngoài dự kiến → người đăng nhận chuông', !!(await failNote(ux.body.id, /Lỗi hệ thống khi đăng/)), (await holderNotes()).slice(0, 3));
+  await sql(`update assets.social_pages set "TokenEncrypted" = '${p2Token}' where "Id" = '${P2}'`);
+  const rx = await json(holder.cookie, 'POST', `/api/assets/social/facebook/targets/${uxd.targets[0].id}/retry`);
+  const rxd = await waitPost(holder.cookie, ux.body.id, (p) => p.status === 'Published', 20_000);
+  ok('[209] Sửa token rồi Đăng lại → Đã đăng', rx.status === 200 && rxd?.status === 'Published', rxd?.targets);
+
+  // (1) Dọn ảnh / video không dùng: chưa xác nhận > 1 ngày, đã xác nhận không gắn bài > 3 ngày → xoá S3 rồi xoá dòng
+  const orphan = await upload(holder.cookie, 'orphan-209.png', png);
+  const young = await upload(holder.cookie, 'young-209.png', png);
+  const oldish = await upload(holder.cookie, 'oldish-209.png', png);
+  const abandoned = await json(holder.cookie, 'POST', '/api/assets/social/facebook/media', { fileName: 'bo-do-209.png', size: png.length });
+  const abPut = await fetch(s3url(abandoned.body.uploadUrl), { method: 'PUT', headers: { 'Content-Type': abandoned.body.contentType }, body: png });
+  const orphanUrl = (await json(holder.cookie, 'GET', `/api/assets/social/facebook/media/${orphan.body.id}/url`)).body?.url as string;
+  const attachedUrl = (await json(holder.cookie, 'GET', `/api/assets/social/facebook/media/${i1.body.id}/url`)).body?.url as string;
+  const s3Status = async (u: string) => (await fetch(s3url(u))).status;
+  ok('[209] Chuẩn bị: 3 tệp đã xác nhận + 1 link PUT xong chưa xác nhận, tệp mồ côi tải được', orphan.status === 200 && young.status === 200
+    && oldish.status === 200 && abPut.ok && (await s3Status(orphanUrl)) === 200, [orphan.status, young.status, oldish.status, abPut.status]);
+  await sql(`update assets.social_media set "CreatedAt" = now() - interval '4 days' where "Id" = '${orphan.body.id}'`);
+  await sql(`update assets.social_media set "CreatedAt" = now() - interval '30 hours' where "Id" = '${abandoned.body.id}'`);
+  await sql(`update assets.social_media set "CreatedAt" = now() - interval '60 hours' where "Id" = '${oldish.body.id}'`);
+  await sql(`update assets.social_media set "CreatedAt" = now() - interval '30 days' where "Id" = '${i1.body.id}'`); // đã gắn bài → không dọn
+  const tooOld = await json(holder.cookie, 'POST', FBP, { message: 'x', pageIds: [P1], mediaIds: [oldish.body.id] });
+  ok('[209] Tệp tải lên quá 2 ngày không gắn được vào bài (400, nhắc tải lại)', tooOld.status === 400
+    && JSON.stringify(tooOld.body?.errors ?? {}).includes('quá 2 ngày'), tooOld.body);
+  console.log('  … đợi job dọn ảnh / video (Facebook__MediaCleanupInterval, ≤ 40 giây)');
+  const rows = async () => Number(await sql(`select count(*) from assets.social_media where "Id" in ('${orphan.body.id}', '${abandoned.body.id}')`));
+  for (let i = 0; i < 40 && (await rows()) > 0; i++) await sleep(1000);
+  ok('[209] Job dọn: xoá dòng tệp mồ côi (> 3 ngày) + link bỏ dở (> 1 ngày)', (await rows()) === 0, await rows());
+  ok('[209] Job dọn: tệp mồ côi đã bị xoá trên S3 (404)', [403, 404].includes(await s3Status(orphanUrl)), await s3Status(orphanUrl));
+  const kept = Number(await sql(`select count(*) from assets.social_media where "Id" in ('${young.body.id}', '${oldish.body.id}', '${i1.body.id}')`));
+  ok('[209] Job dọn giữ: tệp mới, tệp 2,5 ngày, tệp đã gắn bài (kể cả cũ) — tệp đã gắn vẫn tải được', kept === 3 && (await s3Status(attachedUrl)) === 200, kept);
+  const yp = await json(holder.cookie, 'POST', FBP, { message: `YOUNG-209 ${stamp}`, pageIds: [P1], mediaIds: [young.body.id] });
+  ok('[209] Tệp mới vẫn gắn vào bài được', yp.status === 200, yp.body);
+  await waitPost(holder.cookie, yp.body.id, (p) => p.status === 'Published', 20_000);
+
+  // (5) Timeout: lệnh thường dùng timeout ngắn (Facebook__HttpTimeout = 5 giây khi test), lệnh đăng video dùng timeout riêng dài hơn
+  fake.delayVideo1001 = 8_000;
+  const v9 = await upload(holder.cookie, 'clip-209.mp4', new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112, 109, 112, 52, 50]));
+  const v9p = await json(holder.cookie, 'POST', FBP, { message: `VIDEO-209 ${stamp}`, pageIds: [P1], mediaIds: [v9.body.id] });
+  const v9d = await waitPost(holder.cookie, v9p.body.id, (p) => p.status === 'Published' || p.status === 'Failed', 40_000);
+  ok('[209] Video Facebook trả sau 8 giây (> timeout thường 5 giây) → vẫn Đã đăng nhờ timeout riêng', v9d?.status === 'Published', v9d?.targets);
+  fake.delayVideo1001 = 0;
+  fake.delayFeed1001 = 8_000;
+  const f9 = await json(holder.cookie, 'POST', FBP, { message: `SLOW-209 ${stamp}`, pageIds: [P1] });
+  const f9d = await waitPost(holder.cookie, f9.body.id, (p) => p.status === 'Failed' || p.status === 'Published', 40_000);
+  ok('[209] Bài chữ Facebook trả sau 8 giây → hết giờ chờ → Lỗi "không rõ kết quả", không tự đăng lại', f9d?.targets[0].status === 'Failed'
+    && f9d.targets[0].attempts === 1 && f9d.targets[0].error === 'Không rõ kết quả, kiểm tra Trang trước khi đăng lại (Facebook phản hồi quá lâu)', f9d?.targets);
+  fake.delayFeed1001 = 0;
+}
 
 // ---------------- Thu hồi BM → huỷ bài chờ của người giữ ----------------
 const sch2 = await json(holder.cookie, 'POST', '/api/assets/social/facebook/posts', { message: 'Hẹn giờ 2', pageIds: [P1], scheduledAt: at });

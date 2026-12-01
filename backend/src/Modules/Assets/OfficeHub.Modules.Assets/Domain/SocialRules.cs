@@ -8,6 +8,9 @@ public sealed record SocialTokenPermission(string Permission, string Status);
 /// <summary>Quyền OfficeHub cần + hậu quả khi thiếu (hiện cho HR).</summary>
 public sealed record SocialRequiredPermission(string Permission, string Impact);
 
+/// <summary>Cách xử lý lỗi Graph khi đăng bài (<see cref="SocialRules.ClassifyPublishError"/>): thử lại / không rõ kết quả / lỗi ngay.</summary>
+public enum SocialPublishError { Retry, Unknown, Fail }
+
 /// <summary>Quy tắc thuần (có test) cho tài khoản mạng xã hội + đăng bài.</summary>
 public static class SocialRules
 {
@@ -200,9 +203,64 @@ public static class SocialRules
     /// <summary>Đích kẹt ở "Đang đăng" quá lâu (Api khởi động lại giữa chừng) → báo lỗi, không đăng lại tự động (tránh đăng trùng).</summary>
     public static readonly TimeSpan StuckAfter = TimeSpan.FromMinutes(15);
 
-    /// <summary>Mã lỗi Graph API tạm thời (giới hạn tần suất, lỗi máy chủ) → thử lại sau.</summary>
+    /// <summary>
+    /// CHỈ cho kiểm tra token (<see cref="MarksTokenInvalid"/>, TEST-205): lỗi Graph tạm thời (giới hạn tần suất, máy chủ Facebook lỗi) → giữ nguyên
+    /// trạng thái token. Đăng bài dùng <see cref="ClassifyPublishError"/> (TEST-209) — đừng dùng hàm này cho việc tự đăng lại.
+    /// </summary>
     public static bool IsTransient(int? httpStatus, int? code) =>
         code is 1 or 2 or 4 or 17 or 32 or 341 or 368 or 613 || httpStatus is >= 500 and < 600 || httpStatus == 429;
+
+    /// <summary>
+    /// Phân loại lỗi Graph khi đăng bài (TEST-209). Chỉ tự đăng lại khi chắc Facebook CHƯA nhận bài: HTTP 429 hoặc mã giới hạn tần suất
+    /// 4 / 17 / 32 / 341 / 613. HTTP 5xx và mã 1 / 2 (lỗi không xác định) → có thể Facebook đã nhận → Lỗi "không rõ kết quả", không tự đăng lại.
+    /// Còn lại (368 bị chặn vì chính sách, thiếu quyền, token…) → Lỗi ngay.
+    /// </summary>
+    public static SocialPublishError ClassifyPublishError(int? httpStatus, int? code) =>
+        httpStatus == 429 || code is 4 or 17 or 32 or 341 or 613 ? SocialPublishError.Retry
+        : httpStatus is >= 500 and < 600 || code is 1 or 2 ? SocialPublishError.Unknown
+        : SocialPublishError.Fail;
+
+    /// <summary>Lý do khi không biết Facebook đã nhận bài chưa (5xx / mã 1 / 2, hết giờ chờ, Api dừng giữa chừng).</summary>
+    public const string UnknownResultError = "Không rõ kết quả, kiểm tra Trang trước khi đăng lại";
+    /// <summary>Lỗi ngoài dự kiến (không phải Facebook / mạng: giải mã token, tạo link S3, DB…) — chi tiết chỉ ghi log.</summary>
+    public const string SystemPublishError = "Lỗi hệ thống khi đăng, liên hệ quản trị viên — kiểm tra Trang trước khi đăng lại";
+    /// <summary>Đích kẹt "Đang đăng" quá <see cref="StuckAfter"/>.</summary>
+    public const string StuckError = UnknownResultError + " (máy chủ dừng khi đang đăng)";
+
+    /// <summary>
+    /// Timeout HttpClient cho lệnh Graph thường. Video (<c>{page}/videos</c> với <c>file_url</c>) dùng <see cref="VideoPublishTimeout"/>:
+    /// Facebook tự tải tệp từ S3 rồi mới trả kết quả. Link S3 (<see cref="FetchUrlTtl"/>) phải còn hạn lâu hơn timeout video.
+    /// </summary>
+    public static readonly TimeSpan GraphTimeout = TimeSpan.FromSeconds(120);
+    public static readonly TimeSpan VideoPublishTimeout = TimeSpan.FromMinutes(10);
+
+    // ---------------- Dọn ảnh / video không dùng (TEST-209) ----------------
+
+    /// <summary>Link tải lên chưa xác nhận quá 1 ngày → dọn (xoá tệp nếu đã có, rồi xoá dòng).</summary>
+    public static readonly TimeSpan AbandonedUploadAfter = TimeSpan.FromDays(1);
+    /// <summary>Tệp đã xác nhận nhưng không gắn vào bài nào quá 3 ngày → dọn.</summary>
+    public static readonly TimeSpan OrphanMediaAfter = TimeSpan.FromDays(3);
+    /// <summary>
+    /// Chỉ gắn vào bài (tạo / sửa) tệp tải lên trong 2 ngày gần nhất: chừa 1 ngày trước khi job dọn được phép xoá → không có bài trỏ tới tệp vừa bị xoá.
+    /// </summary>
+    public static readonly TimeSpan MediaAttachWindow = TimeSpan.FromDays(2);
+    /// <summary>Chu kỳ job dọn (lần đầu vài phút sau khi Api khởi động).</summary>
+    public static readonly TimeSpan MediaCleanupInterval = TimeSpan.FromDays(1);
+
+    /// <summary>Tệp cần dọn: chưa gắn bài và (chưa xác nhận quá 1 ngày, hoặc đã xác nhận quá 3 ngày). Dùng được trong truy vấn EF.</summary>
+    public static System.Linq.Expressions.Expression<Func<SocialMedia, bool>> StaleMedia(DateTimeOffset now)
+    {
+        var abandoned = now - AbandonedUploadAfter;
+        var orphan = now - OrphanMediaAfter;
+        return m => m.PostId == null && ((!m.Ready && m.CreatedAt < abandoned) || (m.Ready && m.CreatedAt < orphan));
+    }
+
+    /// <summary>Huỷ bài khi còn trang job đang đăng (TEST-209): "N trang đang đăng, không huỷ được"; 0 → null.</summary>
+    public static string? CancelPublishingNote(int publishing) => publishing > 0 ? $"{publishing} trang đang đăng, không huỷ được" : null;
+
+    /// <summary>Tệp đã quá hạn gắn vào bài (<see cref="MediaAttachWindow"/>).</summary>
+    public static bool MediaTooOld(DateTimeOffset createdAt, DateTimeOffset now) => now - createdAt > MediaAttachWindow;
+    public const string MediaTooOldError = "Ảnh / video tải lên đã quá 2 ngày — bỏ ra rồi tải lên lại";
 
     /// <summary>Lỗi token (hết hạn, bị thu hồi, System User bị xoá) → đánh dấu token BM lỗi, báo HR + người giữ. Thiếu quyền (10 / 200) chỉ lỗi bài.</summary>
     public static bool IsTokenError(int? code) => code is 190 or 102;
