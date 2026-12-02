@@ -1,6 +1,13 @@
 import { repoBaseBranches } from '../config';
 import { errText, log } from '../log';
-import { branchChanges, installHooks, mainBranchWarning, prepareWorktree, publish as pushAndOpenPr } from './git';
+import {
+  branchChanges,
+  installHooks,
+  mainBranchWarning,
+  prepareWorktree,
+  publish as pushAndOpenPr,
+  singleRepo,
+} from './git';
 import type { Published, WorkspaceStrategy } from './strategy';
 
 /**
@@ -13,12 +20,13 @@ export const worktreeWorkspace: WorkspaceStrategy = {
   async prepare(c, job) {
     const { git, place, config } = c;
     const fields = { job: job.id, agent: job.agent };
-    const onMain = await mainBranchWarning(git, place);
+    const repo = singleRepo(place, 'mode worktree');
+    const onMain = await mainBranchWarning(git, place, repo);
     if (onMain) log('warn', 'repo đang ở main / master', { ...fields, task: job.label, message: onMain });
     // Hook có thể bị xoá sau lúc khởi động → trước mỗi job kiểm tra, thiếu thì tạo lại (hook khác của người dùng: không ghi đè, chỉ cảnh báo).
-    for (const message of await installHooks(git, place.repo, repoBaseBranches(config, place.repo)))
+    for (const message of await installHooks(git, repo, repoBaseBranches(config, repo)))
       log('warn', 'hook git', { ...fields, message });
-    const ws = await prepareWorktree(git, place.repo, config.worktreesDir, job.agent, job.label, place.baseBranch);
+    const ws = await prepareWorktree(git, repo, config.worktreesDir, job.agent, job.label, place.baseBranch);
     if (ws.existing === 'origin')
       log('info', 'máy chưa có nhánh việc — lấy lại từ origin để làm tiếp', { ...fields, branch: ws.branch });
 

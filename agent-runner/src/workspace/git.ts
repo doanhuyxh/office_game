@@ -308,6 +308,15 @@ export async function pushInPlace(git: Git, repo: string, branch: string) {
 /** Workspace không đủ điều kiện để agent làm việc (in_place) — không phải lỗi hệ thống: job bị bỏ + báo lại trong việc. */
 export class WorkspaceRefused extends Error {}
 
+/** Repo duy nhất của dự án; dự án khai nhiều repo (TEST-268) mà nơi gọi chưa hỗ trợ → {@link WorkspaceRefused}. */
+export function singleRepo(place: ProjectWorkspace, what: string): string {
+  if (place.repos.length !== 1)
+    throw new WorkspaceRefused(
+      `dự án ${place.projectCode} khai ${place.repos.length} repo — ${what} chưa hỗ trợ dự án nhiều repo`,
+    );
+  return place.repos[0]!.path;
+}
+
 /**
  * Mode in_place: agent làm ngay trong `repo`, trên nhánh đang checkout — không fetch, không tạo nhánh / worktree.
  * Từ chối khi: đang detached HEAD; đang ở nhánh base / main / master (trừ allowBaseBranch); còn thay đổi chưa commit (kể cả file mới chưa theo dõi)
@@ -348,11 +357,11 @@ export async function inPlaceChanges(git: Git, repo: string, startHead: string, 
 }
 
 /**
- * Repo (của agent cho một dự án) đang đứng trên main / master → câu cảnh báo (KHÔNG chặn; in ở `doctor` / khởi động và log đầu mỗi job). Nhánh khác / detached HEAD → ''.
+ * Repo `repo` (một repo của dự án `place`) đang đứng trên main / master → câu cảnh báo (KHÔNG chặn; in ở `doctor` / khởi động và log đầu mỗi job). Nhánh khác / detached HEAD → ''.
  * in_place chưa bật allow_base_branch đã bị từ chối + cảnh báo riêng nên bỏ qua ở đây.
  */
-export async function mainBranchWarning(git: Git, place: ProjectWorkspace): Promise<string> {
-  const { repo, workspace, baseBranch } = place;
+export async function mainBranchWarning(git: Git, place: ProjectWorkspace, repo: string): Promise<string> {
+  const { workspace, baseBranch } = place;
   if (workspace.mode === 'none') return '';
   const cur = (await git.run(repo, 'symbolic-ref', '--short', '-q', 'HEAD')).out;
   if (cur !== 'main' && cur !== 'master') return '';

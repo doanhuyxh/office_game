@@ -1,4 +1,4 @@
-import { repoBaseBranches, type WorkspaceConfig, workspaceFor } from '../config';
+import { multiRepo, repoBaseBranches, type WorkspaceConfig, workspaceFor } from '../config';
 import type { AgentState } from '../core/agent';
 import { RunnerStopped, succeeded } from '../core/session';
 import type { TaskDetail } from '../hub/types';
@@ -56,17 +56,25 @@ export function followJobs(services: JobServices): JobHandler<WakeOf<'follow'>> 
     const git = services.gitFor(s.cfg, place);
     let cwd: string;
     if (tools === 'repo') {
-      for (const warning of await installHooks(git, place.repo, repoBaseBranches(config, place.repo)))
+      if (multiRepo(place)) {
+        const reason = `dự án ${place.projectCode} khai ${place.repos.length} repo — bước theo dõi chưa hỗ trợ dự án nhiều repo`;
+        skipJob(store, job, reason);
+        desk.failure = 'Không chạy được';
+        await s.hub.comment(wake.task_id, `**🤖 agent-runner** (${job.agent}) — KHÔNG chạy bước theo dõi: ${reason}`);
+        return;
+      }
+      const repo = place.repos[0]!.path;
+      for (const warning of await installHooks(git, repo, repoBaseBranches(config, repo)))
         log('warn', warning, { agent: job.agent, task: job.label });
       // TEST-225: người làm đổi cột trong phiên, runner của họ push sau phiên → chờ commit ghi trong bình luận có trên origin.
-      if (await awaitCommits(s, job, git, place.repo, before, signal)) {
+      if (await awaitCommits(s, job, git, repo, before, signal)) {
         // Đã chờ → việc có thể đã sang cột khác / agent bị bỏ theo dõi: hỏi lại như lúc bắt đầu.
         before = await s.hub.getTask(wake.task_id);
         checked = checkFollow(before, wake, s.employeeId!);
         if (!checked.ok) return skipJob(store, job, checked.reason);
       }
       try {
-        cwd = await prepareFollowWorktree(git, place.repo, config.worktreesDir, job.agent, job.label, place.baseBranch);
+        cwd = await prepareFollowWorktree(git, repo, config.worktreesDir, job.agent, job.label, place.baseBranch);
       } catch (e) {
         const reason = `không tạo được worktree: ${errText(e)}`;
         skipJob(store, job, reason);

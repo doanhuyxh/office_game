@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { parseConfig } from '../src/config';
 import { Runner } from '../src/runner';
 import { formatFinding } from '../src/doctor/finding';
@@ -513,7 +513,9 @@ const inPlaceSetup = async (name = 'agent-repo-ip', branch = 'work') => {
       {
         ...base,
         workspace,
-        projects: [{ projectCode: 'TEST', repo, baseBranch: 'main', workspace }],
+        projects: [
+          { projectCode: 'TEST', repos: [{ name: basename(repo), path: repo }], baseBranch: 'main', workspace },
+        ],
       },
     ],
   };
@@ -1482,7 +1484,7 @@ test('TEST-200: một agent nhiều dự án — việc dự án A vào repo A (
   const base = runner.config.agents[0]!;
   const project = (projectCode: string, repo: string, baseBranch = 'main') => ({
     projectCode,
-    repo,
+    repos: [{ name: basename(repo), path: repo }],
     baseBranch,
     workspace: base.workspace,
   });

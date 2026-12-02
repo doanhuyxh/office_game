@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { basename, isAbsolute, relative, resolve } from 'node:path';
 import { adapters, type ExecutorKind, isExecutorKind } from './executor/run';
 
 /** Cấu hình runner (agents.yaml). Kiểm tra bằng tay (không phụ thuộc thư viện) — lỗi gom thành danh sách tiếng Việt. */
@@ -53,14 +53,23 @@ export interface WorkspaceConfig {
  * nhánh gốc / mode riêng — một mục của `agents[].projects`. Agent nghiệp vụ (mode none) không khai `projects`: mọi dự án dùng chung nơi
  * làm không repo ({@link defaultWorkspace}, `projectCode` rỗng).
  */
+/** Một repo của dự án (TEST-268): `name` = tên ngắn (thư mục con khi dự án nhiều repo, phạm vi dòng `doctor`), `path` = bản clone của agent. */
+export interface ProjectRepo {
+  name: string;
+  path: string;
+}
+
 export interface ProjectWorkspace {
   /** Mã dự án trên OfficeHub (in hoa). '' = nơi làm không repo của agent mode none (mọi dự án). */
   projectCode: string;
   /** Id dự án — runner đổi từ mã lúc khởi động / `doctor` (MCP get_project). Chưa có = chưa đổi được, mục này chưa nhận việc. */
   projectId?: string;
-  /** Bản clone của agent cho dự án. Mode none → chuỗi rỗng. */
-  repo: string;
-  /** Nhánh việc tách từ `origin/<nhánh này>`, PR merge vào nó. Mode none không dùng. */
+  /**
+   * Các repo của dự án (TEST-268): `repo` đơn → một mục (tên = tên thư mục); `repos` → nhiều mục (BE / FE / APP). Một việc dùng cả các repo,
+   * agent tự xem cần sửa repo nào. Mode none → rỗng.
+   */
+  repos: ProjectRepo[];
+  /** Nhánh việc tách từ `origin/<nhánh này>`, PR merge vào nó — dùng chung MỌI repo của dự án. Mode none không dùng. */
   baseBranch: string;
   workspace: WorkspaceConfig;
   /** Lý do dự án đang tắt (mã không thấy trên OfficeHub, agent không phải thành viên, repo lỗi) — `doctor` / khởi động ghi; agent vẫn chạy. */
@@ -128,12 +137,18 @@ export class ConfigError extends Error {
 /** Tên nhánh git thông dụng (chữ, số, `._/-`; không bắt đầu bằng `-` — không bị hiểu thành cờ của lệnh git). */
 const BRANCH_NAME = /^[A-Za-z0-9_][A-Za-z0-9._/-]*$/;
 
+/** Tên repo trong `projects[].repos` (TEST-268): chữ thường, số, `-`. */
+const REPO_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
+
 /** Mã dự án OfficeHub (đã in hoa), vd TEST, WEB-2026. */
 const PROJECT_CODE = /^[A-Z0-9][A-Z0-9._-]{0,39}$/;
 
 /** Nơi làm dùng cho MỌI dự án của agent mode none (không repo); agent có repo → null (chỉ dự án khai trong `projects` mới có nơi làm). */
 export const defaultWorkspace = (a: AgentConfig): ProjectWorkspace | null =>
-  a.workspace.mode === 'none' ? { projectCode: '', repo: '', baseBranch: '', workspace: a.workspace } : null;
+  a.workspace.mode === 'none' ? { projectCode: '', repos: [], baseBranch: '', workspace: a.workspace } : null;
+
+/** Dự án khai nhiều repo (TEST-268) — một repo thì mọi thứ (đường dẫn worktree, prompt, bình luận) giữ như trước. */
+export const multiRepo = (w: Pick<ProjectWorkspace, 'repos'>) => w.repos.length > 1;
 
 /** Mọi nơi làm của agent: nơi làm không repo (mode none) hoặc từng mục `projects`. */
 export const agentWorkspaces = (a: AgentConfig): ProjectWorkspace[] => {
@@ -164,7 +179,7 @@ export const repoBaseBranches = (config: Pick<RunnerConfig, 'agents'>, repo: str
     ...new Set(
       config.agents
         .flatMap(agentWorkspaces)
-        .filter((w) => w.repo === repo && w.workspace.mode !== 'none')
+        .filter((w) => w.workspace.mode !== 'none' && w.repos.some((r) => r.path === repo))
         .map((w) => w.baseBranch),
     ),
   ].sort();
@@ -241,6 +256,41 @@ export function parseConfig(raw: unknown): RunnerConfig {
     else return true;
     return false;
   };
+  /**
+   * Repo của một mục projects (TEST-268): `repo` đơn (tương thích — một mục, tên = tên thư mục) hoặc `repos: [{ name, path }]`. Khai cả hai,
+   * `repos` rỗng, tên sai / trùng, path trùng → lỗi. Trả null khi có lỗi.
+   */
+  const parseRepos = (x: any, pt: string): ProjectRepo[] | null => {
+    const hasRepo = x?.repo !== undefined && x?.repo !== null;
+    const hasRepos = x?.repos !== undefined && x?.repos !== null;
+    if (hasRepo && hasRepos) {
+      p.push(`${pt}: khai repo HOẶC repos, không khai cả hai`);
+      return null;
+    }
+    if (!hasRepos) {
+      const repo = str(x?.repo);
+      return checkRepo(repo, pt) ? [{ name: basename(resolve(repo!)), path: resolve(repo!) }] : null;
+    }
+    if (!Array.isArray(x.repos) || x.repos.length === 0) {
+      p.push(`${pt}.repos phải là danh sách có ít nhất một repo ({ name, path })`);
+      return null;
+    }
+    const before = p.length;
+    const repos: ProjectRepo[] = [];
+    x.repos.forEach((r: any, k: number) => {
+      const rt = `${pt}.repos[${k}]`;
+      const name = str(r?.name);
+      if (!name || !REPO_NAME.test(name)) p.push(`${rt}.name bắt buộc — chữ thường, số, "-" (vd be, fe, app)`);
+      else if (repos.some((y) => y.name === name)) p.push(`${rt}.name ${name} bị trùng trong dự án`);
+      const path = str(r?.path);
+      if (!path || !isAbsolute(path)) p.push(`${rt}.path phải là đường dẫn tuyệt đối`);
+      else if (worktreesDir && isInside(path, worktreesDir))
+        p.push(`${rt}: path không được nằm trong runner.worktrees_dir`);
+      else if (repos.some((y) => y.path === resolve(path))) p.push(`${rt}.path ${path} bị trùng trong dự án`);
+      if (name && path) repos.push({ name, path: resolve(path) });
+    });
+    return p.length === before ? repos : null;
+  };
 
   const agents: AgentConfig[] = [];
   const list = Array.isArray(o.agents) ? o.agents : [];
@@ -264,7 +314,7 @@ export function parseConfig(raw: unknown): RunnerConfig {
     const workspace = parseWorkspace(a?.workspace, at);
     const mode = workspace.mode;
     if (a?.projects !== undefined && !Array.isArray(a.projects))
-      p.push(`${at}.projects phải là danh sách (mỗi mục: project, repo, base_branch, workspace)`);
+      p.push(`${at}.projects phải là danh sách (mỗi mục: project, repo / repos, base_branch, workspace)`);
     const projectList: any[] = Array.isArray(a?.projects) ? a.projects : [];
     if (mode === 'none' && projectList.length)
       p.push(`${at}: workspace.mode none (agent nghiệp vụ, không repo) không khai được projects`);
@@ -361,18 +411,17 @@ export function parseConfig(raw: unknown): RunnerConfig {
         p.push(`${pt}.project bắt buộc — mã dự án trên OfficeHub (vd TEST, WEB-2026)`);
       else if (seenProjects.has(projectCode)) p.push(`${pt}.project ${projectCode} bị trùng trong cùng agent`);
       else seenProjects.add(projectCode);
-      const projectRepo = str(x?.repo);
-      const repoOk = checkRepo(projectRepo, pt);
+      const repos = parseRepos(x, pt);
       const projectBase = str(x?.base_branch);
       if (x?.base_branch !== undefined && !(projectBase && BRANCH_NAME.test(projectBase)))
         p.push(`${pt}.base_branch phải là tên nhánh (vd main, developer, release/2.0)`);
       const own = x?.workspace === undefined || x?.workspace === null ? workspace : parseWorkspace(x.workspace, pt);
       if (own.mode === 'none')
         p.push(`${pt}.workspace.mode none không dùng trong projects (dự án không repo thì không khai)`);
-      if (projectCode && repoOk)
+      if (projectCode && repos)
         projects.push({
           projectCode,
-          repo: resolve(projectRepo!),
+          repos,
           baseBranch: projectBase ?? defaultBase,
           workspace: own,
         });
@@ -390,15 +439,16 @@ export function parseConfig(raw: unknown): RunnerConfig {
       });
   });
   // in_place làm việc thẳng trong repo (không có worktree ngăn cách) → repo đó không được dùng chung với agent khác hay dự án khác:
-  // xét trên từng cặp (agent, dự án).
+  // xét trên từng path của mọi cặp (agent, dự án) — dự án nhiều repo: từng repo (TEST-268).
   const places = agents.flatMap((a) =>
     agentWorkspaces(a)
       .filter((w) => w.workspace.mode !== 'none')
       .map((w) => ({ w, who: w.projectCode ? `${a.employeeCode} (dự án ${w.projectCode})` : a.employeeCode })),
   );
   for (const x of places.filter((y) => y.w.workspace.mode === 'in_place'))
-    if (places.some((y) => y !== x && y.w.repo === x.w.repo))
-      p.push(`${x.who}: workspace in_place nhưng repo ${x.w.repo} bị agent / dự án khác dùng chung`);
+    for (const r of x.w.repos)
+      if (places.some((y) => y !== x && y.w.repos.some((o) => o.path === r.path)))
+        p.push(`${x.who}: workspace in_place nhưng repo ${r.path} bị agent / dự án khác dùng chung`);
   if (p.length) throw new ConfigError(p);
   return {
     mcpUrl: mcpUrl!,

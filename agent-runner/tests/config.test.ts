@@ -5,6 +5,7 @@ import {
   ConfigError,
   defaultWorkspace,
   isInside,
+  multiRepo,
   parseConfig,
   repoBaseBranches,
   workspaceFor,
@@ -90,7 +91,7 @@ describe('config', () => {
     const a = parseConfig(raw).agents[0]!;
     expect(a.workspace.mode).toBe('none');
     expect(a.projects).toEqual([]);
-    expect(defaultWorkspace(a)).toEqual({ projectCode: '', repo: '', baseBranch: '', workspace: a.workspace });
+    expect(defaultWorkspace(a)).toEqual({ projectCode: '', repos: [], baseBranch: '', workspace: a.workspace });
     // agent nghiệp vụ: mọi dự án dùng chung nơi làm không repo
     expect(workspaceFor(a, '01a1cb11-4644-716a-bf4d-8ab17b2f159b')!.workspace.mode).toBe('none');
     raw.agents[0].repo = 'tuong/doi'; // không kiểm khi mode none
@@ -144,13 +145,13 @@ describe('config', () => {
     expect(a.projects).toEqual([
       {
         projectCode: 'OFFICE',
-        repo: '/srv/agents/NV120/office_game',
+        repos: [{ name: 'office_game', path: '/srv/agents/NV120/office_game' }],
         baseBranch: 'developer',
         workspace: { mode: 'worktree', allowBaseBranch: false, allowEnvFiles: false, builtinTools: false },
       },
       {
         projectCode: 'SHOP',
-        repo: '/srv/agents/NV120/shop',
+        repos: [{ name: 'shop', path: '/srv/agents/NV120/shop' }],
         baseBranch: 'release',
         workspace: { mode: 'in_place', allowBaseBranch: false, allowEnvFiles: true, builtinTools: false },
       },
@@ -246,6 +247,77 @@ describe('config', () => {
     const c = parseConfig(r);
     expect(repoBaseBranches(c, shared)).toEqual(['developer', 'main', 'release/2.0']);
     expect(repoBaseBranches(c, '/srv/agents/NV120/office_game')).toEqual(['developer']);
+  });
+
+  test('TEST-268: repos — nhiều repo một dự án, dùng chung nhánh gốc; repo đơn quy đổi thành một mục', () => {
+    const r: any = baseRaw();
+    r.agents[0].projects = [
+      {
+        project: 'SHOP',
+        base_branch: 'develop',
+        repos: [
+          { name: 'be', path: '/srv/agents/NV120/shop-be' },
+          { name: 'fe', path: '/srv/agents/NV120/shop-fe/' },
+          { name: 'app', path: '/srv/agents/NV120/shop-app' },
+        ],
+      },
+    ];
+    const c = parseConfig(r);
+    const shop = c.agents[0]!.projects[0]!;
+    expect(shop.repos).toEqual([
+      { name: 'be', path: '/srv/agents/NV120/shop-be' },
+      { name: 'fe', path: '/srv/agents/NV120/shop-fe' },
+      { name: 'app', path: '/srv/agents/NV120/shop-app' },
+    ]);
+    expect(shop.baseBranch).toBe('develop');
+    expect(multiRepo(shop)).toBe(true);
+    // hook của từng repo chặn nhánh gốc theo path
+    expect(repoBaseBranches(c, '/srv/agents/NV120/shop-fe')).toEqual(['develop']);
+    expect(repoBaseBranches(c, '/srv/agents/NV120/khac')).toEqual([]);
+    // repo đơn (cấu hình cũ) → một mục, tên = tên thư mục, không phải dự án nhiều repo
+    const single = parseConfig(baseRaw()).agents[0]!.projects[0]!;
+    expect(single.repos).toEqual([{ name: 'office_game', path: '/srv/agents/NV120/office_game' }]);
+    expect(multiRepo(single)).toBe(false);
+  });
+
+  test('TEST-268: repos sai — khai cả repo lẫn repos, rỗng, tên sai / trùng, path tương đối / trùng / trong worktrees_dir', () => {
+    const bad = (project: Record<string, unknown>) => {
+      const r: any = baseRaw();
+      r.agents[0].projects = [{ project: 'SHOP', ...project }];
+      return () => parseConfig(r);
+    };
+    const be = { name: 'be', path: '/srv/agents/NV120/shop-be' };
+    expect(bad({ repo: '/srv/agents/NV120/shop', repos: [be] })).toThrow('khai repo HOẶC repos, không khai cả hai');
+    expect(bad({ repos: [] })).toThrow('projects[0].repos phải là danh sách có ít nhất một repo');
+    expect(bad({ repos: 'be' })).toThrow('projects[0].repos phải là danh sách');
+    expect(bad({ repos: [{ ...be, name: 'BE' }] })).toThrow('projects[0].repos[0].name bắt buộc');
+    expect(bad({ repos: [{ path: be.path }] })).toThrow('projects[0].repos[0].name bắt buộc');
+    expect(bad({ repos: [be, { ...be, path: '/srv/agents/NV120/x' }] })).toThrow('repos[1].name be bị trùng');
+    expect(bad({ repos: [be, { ...be, name: 'fe' }] })).toThrow('repos[1].path /srv/agents/NV120/shop-be bị trùng');
+    expect(bad({ repos: [{ ...be, path: 'shop-be' }] })).toThrow('repos[0].path phải là đường dẫn tuyệt đối');
+    expect(bad({ repos: [{ ...be, path: '/srv/agents/worktrees/be' }] })).toThrow(
+      'repos[0]: path không được nằm trong runner.worktrees_dir',
+    );
+  });
+
+  test('TEST-268: in_place không dùng chung repo — xét từng path, kể cả giữa hai dự án nhiều repo', () => {
+    const r: any = baseRaw();
+    r.agents[0].projects = [
+      {
+        project: 'SHOP',
+        workspace: { mode: 'in_place' },
+        repos: [
+          { name: 'be', path: '/srv/agents/NV120/shop/be' },
+          { name: 'fe', path: '/srv/agents/NV120/shop/fe' },
+        ],
+      },
+      { project: 'WEB', repos: [{ name: 'fe', path: '/srv/agents/NV120/shop/fe' }] },
+    ];
+    expect(() => parseConfig(r)).toThrow(
+      'NV120 (dự án SHOP): workspace in_place nhưng repo /srv/agents/NV120/shop/fe bị agent / dự án khác dùng chung',
+    );
+    r.agents[0].projects[1].repos[0].path = '/srv/agents/NV120/web-fe';
+    expect(parseConfig(r).agents[0]!.projects).toHaveLength(2);
   });
 
   test('gom nhiều lỗi một lần', () => {

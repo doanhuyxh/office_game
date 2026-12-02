@@ -6,6 +6,8 @@ import {
   defaultWorkspace,
   isInside,
   lightExecutor,
+  multiRepo,
+  type ProjectRepo,
   type ProjectWorkspace,
   type RunnerConfig,
   repoBaseBranches,
@@ -86,7 +88,7 @@ export async function diagnoseAgent(c: DoctorContext, o: DoctorOptions): Promise
       report.step(`kiểm tra bot Telegram ${c.agent.telegramBot} (getMe)`);
       await checkTelegram(c, report);
     }
-    const prRepo = agentWorkspaces(c.agent).find((w) => w.workspace.mode === 'worktree' && !w.problem)?.repo;
+    const prRepo = agentWorkspaces(c.agent).find((w) => w.workspace.mode === 'worktree' && !w.problem)?.repos[0]?.path;
     if (prRepo) {
       report.step('kiểm tra gh (gh auth status)');
       await checkGh(c, report, prRepo);
@@ -185,43 +187,58 @@ async function resolveProjects(c: DoctorContext, report: Report) {
   }
 }
 
-/** Kiểm tra repo của từng mục `projects` còn bật; repo lỗi → chỉ dự án đó tắt. */
+/**
+ * Kiểm tra TỪNG repo của từng mục `projects` còn bật (TEST-268: dự án nhiều repo — dòng kết quả theo phạm vi `dự án <mã> · <tên repo>`).
+ * Một repo lỗi → cả dự án tắt (việc có thể cần đúng repo đó); dự án khác vẫn chạy.
+ */
 async function checkProjectWorkspaces(c: DoctorContext, report: Report) {
   for (const p of c.agent.projects) {
     if (p.problem) continue;
-    report.step(
-      `kiểm tra dự án ${p.projectCode} (workspace ${p.workspace.mode}): repo ${p.repo}, danh tính git, hook, nhánh`,
-    );
-    try {
-      await checkRepoWorkspace(c, report, p, projectScope(p));
-    } catch (e) {
-      disableProject(p, report, errText(e));
+    for (const repo of p.repos) {
+      const scope = repoScope(p, repo);
+      report.step(`kiểm tra ${scope} (workspace ${p.workspace.mode}): repo ${repo.path}, danh tính git, hook, nhánh`);
+      try {
+        await checkRepoWorkspace(c, report, p, repo.path, scope);
+      } catch (e) {
+        disableProject(p, report, errText(e), scope);
+        break;
+      }
     }
   }
 }
 
-function disableProject(p: ProjectWorkspace, report: Report, problem: string) {
-  p.problem = problem;
-  report.warn(`${problem} — dự án TẮT trên máy này (việc của dự án không chạy)`, projectScope(p));
+/** Phạm vi dòng kết quả của một repo: dự án một repo → `dự án <mã>` (như trước), nhiều repo → `dự án <mã> · <tên repo>`. */
+const repoScope = (p: ProjectWorkspace, repo: ProjectRepo) =>
+  multiRepo(p) ? `${projectScope(p)} · ${repo.name}` : projectScope(p);
+
+function disableProject(p: ProjectWorkspace, report: Report, problem: string, scope = projectScope(p)) {
+  p.problem = multiRepo(p) && scope !== projectScope(p) ? `repo ${scope.split(' · ').pop()}: ${problem}` : problem;
+  report.warn(`${problem} — dự án TẮT trên máy này (việc của dự án không chạy)`, scope);
 }
 
 /**
  * Mode worktree / in_place: repo có origin, danh tính commit, thư mục của runner đã gitignore, hook, nhánh đang đứng.
- * @param agent mục `projects` đang kiểm tra; dòng kết quả in theo phạm vi `scope` ("dự án <mã>").
+ * @param agent mục `projects` đang kiểm tra; `repo` = một repo của mục đó; dòng kết quả in theo phạm vi `scope`.
  */
-async function checkRepoWorkspace(c: DoctorContext, base: Report, agent: ProjectWorkspace, scope: string) {
+async function checkRepoWorkspace(
+  c: DoctorContext,
+  base: Report,
+  agent: ProjectWorkspace,
+  repo: string,
+  scope: string,
+) {
   const { git, config } = c;
   const report = {
     ok: (text: string) => base.ok(text, scope),
     warn: (text: string) => base.warn(text, scope),
   };
   const inPlace = agent.workspace.mode === 'in_place';
-  const origin = await git.run(agent.repo, 'remote', 'get-url', 'origin');
-  if (origin.code !== 0) throw new CheckFailed(`${agent.repo} không phải git repo có remote origin`);
+  const origin = await git.run(repo, 'remote', 'get-url', 'origin');
+  if (origin.code !== 0) throw new CheckFailed(`${repo} không phải git repo có remote origin`);
   if (!inPlace) {
     // Mode worktree: nhánh việc tách từ origin/<nhánh gốc của agent>, PR merge vào nó → nhánh đó phải có trên origin.
     // ls-remote --exit-code: 2 = origin không có nhánh; mã khác = không hỏi được origin (mạng / quyền) → chỉ cảnh báo, lúc chạy việc sẽ báo lỗi rõ.
-    const base = await git.run(agent.repo, 'ls-remote', '--exit-code', '--heads', 'origin', agent.baseBranch);
+    const base = await git.run(repo, 'ls-remote', '--exit-code', '--heads', 'origin', agent.baseBranch);
     if (base.code === 2)
       throw new CheckFailed(
         `origin không có nhánh ${agent.baseBranch} (base_branch) — sửa base_branch hoặc tạo nhánh trên origin`,
@@ -233,31 +250,28 @@ async function checkRepoWorkspace(c: DoctorContext, base: Report, agent: Project
         `nhánh gốc ${agent.baseBranch}: nhánh việc tách từ origin/${agent.baseBranch}, PR merge vào ${agent.baseBranch}`,
       );
   }
-  const who = await git.identity(agent.repo);
+  const who = await git.identity(repo);
   if (!who)
     throw new CheckFailed(
       `chưa có git user.name / user.email (HOME ${c.env.HOME}) — commit sẽ lỗi; runner không tự đặt danh tính`,
     );
   report.ok(`commit đứng tên ${who.name} <${who.email}> (tài khoản git của máy), trailer Agent / Task`);
-  for (const dir of [config.worktreesDir, config.dataDir].filter((d) => isInside(d, agent.repo))) {
-    const ignored = await git.run(agent.repo, 'check-ignore', '-q', join(dir, 'x'));
+  for (const dir of [config.worktreesDir, config.dataDir].filter((d) => isInside(d, repo))) {
+    const ignored = await git.run(repo, 'check-ignore', '-q', join(dir, 'x'));
     if (ignored.code !== 0)
       throw new CheckFailed(`${dir} nằm trong repo nhưng chưa có trong .gitignore — thêm vào trước khi chạy`);
   }
   if (inPlace) {
-    const removed = await removeHooks(git, agent.repo); // in_place không dùng hook
+    const removed = await removeHooks(git, repo); // in_place không dùng hook
     const note = removed.length ? ` — đã gỡ hook của runner: ${removed.join(', ')}` : '';
-    report.ok(`repo ${agent.repo}, mode in_place không dùng hook${note}`);
+    report.ok(`repo ${repo}, mode in_place không dùng hook${note}`);
   } else {
-    for (const warning of await installHooks(git, agent.repo, repoBaseBranches(config, agent.repo)))
-      report.warn(warning);
-    report.ok(
-      `repo ${agent.repo}, hook pre-push (chặn main / force push / agent-runner/) + commit-msg (trailer) đã cài`,
-    );
+    for (const warning of await installHooks(git, repo, repoBaseBranches(config, repo))) report.warn(warning);
+    report.ok(`repo ${repo}, hook pre-push (chặn main / force push / agent-runner/) + commit-msg (trailer) đã cài`);
   }
-  const onMain = await mainBranchWarning(git, agent);
+  const onMain = await mainBranchWarning(git, agent, repo);
   if (onMain) report.warn(onMain);
-  if (inPlace) await checkInPlace(git, agent, report);
+  if (inPlace) await checkInPlace(git, agent, repo, report);
 }
 
 /** File .env ở gốc repo mà CLI chạy trong repo đọc được (bỏ qua .env.example / .sample / .template). */
@@ -265,15 +279,15 @@ const rootEnvFiles = (repo: string) =>
   readdirSync(repo).filter((f) => f === '.env' || (f.startsWith('.env.') && !/\.(example|sample|template)$/.test(f)));
 
 /** in_place: CLI chạy thẳng trong repo → đọc được .env ở gốc repo (worktree ngoài repo thì không). Mặc định từ chối. */
-async function checkInPlace(git: Git, agent: ProjectWorkspace, report: Pick<Report, 'ok' | 'warn'>) {
-  const envFiles = rootEnvFiles(agent.repo);
+async function checkInPlace(git: Git, agent: ProjectWorkspace, repo: string, report: Pick<Report, 'ok' | 'warn'>) {
+  const envFiles = rootEnvFiles(repo);
   if (envFiles.length && !agent.workspace.allowEnvFiles)
     throw new CheckFailed(
       `workspace in_place nhưng repo có ${envFiles.join(', ')} — CLI đọc được file này; dùng bản clone riêng không có .env (hoặc workspace.allow_env_files: true)`,
     );
   if (envFiles.length) report.warn(`repo có ${envFiles.join(', ')} và CLI đọc được (allow_env_files)`);
-  const branch = (await git.run(agent.repo, 'symbolic-ref', '--short', '-q', 'HEAD')).out;
-  const dirty = (await git.run(agent.repo, 'status', '--porcelain')).out;
+  const branch = (await git.run(repo, 'symbolic-ref', '--short', '-q', 'HEAD')).out;
+  const dirty = (await git.run(repo, 'status', '--porcelain')).out;
   report.ok(
     `workspace in_place — commit thẳng vào nhánh đang checkout rồi runner push nhánh đó lên origin, KHÔNG PR (hiện: ${branch || 'detached HEAD'})`,
   );

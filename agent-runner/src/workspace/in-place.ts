@@ -1,5 +1,5 @@
 import { errText, log } from '../log';
-import { inPlaceChanges, mainBranchWarning, prepareInPlace, pushInPlace, removeHooks } from './git';
+import { inPlaceChanges, mainBranchWarning, prepareInPlace, pushInPlace, removeHooks, singleRepo } from './git';
 import type { Published, WorkspaceStrategy } from './strategy';
 
 /** Số commit liệt kê trong ghi chú kết quả. */
@@ -15,12 +15,13 @@ export const inPlaceWorkspace: WorkspaceStrategy = {
   async prepare(c, job) {
     const { git, place } = c;
     const fields = { job: job.id, agent: job.agent };
-    const onMain = await mainBranchWarning(git, place);
+    const repo = singleRepo(place, 'mode in_place');
+    const onMain = await mainBranchWarning(git, place, repo);
     if (onMain) log('warn', 'repo đang ở main / master', { ...fields, task: job.label, message: onMain });
     // in_place không dùng hook → gỡ hook của runner nếu còn (hook của người dùng giữ nguyên).
-    const removed = await removeHooks(git, place.repo);
+    const removed = await removeHooks(git, repo);
     if (removed.length) log('info', 'đã gỡ hook của runner (in_place không dùng)', { ...fields, hooks: removed });
-    const start = await prepareInPlace(git, place.repo, place.baseBranch, place.workspace.allowBaseBranch);
+    const start = await prepareInPlace(git, repo, place.baseBranch, place.workspace.allowBaseBranch);
 
     const publish = async (): Promise<Published> => {
       const ch = await inPlaceChanges(git, start.path, start.head, start.branch);
