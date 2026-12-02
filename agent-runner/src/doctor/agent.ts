@@ -194,6 +194,13 @@ async function resolveProjects(c: DoctorContext, report: Report) {
 async function checkProjectWorkspaces(c: DoctorContext, report: Report) {
   for (const p of c.agent.projects) {
     if (p.problem) continue;
+    if (multiRepo(p) && p.workspace.mode === 'in_place')
+      try {
+        await checkInPlaceParent(c, report, p);
+      } catch (e) {
+        disableProject(p, report, errText(e));
+        continue;
+      }
     for (const repo of p.repos) {
       const scope = repoScope(p, repo);
       report.step(`kiểm tra ${scope} (workspace ${p.workspace.mode}): repo ${repo.path}, danh tính git, hook, nhánh`);
@@ -272,6 +279,27 @@ async function checkRepoWorkspace(
   const onMain = await mainBranchWarning(git, agent, repo);
   if (onMain) report.warn(onMain);
   if (inPlace) await checkInPlace(git, agent, repo, report);
+}
+
+/**
+ * in_place nhiều repo (TEST-270): CLI chạy ở thư mục cha chung của các repo → thư mục đó không được là / nằm trong repo git (CLI nạp hướng dẫn,
+ * agent commit nhầm repo), và `.env*` ở đó CLI cũng đọc được (`.env` từng repo kiểm ở {@link checkInPlace}).
+ */
+async function checkInPlaceParent(c: DoctorContext, base: Report, p: ProjectWorkspace) {
+  const parent = dirname(p.repos[0]!.path);
+  const inside = await c.git.run(parent, 'rev-parse', '--show-toplevel');
+  if (inside.code === 0)
+    throw new CheckFailed(
+      `thư mục cha ${parent} của các repo nằm trong repo git ${inside.out} — CLI chạy ở thư mục này; đặt các repo dưới một thư mục thường`,
+    );
+  const envFiles = rootEnvFiles(parent);
+  if (envFiles.length && !p.workspace.allowEnvFiles)
+    throw new CheckFailed(
+      `workspace in_place nhưng thư mục cha ${parent} có ${envFiles.join(', ')} — CLI đọc được file này (hoặc workspace.allow_env_files: true)`,
+    );
+  if (envFiles.length)
+    base.warn(`thư mục cha có ${envFiles.join(', ')} và CLI đọc được (allow_env_files)`, projectScope(p));
+  base.ok(`workspace in_place nhiều repo — CLI chạy ở thư mục cha ${parent}`, projectScope(p));
 }
 
 /** File .env ở gốc repo mà CLI chạy trong repo đọc được (bỏ qua .env.example / .sample / .template). */

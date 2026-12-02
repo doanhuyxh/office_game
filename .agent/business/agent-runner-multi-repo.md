@@ -40,6 +40,17 @@ projects:
 - **Sau phiên:** từng repo có commit hơn base → push + PR (thân PR ghi thứ tự merge theo thứ tự khai: `be → fe → app`, backend trước); ≥ 2 PR → sửa thân PR dẫn link các PR khác (`gh pr edit`, lỗi chỉ log). Repo không commit → không push / PR. Repo chạm `agent-runner/` → không push repo đó. Một repo lỗi không chặn repo khác.
 - **Bình luận kết quả:** không có dòng `PR:` riêng; một dòng `be: PR <link> (3 commit) · fe: ⚠ Không push / tạo được PR (1 commit): <lỗi> · app: không đổi`. `Published.prUrls` = mọi PR (ghi vào `jobs.pr_url`, cách nhau dấu cách).
 
+## Mode in_place (TEST-270)
+
+Chủ dự án chốt 2026-12-01: **chủ dự án tự giữ mọi repo sạch và cùng tên nhánh** — runner chỉ kiểm tra rồi từ chối, không tự đổi nhánh / dọn.
+
+- **Nơi làm:** CLI chạy ở **thư mục cha chung** của các repo (prompt liệt kê thư mục con = tên thư mục của `path`). Các `path` không chung thư mục cha → lỗi cấu hình (không gom bằng symlink). Dự án một repo: CLI chạy ngay trong repo như cũ.
+- `doctor`: thư mục cha không được là / nằm trong repo git; `.env*` ở thư mục cha và ở gốc **từng repo** → dự án tắt (trừ `allow_env_files: true`). Mỗi repo vẫn gỡ hook cũ của runner, cảnh báo nhánh / bẩn như một repo.
+- **Trước phiên** (`prepareInPlace` từng repo, ghi `startHead` từng repo) — từ chối cả việc (job `skipped`, bình luận "KHÔNG chạy: repo <tên>: …") khi một repo còn thay đổi chưa commit (kể cả file mới), detached HEAD, đang ở main / master / nhánh base (trừ `allow_base_branch`); hoặc **các repo không cùng tên nhánh** ("các repo không cùng tên nhánh (be: x, fe: y)").
+- **Sau phiên:** từng repo có commit mới → `git push origin <nhánh>` (không `--force`); không push khi repo đó bị đổi nhánh / chạm `agent-runner/` / push lỗi — repo khác vẫn push.
+- **Bình luận:** `be: 2 commit mới trên nhánh \`feat-x\` (đã push lên origin): … · fe: 1 commit mới … (⚠ CHƯA push — git push lỗi: …) · app: không đổi`.
+- Bot theo dõi vẫn không dùng được in_place (cần worktree / none) như một repo.
+
 ## Test
 
-`config.test.ts` "TEST-268" (repos hợp lệ / sai, in_place theo path, `repo` đơn quy đổi) · `multi-repo.test.ts` (origin bare cho từng repo, CLI giả commit theo file `plans/<mã việc>`).
+`config.test.ts` "TEST-268" (repos hợp lệ / sai, in_place theo path, `repo` đơn quy đổi) · `multi-repo.test.ts` (origin bare cho từng repo, CLI giả commit theo file `plans/<mã việc>`): doctor 3 repo, worktree (chỉ FE / BE + FE / máy mới), in_place (chỉ BE push, FE bẩn, APP khác nhánh, push FE lỗi, `.env` repo con / thư mục cha) · `config.test.ts` "TEST-270" (in_place khác thư mục cha).

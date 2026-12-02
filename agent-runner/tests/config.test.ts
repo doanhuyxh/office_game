@@ -320,6 +320,28 @@ describe('config', () => {
     expect(parseConfig(r).agents[0]!.projects).toHaveLength(2);
   });
 
+  test('TEST-270: in_place nhiều repo — các repo phải chung một thư mục cha; worktree thì không cần', () => {
+    const r: any = baseRaw();
+    r.agents[0].projects = [
+      {
+        project: 'SHOP',
+        workspace: { mode: 'in_place' },
+        repos: [
+          { name: 'be', path: '/srv/agents/NV120/shop/be' },
+          { name: 'fe', path: '/srv/agents/NV120/shop-fe' },
+        ],
+      },
+    ];
+    expect(() => parseConfig(r)).toThrow(
+      'projects[0].repos: workspace in_place cần mọi repo nằm chung một thư mục cha',
+    );
+    r.agents[0].projects[0].workspace = { mode: 'worktree' };
+    expect(parseConfig(r).agents[0]!.projects[0]!.repos).toHaveLength(2);
+    r.agents[0].projects[0].workspace = { mode: 'in_place' };
+    r.agents[0].projects[0].repos[1].path = '/srv/agents/NV120/shop/fe';
+    expect(parseConfig(r).agents[0]!.projects[0]!.repos).toHaveLength(2);
+  });
+
   test('gom nhiều lỗi một lần', () => {
     const r: any = baseRaw();
     r.agents[0].token = 'abc';

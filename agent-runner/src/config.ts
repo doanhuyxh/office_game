@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { basename, isAbsolute, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import { adapters, type ExecutorKind, isExecutorKind } from './executor/run';
 
 /** Cấu hình runner (agents.yaml). Kiểm tra bằng tay (không phụ thuộc thư viện) — lỗi gom thành danh sách tiếng Việt. */
@@ -418,6 +418,11 @@ export function parseConfig(raw: unknown): RunnerConfig {
       const own = x?.workspace === undefined || x?.workspace === null ? workspace : parseWorkspace(x.workspace, pt);
       if (own.mode === 'none')
         p.push(`${pt}.workspace.mode none không dùng trong projects (dự án không repo thì không khai)`);
+      // TEST-270: in_place nhiều repo — CLI chạy ở thư mục cha CHUNG của các repo (không gom bằng symlink).
+      if (own.mode === 'in_place' && repos && repos.length > 1 && new Set(repos.map((r) => dirname(r.path))).size > 1)
+        p.push(
+          `${pt}.repos: workspace in_place cần mọi repo nằm chung một thư mục cha (vd /srv/agents/NV120/shop/{be,fe,app})`,
+        );
       if (projectCode && repos)
         projects.push({
           projectCode,

@@ -296,3 +296,83 @@ test('TEST-269: worktree nhiều repo — thư mục cha chứa worktree từng 
     r.store.db.close();
   }
 }, 90000);
+
+test('TEST-270: in_place nhiều repo — CLI ở thư mục cha; repo bẩn / khác nhánh → skipped nêu tên repo; push lỗi một repo không chặn repo khác', async () => {
+  const parent = join(root, 'ip');
+  const origins: Record<string, string> = {};
+  for (const name of ['be', 'fe', 'app']) {
+    origins[name] = await makeRepo(name, join(parent, name));
+    await run(['git', 'checkout', '-q', '-b', 'feat-x'], join(parent, name));
+  }
+  const r = makeRunner('ip', [
+    {
+      project: 'LOCAL',
+      workspace: { mode: 'in_place' },
+      repos: ['be', 'fe', 'app'].map((name) => ({ name, path: join(parent, name) })),
+    },
+  ]);
+  try {
+    const lines = (await r.runner.checkAgents({ only: 'NV120', telegram: false, modelCheck: false })).map(
+      formatFinding,
+    );
+    expect(lines.filter((l) => l.startsWith('✘') || l.includes('TẮT'))).toEqual([]);
+    expect(lines.join('\n')).toContain(
+      `✔ NV120 (dự án LOCAL): workspace in_place nhiều repo — CLI chạy ở thư mục cha ${parent}`,
+    );
+
+    // cả 3 sạch, cùng nhánh, chỉ sửa BE → chỉ BE được push
+    const be = await runTask(r, 11, 'LOCAL', 'LOCAL-1', ['be']);
+    expect(be.job.status).toBe('done');
+    expect(be.prompt).toContain('be/, fe/, app/');
+    expect(be.prompt).toContain('cùng nhánh feat-x');
+    expect(await onOrigin(origins.be!, 'feat-x')).toBe(true);
+    expect(await onOrigin(origins.fe!, 'feat-x')).toBe(false);
+    expect(await onOrigin(origins.app!, 'feat-x')).toBe(false);
+    expect(be.comment).toMatch(
+      /- be: 1 commit mới trên nhánh `feat-x` \(đã push lên origin\): `[0-9a-f]+ agent commit be` · fe: không đổi · app: không đổi/,
+    );
+
+    // FE còn file chưa commit → skipped + bình luận nêu fe, không chạy CLI
+    writeFileSync(join(parent, 'fe', 'dang-do.txt'), 'x\n');
+    const dirty = await runTask(r, 12, 'LOCAL', 'LOCAL-2', ['be']);
+    expect(dirty.job.status).toBe('skipped');
+    expect(dirty.comment).toContain('KHÔNG chạy: repo fe: repo còn 1 thay đổi chưa commit');
+    rmSync(join(parent, 'fe', 'dang-do.txt'));
+
+    // APP khác tên nhánh → skipped
+    await run(['git', 'checkout', '-q', '-b', 'feat-y'], join(parent, 'app'));
+    const branch = await runTask(r, 13, 'LOCAL', 'LOCAL-3', ['be']);
+    expect(branch.job.status).toBe('skipped');
+    expect(branch.comment).toContain('các repo không cùng tên nhánh (be: feat-x, fe: feat-x, app: feat-y)');
+    await run(['git', 'checkout', '-q', 'feat-x'], join(parent, 'app'));
+
+    // push lỗi ở FE (origin mất) → BE vẫn push, bình luận ghi fe: CHƯA push
+    await run(['git', 'remote', 'set-url', 'origin', join(root, 'khong-co.git')], join(parent, 'fe'));
+    const fail = await runTask(r, 14, 'LOCAL', 'LOCAL-4', ['be', 'fe']);
+    expect(fail.job.status).toBe('done');
+    expect(fail.comment).toMatch(/be: 1 commit mới .*\(đã push lên origin\)/);
+    expect(fail.comment).toMatch(/fe: 1 commit mới .*\(⚠ CHƯA push — git push lỗi/);
+    expect(fail.comment).toContain(' · app: không đổi');
+    expect((await sh(['git', 'rev-list', '--count', 'origin/feat-x..feat-x'], join(parent, 'be'))).out).toBe('0');
+    await run(['git', 'remote', 'set-url', 'origin', origins.fe!], join(parent, 'fe'));
+
+    // doctor: .env trong một repo con → dự án tắt (agent chỉ có dự án này → agent tắt)
+    writeFileSync(join(parent, 'app', '.env'), 'SECRET=1\n');
+    const env = (await r.runner.checkAgents({ only: 'NV120', telegram: false, modelCheck: false })).map(formatFinding);
+    expect(env.join('\n')).toContain('⚠ NV120 (dự án LOCAL · app): workspace in_place nhưng repo có .env');
+    expect(env.some((l) => l.startsWith('✘ NV120') && l.includes('không dự án nào'))).toBe(true);
+    rmSync(join(parent, 'app', '.env'));
+    // .env ở thư mục cha → cũng tắt
+    writeFileSync(join(parent, '.env'), 'SECRET=1\n');
+    const envParent = (await r.runner.checkAgents({ only: 'NV120', telegram: false, modelCheck: false })).map(
+      formatFinding,
+    );
+    expect(envParent.join('\n')).toContain(
+      `⚠ NV120 (dự án LOCAL): workspace in_place nhưng thư mục cha ${parent} có .env`,
+    );
+    rmSync(join(parent, '.env'));
+  } finally {
+    r.runner.stop();
+    r.store.db.close();
+  }
+}, 90000);
