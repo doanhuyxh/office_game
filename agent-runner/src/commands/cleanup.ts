@@ -9,7 +9,8 @@ export const cleanup: Command = async ({ runner, flags }) => {
   const r = await runner.cleanup({ dryRun: flags.dryRun, agent: flags.agent });
   const verb = flags.dryRun ? 'sẽ xoá' : 'đã xoá';
   for (const i of r.items) {
-    const what = [i.cwd, ...i.transcripts].filter(Boolean).join(', ') || 'không còn gì trên máy';
+    const cwd = i.cwd && i.repos?.length ? `${i.cwd} (repo: ${i.repos.join(', ')})` : i.cwd;
+    const what = [cwd, ...i.transcripts].filter(Boolean).join(', ') || 'không còn gì trên máy';
     if (i.kept) console.log(`GIỮ\t${i.agent}\t${i.key}\t${i.reason} — ${i.kept}`);
     else console.log(`${verb}\t${i.agent}\t${i.key}\t${i.reason}\t${formatBytes(i.bytes)}\t${what}`);
   }

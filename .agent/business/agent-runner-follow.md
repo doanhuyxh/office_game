@@ -59,6 +59,10 @@ Phiên `follow` dùng `executor` chính, **không** dùng `executor.light`: mộ
 
 Danh sách tên lệnh (hoặc đường dẫn tuyệt đối) mà hướng dẫn bảo agent chạy, vd `[ssh, gh, curl]` cho bot DevOps. `doctor` / lúc khởi động tìm trong **PATH của agent** (env riêng, không phải PATH runner) — thiếu → ✘, agent tắt. Không khai báo = không kiểm tra.
 
+## Dự án nhiều repo
+
+Worktree theo dõi cho mọi repo dưới `FOLLOW-<việc>/`, chờ commit theo mọi repo — [agent-runner-multi-repo.md](agent-runner-multi-repo.md) (TEST-271).
+
 ## Test
 
 `tests/flow.test.ts`: worktree (không theo dõi / cột không đánh thức / cột chọn bot khác → bỏ; worktree `FOLLOW-`, không push / PR, hook chặn push khi `OFFICEHUB_READONLY`, lần sau đưa về origin/main; agent có bình luận mới → bình luận chi phí, không có → không bình luận nhưng vẫn ghi chi phí), none + builtin_tools (cột hoàn thành không tick → bỏ; prompt có shell), none chỉ MCP (chạy được), in_place (bình luận lý do, không chạy CLI), job `deploy` cũ trong hàng đợi → handler follow, commit trong bình luận chưa có trên origin → chưa chạy CLI, push lên thì chạy, hết trần vẫn chạy (TEST-225), `required_bins` thiếu → agent tắt. `validator.test.ts` (`parseWake` column_entered + tin cũ, `checkFollow` cả máy chủ cũ + `wakeBotIds`, `actedOnTask`, `commitRefs`), `prompt.test.ts` (thứ tự đọc `get_task` → `columnGuide` trước `get_project`, prompt theo 3 loại công cụ, phiên nối tiếp).

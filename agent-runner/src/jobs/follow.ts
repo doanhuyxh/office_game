@@ -1,12 +1,13 @@
 import { multiRepo, repoBaseBranches, type WorkspaceConfig, workspaceFor } from '../config';
 import type { AgentState } from '../core/agent';
+import { dirname } from 'node:path';
 import { RunnerStopped, succeeded } from '../core/session';
 import type { TaskDetail } from '../hub/types';
 import { errText, log } from '../log';
 import { type FollowTools, followPrompt } from '../prompt/follow';
 import type { Job } from '../store';
 import { actedOnTask, checkFollow, commitRefs, type WakeData } from '../validator';
-import { commitsMissingOnOrigin, type Git, installHooks, prepareFollowWorktree, workspaces } from '../workspace';
+import { commitsMissingInRepos, type Git, installHooks, prepareFollowWorktree, workspaces } from '../workspace';
 import {
   agentScopedKey,
   type JobHandler,
@@ -55,26 +56,29 @@ export function followJobs(services: JobServices): JobHandler<WakeOf<'follow'>> 
 
     const git = services.gitFor(s.cfg, place);
     let cwd: string;
+    // Dự án nhiều repo (TEST-271): worktree chỉ đọc cho MỌI repo dưới FOLLOW-<việc>/, CLI chạy ở thư mục cha; hook chặn push từng repo.
+    const multi = multiRepo(place);
     if (tools === 'repo') {
-      if (multiRepo(place)) {
-        const reason = `dự án ${place.projectCode} khai ${place.repos.length} repo — bước theo dõi chưa hỗ trợ dự án nhiều repo`;
-        skipJob(store, job, reason);
-        desk.failure = 'Không chạy được';
-        await s.hub.comment(wake.task_id, `**🤖 agent-runner** (${job.agent}) — KHÔNG chạy bước theo dõi: ${reason}`);
-        return;
-      }
-      const repo = place.repos[0]!.path;
-      for (const warning of await installHooks(git, repo, repoBaseBranches(config, repo)))
-        log('warn', warning, { agent: job.agent, task: job.label });
-      // TEST-225: người làm đổi cột trong phiên, runner của họ push sau phiên → chờ commit ghi trong bình luận có trên origin.
-      if (await awaitCommits(s, job, git, repo, before, signal)) {
+      const repos = place.repos.map((r) => r.path);
+      for (const repo of repos)
+        for (const warning of await installHooks(git, repo, repoBaseBranches(config, repo)))
+          log('warn', warning, { agent: job.agent, task: job.label });
+      // TEST-225: người làm đổi cột trong phiên, runner của họ push sau phiên → chờ commit ghi trong bình luận có trên origin
+      // (nhiều repo: có ở origin của bất kỳ repo nào là đủ).
+      if (await awaitCommits(s, job, git, repos, before, signal)) {
         // Đã chờ → việc có thể đã sang cột khác / agent bị bỏ theo dõi: hỏi lại như lúc bắt đầu.
         before = await s.hub.getTask(wake.task_id);
         checked = checkFollow(before, wake, s.employeeId!);
         if (!checked.ok) return skipJob(store, job, checked.reason);
       }
       try {
-        cwd = await prepareFollowWorktree(git, repo, config.worktreesDir, job.agent, job.label, place.baseBranch);
+        const prepare = (repo: string, sub?: string) =>
+          prepareFollowWorktree(git, repo, config.worktreesDir, job.agent, job.label, place.baseBranch, sub);
+        if (multi) {
+          const paths: string[] = [];
+          for (const r of place.repos) paths.push(await prepare(r.path, r.name));
+          cwd = dirname(paths[0]!);
+        } else cwd = await prepare(repos[0]!);
       } catch (e) {
         const reason = `không tạo được worktree: ${errText(e)}`;
         skipJob(store, job, reason);
@@ -87,7 +91,12 @@ export function followJobs(services: JobServices): JobHandler<WakeOf<'follow'>> 
     const resume = await sessions.resumeFor(s, job, cwd);
     const out = await sessions.run(s, job, signal, {
       cwd,
-      prompt: followPrompt(wake, { tools, baseBranch: place.baseBranch, resumed: !!resume }),
+      prompt: followPrompt(wake, {
+        tools,
+        baseBranch: place.baseBranch,
+        resumed: !!resume,
+        repos: tools === 'repo' && multi ? place.repos.map((r) => r.name) : undefined,
+      }),
       resume,
       // repo: chỉ đọc (hook chặn mọi push); none không shell: chỉ tool MCP
       readOnly: tools === 'repo',
@@ -116,7 +125,7 @@ export function followJobs(services: JobServices): JobHandler<WakeOf<'follow'>> 
     s: AgentState,
     job: Job,
     git: Git,
-    repo: string,
+    repos: string[],
     detail: TaskDetail | undefined,
     signal: AbortSignal,
   ): Promise<boolean> {
@@ -128,7 +137,7 @@ export function followJobs(services: JobServices): JobHandler<WakeOf<'follow'>> 
     let waited = false;
     for (;;) {
       try {
-        missing = await commitsMissingOnOrigin(git, repo, missing);
+        missing = await commitsMissingInRepos(git, repos, missing);
       } catch (e) {
         log('warn', 'không fetch được origin để kiểm tra commit — không chờ', { ...ctx, error: errText(e) });
         return waited;

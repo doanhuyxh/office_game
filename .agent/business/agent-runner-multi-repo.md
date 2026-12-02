@@ -51,6 +51,13 @@ Chủ dự án chốt 2026-12-01: **chủ dự án tự giữ mọi repo sạch 
 - **Bình luận:** `be: 2 commit mới trên nhánh \`feat-x\` (đã push lên origin): … · fe: 1 commit mới … (⚠ CHƯA push — git push lỗi: …) · app: không đổi`.
 - Bot theo dõi vẫn không dùng được in_place (cần worktree / none) như một repo.
 
+## Bot theo dõi, chờ commit, dọn dẹp (TEST-271)
+
+- **Job theo dõi** (agent mode worktree): worktree TẠM chỉ đọc `FOLLOW-<việc>/{tên repo}/` cho MỌI repo (detached ở `origin/<base>`), CLI chạy ở thư mục cha; hook chặn push cài cho từng repo. Thư mục `FOLLOW-<việc>` đang là worktree cũ (từng khai một repo) → "KHÔNG chạy bước theo dõi: không tạo được worktree" kèm cách gỡ. Prompt (`followPrompt` `repos`): liệt kê thư mục con, tìm PR / commit ở mọi repo, lấy code trong đúng thư mục con, đọc `AGENTS.md` / `CLAUDE.md` từng repo, build / test theo repo có thay đổi.
+- **Chờ commit có trên origin** (TEST-225, `commitsMissingInRepos`): fetch từng repo; hash có trên origin của **bất kỳ** repo nào là đủ — chỉ chờ khi còn hash chưa thấy ở repo nào. Nhịp 10 giây, trần 180 giây như cũ; fetch lỗi ở một repo → không chờ.
+- **Dọn dẹp** (`core/cleanup.ts`, TEST-247): thư mục việc chứa worktree con (`childWorktrees`) → xét từng repo (`worktreeLeftovers`): một repo còn thay đổi chưa commit / commit chưa có trên origin → **giữ cả việc** (`GIỮ … repo fe: 1 commit chưa có trên origin`). Đạt → gỡ từng worktree con + nhánh local của việc ở từng repo, rồi xoá thư mục cha. `cleanup --dry-run` in `(repo: app, be, fe)` sau thư mục.
+- Dự án một repo: theo dõi / chờ commit / dọn dẹp giữ nguyên như trước.
+
 ## Test
 
-`config.test.ts` "TEST-268" (repos hợp lệ / sai, in_place theo path, `repo` đơn quy đổi) · `multi-repo.test.ts` (origin bare cho từng repo, CLI giả commit theo file `plans/<mã việc>`): doctor 3 repo, worktree (chỉ FE / BE + FE / máy mới), in_place (chỉ BE push, FE bẩn, APP khác nhánh, push FE lỗi, `.env` repo con / thư mục cha) · `config.test.ts` "TEST-270" (in_place khác thư mục cha).
+`config.test.ts` "TEST-268" (repos hợp lệ / sai, in_place theo path, `repo` đơn quy đổi) · `multi-repo.test.ts` (origin bare cho từng repo, CLI giả commit theo file `plans/<mã việc>`): doctor 3 repo, worktree (chỉ FE / BE + FE / máy mới), in_place (chỉ BE push, FE bẩn, APP khác nhánh, push FE lỗi, `.env` repo con / thư mục cha), theo dõi (worktree chỉ đọc 3 repo, chờ FE push, push bị chặn) + dọn dẹp (FE chưa push → giữ cả việc, push xong → gỡ hết) · `config.test.ts` "TEST-270" (in_place khác thư mục cha).

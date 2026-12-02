@@ -9,6 +9,8 @@ export interface FollowPromptOptions {
   baseBranch: string;
   /** Nối phiên CLI cũ của cùng việc (≤ 10 phút trước). */
   resumed: boolean;
+  /** Dự án nhiều repo (TEST-271, tools = repo): tên các repo = thư mục con của thư mục chạy. Một repo → không đặt. */
+  repos?: string[];
 }
 
 /**
@@ -27,7 +29,7 @@ export function followPrompt(w: WakeData, o: FollowPromptOptions): string {
 (task_id ${w.task_id}, project_id ${w.project_id}), không phải người làm. Việc vừa được chuyển vào một trạng thái có "Đánh thức bot theo dõi":
 bot theo dõi việc được gọi (mọi bot, hoặc các bot trạng thái đó chọn), nhưng chỉ vai trò có bước ở trạng thái này mới làm.
 Công cụ MCP "officehub" dùng token của chính bạn.
-${TOOLS_LINE[o.tools]}
+${o.repos?.length ? multiRepoLine(o.repos) : TOOLS_LINE[o.tools]}
 ${o.resumed ? '\nĐây là phiên NỐI TIẾP (bạn còn nhớ phiên trước của việc này): việc vừa được chuyển trạng thái lần nữa.\n' : ''}
 Làm theo thứ tự:
 1. get_task ${w.task_code} — ${o.resumed ? 'việc đang ở trạng thái nào (có thể đã khác lần trước), columnGuide của trạng thái ĐÓ, bình luận / lịch sử MỚI kể từ phiên trước' : 'trạng thái hiện tại, columnGuide (hướng dẫn của trạng thái đó cho bot được đánh thức), mô tả, người làm, bình luận (kết quả / BÀN GIAO của người làm, bình luận trước của bạn và người theo dõi khác)'}.
@@ -56,6 +58,13 @@ ${WORK_STEP[o.tools](w, o.baseBranch)}
    giữ nguyên trạng thái.
 ${hardRules(`${BASE_RULES}\n${RULES[o.tools]}`)}`;
 }
+
+/** Phiên theo dõi dự án nhiều repo (TEST-271): thư mục cha chứa worktree tạm chỉ đọc của từng repo. */
+const multiRepoLine = (repos: string[]) =>
+  `Thư mục hiện tại KHÔNG phải repo: dự án gồm ${repos.length} repo, mỗi repo là một worktree TẠM chỉ đọc (không push được) trong thư mục con —
+${repos.map((r) => `${r}/`).join(', ')} — đều đang ở origin/<nhánh gốc> (detached). Việc có thể có PR / commit ở NHIỀU repo: tìm trong bình luận
+của việc, lấy code của người làm trong ĐÚNG thư mục con của repo đó (cd <repo>/ rồi làm như bước 5), xem đủ thay đổi ở mọi repo; đọc
+AGENTS.md / CLAUDE.md của từng repo (thư mục cha không có hướng dẫn) và build / test theo hướng dẫn của từng repo có thay đổi.`;
 
 const TOOLS_LINE: Record<FollowTools, string> = {
   repo: 'Thư mục hiện tại là worktree TẠM của repo (chỉ đọc, không push được); bạn chạy được lệnh để đọc code, build, test.',

@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join } from 'node:path';
 import { isInside, type ProjectWorkspace } from '../config';
 
@@ -224,7 +224,7 @@ export async function prepareWorktree(
 }
 
 /**
- * Worktree cho phiên theo dõi của agent có repo (TEST-180, trước là phiên review TEST-167): `{worktrees_dir}/{mã NV}/FOLLOW-{mã việc}` ở
+ * Worktree cho phiên theo dõi của agent có repo (dự án nhiều repo — TEST-271: `FOLLOW-{mã việc}/{tên repo}`, CLI chạy ở thư mục cha) (TEST-180, trước là phiên review TEST-167): `{worktrees_dir}/{mã NV}/FOLLOW-{mã việc}` ở
  * `origin/{base}` (detached); đã có thì dùng lại và đưa về `origin/{base}` (checkout --force). Agent tự lấy nhánh / PR của người làm
  * (`gh pr checkout --detach`, hoặc `git fetch` + checkout FETCH_HEAD) vì người làm có thể chạy in_place (nhánh không đoán được). Cùng đường dẫn
  * → nối được phiên CLI cũ. Không publish; push bị hook chặn ({@link READONLY_ENV}).
@@ -236,15 +236,21 @@ export async function prepareFollowWorktree(
   employeeCode: string,
   taskCode: string,
   baseBranch: string,
+  sub?: string,
 ): Promise<string> {
-  const path = join(worktreesDir, employeeCode, `FOLLOW-${taskCode.toUpperCase()}`);
+  const dir = join(worktreesDir, employeeCode, `FOLLOW-${taskCode.toUpperCase()}`);
+  if (sub && existsSync(join(dir, '.git')))
+    throw new Error(
+      `${dir} là worktree theo dõi cũ (dự án từng khai một repo) — gỡ nó (git worktree remove) rồi chạy lại`,
+    );
+  const path = sub ? join(dir, sub) : dir;
   if (isInside(repo, path)) throw new Error('repo không được nằm trong worktree');
   await git.out(repo, 'fetch', '--quiet', 'origin', baseBranch);
   if (existsSync(join(path, '.git'))) {
     await git.out(path, 'checkout', '--quiet', '--force', '--detach', `origin/${baseBranch}`);
     return path;
   }
-  mkdirSync(join(worktreesDir, employeeCode), { recursive: true });
+  mkdirSync(dirname(path), { recursive: true });
   await git.out(repo, 'worktree', 'add', '--detach', path, `origin/${baseBranch}`);
   return path;
 }
@@ -259,6 +265,19 @@ export async function commitsMissingOnOrigin(git: Git, repo: string, hashes: str
   for (const hash of hashes) {
     const r = await git.run(repo, 'for-each-ref', '--count=1', `--contains=${hash}`, 'refs/remotes/origin');
     if (r.code !== 0 || !r.out) missing.push(hash);
+  }
+  return missing;
+}
+
+/**
+ * Dự án nhiều repo (TEST-271): hash được coi là có khi tìm thấy trên origin của BẤT KỲ repo nào → trả các hash chưa thấy ở repo nào.
+ * Fetch lỗi ở một repo → ném (như {@link commitsMissingOnOrigin}).
+ */
+export async function commitsMissingInRepos(git: Git, repos: string[], hashes: string[]): Promise<string[]> {
+  let missing = hashes;
+  for (const repo of repos) {
+    if (!missing.length) break;
+    missing = await commitsMissingOnOrigin(git, repo, missing);
   }
   return missing;
 }
@@ -385,6 +404,21 @@ export async function worktreeLeftovers(git: Git, path: string): Promise<string 
   const ahead = Number(await git.out(path, 'rev-list', '--count', 'HEAD', '--not', '--remotes=origin'));
   if (ahead > 0) return `${ahead} commit chưa có trên origin`;
   return undefined;
+}
+
+/**
+ * Thư mục việc của dự án nhiều repo (TEST-269 / 271): không phải worktree, chứa các worktree con `{tên repo}/` → trả tên các thư mục con đó;
+ * thư mục là worktree (dự án một repo) / không có worktree con → [].
+ */
+export function childWorktrees(dir: string): string[] {
+  if (existsSync(join(dir, '.git'))) return [];
+  try {
+    return readdirSync(dir)
+      .filter((name) => existsSync(join(dir, name, '.git')))
+      .sort();
+  } catch {
+    return [];
+  }
 }
 
 /** Gỡ worktree khỏi repo của nó (`git worktree remove`, metadata cũng mất) và xoá nhánh local `branch` nếu có — nhánh lấy lại được từ origin. */

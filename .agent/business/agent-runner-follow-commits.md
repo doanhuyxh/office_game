@@ -13,3 +13,5 @@
 Code: `awaitCommits` ở `src/jobs/follow.ts`, `commitRefs` ở `src/validator.ts`, `commitsMissingOnOrigin` ở `src/workspace/git.ts`. Test: `validator.test.ts` (`commitRefs`), `flow.test.ts` (chưa có trên origin → chưa chạy CLI; push lên → chạy; hết trần vẫn chạy; hash chỉ trong bình luận của chính agent → không chờ).
 
 **Triển khai**: bot theo dõi chạy máy nào thì cập nhật mã runner + khởi động lại ở máy đó. Phòng thêm ở hướng dẫn cột (bot tự chờ 30 giây, fetch lại tối đa 3 lần) vì runner chỉ chờ được khi bình luận đã có hash.
+
+Dự án nhiều repo (TEST-271): fetch mọi repo, hash có trên origin của bất kỳ repo nào là đủ (`commitsMissingInRepos`) — [agent-runner-multi-repo.md](agent-runner-multi-repo.md).

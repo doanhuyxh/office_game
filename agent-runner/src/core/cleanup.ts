@@ -5,7 +5,7 @@ import { adapters } from '../executor/run';
 import { errText, log } from '../log';
 import { CLEANUP_MAX_TASK_CHECKS } from '../policy';
 import { type CleanupCandidate, type JobKind, type Store, taskIdOf } from '../store';
-import { type Git, removeWorktree, worktreeLeftovers } from '../workspace';
+import { childWorktrees, type Git, removeWorktree, worktreeLeftovers } from '../workspace';
 import type { AgentState } from './agent';
 import { agentHome } from './env';
 import { jobDir } from './paths';
@@ -22,6 +22,8 @@ export interface CleanupItem {
   reason: string;
   /** Thư mục chạy runner sẽ xoá (worktree / thư mục dưới `data_dir/work`); không có = chỉ xoá transcript (repo dùng chung, mode in_place). */
   cwd?: string;
+  /** Dự án nhiều repo (TEST-271): `cwd` là thư mục cha, đây là các worktree con (tên repo) sẽ gỡ. */
+  repos?: string[];
   /** File / thư mục transcript của CLI sẽ xoá (chỉ cái đang có). */
   transcripts: string[];
   bytes: number;
@@ -172,12 +174,18 @@ export class Cleaner {
     const cwdExists = kind !== 'shared' && existsSync(c.worktree);
     // Worktree việc (không phải FOLLOW-: phiên theo dõi chỉ đọc, không push) → không còn gì chưa có trên origin mới xoá
     const follow = basename(c.worktree).startsWith('FOLLOW-');
+    // Dự án nhiều repo (TEST-271): thư mục việc chứa worktree con của từng repo — xét / gỡ từng cái; một repo còn thứ chưa có trên origin
+    // (nhánh chưa push, thay đổi chưa commit) → giữ CẢ việc.
+    const children = kind === 'worktree' && cwdExists ? childWorktrees(c.worktree) : [];
+    if (children.length) item.repos = children;
     if (kind === 'worktree' && cwdExists && !follow) {
-      try {
-        const left = await worktreeLeftovers(this.git, c.worktree);
-        if (left) return keep(left);
-      } catch (e) {
-        return keep(`không kiểm tra được worktree: ${errText(e)}`);
+      for (const sub of children.length ? children : ['']) {
+        try {
+          const left = await worktreeLeftovers(this.git, join(c.worktree, sub));
+          if (left) return keep(sub ? `repo ${sub}: ${left}` : left);
+        } catch (e) {
+          return keep(`không kiểm tra được worktree${sub ? ` ${sub}` : ''}: ${errText(e)}`);
+        }
       }
     }
 
@@ -201,7 +209,11 @@ export class Cleaner {
     try {
       if (item.cwd && kind === 'worktree') {
         // Nhánh local của việc xoá luôn (có trên origin); worktree theo dõi detached → không có nhánh
-        await removeWorktree(this.git, item.cwd, follow ? undefined : c.branch || undefined);
+        const branch = follow ? undefined : c.branch || undefined;
+        if (children.length) {
+          for (const sub of children) await removeWorktree(this.git, join(item.cwd, sub), branch);
+          rmSync(item.cwd, { recursive: true, force: true });
+        } else await removeWorktree(this.git, item.cwd, branch);
       } else if (item.cwd) rmSync(item.cwd, { recursive: true, force: true });
       for (const p of item.transcripts) rmSync(p, { recursive: true, force: true });
     } catch (e) {

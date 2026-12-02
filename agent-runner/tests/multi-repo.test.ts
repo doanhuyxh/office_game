@@ -59,7 +59,11 @@ async function makeRepo(name: string, clone: string, branches: string[] = ['main
 }
 
 /** Runner riêng cho một test (data_dir / worktrees_dir riêng), agent NV120 với `projects` cho trước. */
-function makeRunner(name: string, projects: unknown[]): { runner: Runner; store: Store; config: RunnerConfig } {
+function makeRunner(
+  name: string,
+  projects: unknown[],
+  cleanup?: Record<string, unknown>,
+): { runner: Runner; store: Store; config: RunnerConfig } {
   const config = parseConfig({
     git: { executable: Bun.which('git')! },
     officehub: { mcp_url: mcpUrl },
@@ -69,6 +73,7 @@ function makeRunner(name: string, projects: unknown[]): { runner: Runner; store:
       worktrees_dir: join(root, `worktrees-${name}`),
       max_parallel: 1,
       activity_stream: false,
+      ...(cleanup ? { cleanup } : {}),
     },
     agents: [
       {
@@ -371,6 +376,116 @@ test('TEST-270: in_place nhiều repo — CLI ở thư mục cha; repo bẩn / k
       `⚠ NV120 (dự án LOCAL): workspace in_place nhưng thư mục cha ${parent} có .env`,
     );
     rmSync(join(parent, '.env'));
+  } finally {
+    r.runner.stop();
+    r.store.db.close();
+  }
+}, 90000);
+
+test('TEST-271: theo dõi nhiều repo — worktree chỉ đọc của mọi repo, chờ commit có trên origin của bất kỳ repo; dọn dẹp giữ cả việc khi một repo chưa push', async () => {
+  const base = join(root, 'fl');
+  const origins: Record<string, string> = {};
+  for (const name of ['be', 'fe', 'app']) origins[name] = await makeRepo(name, join(base, name));
+  const r = makeRunner(
+    'fl',
+    [{ project: 'SHOP', repos: ['be', 'fe', 'app'].map((name) => ({ name, path: join(base, name) })) }],
+    { after_done_hours: 0 },
+  );
+  r.runner.followCommitWait = { pollMs: 100, maxMs: 20_000 };
+  try {
+    await r.runner.checkAgents({ only: 'NV120', telegram: false, modelCheck: false });
+    const s = r.runner.agents.get('NV120')!;
+
+    // người làm (máy khác) đã commit ở BE + FE: BE đã push, FE push sau
+    const commitAs = async (name: string) => {
+      const dev = join(root, `dev-${name}`);
+      await run(['git', 'clone', '-q', origins[name]!, dev], root);
+      await run(['git', 'checkout', '-q', '-b', 'viec-dev'], dev);
+      writeFileSync(join(dev, 'ket-qua.txt'), 'xong\n');
+      await run(['git', 'add', '.'], dev);
+      await run(['git', 'commit', '-q', '-m', `feat: ${name}`], dev);
+      return { dev, hash: await run(['git', 'rev-parse', 'HEAD'], dev) };
+    };
+    const be = await commitAs('be');
+    const fe = await commitAs('fe');
+    await run(['git', 'push', '-q', 'origin', 'viec-dev'], be.dev);
+    const id = tid(31);
+    tasks[id] = {
+      task: {
+        id,
+        projectId: hubProjects.SHOP,
+        assigneeEmployeeId: 'emp-9',
+        done: false,
+        title: 'Việc review',
+        code: 'SHOP-31',
+        columnId: 'c-rev',
+      },
+      columns: [{ id: 'c-doing' }, { id: 'c-rev', wakeFollowers: true }],
+      followers: [{ employeeId: 'emp-1' }],
+      comments: [
+        {
+          id: 'c-kq',
+          authorName: 'Dev Thử',
+          byBot: true,
+          content: `BE \`${be.hash.slice(0, 7)}\` · FE \`${fe.hash.slice(0, 7)}\``,
+        },
+      ],
+      activities: [],
+      dependsOn: [],
+    };
+    const wake = {
+      kind: 'follow' as const,
+      employee_code: 'NV120',
+      project_id: hubProjects.SHOP!,
+      task_id: id,
+      task_code: 'SHOP-31',
+    };
+    const jobId = (await r.runner.accept(s, wake))!;
+    expect(jobId).not.toBeNull();
+    const t0 = Date.now();
+    setTimeout(() => void run(['git', 'push', '-q', 'origin', 'viec-dev'], fe.dev), 800);
+    await r.runner.process(r.store.claimNext(1, ['NV120'])!);
+    expect(r.store.getJob(jobId)!.status).toBe('done');
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(800); // đã chờ FE push (BE có sẵn không đủ)
+    const dir = join(r.config.worktreesDir, 'NV120/FOLLOW-SHOP-31');
+    expect(existsSync(join(dir, '.git'))).toBe(false);
+    for (const name of ['be', 'fe', 'app'])
+      expect((await sh(['git', 'symbolic-ref', '-q', 'HEAD'], join(dir, name))).code).not.toBe(0); // detached
+    expect((await sh(['git', 'cat-file', '-t', fe.hash], join(dir, 'fe'))).out).toBe('commit');
+    const prompt = readFileSync(join(r.config.dataDir, 'jobs', String(jobId), 'prompt-copy.md'), 'utf8');
+    expect(prompt).toContain('mỗi repo là một worktree TẠM chỉ đọc');
+    expect(prompt).toContain('be/, fe/, app/');
+    // push bị hook chặn ở phiên chỉ đọc (từng repo)
+    const push = await sh(['git', 'push', 'origin', 'HEAD:refs/heads/thu'], join(dir, 'app'), {
+      ...process.env,
+      OFFICEHUB_READONLY: '1',
+    } as any);
+    expect(push.code).not.toBe(0);
+    expect(push.err).toContain('phiên review chỉ đọc');
+
+    // dọn dẹp: việc Xong nhưng FE còn commit chưa push → giữ CẢ việc; push xong → gỡ mọi worktree con + nhánh local
+    const work = await runTask(r, 32, 'SHOP', 'SHOP-32', ['be', 'fe']);
+    expect(work.job.status).toBe('done');
+    const wdir = join(r.config.worktreesDir, 'NV120/SHOP-32');
+    writeFileSync(join(wdir, 'fe', 'them.txt'), 'x\n');
+    await run(['git', 'add', '.'], join(wdir, 'fe'));
+    await run(['git', 'commit', '-q', '-m', 'chưa push'], join(wdir, 'fe'));
+    tasks[tid(32)].task.done = true;
+    r.store.db.run(`UPDATE task_sessions SET transcript_pending = 0`);
+    const dry = await r.runner.cleanup({ dryRun: true });
+    const item = dry.items.find((i) => i.key === tid(32))!;
+    expect(item.repos).toEqual(['app', 'be', 'fe']);
+    expect(item.kept).toBe('repo fe: 1 commit chưa có trên origin');
+    await r.runner.cleanup();
+    expect(existsSync(join(wdir, 'be'))).toBe(true);
+    await run(['git', 'push', '-q', 'origin', 'agent/nv120/shop-32'], join(wdir, 'fe'));
+    const done = await r.runner.cleanup();
+    expect(done.items.find((i) => i.key === tid(32))?.kept).toBeUndefined();
+    expect(existsSync(wdir)).toBe(false);
+    for (const name of ['be', 'fe', 'app'])
+      expect(
+        (await sh(['git', 'rev-parse', '--verify', '-q', 'refs/heads/agent/nv120/shop-32'], join(base, name))).code,
+      ).not.toBe(0);
   } finally {
     r.runner.stop();
     r.store.db.close();

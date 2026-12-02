@@ -20,6 +20,8 @@
 - Prompt tách theo mode: `src/prompt/common.ts` (các bước MCP + quy tắc cứng chung), `worktree.ts` / `in-place.ts` (bước 5 + quy tắc git), `none.ts` (bước 5 + quy tắc không repo), `index.ts` (`buildPrompt(w, {mode, branch, resumed, continued, shell, related})`).
 - **Việc nối tiếp** (TEST-164): `checkTask` trả mã `dependsOn` / `blocks` (chỉ mã, không tên). Phiên mới có `dependsOn` → bước 3b đọc bình luận **BÀN GIAO** mới nhất + tệp của từng việc trước, thiếu / mâu thuẫn thì hỏi quản lý dự án; có `blocks` → bước 6 bình luận kết quả theo mẫu BÀN GIAO của hướng dẫn chức vụ (không có mẫu → mở đầu "BÀN GIAO"). Phiên nối tiếp không lặp bước 3b.
 
+Dự án nhiều repo (BE / FE / APP): worktree / in_place theo từng repo — [agent-runner-multi-repo.md](agent-runner-multi-repo.md).
+
 ## Nối phiên (TEST-142)
 
 - **Chỉ `--resume` khi rẻ hơn phiên mới** (`Runner.resumeFor`, mọi loại job): cùng agent, lần chạy trước cách ≤ `RESUME_MAX_GAP_MIN` = 10 phút (cache prompt còn sống — xa hơn thì nối phiên = ghi lại cả transcript cũ vào cache), transcript còn ở máy (adapter `claude`: `<HOME>/.claude/projects/<cwd, ký tự không phải chữ / số → "-">/<session>.jsonl`, thử cả đường dẫn thật; adapter `custom` chỉ xét thời gian), họp thêm trần `MEETING_RESUME_MAX` = 8 lượt nối liên tiếp (`task_sessions.resumes`). Không nối → log `mở phiên mới (lý do)`.
