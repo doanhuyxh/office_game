@@ -8,6 +8,8 @@ import * as worktree from './worktree';
 export interface PromptContext {
   mode: WorkspaceMode;
   branch: string;
+  /** Dự án nhiều repo (TEST-269 / 270): tên các repo = thư mục con của thư mục chạy. Một repo → không đặt. */
+  repos?: string[];
   /** Nối phiên CLI cũ (agent còn nhớ). */
   resumed: boolean;
   /** Phiên mới nhưng việc đã từng làm (worktree / nhánh / phiên cũ còn dấu) → đọc Bàn giao trước (TEST-142). */
@@ -32,7 +34,8 @@ export function buildPrompt(w: WakeData, ctx: PromptContext): string {
     return start + none.workStep(shell) + finish(w, shell) + end + hardRules(shell ? none.SHELL_RULES : none.RULES);
   }
   const m = ctx.mode === 'in_place' ? inPlace : worktree;
-  return start + m.workStep(ctx.branch) + finish(w) + end + rules(m.GIT_RULES);
+  const step = ctx.repos?.length ? m.multiRepoStep(ctx.branch, ctx.repos) : m.workStep(ctx.branch);
+  return start + step + finish(w) + end + rules(m.GIT_RULES);
 }
 
 /** Hồ sơ tool của OfficeHub.Mcp theo loại phiên (TEST-143): `tools/list` chỉ trả tool hợp loại phiên → bớt token schema mỗi lượt gọi model. */

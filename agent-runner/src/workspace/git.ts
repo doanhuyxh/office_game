@@ -180,8 +180,13 @@ export async function removeHooks(git: Git, repo: string): Promise<string[]> {
   return removed;
 }
 
+/** Thư mục của việc: {worktreesDir}/{mã NV}/{mã việc} — dự án một repo: chính là worktree; nhiều repo: thư mục cha chứa các worktree con. */
+export const taskDir = (worktreesDir: string, employeeCode: string, taskCode: string) =>
+  join(worktreesDir, employeeCode, taskCode.toUpperCase());
+
 /**
- * Worktree riêng cho việc: {worktreesDir}/{mã NV}/{mã việc}. Đã có (việc bị trả về) → dùng lại, nhánh giữ nguyên.
+ * Worktree riêng cho việc: {worktreesDir}/{mã NV}/{mã việc} (dự án nhiều repo — TEST-269: `.../{mã việc}/{sub}`, sub = tên repo).
+ * Đã có (việc bị trả về) → dùng lại, nhánh giữ nguyên.
  * Chưa có worktree:
  * - nhánh `agent/<nv>/<việc>` có ở local → gắn worktree vào nhánh đó;
  * - không có ở local nhưng CÓ trên origin (máy mới / data bị xoá, TEST-142) → fetch rồi tạo nhánh local từ origin/<nhánh> — làm tiếp phần đã push,
@@ -196,13 +201,15 @@ export async function prepareWorktree(
   employeeCode: string,
   taskCode: string,
   baseBranch: string,
+  sub?: string,
 ): Promise<{ path: string; branch: string; reused: boolean; existing?: 'local' | 'origin' }> {
-  const path = join(worktreesDir, employeeCode, taskCode.toUpperCase());
+  const dir = taskDir(worktreesDir, employeeCode, taskCode);
+  const path = sub ? join(dir, sub) : dir;
   if (isInside(repo, path)) throw new Error('repo không được nằm trong worktree');
   const branch = branchName(employeeCode, taskCode);
   await git.out(repo, 'fetch', '--quiet', 'origin', baseBranch);
   if (existsSync(join(path, '.git'))) return { path, branch, reused: true, existing: 'local' };
-  mkdirSync(join(worktreesDir, employeeCode), { recursive: true });
+  mkdirSync(dirname(path), { recursive: true });
   if ((await git.run(repo, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`)).code === 0) {
     await git.out(repo, 'worktree', 'add', path, branch);
     return { path, branch, reused: false, existing: 'local' };
@@ -294,6 +301,12 @@ export async function publish(
   );
   if (pr.code !== 0) throw new Error(`gh pr create lỗi: ${pr.err || pr.out}`);
   return pr.out.split('\n').pop()!;
+}
+
+/** Sửa thân PR (dự án nhiều repo — TEST-269: dẫn link các PR khác của cùng việc). Lỗi → ném. */
+export async function editPrBody(git: Git, cwd: string, url: string, body: string) {
+  const r = await sh(['gh', 'pr', 'edit', url, '--body', body], cwd, { ...git.env, GIT_TERMINAL_PROMPT: '0' });
+  if (r.code !== 0) throw new Error(`gh pr edit lỗi: ${r.err || r.out}`);
 }
 
 /**

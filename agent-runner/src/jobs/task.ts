@@ -74,6 +74,7 @@ export function taskJobs(services: JobServices): JobHandler<WakeOf<'task'>> {
       prompt: buildPrompt(wake, {
         mode: strategy.mode,
         branch: ws.branch,
+        repos: ws.repos,
         resumed: !!resume,
         continued,
         shell,
@@ -91,7 +92,7 @@ export function taskJobs(services: JobServices): JobHandler<WakeOf<'task'>> {
     desk.failure = ok ? published.failure : presenceFailure(out);
     const comment = resultComment(job, out, published.prUrl, published.note, ok, s.cfg.executor.model);
     await s.hub.comment(job.key, comment);
-    sessions.finish(s, job, out, { note: published.note, prUrl: published.prUrl });
+    sessions.finish(s, job, out, { note: published.note, prUrl: published.prUrl ?? published.prUrls?.join(' ') });
   }
 
   return {

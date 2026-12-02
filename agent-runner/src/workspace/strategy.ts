@@ -15,7 +15,10 @@ export interface WorkspaceContext {
 
 /** Kết quả đẩy sản phẩm của phiên: link PR (worktree), ghi chú cho bình luận kết quả, nhãn lỗi ngắn cho văn phòng 3D. */
 export interface Published {
+  /** PR của dự án một repo (bình luận ghi dòng "PR: …"). */
   prUrl?: string;
+  /** Dự án nhiều repo (TEST-269): mọi PR của việc — đã ghi từng repo trong `note`, không có dòng "PR: …" riêng. */
+  prUrls?: string[];
   note: string;
   failure?: string;
 }
@@ -26,6 +29,8 @@ export interface PreparedWorkspace {
   path: string;
   /** Nhánh làm việc; mode none → ''. */
   branch: string;
+  /** Dự án nhiều repo (TEST-269 / 270): tên các repo = thư mục con của `path` (prompt liệt kê). Một repo → không đặt. */
+  repos?: string[];
   /** Nơi làm còn dấu việc cũ (worktree dùng lại, nhánh đã có ở local / origin) → phiên mới phải đọc Bàn giao trước. */
   hasHistory: boolean;
   /** Sau phiên: đẩy sản phẩm (push + PR / push nhánh / không gì). `title` = tiêu đề PR. */

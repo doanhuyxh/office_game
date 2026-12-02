@@ -30,6 +30,16 @@ projects:
 - **Một repo lỗi → cả dự án tắt** (⚠, `problem` = `repo <tên>: <lý do>`) vì việc có thể cần đúng repo đó; các repo sau của dự án không kiểm nữa. Dự án khác vẫn chạy.
 - `gh auth status` chạy ở repo đầu tiên của dự án worktree đầu tiên còn bật.
 
+## Mode worktree (TEST-269)
+
+- **Nơi làm:** `{worktrees_dir}/{NV}/{việc}/` là thư mục cha (KHÔNG phải repo), mỗi repo một worktree con `{tên repo}/`, cùng nhánh `agent/<nv>/<việc>` tách từ `origin/<base_branch>`. CLI chạy ở thư mục cha → đường dẫn transcript / nối phiên ổn định theo việc; activity "File đã sửa" tự có tiền tố `be/…`. Dự án một repo giữ đường dẫn cũ (`{NV}/{việc}` là worktree).
+- `prepareWorktree(…, sub)` theo từng repo: worktree có sẵn → dùng lại; nhánh có ở local / origin → lấy lại (máy mới chỉ lấy ở repo đã push); chưa có → nhánh mới từ base. `hasHistory` = repo nào có dấu việc cũ → prompt "ĐÃ TỪNG LÀM".
+- Thư mục việc đang là worktree cũ (dự án từng khai một repo) → `WorkspaceRefused` (bình luận "KHÔNG chạy", gỡ worktree rồi giao lại).
+- Hook pre-push / commit-msg cài + kiểm tra cho từng repo trước job.
+- **Prompt** (`prompt/worktree.ts` `multiRepoStep`): liệt kê thư mục con; đọc `AGENTS.md` / `CLAUDE.md` của từng repo trước khi sửa repo đó; chỉ commit trong repo cần đổi, mỗi repo commit riêng; build / test theo từng repo; làm tiếp thì xem `git log` / `git diff` từng repo.
+- **Sau phiên:** từng repo có commit hơn base → push + PR (thân PR ghi thứ tự merge theo thứ tự khai: `be → fe → app`, backend trước); ≥ 2 PR → sửa thân PR dẫn link các PR khác (`gh pr edit`, lỗi chỉ log). Repo không commit → không push / PR. Repo chạm `agent-runner/` → không push repo đó. Một repo lỗi không chặn repo khác.
+- **Bình luận kết quả:** không có dòng `PR:` riêng; một dòng `be: PR <link> (3 commit) · fe: ⚠ Không push / tạo được PR (1 commit): <lỗi> · app: không đổi`. `Published.prUrls` = mọi PR (ghi vào `jobs.pr_url`, cách nhau dấu cách).
+
 ## Test
 
 `config.test.ts` "TEST-268" (repos hợp lệ / sai, in_place theo path, `repo` đơn quy đổi) · `multi-repo.test.ts` (origin bare cho từng repo, CLI giả commit theo file `plans/<mã việc>`).

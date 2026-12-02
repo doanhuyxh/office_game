@@ -144,6 +144,22 @@ describe('prompt / mcp / log', () => {
       expect(p).not.toContain('create_upload');
     }
   });
+  test('prompt dự án nhiều repo (TEST-269 / 270): liệt kê repo, đọc hướng dẫn từng repo, commit riêng; một repo giữ nguyên', () => {
+    for (const mode of ['worktree', 'in_place'] as const) {
+      const p = buildPrompt(w, { ...ctx(mode), repos: ['be', 'fe', 'app'] });
+      for (const t of [
+        'KHÔNG phải repo',
+        'be/, fe/, app/',
+        'AGENTS.md / CLAUDE.md của RIÊNG repo đó',
+        'TỪNG repo đã sửa',
+      ])
+        expect(p).toContain(t);
+      expect(buildPrompt(w, { ...ctx(mode), repos: undefined })).toBe(buildPrompt(w, ctx(mode)));
+    }
+    expect(buildPrompt(w, { ...ctx('worktree'), repos: ['be', 'fe'] })).toContain('mở PR cho từng repo có commit');
+    expect(buildPrompt(w, { ...ctx('in_place'), repos: ['be', 'fe'] })).toContain('Giữ nguyên nhánh ở mọi repo');
+  });
+
   test('prompt mode none (TEST-80): chỉ tool MCP, không có phần git / file', () => {
     const p = buildPrompt(w, { mode: 'none', branch: '', resumed: false });
     for (const r of [
