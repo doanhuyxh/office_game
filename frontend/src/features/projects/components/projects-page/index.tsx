@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useRouter } from '@tanstack/react-router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/common/button';
 import { SelectField } from '@/components/common/SelectField';
@@ -13,7 +13,7 @@ import { useTabParam } from '@/hooks/useTabParam';
 import { fmtDate, useFinancePerms } from '@/features/finance';
 import { prefetchProject, useMyTasks, useProjectList } from '../../hooks/useProjects';
 import { PROJECT_HEALTH, PROJECT_KIND, PROJECT_STATUS } from '../../utils/labels';
-import { ColumnBadge } from '../column-badge';
+import { MyTasksPanel } from '../my-tasks-panel';
 import { ProgressBar } from '../progress-bar';
 import { ProjectsOverview } from '../projects-overview';
 import { ProfitTable } from '../profit-table';
@@ -52,20 +52,7 @@ export function ProjectsPage() {
         </Tabs>
       </PageToolbar>
       {scope === 'profit' ? <ProfitTable /> : scope === 'overview' ? <ProjectsOverview /> : <>
-      {myTasks.length > 0 && (
-        <div className="rounded-xl border bg-card p-3">
-          <div className="mb-2 text-sm font-medium">Việc của tôi ({myTasks.length}) {myTasks.some((t) => t.overdue) && <StatusBadge tone="danger">{myTasks.filter((t) => t.overdue).length} quá hạn</StatusBadge>}</div>
-          <ul className="grid gap-1 text-sm">
-            {myTasks.slice(0, 8).map((t) => (
-              <li key={t.id}><Link to="/projects/$projectId" params={{ projectId: t.projectId }} search={{ task: t.id }} className="hover:underline">
-                <span className="text-muted-foreground">{t.code}</span> {t.title} <span className="text-xs text-muted-foreground">· {t.projectName}</span>
-                {t.dueOn && <span className={`text-xs ${t.overdue ? 'text-destructive' : 'text-muted-foreground'}`}> · hạn {fmtDate(t.dueOn)}</span>}
-                <ColumnBadge name={t.columnName} color={t.columnColor} className="ml-2" />
-              </Link></li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {myTasks.length > 0 && <MyTasksPanel tasks={myTasks} />}
       <div className="flex flex-wrap items-end gap-4">
         {deptOptions.length > 0 && <div className="w-64"><SelectField id="pj-filter-dept" label="Phòng ban tham gia" allowEmpty emptyLabel="— Tất cả —" value={dept}
           onChange={setDept} options={deptOptions} /></div>}
