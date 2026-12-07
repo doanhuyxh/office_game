@@ -59,4 +59,40 @@ public static class ToolProfiles
         Task => !TaskExcluded.Contains(name),
         _ => true,
     };
+
+    // ── Code Mode (TEST-272) ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+    public const string CodeModeKey = "codemode";
+    public const string SearchTools = "search_tools", Execute = "execute";
+
+    /// <summary>Tool của Code Mode: chỉ hiện trong <c>tools/list</c> khi URL có <c>?codemode=1</c>.</summary>
+    public static readonly IReadOnlySet<string> CodeModeTools = new HashSet<string>(StringComparer.Ordinal) { SearchTools, Execute };
+
+    /// <summary>
+    /// Tool ĐỌC vẫn gọi trực tiếp trong Code Mode (không qua <c>execute</c>): kết quả không phải chữ (view_attachment trả ẢNH cho model xem —
+    /// script không dùng được ảnh).
+    /// </summary>
+    public static readonly IReadOnlySet<string> DirectReads = new HashSet<string>(StringComparer.Ordinal) { "view_attachment" };
+
+    /// <summary>Query <c>codemode</c>: "1" / "true" (không phân biệt hoa thường) → bật; còn lại → tắt.</summary>
+    public static bool IsCodeMode(string? value) => value?.Trim().ToLowerInvariant() is "1" or "true";
+
+    /// <summary>
+    /// Tool có trong <c>tools/list</c> không. Tắt Code Mode → như <see cref="Allows"/>, ẩn tool Code Mode. Bật → search_tools + execute + tool GHI
+    /// của hồ sơ (gọi trực tiếp như cũ: send_chat_message, speak_in_meeting…) + <see cref="DirectReads"/>; tool ĐỌC khác ẩn, dùng qua
+    /// search_tools / execute.
+    /// </summary>
+    public static bool Listed(string? profile, bool codeMode, string name, bool readOnly)
+    {
+        if (CodeModeTools.Contains(name)) return codeMode;
+        if (!Allows(profile, name, readOnly)) return false;
+        return !codeMode || !readOnly || DirectReads.Contains(name);
+    }
+
+    /// <summary>
+    /// Tool được gọi trong <c>execute</c> không (rào chắn THẬT, khác <see cref="Allows"/>): giai đoạn 1 chỉ tool ĐỌC trong hồ sơ, trừ tool Code Mode
+    /// (không gọi lồng) và <see cref="DirectReads"/>.
+    /// </summary>
+    public static bool CallableInExecute(string? profile, string name, bool readOnly) =>
+        readOnly && !CodeModeTools.Contains(name) && !DirectReads.Contains(name) && Allows(profile, name, readOnly);
 }

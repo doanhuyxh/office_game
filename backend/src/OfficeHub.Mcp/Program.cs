@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
+using ModelContextProtocol.Protocol;
 using OfficeHub.BuildingBlocks.Ai;
 using OfficeHub.BuildingBlocks.Auth;
 using OfficeHub.BuildingBlocks.Configuration;
@@ -42,27 +43,17 @@ builder.Services.AddMcpServer(o =>
     .WithToolsFromAssembly()
     .WithRequestFilters(f => f.AddListToolsFilter(next => async (ctx, ct) =>
     {
-        // TEST-143: /mcp?profile=chat|meeting|task (agent-runner) → chỉ trả tool hợp loại phiên, bớt token schema mỗi lượt gọi model
+        // TEST-143: /mcp?profile=chat|meeting|task (agent-runner) → chỉ trả tool hợp loại phiên, bớt token schema mỗi lượt gọi model.
+        // TEST-272: + ?codemode=1 → search_tools + execute thay cho tool đọc (tool ghi của hồ sơ vẫn trả để gọi trực tiếp).
         var result = await next(ctx, ct);
-        var profile = ToolProfiles.Parse(ctx.Services?.GetService<IHttpContextAccessor>()?.HttpContext?.Request.Query[ToolProfiles.QueryKey]);
-        if (profile is not null)
-            result.Tools = result.Tools.Where(t => ToolProfiles.Allows(profile, t.Name, t.Annotations?.ReadOnlyHint == true)).ToList();
+        var query = ctx.Services?.GetService<IHttpContextAccessor>()?.HttpContext?.Request.Query;
+        var profile = ToolProfiles.Parse(query?[ToolProfiles.QueryKey]);
+        var codeMode = ToolProfiles.IsCodeMode(query?[ToolProfiles.CodeModeKey]);
+        result.Tools = result.Tools.Where(t => ToolProfiles.Listed(profile, codeMode, t.Name, t.Annotations?.ReadOnlyHint == true)).ToList();
         return result;
-    }).AddCallToolFilter(next => async (ctx, ct) =>
-    {
-        // Tên tool → header X-Mcp-Tool khi gọi Api (audit) + log thời gian chạy.
-        var name = ctx.Params?.Name;
-        OfficeHubApi.CurrentTool.Value = name;
-        var started = System.Diagnostics.Stopwatch.GetTimestamp();
-        var result = await next(ctx, ct);
-        if (ctx.Services?.GetService<IHttpContextAccessor>()?.HttpContext is { } http)
-            ctx.Services.GetRequiredService<BotPresenceReporter>().Report(http.Request.Headers.Authorization.ToString(), http.Connection.RemoteIpAddress?.ToString(), name, ctx.Params?.Arguments,
-                ok: result.IsError != true); // tool lỗi vẫn phát sự kiện "tool" (ok=false) vào luồng hoạt động; bong bóng / presence thì chỉ khi thành công
-
-        ctx.Services?.GetRequiredService<ILogger<OfficeHubApi>>().LogInformation("MCP tool {Tool} {Outcome} trong {Ms} ms",
-            name, result.IsError == true ? "lỗi" : "xong", (int)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
-        return result;
-    }));
+    }).AddCallToolFilter(next => (ctx, ct) =>
+        // Tên tool → header X-Mcp-Tool khi gọi Api (audit) + presence / luồng hoạt động 3D + log thời gian chạy. Tool con trong execute đi cùng đường (CodeModeTools).
+        new ValueTask<CallToolResult>(ToolCallObserver.RunAsync(ctx.Services, ctx.Params?.Name, ctx.Params?.Arguments, () => next(ctx, ct).AsTask()))));
 
 var app = builder.Build();
 app.UseOfficeHubDefaults();

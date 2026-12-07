@@ -738,6 +738,22 @@ export const MCP_TOOL_GROUPS: McpToolGroup[] = [
         ] },
     ],
   },
+  {
+    name: 'Code Mode (chỉ khi /mcp?codemode=1)',
+    tools: [
+      { name: 'search_tools', title: 'Tìm tool cho script', kind: 'read', endpoint: '— (không gọi Api; đọc danh sách tool của máy chủ)',
+        description: 'TEST-272: chỉ hiện khi URL có ?codemode=1 (agent-runner bật cho phiên chat / họp). Tìm tool ĐỌC dùng được trong execute theo từ khoá (không phân biệt dấu, khớp tên / tiêu đề / mô tả) → chữ ký kiểu TypeScript officehub.<tool>(args: {...}) sinh từ schema thật + mô tả (≤ 600 ký tự). Bỏ trống query = danh mục "tên — tiêu đề" mọi tool đọc. Lọc theo hồ sơ ?profile=; tool ghi không có ở đây (gọi trực tiếp).',
+        params: [
+          { name: 'query', type: 'string', required: false, description: 'Từ khoá; bỏ trống = danh mục tên — tiêu đề' },
+          { name: 'limit', type: 'int', required: false, description: 'Số tool trả chữ ký (1–20)', default: '8' },
+        ] },
+      { name: 'execute', title: 'Chạy script gọi tool', kind: 'read', endpoint: 'Các REST của từng tool con mà script gọi',
+        description: 'TEST-272: chỉ hiện khi URL có ?codemode=1. Chạy JavaScript (sandbox Jint, không mạng / file / setTimeout) là thân một hàm async: await officehub.<tool>(args) (kết quả đã parse JSON), Promise.all để gọi song song, return giá trị cuối (tối đa 20 KB) — kết quả trung gian không vào context của model. Chỉ gọi tool ĐỌC trong hồ sơ (tool ghi / view_attachment → lỗi, gọi trực tiếp). Giới hạn: 20 giây, 30 lời gọi tool / lần (4 song song), 32 MB, 20.000 ký tự code. Mỗi tool con ghi nhật ký AI + bong bóng 3D đúng tên tool con; quyền do Api kiểm theo token.',
+        params: [
+          { name: 'code', type: 'string', required: true, description: 'Thân hàm async JavaScript, kết thúc bằng return <giá trị>' },
+        ] },
+    ],
+  },
 ];
 
 export const MCP_TOOL_COUNT = MCP_TOOL_GROUPS.reduce((n, g) => n + g.tools.length, 0);
