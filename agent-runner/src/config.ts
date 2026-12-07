@@ -124,9 +124,22 @@ export interface RunnerConfig {
   startupCatchup: boolean;
   /** File chạy git (TEST-46). Không đặt = "git" trong PATH. */
   gitBin: string;
+  /**
+   * Loại phiên dùng MCP Code Mode (TEST-273, máy chủ: TEST-272): `runner.mcp_codemode: [chat, meeting]` → URL MCP của phiên đó thêm `codemode=1`
+   * (`tools/list` = search_tools + execute + tool ghi của hồ sơ; tool đọc gọi trong execute). Mặc định rỗng = tắt.
+   */
+  mcpCodeMode: CodeModeKind[];
   cleanup: CleanupConfig;
   agents: AgentConfig[];
 }
+
+/** Loại phiên bật được Code Mode — phiên `task` (Claude Code có Bash, đọc nhiều kết quả) tạm giữ nguyên. */
+export const CODE_MODE_KINDS = ['chat', 'meeting'] as const;
+export type CodeModeKind = (typeof CODE_MODE_KINDS)[number];
+
+/** Phiên loại `kind` (chat / meeting / task…) có dùng Code Mode không. */
+export const codeModeFor = (c: Pick<RunnerConfig, 'mcpCodeMode'>, kind: string): boolean =>
+  (c.mcpCodeMode as readonly string[]).includes(kind);
 
 export class ConfigError extends Error {
   constructor(public readonly problems: string[]) {
@@ -230,6 +243,7 @@ export function parseConfig(raw: unknown): RunnerConfig {
   const maxParallel = num(rn.max_parallel) ?? 2;
   if (maxParallel < 1 || maxParallel > 10) p.push('runner.max_parallel từ 1 đến 10');
   const cleanup = parseCleanup(rn.cleanup, p);
+  const mcpCodeMode = parseCodeMode(rn.mcp_codemode, p);
 
   /** `workspace` của agent / một mục projects: mode + cờ; ghi lỗi vào danh sách, luôn trả giá trị đã chuẩn hoá. */
   const parseWorkspace = (raw: unknown, at: string): WorkspaceConfig => {
@@ -468,8 +482,23 @@ export function parseConfig(raw: unknown): RunnerConfig {
     activityStream,
     startupCatchup,
     cleanup,
+    mcpCodeMode,
     agents,
   };
+}
+
+/** `runner.mcp_codemode` (TEST-273): danh sách loại phiên trong {@link CODE_MODE_KINDS}; bỏ trống = tắt. */
+function parseCodeMode(raw: unknown, p: string[]): CodeModeKind[] {
+  if (raw === undefined || raw === null) return [];
+  const bad = () =>
+    p.push(`runner.mcp_codemode là danh sách loại phiên: ${CODE_MODE_KINDS.join(', ')} (vd [chat, meeting])`);
+  if (!Array.isArray(raw)) {
+    bad();
+    return [];
+  }
+  const kinds = raw.map((x) => String(x).trim().toLowerCase());
+  if (kinds.some((k) => !(CODE_MODE_KINDS as readonly string[]).includes(k))) bad();
+  return [...new Set(kinds.filter((k): k is CodeModeKind => (CODE_MODE_KINDS as readonly string[]).includes(k)))];
 }
 
 /** `runner.cleanup` (TEST-247): mọi trường tuỳ chọn; sai kiểu / ngoài khoảng → ghi lỗi vào `p`. */

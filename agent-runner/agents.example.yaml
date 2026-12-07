@@ -26,6 +26,7 @@ runner:
   #   after_done_hours: 24                      # chờ sau lần chạy cuối (việc mở lại ngay vẫn còn worktree)
   #   stale_days: 30                            # việc chưa Xong mà không chạy ngần này ngày cũng dọn
   #   logs_keep_days: 14                        # giữ {data_dir}/jobs/{id}
+  # mcp_codemode: [chat, meeting]             # phiên chat / họp dùng MCP Code Mode (?codemode=1): tool đọc gọi qua execute, ít token hơn; cần OfficeHub.Mcp có TEST-272 (doctor kiểm, thiếu thì tạm tắt)
   # log_format: auto                            # auto (terminal → dòng dễ đọc có màu; systemd / pipe → JSON) | json | pretty; hoặc env RUNNER_LOG_FORMAT
 
 agents:

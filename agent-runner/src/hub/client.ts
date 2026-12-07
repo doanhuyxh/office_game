@@ -28,8 +28,8 @@ export class OfficeHubClient {
     private readonly token: string,
   ) {}
 
-  private async rpc(method: string, params: unknown): Promise<ToolResult | undefined> {
-    const res = await fetch(this.url, {
+  private async rpc<R = ToolResult>(method: string, params: unknown, url = this.url): Promise<R | undefined> {
+    const res = await fetch(url, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${this.token}`,
@@ -50,7 +50,7 @@ export class OfficeHubClient {
         .pop() ?? text;
     const msg = JSON.parse(payload) as RpcMessage;
     if (msg.error) throw new Error(`MCP ${method}: ${msg.error.message ?? JSON.stringify(msg.error)}`);
-    return msg.result;
+    return msg.result as R | undefined;
   }
 
   /** Gọi một tool; kết quả là JSON tool trả (không phải JSON → chuỗi thô). Kiểu `T` chỉ là kỳ vọng — nơi dùng phải kiểm tra. */
@@ -71,6 +71,17 @@ export class OfficeHubClient {
     } catch {
       return text as T;
     }
+  }
+
+  /**
+   * Tên tool `tools/list` trả cho URL MCP thêm `query` (vd `{ profile: 'chat', codemode: '1' }`) — `doctor` kiểm máy chủ đã có Code Mode
+   * (TEST-273). Stateless: không cần `initialize`.
+   */
+  async toolNames(query: Record<string, string>): Promise<string[]> {
+    const u = new URL(this.url);
+    for (const [k, v] of Object.entries(query)) u.searchParams.set(k, v);
+    const r = await this.rpc<{ tools?: { name?: string }[] }>('tools/list', {}, u.toString());
+    return (r?.tools ?? []).map((t) => String(t.name ?? ''));
   }
 
   /** Nhân viên của token: { id, code, fullName }. */

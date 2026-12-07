@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { lightExecutor } from '../config';
+import { codeModeFor, lightExecutor } from '../config';
 import type { AgentState } from '../core/agent';
 import { workDir } from '../core/paths';
 import { errText, log } from '../log';
@@ -84,7 +84,7 @@ export function meetingJobs(services: JobServices): JobHandler<WakeOf<'meeting'>
       try {
         const out = await sessions.run(s, job, signal, {
           cwd,
-          prompt: meetingPrompt(job.agent, sessionId, !!resume),
+          prompt: meetingPrompt(job.agent, sessionId, !!resume, codeModeFor(config, 'meeting')),
           resume,
           exec,
           noBuiltinTools: true,

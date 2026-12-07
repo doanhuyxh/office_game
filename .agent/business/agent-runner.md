@@ -61,7 +61,7 @@ Tắt: `runner.startup_catchup: false` hoặc `start --no-catchup`. Lệnh `run`
 
 ## Cấu hình
 
-`agents.example.yaml` (file thật `chmod 600`, có token; `agent-runner/agents.yaml` + `/.officehub-runner/` trong `.gitignore`). Kiểm tra khi đọc: agent có repo phải khai `projects`, repo không nằm trong `worktrees_dir`, token `ohk_…`, username bot kết thúc `bot`, `bin` tuyệt đối…
+`agents.example.yaml` (file thật `chmod 600`, có token; `agent-runner/agents.yaml` + `/.officehub-runner/` trong `.gitignore`). Kiểm tra khi đọc: agent có repo phải khai `projects`, repo không nằm trong `worktrees_dir`, token `ohk_…`, username bot kết thúc `bot`, `bin` tuyệt đối… `runner.mcp_codemode: [chat, meeting]` = phiên chat / họp dùng MCP Code Mode (ít token hơn) — [mcp-codemode.md](mcp-codemode.md#agent-runner-test-273).
 
 ## Lệnh (`agent-runner/`)
 

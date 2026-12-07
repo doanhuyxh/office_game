@@ -1,6 +1,6 @@
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type ExecutorConfig, type RunnerConfig, workspaceFor } from '../config';
+import { codeModeFor, type ExecutorConfig, type RunnerConfig, workspaceFor } from '../config';
 import { sessionEnd, sessionStart } from '../executor/events';
 import { modelMatches } from '../executor/model';
 import { adapters, type RunOutcome, runExecutor } from '../executor/run';
@@ -123,7 +123,8 @@ export class Sessions {
     const files = { prompt: join(dir, 'prompt.md'), mcp: join(dir, 'mcp.json') };
     writeFileSync(files.prompt, prompt, { mode: 0o600 });
     // follow dùng bộ tool việc (get_task, comment_task…)
-    const mcp = mcpConfig(this.config.mcpUrl, reportKind(job.kind) as McpProfile);
+    const profile = reportKind(job.kind) as McpProfile;
+    const mcp = mcpConfig(this.config.mcpUrl, profile, codeModeFor(this.config, profile));
     writeFileSync(files.mcp, JSON.stringify(mcp, null, 2), { mode: 0o600 });
     return files;
   }

@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { lightExecutor } from '../config';
+import { codeModeFor, lightExecutor } from '../config';
 import type { AgentState } from '../core/agent';
 import { workDir } from '../core/paths';
 import { chatPrompt } from '../prompt/chat';
@@ -41,7 +41,7 @@ export function chatJobs(services: JobServices): JobHandler<WakeOf<'chat'>> {
       const resume = await sessions.resumeFor(s, job, cwd);
       const out = await sessions.run(s, job, signal, {
         cwd,
-        prompt: chatPrompt(job.agent, checked.value.conversation, !!resume),
+        prompt: chatPrompt(job.agent, checked.value.conversation, !!resume, codeModeFor(config, 'chat')),
         resume,
         exec: lightExecutor(s.cfg.executor),
         noBuiltinTools: true,

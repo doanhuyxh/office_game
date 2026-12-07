@@ -119,8 +119,7 @@ public sealed class CodeModeTools
             return $"{tools.Count} tool đọc dùng được trong execute (search_tools với từ khoá để xem chữ ký):\n" +
                    string.Join('\n', tools.Select(t => $"{t.Name} — {t.Title ?? t.Annotations?.Title}"));
 
-        var words = Fold(query).Split([' ', ',', ';', '/', '-'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Distinct().ToArray();
+        var words = Padded(query).Split(' ', StringSplitOptions.RemoveEmptyEntries).Distinct().ToArray();
         var hits = tools
             .Select(t => (Tool: t, Score: Score(t, words)))
             .Where(x => x.Score > 0)
@@ -133,13 +132,34 @@ public sealed class CodeModeTools
             : string.Join("\n\n", hits);
     }
 
-    /// <summary>Điểm khớp: mỗi từ có trong tên tool = 3, trong tiêu đề = 2, trong mô tả = 1.</summary>
+    /// <summary>
+    /// Điểm khớp theo NGUYÊN TỪ (đã bỏ dấu — "du", "an" không khớp vào "dụng", "đang"): mỗi từ có trong tên tool = 3, tiêu đề = 2, mô tả = 1;
+    /// cộng thêm khi cả cụm từ khoá nằm trong tiêu đề (4) / mô tả (2), hoặc tiêu đề nằm trọn trong từ khoá (3 — "dự án trễ" → tool "Dự án").
+    /// </summary>
     private static int Score(Tool t, string[] words)
     {
-        var name = Fold(t.Name.Replace('_', ' '));
-        var title = Fold(t.Title ?? t.Annotations?.Title ?? "");
-        var desc = Fold(t.Description ?? "");
-        return words.Sum(w => (name.Contains(w) ? 3 : 0) + (title.Contains(w) ? 2 : 0) + (desc.Contains(w) ? 1 : 0));
+        var name = Padded(t.Name.Replace('_', ' '));
+        var title = Padded(t.Title ?? t.Annotations?.Title ?? "");
+        var desc = Padded(t.Description ?? "");
+        var phrase = Padded(string.Join(' ', words));
+        var score = words.Sum(w => (name.Contains($" {w} ") ? 3 : 0) + (title.Contains($" {w} ") ? 2 : 0) + (desc.Contains($" {w} ") ? 1 : 0));
+        if (score == 0) return 0;
+        if (words.Length > 1 && title.Contains(phrase)) score += 4;
+        if (words.Length > 1 && desc.Contains(phrase)) score += 2;
+        if (title.Trim().Length > 0 && phrase.Contains(title)) score += 3;
+        return score;
+    }
+
+    /// <summary>Bỏ dấu, chỉ giữ chữ / số, các từ cách nhau một dấu cách, thêm dấu cách hai đầu (so khớp nguyên từ bằng " từ ").</summary>
+    private static string Padded(string s)
+    {
+        var folded = Fold(s);
+        var sb = new StringBuilder(folded.Length + 2).Append(' ');
+        foreach (var c in folded)
+            if (char.IsLetterOrDigit(c)) sb.Append(c);
+            else if (sb[^1] != ' ') sb.Append(' ');
+        if (sb[^1] != ' ') sb.Append(' ');
+        return sb.ToString();
     }
 
     /// <summary>Chữ thường, bỏ dấu tiếng Việt ("Dự án" → "du an") để tìm không phân biệt dấu.</summary>

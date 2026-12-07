@@ -2,6 +2,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import {
   type AgentConfig,
+  type CodeModeKind,
   agentWorkspaces,
   defaultWorkspace,
   isInside,
@@ -70,6 +71,10 @@ export async function diagnoseAgent(c: DoctorContext, o: DoctorOptions): Promise
     const me = await checkToken(c, report);
     result.employeeId = me.id;
     result.employeeName = me.fullName;
+    if (c.config.mcpCodeMode.length) {
+      report.step(`kiểm tra MCP Code Mode (tools/list ?codemode=1) cho phiên ${c.config.mcpCodeMode.join(', ')}`);
+      await checkCodeMode(c, report);
+    }
     if (c.agent.projects.length) {
       report.step(`đổi mã dự án → id (get_project): ${c.agent.projects.map((p) => p.projectCode).join(', ')}`);
       await resolveProjects(c, report);
@@ -140,6 +145,28 @@ async function checkToken(c: DoctorContext, report: Report): Promise<{ id: strin
     throw new CheckFailed(`token thuộc nhân viên ${me.code}, không phải ${c.agent.employeeCode}`);
   report.ok(`token AI đúng nhân viên (${me.fullName})`);
   return me;
+}
+
+/**
+ * `runner.mcp_codemode` bật (TEST-273): máy chủ MCP phải trả `execute` khi có `?codemode=1`. Bản cũ chưa có Code Mode → CẢNH BÁO, không chặn
+ * agent, và TẮT Code Mode cho loại phiên đó tới lần doctor / start sau (prompt Code Mode bảo gọi tool đọc qua execute — máy chủ không có
+ * execute thì phiên phải chạy như cũ). Có tác dụng phụ: sửa `config.mcpCodeMode` (dùng chung cho mọi agent — cùng một máy chủ MCP).
+ */
+export async function checkCodeMode(c: Pick<DoctorContext, 'config' | 'hub'>, report: Report) {
+  const missing: CodeModeKind[] = [];
+  for (const kind of c.config.mcpCodeMode) {
+    const names = await c.hub.toolNames({ profile: kind, codemode: '1' });
+    if (!names.includes('execute') || !names.includes('search_tools')) missing.push(kind);
+  }
+  if (!missing.length) {
+    report.ok(`máy chủ MCP có Code Mode (${c.config.mcpCodeMode.join(', ')})`);
+    return;
+  }
+  const kept = c.config.mcpCodeMode.filter((k) => !missing.includes(k));
+  c.config.mcpCodeMode.splice(0, c.config.mcpCodeMode.length, ...kept);
+  report.warn(
+    `máy chủ MCP chưa có Code Mode (tools/list ?codemode=1 không có execute / search_tools) — tạm tắt Code Mode cho phiên ${missing.join(', ')}, chạy như cũ; deploy bản OfficeHub.Mcp có TEST-272 rồi chạy lại doctor / khởi động lại runner`,
+  );
 }
 
 /** Agent nghiệp vụ (TEST-80): không repo / git / hook / gh. CLI chạy trong thư mục trống dưới data_dir, chỉ có tool MCP. */

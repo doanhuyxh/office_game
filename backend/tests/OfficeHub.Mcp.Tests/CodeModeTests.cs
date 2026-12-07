@@ -134,6 +134,19 @@ public class CodeModeTests
         Assert.StartsWith("Không có tool", CodeModeTools.Search(tools, "zzqqxx", 5));
     }
 
+    [Theory]
+    [InlineData("dự án trễ", "list_projects")]          // từ ngắn "du" / "an" không khớp vào "dụng", "đang"; tiêu đề "Dự án" nằm trong từ khoá
+    [InlineData("bình luận của việc", "list_task_comments")]
+    [InlineData("nghỉ phép còn lại", "get_leave_balance")]
+    [InlineData("list_project_tasks", "list_project_tasks")]
+    public void Search_puts_the_obvious_tool_in_top_3(string query, string expected)
+    {
+        var tools = CodeModeTools.Callable(Real.Select(t => t.ProtocolTool), ToolProfiles.Chat);
+        var top = CodeModeTools.Search(tools, query, 3).Split('\n').Where(l => l.StartsWith("officehub.")).ToList();
+        Assert.Contains(top, l => l.StartsWith($"officehub.{expected}("));
+        if (query == "dự án trễ") Assert.StartsWith("officehub.list_projects(", top[0]); // ca thật ở phiên chat thử (TEST-273)
+    }
+
     // ── Sandbox ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
     private static readonly SandboxLimits Fast = SandboxLimits.Default with { Timeout = TimeSpan.FromSeconds(3) };
@@ -181,7 +194,9 @@ public class CodeModeTests
             Assert.Equal("\"undefinedundefinedundefined\"", await Run(code));
             return;
         }
-        var ex = await Assert.ThrowsAsync<McpException>(() => Run(code));
+        // Timeout rộng: chạy cả bộ test song song trên máy bận, Jint có thể chậm hơn 3 giây trước khi chạm trần đệ quy / câu lệnh
+        // → lỗi "quá giờ" thay vì lỗi cần kiểm.
+        var ex = await Assert.ThrowsAsync<McpException>(() => Run(code, limits: Fast with { Timeout = TimeSpan.FromSeconds(15) }));
         Assert.Contains(expectedError, ex.Message);
     }
 

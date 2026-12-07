@@ -43,13 +43,15 @@ export type McpProfile = 'task' | 'chat' | 'meeting';
 
 /**
  * Cấu hình MCP cho CLI (định dạng mcpServers): token KHÔNG nằm trong file mà lấy từ biến môi trường OFFICEHUB_TOKEN của tiến trình.
- * `profile` → `?profile=…` trên URL (máy chủ bản cũ bỏ qua tham số lạ → đủ tool như trước).
+ * `profile` → `?profile=…` trên URL (máy chủ bản cũ bỏ qua tham số lạ → đủ tool như trước). `codeMode` → thêm `codemode=1` (TEST-273):
+ * máy chủ trả search_tools + execute + tool ghi của hồ sơ thay cho schema mọi tool đọc; máy chủ chưa có Code Mode bỏ qua tham số.
  */
-export function mcpConfig(url: string, profile?: McpProfile) {
+export function mcpConfig(url: string, profile?: McpProfile, codeMode = false) {
   let full = url;
-  if (profile) {
+  if (profile || codeMode) {
     const u = new URL(url);
-    u.searchParams.set('profile', profile);
+    if (profile) u.searchParams.set('profile', profile);
+    if (codeMode) u.searchParams.set('codemode', '1');
     full = u.toString();
   }
   return {

@@ -1,6 +1,6 @@
 # MCP Code Mode (TEST-272)
 
-> Về [mcp.md](mcp.md) · danh sách tool [mcp-tools.md](mcp-tools.md). Phần agent-runner bật `codemode=1` cho phiên chat / họp: TEST-273.
+> Về [mcp.md](mcp.md) · danh sách tool [mcp-tools.md](mcp-tools.md). Phần agent-runner (`runner.mcp_codemode`, TEST-273): mục [Agent-runner](#agent-runner-test-273).
 
 ## Vì sao
 
@@ -21,7 +21,7 @@ Gọi thẳng một tool không có trong danh sách vẫn chạy như trước 
 
 ## `search_tools(query?, limit = 8)`
 
-Tool đọc gọi được trong `execute` ở hồ sơ hiện tại (`ToolProfiles.CallableInExecute`), khớp từ khoá không phân biệt dấu (tên ×3, tiêu đề ×2, mô tả ×1), trả chữ ký TypeScript sinh từ `inputSchema` thật của SDK + tiêu đề + mô tả (≤ 600 ký tự — mô tả có các trường kết quả vì tool chưa có `outputSchema`):
+Tool đọc gọi được trong `execute` ở hồ sơ hiện tại (`ToolProfiles.CallableInExecute`), khớp **nguyên từ** không phân biệt dấu (mỗi từ: tên +3, tiêu đề +2, mô tả +1; cả cụm có trong tiêu đề +4 / mô tả +2; tiêu đề nằm trong cụm +3 — "dự án trễ" ra `list_projects` đầu tiên, không lẫn "du" / "an" trong từ khác), trả chữ ký TypeScript sinh từ `inputSchema` thật của SDK + tiêu đề + mô tả (≤ 600 ký tự — mô tả có các trường kết quả vì tool chưa có `outputSchema`):
 
 ```
 // Dự án — Dự án tôi xem được (…)
@@ -53,6 +53,13 @@ Không có `fetch`, `setTimeout`, `require`, `process`, `console`, CLR interop �
 - `Infrastructure/CodeSandbox.cs`: Jint 4, vòng sự kiện tự viết (không dùng TaskInterop / RegisterPromise thử nghiệm của Jint): mỗi `officehub.x()` là Promise JS thường; CLR giữ resolve / reject + Task của tool, chờ Task xong thì resolve trên **cùng một luồng riêng** (Engine không an toàn đa luồng; giới hạn bộ nhớ Jint đo theo luồng), chạy hàng đợi microtask. Hết giờ / lỗi → huỷ các tool con còn chạy.
 - `Tools/CodeModeTools.cs`: tool con lấy từ `McpServerOptions.ToolCollection` (chính tool SDK đã đăng ký), gọi `McpServerTool.InvokeAsync` với `RequestContext` mới (cùng `Services` / `User` của request). Không reflection lên method, không danh sách thứ hai.
 - `Infrastructure/ToolCallObserver.cs`: việc chung quanh một lần chạy tool — gán `OfficeHubApi.CurrentTool` (header `X-Mcp-Tool` → nhật ký AI), `BotPresenceReporter.Report` (bong bóng 3D, luồng hoạt động), log thời gian. Call-tool filter (`Program.cs`) và từng tool con trong `execute` đều đi qua đây (filter của SDK không chạy cho lời gọi lồng). Là phương thức async riêng nên giá trị AsyncLocal chỉ sống trong một lần gọi: tool con chạy song song không ghi đè tên nhau, tên `execute` của lời gọi cha giữ nguyên. Nhật ký AI chỉ có request Api của tool con (`execute` tự nó không gọi Api).
+
+## Agent-runner (TEST-273)
+
+- `agents.yaml` → `runner.mcp_codemode: [chat, meeting]` (mặc định `[]` = tắt; chỉ nhận `chat` / `meeting`, phiên việc chưa bật). Bật → URL MCP của phiên đó thêm `codemode=1` cạnh `profile` (`mcpConfig`), prompt chat / họp thêm đoạn "CHẾ ĐỘ CODE MODE" (`codeModeNote`): tool đọc chính (`get_my_role`, `read_chat`, `get_my_meeting`) gọi trong `execute` bằng `Promise.all`, tool khác tìm bằng `search_tools`; tool GHI (`send_chat_message`, `mark_chat_read`, `speak_in_meeting`…) và `view_attachment` gọi trực tiếp — không nêu rõ thì model nhỏ hay đặt `mark_chat_read` vào `execute`.
+- `doctor` / `start`: có `mcp_codemode` → bước "kiểm tra MCP Code Mode" gọi `tools/list ?profile=<loại>&codemode=1`; thiếu `execute` / `search_tools` (máy chủ chưa có TEST-272) → cảnh báo, **tạm tắt Code Mode cho loại phiên đó** (chạy như cũ), không tắt agent.
+- Đo thật (Claude Code + Haiku, cùng câu "dự án nào trễ, bao nhiêu việc quá hạn", DB tạm 2026-12-07): không Code Mode $0.0096 / 7 lượt / cache ghi 38,8k; Code Mode $0.0036 / 6 lượt / cache ghi 9,5k — trả lời đúng, nhật ký AI ghi tên tool con. So theo adapter trên "Mức dùng AI" sau khi bật ở máy thật.
+- Test: `agent-runner/tests/codemode.test.ts`.
 
 ## Để sau
 

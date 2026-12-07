@@ -87,3 +87,17 @@ ${lines}
 export function rules(gitRules: string): string {
   return hardRules(`${COMMON_RULES}\n${gitRules}`);
 }
+
+/**
+ * Đoạn chèn vào prompt phiên chỉ có MCP khi bật Code Mode (TEST-273): tool ĐỌC không còn trong danh sách tool — gọi bên trong `execute`;
+ * tool ghi vẫn gọi trực tiếp. `reads` = tool đọc chính của loại phiên (để model biết tên, khỏi search_tools cho bước quen).
+ */
+export function codeModeNote(reads: string[]): string {
+  return `
+CHẾ ĐỘ CODE MODE: tool ĐỌC (${reads.join(', ')}, list_* / get_* / search_*…) không gọi trực tiếp — gọi trong tool execute bằng JavaScript,
+vd \`const [role, chat] = await Promise.all([officehub.get_my_role({}), officehub.read_chat({ conversation: "…" })]); return { … };\`
+— gộp các bước đọc vào ÍT lần execute, chỉ return trường cần (≤ 20 KB). Chưa chắc tên / tham số tool → search_tools("từ khoá") trước, không đoán.
+Tool GHI (send_chat_message, mark_chat_read, speak_in_meeting, pass_turn, assign_turn, create_task…) và view_attachment KHÔNG đặt trong execute —
+gọi trực tiếp như thường.
+`;
+}
