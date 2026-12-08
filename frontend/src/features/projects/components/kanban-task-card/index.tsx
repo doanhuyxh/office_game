@@ -30,13 +30,13 @@ export function KanbanTaskCard({ t, busy, dragging, flash, selected, selectable,
         className={cn('relative grid w-full gap-1.5 overflow-hidden rounded-lg border bg-card p-2 text-left text-sm shadow-xs transition-opacity hover:border-primary/50 disabled:cursor-progress',
           dragging && 'opacity-50', busy && 'opacity-80', selected && 'border-primary/50 bg-primary/5',
           flash === 'ok' && 'animate-in fade-in ring-2 ring-primary/60 duration-500', flash === 'err' && 'ring-2 ring-destructive')}>
-        {selected && <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-primary" />}
+        {selected && <span aria-hidden className="absolute inset-y-0 left-0 w-0.75 bg-primary" />}
         <span className={cn('flex min-w-0 items-center gap-1 text-xs text-muted-foreground', selectable && 'pr-6')}>
           <span className="truncate">{t.code}</span>
           {busy && <Loader2 className="size-3 shrink-0 animate-spin" aria-label="Đang lưu" />}
           {t.createdByBot && <BotBadge className="shrink-0" />}
         </span>
-        <span className={cn('break-words', t.done ? 'text-muted-foreground line-through' : 'font-medium')}>{t.title}</span>
+        <span className={cn('wrap-break-word', t.done ? 'text-muted-foreground line-through' : 'font-medium')}>{t.title}</span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           {t.assigneeName
             ? <span className="inline-flex min-w-0 items-center gap-1" title={t.assigneeName}>

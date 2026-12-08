@@ -52,7 +52,7 @@ export function NewsPage() {
     <div className={cn(
       'mx-auto grid w-full max-w-2xl grid-cols-1 gap-4',
       // Có bài ghim + vùng ≥ 96rem: khối 2 cột (42rem + 30rem + khe 1.5rem = 73.5rem) vẫn canh giữa
-      pinned.length > 0 && '@min-[96rem]/content:max-w-[73.5rem] @min-[96rem]/content:grid-cols-[minmax(0,42rem)_minmax(0,30rem)] @min-[96rem]/content:items-start @min-[96rem]/content:gap-x-6',
+      pinned.length > 0 && '@min-[96rem]/content:max-w-294 @min-[96rem]/content:grid-cols-[minmax(0,42rem)_minmax(0,30rem)] @min-[96rem]/content:items-start @min-[96rem]/content:gap-x-6',
     )}>
       <PageHeader title="Bảng tin" />
       <Tabs value={tab} onValueChange={setTab} className="col-span-full">

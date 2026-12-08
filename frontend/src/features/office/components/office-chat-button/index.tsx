@@ -10,7 +10,7 @@ export function OfficeChatButton() {
   return (
     <button type="button" className="office-chat-btn action-hover" onClick={() => setOpen(!open)} aria-pressed={open}
       aria-label={`${open ? 'Đóng' : 'Mở'} tin nhắn${unread ? ` (${unread} chưa đọc)` : ''}`} title="Tin nhắn" data-testid="office-chat-button">
-      <MessageSquare className="size-[18px]" />
+      <MessageSquare className="size-4.5" />
       {unread > 0 && <span className="chat-badge" data-testid="office-chat-button-unread">{unread > 99 ? '99+' : unread}</span>}
     </button>
   );

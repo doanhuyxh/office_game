@@ -355,7 +355,7 @@ export function OrgChart() {
           {mode === 'manager' && noManager.length > 0 && (
             <div className="mt-8 rounded-lg border border-dashed border-warning/50 p-3">
               <div className="mb-2 flex items-center gap-1 text-xs font-medium text-warning"><AlertTriangle className="size-3.5" /> Chưa có quản lý trực tiếp — sửa trong hồ sơ nhân viên</div>
-              <ul className="!justify-start gap-2 !pt-0">{noManager.map((e) => <ManagerBranch key={e.id} e={e} reports={reports} depth={0} />)}</ul>
+              <ul className="justify-start! gap-2 pt-0!">{noManager.map((e) => <ManagerBranch key={e.id} e={e} reports={reports} depth={0} />)}</ul>
             </div>
           )}
         </div>

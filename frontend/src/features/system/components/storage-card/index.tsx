@@ -130,7 +130,7 @@ export function StorageCard() {
                     <TableBody>
                       {data.largest.map((o) => (
                         <TableRow key={`${o.bucket}/${o.key}`}>
-                          <TableCell className="max-w-[28rem] truncate font-mono text-xs" title={o.key}>{o.key}</TableCell>
+                          <TableCell className="max-w-md truncate font-mono text-xs" title={o.key}>{o.key}</TableCell>
                           <TableCell className="text-right tabular-nums">{formatBytes(o.bytes)}</TableCell>
                           <TableCell className="hidden md:table-cell">{o.storageClass}</TableCell>
                           <TableCell className="hidden md:table-cell">{o.lastModified ? formatDate(o.lastModified) : '—'}</TableCell>

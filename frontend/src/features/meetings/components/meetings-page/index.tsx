@@ -97,7 +97,7 @@ export function MeetingsPage() {
         </CardHeader>
         <CardContent className="grid gap-4">
           <div className="overflow-x-auto">
-            <div className="min-w-[640px]">
+            <div className="min-w-160">
               <div className="relative ml-36 h-5 text-xs text-muted-foreground">
                 {hours.map((h) => (
                   <span key={h} className="absolute -translate-x-1/2" style={{ left: `${((h - DAY_START) * 60 / SPAN) * 100}%` }}>{h}h</span>

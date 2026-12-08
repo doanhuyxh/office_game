@@ -141,7 +141,7 @@ export function ProjectDetailPage() {
         <TabsContent value="overview" className="mt-4"><ProjectOverview d={d} onTab={setTab} onEdit={() => setEditing(true)} canEffort={canEffort} /></TabsContent>
         <TabsContent value="guide" className="mt-4">
           {/* TEST-183: 2 cột từ @4xl — trái nội dung, phải (dính khi cuộn) quy trình + mục lục; hẹp → 1 cột, mục lục thu gọn */}
-          <div className="grid max-w-[88rem] items-start gap-4 @4xl/content:grid-cols-[minmax(0,1fr)_16rem] @4xl/content:gap-6 @6xl/content:grid-cols-[minmax(0,1fr)_18rem]" data-testid="work-guide">
+          <div className="grid max-w-352 items-start gap-4 @4xl/content:grid-cols-[minmax(0,1fr)_16rem] @4xl/content:gap-6 @6xl/content:grid-cols-[minmax(0,1fr)_18rem]" data-testid="work-guide">
             <aside className="grid gap-4 rounded-lg border p-4 @4xl/content:sticky @4xl/content:top-20 @4xl/content:col-start-2 @4xl/content:row-start-1 @4xl/content:max-h-[calc(100dvh-6rem)] @4xl/content:overflow-y-auto">
               <WorkflowSummary columns={d.columns} sequential={p.sequential} />
               {tocCount > 0 && <>

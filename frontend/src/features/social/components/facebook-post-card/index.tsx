@@ -70,7 +70,7 @@ export function FacebookPostCard({ post }: { post: IFacebookPost }) {
           )}
         </div>
       </header>
-      {post.message && <p className="text-sm break-words whitespace-pre-line">{post.message}</p>}
+      {post.message && <p className="text-sm wrap-break-word whitespace-pre-line">{post.message}</p>}
       {post.link && <a href={post.link} target="_blank" rel="noopener noreferrer" className="truncate text-sm text-primary hover:underline">{post.link}</a>}
       {post.media.length > 0 && (
         <div className={post.media[0].kind === 'Video' ? '' : 'grid grid-cols-3 gap-2 sm:grid-cols-4'}>

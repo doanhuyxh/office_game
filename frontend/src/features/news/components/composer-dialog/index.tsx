@@ -240,8 +240,8 @@ function Row({ name, size, kind, url, progress, onRemove, disabled }: { name: st
   // < lg: một dòng (thumbnail nhỏ + tên) · lg+: ô lưới có thumbnail lớn
   return (
     <li className="relative flex items-center gap-2 rounded-md border bg-muted/30 p-1.5 lg:flex-col lg:items-stretch lg:gap-1.5">
-      {url ? <img src={url} alt="" className="size-10 rounded object-cover lg:aspect-[4/3] lg:size-auto lg:w-full" />
-        : <span className="flex size-10 items-center justify-center rounded bg-muted lg:aspect-[4/3] lg:size-auto lg:w-full"><Icon className="size-5 text-muted-foreground lg:size-8" /></span>}
+      {url ? <img src={url} alt="" className="size-10 rounded object-cover lg:aspect-4/3 lg:size-auto lg:w-full" />
+        : <span className="flex size-10 items-center justify-center rounded bg-muted lg:aspect-4/3 lg:size-auto lg:w-full"><Icon className="size-5 text-muted-foreground lg:size-8" /></span>}
       <div className="min-w-0 flex-1 lg:px-0.5">
         <p className="truncate text-sm" title={name}>{name}</p>
         <p className="text-xs text-muted-foreground">{formatSize(size)}</p>

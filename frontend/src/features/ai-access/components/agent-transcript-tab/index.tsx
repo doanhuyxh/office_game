@@ -188,7 +188,7 @@ export function AgentTranscriptTab() {
                     <TableCell className="w-80 min-w-64 max-w-md whitespace-normal">
                       {t.summary ? (
                         <button type="button" onClick={() => setOpen(t)} title="Xem đủ bản bàn giao" data-testid="agent-transcript-summary"
-                          className="line-clamp-2 w-full break-words text-left text-sm whitespace-normal hover:underline focus-visible:underline focus-visible:outline-none">
+                          className="line-clamp-2 w-full wrap-break-word text-left text-sm whitespace-normal hover:underline focus-visible:underline focus-visible:outline-none">
                           {summaryPreview(t.summary)}
                         </button>
                       ) : <span className="text-muted-foreground">—</span>}

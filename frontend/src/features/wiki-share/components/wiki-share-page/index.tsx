@@ -41,7 +41,7 @@ function TopBar({ projectName, remaining, onMenu }: { projectName?: string; rema
   const { dark, toggle } = useIsDark();
   const brand = useBranding();
   return (
-    <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+    <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80">
       <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-2 px-3 sm:px-5">
         {onMenu && (
           <Button type="button" variant="ghost" size="icon" className="lg:hidden" aria-label="Mục lục trang" onClick={onMenu} data-testid="wiki-share-menu"><ListTree /></Button>
@@ -139,7 +139,7 @@ function Watermark({ recipient }: { recipient: string | null }) {
   const text = recipient ? `Bản xem trước cho ${recipient}` : 'Bản xem trước';
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-10 overflow-hidden select-none print:fixed" data-testid="wiki-share-watermark">
-      <div className="absolute -inset-1/2 grid rotate-[-24deg] content-start gap-x-24 gap-y-28 text-lg font-semibold whitespace-nowrap text-foreground/[0.05]"
+      <div className="absolute -inset-1/2 grid rotate-[-24deg] content-start gap-x-24 gap-y-28 text-lg font-semibold whitespace-nowrap text-foreground/5"
         style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(22rem, 1fr))' }}>
         {Array.from({ length: 90 }, (_, i) => <span key={i}>{text}</span>)}
       </div>

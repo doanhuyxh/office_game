@@ -121,7 +121,7 @@ export function ColumnDialog({ projectId, column, columns, members, onClose }: {
         </DialogHeader>
         {wide && !maxed && (
           <div className="shrink-0 px-6 pt-3 lg:hidden">
-            <div className="flex rounded-lg bg-muted p-[3px]" role="tablist" aria-label="Phần của hộp thoại">
+            <div className="flex rounded-lg bg-muted p-0.75" role="tablist" aria-label="Phần của hộp thoại">
               {tabBtn('settings', 'Cài đặt', settingsErr)}{tabBtn('guide', 'Hướng dẫn cho bot', !!errors.guide)}
             </div>
           </div>

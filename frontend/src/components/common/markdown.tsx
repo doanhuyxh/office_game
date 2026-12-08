@@ -23,13 +23,13 @@ const COMPONENTS: Components = {
   ol: ({ node: _n, className, ...p }) => <ol className={cn('my-1.5 ml-5 list-decimal space-y-0.5 [&_ol]:my-0.5', isTaskList(className) && cn(TASK_LIST, '[&>li:not(.task-list-item)]:list-decimal'), className)} {...p} />,
   // Checklist: chừa lề trái pl-6 cho checkbox (đặt tuyệt đối) → dòng xuống thẳng hàng với dòng đầu, cả khi chữ nằm trong <p> (danh sách thưa).
   li: ({ node: _n, className, ...p }) => <li className={cn(className?.includes('task-list-item') && 'relative list-none pl-6', className)} {...p} />,
-  a: ({ node: _n, ...p }) => <a className="break-words text-primary underline underline-offset-2" target="_blank" rel="noopener noreferrer" {...p} />,
+  a: ({ node: _n, ...p }) => <a className="wrap-break-word text-primary underline underline-offset-2" target="_blank" rel="noopener noreferrer" {...p} />,
   blockquote: ({ node: _n, ...p }) => <blockquote className="my-2 border-l-2 pl-3 text-muted-foreground" {...p} />,
   hr: () => <hr className="my-3" />,
   // Ảnh ngoài S3 / cùng domain → link bấm mở, không tự tải (utils/trustedMedia.ts)
   img: ({ node: _n, alt, src, ...p }) => isTrustedMediaUrl(src)
     ? <img alt={alt ?? ''} src={src} loading="lazy" className="my-2 max-h-96 max-w-full rounded-md border" {...p} />
-    : <a href={src} target="_blank" rel="noopener noreferrer" className="break-words text-primary underline underline-offset-2">[ảnh{alt ? `: ${alt}` : ''}]</a>,
+    : <a href={src} target="_blank" rel="noopener noreferrer" className="wrap-break-word text-primary underline underline-offset-2">[ảnh{alt ? `: ${alt}` : ''}]</a>,
   pre: ({ node: _n, ...p }) => <pre className="my-2 overflow-x-auto rounded-md bg-muted p-3 text-xs [&_code]:bg-transparent [&_code]:p-0" {...p} />,
   code: ({ node: _n, ...p }) => <code className="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]" {...p} />,
   table: ({ node: _n, ...p }) => <div className="my-2 overflow-x-auto"><table className="w-full border-collapse text-xs wrap-normal" {...p} /></div>,

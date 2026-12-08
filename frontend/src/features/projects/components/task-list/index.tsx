@@ -204,7 +204,7 @@ export function TaskList({ d, tasks, isLoading, isError, isFetching, onRetry, my
                         <TaskMeta t={t} />
                         <div className="shrink-0">{status(t)}</div>
                       </div>
-                      <div className={cn('break-words', t.done ? 'text-muted-foreground line-through' : 'font-medium')}>{t.title}</div>
+                      <div className={cn('wrap-break-word', t.done ? 'text-muted-foreground line-through' : 'font-medium')}>{t.title}</div>
                       <div className="flex min-w-0 items-center justify-between gap-2 text-xs text-muted-foreground">
                         <span className="flex min-w-0 items-center gap-1"><User className="size-3.5 shrink-0" /><span className="truncate">{t.assigneeName ?? 'Chưa giao'}</span></span>
                         <Followers t={t} />

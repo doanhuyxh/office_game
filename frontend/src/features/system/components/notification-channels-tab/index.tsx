@@ -74,7 +74,7 @@ export function NotificationChannelsTab({ active, onOpenConfig }: { active: bool
                   <TableCell className="whitespace-normal text-xs">
                     <div>Thành công: {c.lastSuccessAt ? formatDateTime(c.lastSuccessAt) : '—'}</div>
                     <div>Lỗi: {c.lastFailureAt ? formatDateTime(c.lastFailureAt) : '—'}</div>
-                    {c.lastError && <p className="mt-1 max-w-xs break-words text-destructive">{c.lastError}</p>}
+                    {c.lastError && <p className="mt-1 max-w-xs wrap-break-word text-destructive">{c.lastError}</p>}
                     {c.statsSince && <p className="mt-1 text-muted-foreground">Tính từ {formatDateTime(c.statsSince)} (Api khởi động)</p>}
                   </TableCell>
                   <TableCell className="whitespace-normal"><Uses c={c} /></TableCell>

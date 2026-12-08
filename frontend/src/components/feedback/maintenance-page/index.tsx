@@ -30,7 +30,7 @@ export function MaintenancePage() {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-3 bg-background px-4 text-center text-foreground"
+      className="fixed inset-0 z-100 flex flex-col items-center justify-center gap-3 bg-background px-4 text-center text-foreground"
       role="alertdialog"
       aria-labelledby="maintenance-title"
       data-testid="maintenance-page"

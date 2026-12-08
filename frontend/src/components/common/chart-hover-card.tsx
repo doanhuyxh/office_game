@@ -104,7 +104,7 @@ export function ChartHoverRow({ color, label, value, share }: { color: string; l
       <span className={cn('size-2.5 rounded-sm', color)} />
       <span className="truncate">{label}</span>
       <span className="text-right tabular-nums">{value}</span>
-      <span className="min-w-[3.5rem] text-right text-muted-foreground tabular-nums">{share}</span>
+      <span className="min-w-14 text-right text-muted-foreground tabular-nums">{share}</span>
     </>
   );
 }

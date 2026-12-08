@@ -31,12 +31,12 @@ export function MediaGrid({ media }: { media: IMedia[] }) {
       {visual.length > 0 && (
         <div className={cn('grid gap-0.5 overflow-hidden rounded-lg', visual.length === 1 ? 'grid-cols-1' : 'grid-cols-2')} data-testid="media-grid">
           {shown.map((m, i) => (
-            <div key={m.id} className={cn('relative bg-muted', visual.length === 1 ? 'max-h-[28rem]' : 'aspect-square', visual.length === 3 && i === 0 && 'col-span-2 aspect-video')}>
+            <div key={m.id} className={cn('relative bg-muted', visual.length === 1 ? 'max-h-112' : 'aspect-square', visual.length === 3 && i === 0 && 'col-span-2 aspect-video')}>
               {m.kind === 'Video' ? (
                 <video src={m.url ?? undefined} controls preload="metadata" className="size-full bg-black object-contain" />
               ) : (
                 <button type="button" className="block size-full cursor-zoom-in" onClick={() => setOpen(images.findIndex((x) => x.id === m.id))} aria-label={`Xem ảnh ${m.fileName}`}>
-                  <img src={m.url ?? undefined} alt={m.fileName} loading="lazy" className={cn('size-full', visual.length === 1 ? 'max-h-[28rem] object-contain' : 'object-cover')} />
+                  <img src={m.url ?? undefined} alt={m.fileName} loading="lazy" className={cn('size-full', visual.length === 1 ? 'max-h-112 object-contain' : 'object-cover')} />
                 </button>
               )}
               {i === shown.length - 1 && extra > 0 && (

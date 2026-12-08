@@ -42,7 +42,7 @@ export function MessageSearch({ conversationId, onClose }: { conversationId: str
               <span className="font-medium text-foreground/80">{m.senderName}</span>
               <span>{formatDate(m.createdAt)} {formatTime(m.createdAt)}</span>
             </div>
-            <p className="text-sm break-words whitespace-pre-wrap">{m.text}</p>
+            <p className="text-sm wrap-break-word whitespace-pre-wrap">{m.text}</p>
           </div>
         ))}
       </div>

@@ -142,7 +142,7 @@ function EmailCard({ e }: { e: IEmailQueue }) {
                   <TableRow key={f.id}>
                     <TableCell className="max-w-[16rem] text-xs"><div className="truncate font-medium" title={f.title}>{f.title}</div>
                       <div className="text-muted-foreground">{formatDateTime(f.createdAt)} · {f.attempts} lần{f.gaveUp ? ' · bỏ cuộc' : ' · sẽ thử lại'}</div></TableCell>
-                    <TableCell className="hidden max-w-[12rem] truncate text-xs md:table-cell">{f.to ?? '—'}</TableCell>
+                    <TableCell className="hidden max-w-48 truncate text-xs md:table-cell">{f.to ?? '—'}</TableCell>
                     <TableCell className="max-w-[20rem] text-xs text-destructive"><div className="line-clamp-2" title={f.error ?? ''}>{f.error ?? '—'}</div></TableCell>
                   </TableRow>
                 ))}

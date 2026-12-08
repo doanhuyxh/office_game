@@ -36,7 +36,7 @@ export function AssetTable({ rows, loading, onOpen, empty = 'Chưa có tài li�
           const k = KIND[r.kind];
           return (
             <TableRow key={r.id} className="cursor-pointer" onClick={() => onOpen(r)} data-testid="asset-row">
-              <TableCell className="max-w-[22rem]">
+              <TableCell className="max-w-88">
                 <div className="flex items-start gap-2">
                   <k.icon className={`mt-0.5 size-4 shrink-0 ${k.className}`} />
                   <div className="min-w-0">

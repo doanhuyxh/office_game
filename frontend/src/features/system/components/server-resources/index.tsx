@@ -22,7 +22,7 @@ function ResourceRow({ label, percent, level, testId, children }: {
             <div className={cn('h-full rounded-full transition-all', BAR[level])} style={{ width: `${Math.min(100, Math.max(0, percent))}%` }} />
           </div>
         )}
-        <span className={cn('break-words', level && TEXT[level])}>{children}</span>
+        <span className={cn('wrap-break-word', level && TEXT[level])}>{children}</span>
       </div>
     </div>
   );

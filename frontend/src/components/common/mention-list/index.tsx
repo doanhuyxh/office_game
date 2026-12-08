@@ -36,7 +36,7 @@ export function MentionList({ options, active, onPick, onHover, className, query
   }
   return (
     <div className={cn('z-20 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md', className)}>
-      <ul ref={list} className="max-h-[22rem] overflow-y-auto overscroll-contain py-1" role="listbox" data-testid="mention-list">
+      <ul ref={list} className="max-h-88 overflow-y-auto overscroll-contain py-1" role="listbox" data-testid="mention-list">
         {options.map((o, i) => (
           <li key={o.key} role="option" aria-selected={i === active} data-index={i}>
             <button type="button" className={cn('flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-accent', i === active && 'bg-accent')}

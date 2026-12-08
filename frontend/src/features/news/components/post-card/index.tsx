@@ -114,7 +114,7 @@ export function PostCard({ post, expanded, focusComment }: { post: IPost; expand
       {post.contentHtml && (
         <div className="relative">
           <div className={cn(!more && long && 'max-h-60 overflow-hidden')}><RichContent html={post.contentHtml} /></div>
-          {!more && long && <div className="pointer-events-none absolute inset-x-0 bottom-6 h-10 bg-gradient-to-t from-card to-transparent" />}
+          {!more && long && <div className="pointer-events-none absolute inset-x-0 bottom-6 h-10 bg-linear-to-t from-card to-transparent" />}
           {long && !expanded && <button type="button" className="mt-1 text-sm font-medium text-muted-foreground hover:underline" onClick={() => setMore((m) => !m)}>{more ? 'Thu gọn' : 'Xem thêm'}</button>}
         </div>
       )}

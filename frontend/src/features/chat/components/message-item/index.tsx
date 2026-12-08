@@ -177,7 +177,7 @@ export function MessageItem({ m, mine, meId, showHeader, onRecall, onEdit, onRea
                     local?.status === 'failed' && 'ring-1 ring-destructive',
                   )}
                 >
-                  {m.text && <p className="break-words whitespace-pre-wrap"><MessageText text={m.text} mentions={m.mentions} mine={mine} /></p>}
+                  {m.text && <p className="wrap-break-word whitespace-pre-wrap"><MessageText text={m.text} mentions={m.mentions} mine={mine} /></p>}
                   {m.editedAt && edited}
                   <FileAttachments items={files} local={!!local} />
                 </div>

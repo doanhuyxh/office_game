@@ -27,7 +27,7 @@ export const TRANSCRIPT_COLLAPSED_BY_DEFAULT_HEIGHT = 48;
 /** Văn bản dài hơn bấy nhiêu dòng (người dùng) thì chỉ hiện phần đầu + nút "Xem cả N dòng". */
 const FOLD_LINES = 12;
 
-const PRE = 'font-mono text-xs leading-5 whitespace-pre-wrap break-words';
+const PRE = 'font-mono text-xs leading-5 whitespace-pre-wrap wrap-break-word';
 
 /** Đoạn chữ dài: cắt ở `TURN_TEXT_CUT` ký tự + nút "Xem đủ" (bấm lại để thu). */
 function Cut({ text, full, onFull, className }: { text: string; full: boolean; onFull: () => void; className?: string }) {

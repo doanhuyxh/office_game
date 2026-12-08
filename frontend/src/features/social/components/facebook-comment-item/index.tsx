@@ -42,7 +42,7 @@ export function FacebookCommentItem({ comment, pageId, postId, canReply, nested 
             {comment.fromPage && <StatusBadge tone="info" className="text-[10px]">Trang</StatusBadge>}
           </div>
           {comment.message
-            ? <p className="text-sm break-words whitespace-pre-line" data-testid="comment-message">{comment.message}</p>
+            ? <p className="text-sm wrap-break-word whitespace-pre-line" data-testid="comment-message">{comment.message}</p>
             : !comment.attachmentImageUrl && <p className="text-sm text-muted-foreground italic">(Không có nội dung chữ)</p>}
         </div>
         {comment.attachmentImageUrl && (

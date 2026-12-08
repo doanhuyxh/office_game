@@ -185,7 +185,7 @@ export function OfficeChat({ roomCh, touch, scene }: Props) {
       </header>
       <div className="chat-panel-body">
         {showList && (
-          <aside className={cn('min-h-0 border-e', split ? (compact ? 'w-[60px] shrink-0' : 'w-64 shrink-0') : 'w-full')}>
+          <aside className={cn('min-h-0 border-e', split ? (compact ? 'w-15 shrink-0' : 'w-64 shrink-0') : 'w-full')}>
             <ConversationList conversations={conversations} loading={isLoading} selectedId={selected?.id ?? null} onSelect={(id) => pick(id)}
               onNew={() => setNewOpen(true)} pinnedId={roomConv?.id} pinnedLabel="ĐANG Ở ĐÂY"
               compact={split && compact} onToggleCompact={split ? () => setCompactSaved(!compact) : undefined} />

@@ -107,7 +107,7 @@ export function FacebookPagePostCard({ post, pageId }: { post: IFacebookPagePost
           </div>
           {post.message ? (
             <div className="text-sm">
-              <p className={`break-words whitespace-pre-line ${expanded ? '' : 'line-clamp-3'}`} data-testid="page-post-message">{post.message}</p>
+              <p className={`wrap-break-word whitespace-pre-line ${expanded ? '' : 'line-clamp-3'}`} data-testid="page-post-message">{post.message}</p>
               {long && (
                 <button type="button" className="mt-0.5 text-xs font-medium text-primary hover:underline" onClick={() => setExpanded((v) => !v)}>
                   {expanded ? 'Thu gọn' : 'Xem thêm'}

@@ -84,7 +84,7 @@ export function PickerInput({ kind, id, value = '', onChange, min, max, required
       <div className={cn('relative w-full', className)}>
         {/* Ô ẩn để `required` của form vẫn chặn gửi khi chưa chọn */}
         <input tabIndex={-1} aria-hidden name={name} required={required} value={value} onChange={() => {}}
-          className="pointer-events-none absolute inset-0 h-full w-full opacity-0" />
+          className="pointer-events-none absolute inset-0 size-full opacity-0" />
         <PopoverPrimitive.Trigger asChild disabled={disabled}>
           <button id={id} type="button" data-slot="input" aria-label={aria['aria-label']} aria-invalid={aria['aria-invalid']}
             className={cn('relative flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 py-1 text-left text-base shadow-xs outline-none md:text-sm dark:bg-input/30',

@@ -24,7 +24,7 @@ export function CommentText({ text }: { text: string }) {
     last = m.index + m[0].length;
   }
   parts.push(text.slice(last));
-  return <p className="text-sm break-words whitespace-pre-wrap">{parts.map((p, i) => <Fragment key={i}>{p}</Fragment>)}</p>;
+  return <p className="text-sm wrap-break-word whitespace-pre-wrap">{parts.map((p, i) => <Fragment key={i}>{p}</Fragment>)}</p>;
 }
 
 /** Một bình luận: bong bóng chữ / ảnh, cảm xúc, trả lời, sửa / xoá / ẩn. `onReply` = null → không cho trả lời (bài tắt bình luận). */
