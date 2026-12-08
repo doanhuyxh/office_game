@@ -5,7 +5,7 @@
 ## Công cụ
 
 | Công cụ | Phiên bản | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | .NET SDK | 10.0 (`backend/global.json`: `10.0.201`, rollForward latestFeature) | |
 | Bun | 1.x | **Package manager của FE là bun** (`frontend/bun.lock`). Không dùng npm/pnpm |
 | Docker | — | Hạ tầng dev và production |
@@ -32,18 +32,20 @@ bun run dev                                   # http://localhost:5173, proxy /ap
 ## Build / test / kiểm tra
 
 | Việc | Lệnh | Thư mục |
-|---|---|---|
+| --- | --- | --- |
 | Build BE (như CI) | `dotnet build -warnaserror` | `backend/` |
 | Test BE | `dotnet test` (mọi project `tests/*`: Architecture, từng module, Mcp, Realtime) | `backend/` |
 | Typecheck FE | `bun run typecheck` (`tsc -b`) | `frontend/` |
 | Build FE | `bun run build` (`bun scripts/check-button-loading.ts && tsc -b && vite build` — kiểm tra nút thiếu `loading`, [frontend-buttons.md](frontend-buttons.md)) | `frontend/` |
 | Sinh type từ OpenAPI | `bun run api:generate` (Orval → `src/types/generated/`, thư mục **chưa tồn tại** tới khi chạy lần đầu; cần Api đang chạy) | `frontend/` |
 | Sửa bản đồ văn phòng 3D | sửa `shared/office-map.json` → `bun design/tools/render-plan.ts` (vẽ `design/floor-plan.svg`, ghi `shared/office-map.grid.txt`, kiểm tra; lỗi → exit 1) | gốc repo |
-| Tạo lại tài khoản / hợp đồng thử, e2e văn phòng 3D | `TEST_PASSWORD=… [BASE_URL=http://localhost:5173] bun scripts/dev/<seed-org|seed-contracts|office-e2e|voice-e2e>.ts` (xem [progress.md](progress.md)) | gốc repo |
+| Tạo lại tài khoản / hợp đồng thử, e2e văn phòng 3D | `TEST_PASSWORD=… [BASE_URL=http://localhost:5173] bun scripts/dev/<seed-org\|seed-contracts\|office-e2e\|voice-e2e>.ts` (xem [progress.md](progress.md)) | gốc repo |
 | Icon PWA · nhập model GLB văn phòng 3D | `bun scripts/dev/make-icons.ts` · `bun scripts/dev/import-furniture.ts <kenney.zip\|thư-mục>` (ghi `frontend/public/models/furniture/` + manifest) · nhân vật: `bun scripts/dev/import-characters.ts <dir có men/ women/ .gltf>` (ghi `public/models/characters/` + `shared/avatar-catalog.json`) | gốc repo |
 | E2E khác (MCP, OAuth, chat phòng, lương / ký, bot trong 3D: `bot-*-e2e.ts`…) | xem [e2e.md](e2e.md) | gốc repo |
 | E2E hai bot trao đổi ảnh (chat + bình luận việc, TEST-155) | `E2E_LOCAL_DB=1 API_URL=… MCP_URL=…/mcp PG_URL=postgres://…@127.0.0.1:…/… ADMIN_LOGIN=… ADMIN_PASSWORD=… bun scripts/dev/agent-image-exchange-e2e.ts` — chỉ DB + S3 tạm, dựng theo đầu file | gốc repo |
 | Thêm / cập nhật component shadcn | `bun run ui:add <tên…> [--overwrite]` → vào `src/components/common/` (**không** gọi `bunx shadcn add` trực tiếp) | `frontend/` |
+
+| Lint Markdown (mọi `.md`) | `bunx markdownlint-cli2@0.24.2` · tự sửa: thêm `--fix` (đọc lại diff: `\\|` trong code span ở bảng) · một file: `":<đường-dẫn>"`. Cấu hình `.markdownlint-cli2.jsonc`; hook `.claude/hooks/lint-md.mjs` kiểm file vừa sửa | gốc repo |
 
 FE **không có lint/test runner** (không có ESLint, Vitest). Kiểm tra = `bun run build` (gồm `bun run check:buttons`).
 
@@ -71,7 +73,7 @@ Bảng đầy đủ: [env.md](env.md). S3 (file nghiệp vụ) / SMTP / FCM / IP
 ## Địa chỉ dev
 
 | URL | |
-|---|---|
+| --- | --- |
 | :5173 | Web (SPA) |
 | :5080/scalar, :5080/openapi/v1.json | Tài liệu API (chỉ Development, không cần đăng nhập — Orval dùng) |
 | `/api/system/docs/` (mọi môi trường, qua FE `/system`) | Tài liệu API cho **admin đã đăng nhập** (cả production) |
@@ -81,5 +83,5 @@ Bảng đầy đủ: [env.md](env.md). S3 (file nghiệp vụ) / SMTP / FCM / IP
 ## Chi tiết
 
 | File | Nội dung |
-|---|---|
+| --- | --- |
 | [commands-deploy.md](commands-deploy.md) | CI / deploy, kiểm tra bản đã deploy (`prod-smoke`) |

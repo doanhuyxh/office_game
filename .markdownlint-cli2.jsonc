@@ -1,0 +1,19 @@
+// Lint Markdown cho mọi file .md của repo (tài liệu agent, docs/, README…).
+// Chạy: bunx markdownlint-cli2@0.24.2   ·   tự sửa phần sửa được: thêm --fix
+// Luật mặc định của markdownlint, trừ các chỗ chỉnh dưới đây.
+{
+  "gitignore": true,
+  "globs": ["**/*.md"],
+  "ignores": ["**/node_modules/**"],
+  "config": {
+    "default": true,
+    // Tài liệu tiếng Việt + bảng dài: không giới hạn độ dài dòng.
+    "MD013": false,
+    // Bảng: "| a | b |" và dòng phân cách "| --- | --- |" (không căn cột — tốn byte, vướng giới hạn 8 KB).
+    "MD060": { "style": "compact" },
+    // Trùng tiêu đề chỉ tính giữa các mục cùng cấp cha.
+    "MD024": { "siblings_only": true },
+    // File lệnh / skill / agent là prompt, CLAUDE.md mở bằng @AGENTS.md: không bắt dòng đầu là tiêu đề H1.
+    "MD041": false
+  }
+}

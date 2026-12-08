@@ -7,7 +7,7 @@ Văn phòng ảo 3D + quản lý nhân sự nội bộ cho một công ty (giao 
 File này chỉ chứa luật bất biến và con trỏ. Tài liệu thật nằm trong `.claude/architecture/` (kỹ thuật, vận hành) và `.claude/business/` (nghiệp vụ) — **chỉ mở file cần cho task**, không đọc cả thư mục.
 
 | Khi bạn cần… | Đọc |
-|---|---|
+| --- | --- |
 | **Đầu phiên**: quyết định đã chốt, dữ liệu / tài khoản thử · bẫy đã gặp | [.claude/architecture/progress.md](.claude/architecture/progress.md) · [.claude/architecture/pitfalls.md](.claude/architecture/pitfalls.md) |
 | Việc còn lại / để sau / chờ chủ dự án | bảng dự án `TEST` trên OfficeHub (không ghi vào file local) |
 | Chạy / build / test / e2e / env / vận hành, kiến trúc, route, DB, front-end | mục lục [.claude/architecture/README.md](.claude/architecture/README.md) |
@@ -31,6 +31,7 @@ File này chỉ chứa luật bất biến và con trỏ. Tài liệu thật n�
 - `.claude/architecture/` + `.claude/business/` là nguồn sự thật duy nhất cho agent (`docs/ARCHITECTURE_V2.md` là kế hoạch, có phần chưa làm). Tài liệu khác code → tin code, sửa tài liệu trong cùng commit.
 - Đổi business rule → file trong `.claude/business/`; đổi schema → `database.md` / `database-workflow.md`; thêm lệnh / script / env → `commands.md`; đổi cấu trúc / luồng dữ liệu → `architecture.md`.
 - **Mỗi file tài liệu agent ≤ 8 KB** (hook `.claude/hooks/check-doc-size.mjs` báo khi vượt; file quá cỡ cũ ghi mốc ở `doc-size-baseline.json`, không được to thêm). Vượt → tách theo domain con, thêm dòng vào mục lục (`.claude/architecture/README.md` / file mảng `.claude/business/index-*.md`). AGENTS.md chỉ giữ luật + con trỏ, không thêm mô tả tính năng vào đây.
+- **Mọi file `.md` (tạo / sửa) phải pass markdownlint**: `bunx markdownlint-cli2@0.24.2` ở gốc repo (cấu hình `.markdownlint-cli2.jsonc`; chỉ một file: thêm `":<đường-dẫn>"`). `--fix` xong phải đọc lại diff: trong bảng, `|` nằm trong code span viết `\|`, không để `--fix` tách ô.
 - Cùng commit với task, ghi kết quả trong bình luận task — cách làm đầy đủ ở [.claude/architecture/docs-rules.md](.claude/architecture/docs-rules.md):
   - **Đổi business rule** → cập nhật SRS trong Sổ tay dự án `TEST` (cây "SRS OfficeHub").
   - **Thêm / sửa / xoá endpoint** (`/api/*`, `/rt/*`, `/mcp*`) → cập nhật đặc tả trong Sổ tay `TEST` (cây "API OfficeHub"); đổi allowlist token AI → sửa cả 11.3 + 11.4.

@@ -9,12 +9,13 @@ Phạm vi: $ARGUMENTS (trống = theo `git status` / `git diff --stat`: chỉ ch
 Chạy tuần tự từ gốc repo, dừng ở bước lỗi đầu tiên, sửa nguyên nhân gốc rồi chạy lại từ bước đó:
 
 | # | Phía | Lệnh | Khi nào |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | BE | `cd backend && dotnet build -warnaserror` | đổi `backend/` |
 | 2 | BE | `cd backend && dotnet test` | đổi `backend/` |
 | 3 | FE | `cd frontend && bun run build` (kiểm nút `loading` + `tsc -b` + `vite build`) | đổi `frontend/` hoặc `shared/` |
 | 4 | Runner | `cd agent-runner && bun run typecheck && bun test && bun run format:check` | đổi `agent-runner/` |
 | 5 | Tài liệu | `node .claude/hooks/check-doc-size.mjs --all` | luôn chạy (nhanh) |
+| 6 | Markdown | `bunx markdownlint-cli2@0.24.2` (mọi `.md`, cấu hình `.markdownlint-cli2.jsonc`) | luôn chạy (nhanh) |
 
 Kiểm thêm theo loại thay đổi (đọc diff, không chạy lệnh):
 

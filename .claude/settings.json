@@ -11,6 +11,7 @@
       "Bash(git diff:*)",
       "Bash(git log:*)",
       "Bash(git show:*)",
+      "Bash(bunx markdownlint-cli2@0.24.2:*)",
       "Edit(./.claude/architecture/**)",
       "Write(./.claude/architecture/**)",
       "Edit(./.claude/business/**)",
@@ -55,6 +56,11 @@
             "type": "command",
             "command": "command -v node >/dev/null 2>&1 || exit 0; node \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-doc-size.mjs\"",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "command -v node >/dev/null 2>&1 && command -v bunx >/dev/null 2>&1 || exit 0; node \"$CLAUDE_PROJECT_DIR/.claude/hooks/lint-md.mjs\"",
+            "timeout": 30
           }
         ]
       }
