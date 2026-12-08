@@ -28,10 +28,7 @@ Mọi seeder/migrator chỉ chạy migration khi `Database__MigrateOnStartup` kh
 
 ## Viết migration
 
-1. Sửa entity / `OnModelCreating` trong DbContext của module.
-2. Từ `backend/`: lệnh `dotnet ef migrations add …` ([commands.md](commands.md#migration-ef-core)). `DesignTimeFactory` trong mỗi DbContext dùng chuỗi kết nối giả → không cần DB khi tạo migration.
-3. Module **mới** cần DB: tạo `<M>DbContext` (`HasDefaultSchema`), `DesignTimeFactory`, gọi `services.AddModuleDbContext<…>(config, Schema)` và một hosted service gọi `Database.MigrateAsync()` (mẫu `OrgMigrator`).
-4. Lần chạy đầu trên schema mới, EF log `ERR Failed executing DbCommand … __ef_migrations` trước khi tạo bảng — bình thường.
+Quy trình: skill [add-migration](../skills/add-migration/SKILL.md) (module mới cần DB: [new-module](../skills/new-module/SKILL.md)) · lệnh: [commands.md](commands.md#migration-ef-core).
 
 ## Không có
 

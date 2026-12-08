@@ -25,7 +25,7 @@ src/Modules/<M>/
 └── OfficeHub.Modules.<M>.Contracts/   # CHỈ khi module khác cần dùng: interface + record công khai
 ```
 
-- Đăng ký module: thêm `new <M>Module()` vào mảng `modules` trong `src/OfficeHub.Api/Program.cs`.
+- Tạo / đăng ký module mới: skill [new-module](../skills/new-module/SKILL.md).
 - **Ranh giới**: module KHÔNG tham chiếu project của module khác, chỉ được tham chiếu `*.Contracts` (test `tests/OfficeHub.Architecture.Tests/ModuleBoundaryTests.cs` sẽ fail). Ví dụ: Organization dùng `IAccountService` (Identity.Contracts); Attendance dùng `IEmployeeDirectory` (Organization.Contracts). `OfficeHub.Realtime` không tham chiếu module nghiệp vụ.
 - Tên module hợp đồng lao động là `LaborContracts` (không đặt `Contracts` vì đụng quy ước hậu tố `.Contracts`).
 - Đơn cần duyệt: lưu bản ghi `Pending` → `IApprovalService.SubmitAsync` → lưu `ApprovalRequestId` (lỗi thì xoá bản ghi); kết quả nhận qua `IApprovalHandler` **idempotent** ([business/approval.md](../business/approval.md)). Mẫu: `Leave/Features/LeaveEndpoints.cs`, `Attendance/Features/Corrections/`.
@@ -56,7 +56,7 @@ src/Modules/<M>/
 
 ### Cấu hình
 
-- Settings class trong `BuildingBlocks/Configuration/Settings.cs` (DataAnnotations, `ErrorMessage = "Thiếu X__Y trong .env"`) + `AddValidatedOptions<T>(config, Section)` (ValidateOnStart). Thêm biến mới → cập nhật `.env.example` và [commands.md](commands.md).
+- Cấu hình đọc qua Settings class + `AddValidatedOptions<T>` (ValidateOnStart), không đọc `config["…"]` rải rác. Thêm biến: skill [add-env-var](../skills/add-env-var/SKILL.md).
 - Dữ liệu cá nhân nhạy cảm (lương…) lưu qua `IFieldEncryptor` (`BuildingBlocks/Security`, `services.AddFieldEncryption(config)`, cột `…Encrypted`) — không tìm / sắp xếp được trên cột mã hoá.
 
 ## Front-end
