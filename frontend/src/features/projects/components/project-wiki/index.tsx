@@ -115,7 +115,7 @@ export function ProjectWiki({ d }: { d: IProjectDetail }) {
       <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm trong sổ tay…" className="h-8 pr-8 pl-8" aria-label="Tìm trong sổ tay" maxLength={200} data-testid="wiki-search" />
-        {q && <button type="button" className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label="Xoá ô tìm" onClick={() => setQ('')}><X className="size-4" /></button>}
+        {q && <button type="button" className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground action-hover hover:text-primary" aria-label="Xoá ô tìm" onClick={() => setQ('')}><X className="size-4" /></button>}
       </div>
       <div className="flex items-center justify-between gap-2">
         <button type="button" className="text-xs font-medium uppercase tracking-wide text-muted-foreground @4xl/content:pointer-events-none" onClick={() => setTreeOpen((v) => !v)}

@@ -135,7 +135,7 @@ export function BotActivityPanel({ view, onClose, onRetry }: { view: BotWatchVie
             <span className="txt" data-testid="office-bot-watch-state">{state}</span>
           </div>
         </div>
-        <button type="button" className="bot-act-close" onClick={onClose} aria-label="Đóng" title="Đóng (Esc)" data-testid="office-bot-watch-close">✕</button>
+        <button type="button" className="bot-act-close action-hover" onClick={onClose} aria-label="Đóng" title="Đóng (Esc)" data-testid="office-bot-watch-close">✕</button>
       </div>
       {hasMeta && (
         <small className="bot-watch-meta">

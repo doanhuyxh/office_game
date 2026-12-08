@@ -136,13 +136,13 @@ export function PostCard({ post, expanded, focusComment }: { post: IPost; expand
       )}
       <div className="flex items-center gap-1 border-y py-0.5">
         <ReactionButton mine={post.myReaction} disabled={react.isPending || post.hidden} onReact={(type) => react.mutate({ id: post.id, type }, { onError: fail })} />
-        <button type="button" className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium text-muted-foreground hover:bg-accent" onClick={() => setShowComments((s) => !s)} data-testid="toggle-comments">
+        <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setShowComments((s) => !s)} data-testid="toggle-comments">
           <MessageCircle className="size-4" /> Bình luận
-        </button>
+        </Button>
         {!scheduled && !post.hidden && (post.sharedPostId ? !!post.sharedPost : true) && (
-          <button type="button" className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium text-muted-foreground hover:bg-accent" onClick={() => setSharing(true)} data-testid="share-post">
+          <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setSharing(true)} data-testid="share-post">
             <Share2 className="size-4" /> Chia sẻ
-          </button>
+          </Button>
         )}
       </div>
       {showComments && <CommentsSection postId={post.id} disabled={post.commentsDisabled || post.hidden} focusId={focusComment} />}

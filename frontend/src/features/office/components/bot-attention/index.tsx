@@ -90,7 +90,7 @@ export function BotAttentionStatus({ scene }: { scene: OfficeScene | null }) {
         <div ref={panelRef} className={`card bot-attn-panel${errors > 0 ? ' error' : ''}`} role="region" aria-label="Bot cần chú ý" data-testid="office-bot-attention-panel">
           <div className="bot-attn-head">
             <b>Bot cần chú ý</b>
-            <button type="button" onClick={() => setOpen(false)} aria-label="Đóng">✕</button>
+            <button type="button" className="action-hover" onClick={() => setOpen(false)} aria-label="Đóng">✕</button>
           </div>
           <ul>
             {list.map(([id, { name, alert }]) => (

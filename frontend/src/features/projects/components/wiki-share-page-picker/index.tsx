@@ -50,7 +50,7 @@ export function WikiSharePagePicker({ tree, selected, onChange, invalid }: {
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm trang…" className="h-8 pr-8 pl-8" maxLength={200}
             aria-label="Tìm trang theo tiêu đề" data-testid="wiki-share-pick-search" />
-          {q && <button type="button" className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label="Xoá ô tìm"
+          {q && <button type="button" className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground action-hover hover:text-primary" aria-label="Xoá ô tìm"
             onClick={() => setQ('')}><X className="size-4" /></button>}
         </div>
         <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums" data-testid="wiki-share-pick-count">Đã chọn {selected.size} trang</span>

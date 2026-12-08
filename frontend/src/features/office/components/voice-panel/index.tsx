@@ -34,16 +34,16 @@ export function VoicePanel({ voice, view }: { voice: VoiceClient | null; view: V
         <button type="button" className="primary" onClick={() => void voice.resumeAudio()}>🔊 Bấm để nghe âm thanh</button>
       )}
       <div className="row">
-        <button type="button" className={micOn ? 'on' : 'off'} onClick={() => void voice.toggleMic()} disabled={status !== 'on'}
+        <button type="button" className={`action-hover ${micOn ? 'on' : 'off'}`} onClick={() => void voice.toggleMic()} disabled={status !== 'on'}
           title="Bật / tắt micro (M)" data-testid="office-voice-mic" data-on={micOn}>
           {micOn ? '🎙' : '🔇'}<span className="lbl"> {micOn ? 'Micro bật' : 'Micro tắt'}</span>
         </button>
-        <button type="button" className={speakerOn ? '' : 'off'} onClick={() => voice.toggleSpeaker()}
+        <button type="button" className={`action-hover ${speakerOn ? '' : 'off'}`} onClick={() => voice.toggleSpeaker()}
           title="Bật / tắt nghe — vẫn ở trong kênh" data-testid="office-voice-speaker" data-on={speakerOn}>
           {speakerOn ? '🔊' : '🔈'}<span className="lbl"> {speakerOn ? 'Loa' : 'Loa tắt'}</span>
         </button>
         {channel?.screen && (
-          <button type="button" className={sharing ? 'on' : ''} onClick={() => void voice.toggleScreen()} disabled={status !== 'on'}
+          <button type="button" className={`action-hover ${sharing ? 'on' : ''}`} onClick={() => void voice.toggleScreen()} disabled={status !== 'on'}
             title="Chia sẻ màn hình cho mọi người đang ở trong phòng" data-testid="office-voice-share" data-on={sharing}>
             🖥<span className="lbl"> {sharing ? 'Dừng chia sẻ' : 'Chia sẻ'}</span>
           </button>

@@ -23,7 +23,7 @@ export function WikiPageTree({ nodes, selectedId, onSelect }: { nodes: IWikiNode
         <div className={cn('group flex min-h-9 items-center gap-0.5 rounded-md pr-1 text-sm', active ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground')}
           style={{ paddingLeft: `${(depth - 1) * 0.75}rem` }}>
           {children.length > 0
-            ? <button type="button" className="grid size-6 shrink-0 place-items-center rounded hover:bg-background/60" aria-label={open ? 'Thu gọn' : 'Mở rộng'} onClick={() => toggle(page.id)}>
+            ? <button type="button" className="grid size-6 shrink-0 place-items-center rounded action-hover hover:bg-background/60 hover:text-primary" aria-label={open ? 'Thu gọn' : 'Mở rộng'} onClick={() => toggle(page.id)}>
                 {open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}</button>
             : <span className="grid size-6 shrink-0 place-items-center"><FileText className="size-3.5 opacity-60" /></span>}
           <button type="button" className="min-w-0 flex-1 truncate py-1.5 text-left" title={page.title} onClick={() => onSelect(page.id)} data-testid="wiki-tree-item">

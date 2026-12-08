@@ -366,7 +366,7 @@ export function OfficeView() {
           </div>
           {/* Nút "Hướng dẫn" cạnh thẻ tài khoản; bảng hiện ngay dưới nút (TEST-129) */}
           <div ref={helpRef} className="help-anchor">
-            <button type="button" className="card help-btn" onClick={() => setHelp((h) => !h)} aria-label="Hướng dẫn điều khiển"
+            <button type="button" className="card help-btn action-hover" onClick={() => setHelp((h) => !h)} aria-label="Hướng dẫn điều khiển"
               aria-expanded={help} title="Hướng dẫn điều khiển (H)" data-testid="office-help-open">
               <CircleHelp size={18} aria-hidden />
             </button>
@@ -431,11 +431,11 @@ export function OfficeView() {
         )}
         <Minimap scene={scene} />
         <div className="card camera">
-          <button type="button" onClick={() => scene?.rotateCamera(-1)} title="Xoay trái (Q)">⟲</button>
-          <button type="button" onClick={() => scene?.rotateCamera(1)} title="Xoay phải (R)">⟳</button>
+          <button type="button" className="action-hover" onClick={() => scene?.rotateCamera(-1)} title="Xoay trái (Q)">⟲</button>
+          <button type="button" className="action-hover" onClick={() => scene?.rotateCamera(1)} title="Xoay phải (R)">⟳</button>
           {IS_TOUCH && <>
-            <button type="button" onClick={() => scene?.zoom(-1)} title="Phóng to">＋</button>
-            <button type="button" onClick={() => scene?.zoom(1)} title="Thu nhỏ">－</button>
+            <button type="button" className="action-hover" onClick={() => scene?.zoom(-1)} title="Phóng to">＋</button>
+            <button type="button" className="action-hover" onClick={() => scene?.zoom(1)} title="Thu nhỏ">－</button>
           </>}
         </div>
         {/* FPS thật đang render (TEST-176): dưới cụm camera (điện thoại: dưới bản đồ nhỏ), bấm để thu gọn */}

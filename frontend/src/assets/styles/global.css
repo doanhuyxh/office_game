@@ -232,3 +232,24 @@
     }
   }
 }
+
+/*
+ * Hiệu ứng hover của nút hành động tự viết (TEST-279) — cùng cảm giác với `Button` size="icon*": hover phóng to 110 %, bấm thu 95 %.
+ * Chỉ dùng cho `<button>` không chuyển được sang `Button` (overlay văn phòng 3D, nút nằm trên ảnh / trong ô nhập, cây thư mục…).
+ * Màu hover đặt tại chỗ (vd `hover:text-primary`) để hợp nền. Không phóng khi disabled, khi thiết bị không hover được (chỉ còn
+ * thu khi bấm) và khi bật prefers-reduced-motion. Thuộc tính `scale` độc lập với `transform` → không phá translate / căn giữa sẵn có.
+ */
+@utility action-hover {
+  transition-property: color, background-color, border-color, box-shadow, opacity, scale;
+  transition-duration: 150ms;
+  @media (prefers-reduced-motion: no-preference) {
+    @media (hover: hover) {
+      &:hover:not(:disabled) {
+        scale: 1.1;
+      }
+    }
+    &:active:not(:disabled) {
+      scale: 0.95;
+    }
+  }
+}

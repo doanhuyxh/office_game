@@ -96,10 +96,10 @@ export function TaskCommentInput({ members, value, onChange, onSubmit, pending, 
                 <span className="block truncate text-xs font-medium">{f.name}</span>
                 <span className="block text-[11px] text-muted-foreground">{formatBytes(f.size)}</span>
               </span>
-              <button type="button" className="absolute top-1 right-1 rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground disabled:opacity-50"
+              <Button type="button" variant="ghost" size="icon-xs" className="absolute top-1 right-1 size-6 text-muted-foreground hover:bg-background"
                 aria-label={`Bỏ ${f.name}`} disabled={pending} onClick={() => onRemoveFile(i)}>
                 <X className="size-3.5" />
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

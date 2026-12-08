@@ -73,7 +73,7 @@ function PeopleList({ value, onChange }: { value: IAudienceValue; onChange: (v: 
           {value.people.map((p) => (
             <span key={p.id} className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-xs">
               {p.name}
-              <button type="button" aria-label={`Bỏ ${p.name}`} onClick={() => onChange({ ...value, people: value.people.filter((x) => x.id !== p.id) })}><X className="size-3" /></button>
+              <button type="button" className="rounded-full action-hover hover:text-destructive" aria-label={`Bỏ ${p.name}`} onClick={() => onChange({ ...value, people: value.people.filter((x) => x.id !== p.id) })}><X className="size-3" /></button>
             </span>
           ))}
         </div>

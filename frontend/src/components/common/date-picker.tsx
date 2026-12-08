@@ -101,10 +101,10 @@ export function PickerInput({ kind, id, value = '', onChange, min, max, required
         <PopoverPrimitive.Content align="start" sideOffset={4} data-testid="date-picker"
           className="z-50 w-72 rounded-md border bg-popover p-3 text-popover-foreground shadow-md">
           <div className="mb-2 flex items-center justify-between">
-            <button type="button" className={cn(cell, 'size-8')} onClick={() => step(-1)} aria-label="Trước"><ChevronLeft className="size-4" /></button>
+            <button type="button" className={cn(cell, 'size-8 action-hover transition-[color,background-color,scale] hover:text-primary')} onClick={() => step(-1)} aria-label="Trước"><ChevronLeft className="size-4" /></button>
             <button type="button" className={cn(cell, 'h-8 px-2 font-semibold')} disabled={view === 'years'}
               onClick={() => setView(view === 'days' ? 'months' : 'years')} title="Chọn nhanh">{title}</button>
-            <button type="button" className={cn(cell, 'size-8')} onClick={() => step(1)} aria-label="Sau"><ChevronRight className="size-4" /></button>
+            <button type="button" className={cn(cell, 'size-8 action-hover transition-[color,background-color,scale] hover:text-primary')} onClick={() => step(1)} aria-label="Sau"><ChevronRight className="size-4" /></button>
           </div>
 
           {view === 'days' && (

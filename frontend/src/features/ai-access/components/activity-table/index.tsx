@@ -45,7 +45,7 @@ export function ActivityTable({ all, userId, showUser }: { all?: boolean; userId
                   {write ? (
                     <button type="button" onClick={() => setOpenId(open ? null : r.id)} aria-expanded={open}
                       aria-label={open ? 'Ẩn nội dung' : 'Xem nội dung'} title={open ? 'Ẩn nội dung' : 'Xem nội dung đã ghi'}
-                      className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground" data-testid="ai-request-expand">
+                      className="rounded p-0.5 text-muted-foreground action-hover hover:bg-muted hover:text-primary" data-testid="ai-request-expand">
                       {open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
                     </button>
                   ) : <span className="inline-block size-5" />}

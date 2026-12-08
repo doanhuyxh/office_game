@@ -191,7 +191,7 @@ export function DepartmentsPanel({ canEdit }: { canEdit: boolean }) {
                     <div className="flex items-start gap-1" style={{ paddingLeft: `${depth * 1.25}rem` }}>
                       {kids > 0 ? (
                         <button type="button" onClick={() => toggle(d.id)} aria-expanded={open} aria-label={`${open ? 'Thu' : 'Mở'} ${d.name}`}
-                          className="mt-0.5 shrink-0 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground">
+                          className="mt-0.5 shrink-0 rounded p-0.5 text-muted-foreground action-hover hover:bg-accent hover:text-primary">
                           {open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
                         </button>
                       ) : <span className="w-5 shrink-0" />}

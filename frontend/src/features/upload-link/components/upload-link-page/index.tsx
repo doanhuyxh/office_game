@@ -169,7 +169,7 @@ export function UploadLinkPage() {
                       <span className="block truncate text-xs font-medium">{f.name}</span>
                       <span className="block text-[11px] text-muted-foreground">{formatBytes(f.size)}</span>
                     </span>
-                    <button type="button" className="absolute top-1 right-1 rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground disabled:opacity-50"
+                    <button type="button" className="absolute top-1 right-1 rounded p-0.5 text-muted-foreground action-hover hover:bg-background hover:text-primary disabled:opacity-50"
                       aria-label={`Bỏ ${f.name}`} disabled={send.isPending} onClick={() => setFiles((x) => x.filter((_, j) => j !== i))}>
                       <X className="size-3.5" />
                     </button>

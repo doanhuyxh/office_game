@@ -26,7 +26,7 @@ function InfoTip({ children, label }: { children: ReactNode; label: string }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button type="button" className="inline-grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        <button type="button" className="inline-grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground action-hover hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={label}><Info className="size-3.5" /></button>
       </TooltipTrigger>
       <TooltipContent className="max-w-72">{children}</TooltipContent>
@@ -193,7 +193,7 @@ export function ColumnDialog({ projectId, column, columns, members, onClose }: {
                             <span className="truncate">{b.fullName}</span>
                             {b.code && <span className="text-xs text-muted-foreground">{b.code}</span>}
                             <BotBadge className="shrink-0" />
-                            <button type="button" className="grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                            <button type="button" className="grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground action-hover hover:bg-muted hover:text-destructive"
                               aria-label={`Bỏ ${b.fullName}`} onClick={() => toggleBot(b.employeeId, false)} data-testid={`col-wake-bot-remove-${b.code ?? b.employeeId}`}>
                               <X className="size-3.5" /></button>
                           </span>

@@ -46,7 +46,7 @@ function Node({ f, depth, children, selected, ancestors, onSelect }: {
   return (
     <>
       <div className={cn('flex min-w-0 items-center rounded-md hover:bg-muted', active && 'bg-muted font-medium')} style={{ paddingLeft: depth * 12 }}>
-        <button type="button" className="flex size-6 shrink-0 items-center justify-center text-muted-foreground" aria-label={expanded ? 'Thu gọn' : 'Mở rộng'}
+        <button type="button" className="flex size-6 shrink-0 items-center justify-center text-muted-foreground action-hover hover:text-primary" aria-label={expanded ? 'Thu gọn' : 'Mở rộng'}
           onClick={() => setOpen(!expanded)} disabled={!kids.length}>
           {kids.length ? (expanded ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />) : null}
         </button>
