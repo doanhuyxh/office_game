@@ -7,6 +7,7 @@
 | Dự án: thành viên, phân bổ, mốc nghiệm thu, công việc, ngày công, `IProjectDirectory` (kho tài liệu dự án), chép dự án cũ từ Documents | [projects.md](projects.md) |
 | Dự án — bảng endpoint `/api/projects` (dự án, thành viên, phân bổ, mốc, cột, việc, bình luận) | [projects-api.md](projects-api.md) |
 | Dự án — schema `projects` (bảng, migration) + giao diện `/projects` | [projects-schema-ui.md](projects-schema-ui.md) |
+| Dự án — thứ tự danh sách theo người: dự án làm việc gần nhất lên đầu (TEST-275) | [projects-recents.md](projects-recents.md) |
 | Dự án — hợp đồng (nhiều HĐ / dự án), chốt phân bổ tháng, chi phí nhân công từ lương, thu / chi gắn dự án, lãi / lỗ | [projects-finance.md](projects-finance.md) |
 | Dự án — tổng quan tiến độ: % hoàn thành, % thời gian, mốc tiếp, tình trạng Đúng tiến độ / Có rủi ro / Trễ | [projects-progress.md](projects-progress.md) |
 | Dự án — phòng ban tham gia (chủ trì), nhân viên phòng ban xem dự án chỉ đọc, tab Phụ lục quyền hạn (sinh từ `ProjectViewer`) | [projects-departments.md](projects-departments.md) |

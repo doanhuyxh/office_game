@@ -476,6 +476,24 @@ namespace OfficeHub.Modules.Projects.Infrastructure.Migrations
                     b.ToTable("members", "projects");
                 });
 
+            modelBuilder.Entity("OfficeHub.Modules.Projects.Domain.ProjectRecent", b =>
+                {
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("LastWorkedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("EmployeeId", "ProjectId");
+
+                    b.HasIndex("ProjectId");
+
+                    b.ToTable("project_recents", "projects");
+                });
+
             modelBuilder.Entity("OfficeHub.Modules.Projects.Domain.TaskActivity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1105,6 +1123,15 @@ namespace OfficeHub.Modules.Projects.Infrastructure.Migrations
                 {
                     b.HasOne("OfficeHub.Modules.Projects.Domain.Project", null)
                         .WithMany("Members")
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OfficeHub.Modules.Projects.Domain.ProjectRecent", b =>
+                {
+                    b.HasOne("OfficeHub.Modules.Projects.Domain.Project", null)
+                        .WithMany()
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

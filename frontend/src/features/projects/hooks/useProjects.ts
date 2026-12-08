@@ -58,7 +58,7 @@ export interface IMoveTaskArgs { task: ITask; column: ITaskColumn; note?: string
 /**
  * Chuyển việc sang cột khác, cập nhật bảng ngay (optimistic, TEST-72): đổi cột / done, đặt cuối cột đích (rank lớn nhất + 1 như back-end).
  * Lỗi → trả riêng việc đó về cột cũ (không đè việc khác đang chuyển) + toast. Xong → chỉ làm mới bảng việc, chi tiết dự án (đếm / tiến độ),
- * "việc của tôi", việc đó — và chỉ khi không còn lệnh chuyển nào khác đang chạy (refetch giữa chừng làm thẻ khác nhảy ngược).
+ * "việc của tôi", việc đó, danh sách dự án (TEST-275: dự án vừa làm lên đầu) — và chỉ khi không còn lệnh chuyển nào khác đang chạy (refetch giữa chừng làm thẻ khác nhảy ngược).
  */
 export function useMoveTask(projectId: string) {
   const qc = useQueryClient();
@@ -81,7 +81,7 @@ export function useMoveTask(projectId: string) {
     },
     onSettled: (_d, _e, { task }) => {
       if (qc.isMutating({ mutationKey: moveTaskKey(projectId) }) > 1) return;
-      for (const queryKey of [tasksKey, projectKeys.detail(projectId), projectKeys.myTasks, projectKeys.task(task.id)]) void qc.invalidateQueries({ queryKey });
+      for (const queryKey of [tasksKey, projectKeys.detail(projectId), projectKeys.myTasks, projectKeys.task(task.id), projectKeys.lists]) void qc.invalidateQueries({ queryKey });
     },
   });
 }

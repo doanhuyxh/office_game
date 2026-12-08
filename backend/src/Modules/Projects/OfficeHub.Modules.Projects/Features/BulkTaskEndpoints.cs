@@ -97,7 +97,7 @@ internal static class BulkTaskEndpoints
                 res = (await TaskFollowerEndpoints.RemoveAsync(t.Id, r.FollowerEmployeeId!.Value, user, db, access, clock, streak, ct)).Result;
                 break;
             default:
-                res = (await TaskEndpoints.DeleteAsync(t.Id, user, db, access, files, dir, notifier, telegram, ct)).Result;
+                res = (await TaskEndpoints.DeleteAsync(t.Id, user, db, access, files, dir, notifier, telegram, clock, ct)).Result;
                 break;
         }
         return ErrorOf(res);

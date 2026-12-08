@@ -33,6 +33,8 @@ export interface IProject {
   canManage: boolean; canWork: boolean; canComment: boolean; memberCount: number;
   /** Số trang sổ tay dự án chưa xoá (TEST-215). */
   wikiPages: number;
+  /** Lần cuối tôi làm việc trong dự án (TEST-275) — chỉ có ở danh sách; danh sách đã xếp theo mốc này (BE), không sắp lại ở client. */
+  lastWorkedAt?: string | null;
   tasks: { open: number; done: number; overdue: number }; milestonesOpen: number; milestonesAccepted: number; createdAt: string;
   progress: IProjectProgress;
   /** "Đi lần lượt": tiến từng cột một, lùi phải ghi lý do (back-end kiểm). */

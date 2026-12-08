@@ -9,6 +9,8 @@ const send = <T>(method: string, url: string, body?: unknown) => http<T>(url, { 
 
 export const projectKeys = {
   all: ['projects'] as const,
+  /** Tiền tố mọi danh sách dự án — invalidate sau khi làm việc trong dự án (thứ tự theo lần làm gần nhất, TEST-275). */
+  lists: ['projects', 'list'] as const,
   list: (mine: boolean) => ['projects', 'list', mine] as const,
   detail: (id: string) => ['projects', 'detail', id] as const,
   tasks: (id: string) => ['projects', 'tasks', id] as const,

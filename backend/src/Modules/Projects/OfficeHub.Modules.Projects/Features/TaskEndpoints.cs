@@ -325,6 +325,7 @@ internal static class TaskEndpoints
             db.Activities.Add(created);
             try { await db.SaveChangesAsync(ct); }
             catch (DbUpdateException) when (attempt < 3) { db.Tasks.Remove(t); db.Activities.Remove(created); continue; } // hai người tạo cùng lúc → số trùng, thử số kế
+            await ProjectRecents.TouchAsync(db, v.Employee?.Id, p.Id, clock.Now, ct);
             var assigned = await NotifyAssignedAsync(notifier, dir, telegram, p, t, v, ct);
             await NotifyMembersAsync(notifier, access, p, v, assigned is { } au ? [au] : [], $"Việc mới {EffortRules.TaskCode(p.Code, t.Number)}: {t.Title}",
                 $"{v.Name} tạo trong dự án {p.Name} (\"{column.Name}\").", NotificationTarget.ProjectTask(p.Id, t.Id), ct);
@@ -393,6 +394,7 @@ internal static class TaskEndpoints
         t.Title = title; t.Description = description; t.AssigneeEmployeeId = r.AssigneeEmployeeId; t.MilestoneId = r.MilestoneId;
         t.DueOn = r.DueOn; t.EstimateDays = r.EstimateDays; t.MediaLinks = links;
         await db.SaveChangesAsync(ct);
+        await ProjectRecents.TouchAsync(db, v.Employee?.Id, p.Id, now, ct);
         var notified = new List<Guid>();
         if (reassigned && await NotifyAssignedAsync(notifier, dir, telegram, p, t, v, ct) is { } au) notified.Add(au);
         var note = ProjectEndpoints.Clean(r.Note);
@@ -426,6 +428,7 @@ internal static class TaskEndpoints
         if (ApplyColumn(t, p, cols, r.ColumnId, r.Note, v, user, db, clock.Now) is { } err) return Problems.Conflict(err);
         t.Rank = r.Rank ?? (await db.Tasks.Where(x => x.ColumnId == r.ColumnId && x.Id != t.Id).MaxAsync(x => (double?)x.Rank, ct) ?? 0) + 1;
         await db.SaveChangesAsync(ct);
+        await ProjectRecents.TouchAsync(db, v.Employee?.Id, p.Id, clock.Now, ct);
         var note = ProjectEndpoints.Clean(r.Note);
         var notified = await NotifyMovedAsync(notifier, dir, telegram, p, t, cols, from, note, v, ct);
         await NotifyMembersMovedAsync(notifier, access, p, t, cols, from, note, v, notified, ct);
@@ -621,12 +624,13 @@ internal static class TaskEndpoints
         string Codes(IEnumerable<Guid> ids) => string.Join(", ", ids.Select(i => EffortRules.TaskCode(p.Code, numbers[i])).Order());
         db.Activities.Add(Activity(t, TaskActivityKind.Depends, v, user, now, before.Count == 0 ? null : Codes(before), wanted.Count == 0 ? null : Codes(wanted)));
         await db.SaveChangesAsync(ct);
+        await ProjectRecents.TouchAsync(db, v.Employee?.Id, p.Id, now, ct);
         if (ready) await NotifyReadyAsync(notifier, dir, telegram, p, t, "Danh sách việc phải chờ vừa đổi", v, ct);
         return TypedResults.NoContent();
     }
 
     internal static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteAsync(Guid tid, ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access,
-        IFileStorage files, IEmployeeDirectory dir, INotifier notifier, ITelegramWakeup telegram, CancellationToken ct)
+        IFileStorage files, IEmployeeDirectory dir, INotifier notifier, ITelegramWakeup telegram, ProjectClock clock, CancellationToken ct)
     {
         var v = await access.ViewerAsync(user, ct);
         var (t, p) = await LoadAsync(tid, db, ct);
@@ -658,6 +662,7 @@ internal static class TaskEndpoints
             }).ToListAsync(ct);
         db.Tasks.Remove(t);
         await db.SaveChangesAsync(ct);
+        await ProjectRecents.TouchAsync(db, v.Employee?.Id, p.Id, clock.Now, ct);
         await CommentFileEndpoints.DeleteFilesAsync(files, keys, ct);
         foreach (var x in dependents.Where(x => DependencyRules.BecameReady(false, x.Unfinished, x.Unfinished - 1)))
             await NotifyReadyAsync(notifier, dir, telegram, p, x.Task, $"{EffortRules.TaskCode(p.Code, t.Number)} \"{t.Title}\" đã bị xoá", v, ct);
@@ -703,6 +708,7 @@ internal static class TaskEndpoints
         db.Comments.Remove(c);
         db.Activities.Add(Activity(t, TaskActivityKind.CommentDeleted, v, user, clock.Now));
         await db.SaveChangesAsync(ct);
+        await ProjectRecents.TouchAsync(db, me, t.ProjectId, clock.Now, ct);
         await CommentFileEndpoints.DeleteFilesAsync(files, keys, ct); // TEST-153: xoá bình luận → xoá file S3
         return TypedResults.NoContent();
     }
@@ -764,6 +770,7 @@ internal static class TaskEndpoints
         db.CommentUploadTickets.RemoveRange(tickets);
         if (linkId is { } lid && await db.CommentUploadLinks.FirstOrDefaultAsync(x => x.Id == lid, ct) is { } link) link.FileCount += tickets.Count;
         await db.SaveChangesAsync(ct);
+        await ProjectRecents.TouchAsync(db, v.Employee?.Id, p.Id, c.CreatedAt, ct);
         var code = EffortRules.TaskCode(p.Code, t.Number);
         var preview = CommentFileRules.Preview(c.Content, c.Attachments.Select(a => (a.FileName, a.IsImage)).ToList());
         var notified = new List<Guid>();

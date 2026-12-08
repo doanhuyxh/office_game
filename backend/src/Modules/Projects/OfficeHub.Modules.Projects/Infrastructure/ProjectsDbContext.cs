@@ -34,6 +34,7 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
     public DbSet<WikiPage> WikiPages => Set<WikiPage>();
     public DbSet<WikiPageVersion> WikiPageVersions => Set<WikiPageVersion>();
     public DbSet<WikiViewPref> WikiViewPrefs => Set<WikiViewPref>();
+    public DbSet<ProjectRecent> Recents => Set<ProjectRecent>();
     public DbSet<WikiShareLink> WikiShareLinks => Set<WikiShareLink>();
     public DbSet<WikiSharePage> WikiSharePages => Set<WikiSharePage>();
     public DbSet<WikiShareView> WikiShareViews => Set<WikiShareView>();
@@ -274,6 +275,13 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
             e.Property(x => x.Note).HasMaxLength(WikiRules.MaxNote);
             e.HasIndex(x => new { x.PageId, x.Version }).IsUnique().HasDatabaseName("ux_wiki_page_versions_page_version");
             e.HasOne<WikiPage>().WithMany().HasForeignKey(x => x.PageId).OnDelete(DeleteBehavior.Cascade);
+        });
+        // Dự án làm việc gần nhất theo người (TEST-275). Không FK sang Organization (khác schema).
+        b.Entity<ProjectRecent>(e =>
+        {
+            e.ToTable("project_recents");
+            e.HasKey(x => new { x.EmployeeId, x.ProjectId });
+            e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
         });
         // Tuỳ chọn giao diện sổ tay theo người + dự án (vị trí mục lục). Không FK sang Identity (khác schema).
         b.Entity<WikiViewPref>(e =>

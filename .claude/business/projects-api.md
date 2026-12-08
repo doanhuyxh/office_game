@@ -6,7 +6,7 @@
 
 | Method | Path | Ghi chú |
 | --- | --- | --- |
-| GET | `?mine&status` | HR / Xem tài chính thấy tất cả trừ khi `mine=true`. Kèm đếm việc (mở / xong / quá hạn), mốc, hợp đồng (số, tên, khách — **không tiền**) |
+| GET | `?mine&status` | HR / Xem tài chính thấy tất cả trừ khi `mine=true`. Kèm đếm việc (mở / xong / quá hạn), mốc, hợp đồng (số, tên, khách — **không tiền**). **Thứ tự theo người xem** (TEST-275): dự án tôi làm việc gần nhất lên đầu (`lastWorkedAt` giảm dần), chưa từng làm giữ `Status`, `Name` phía sau — [projects-recents.md](projects-recents.md) |
 | GET | `/{id}` | Dự án + thành viên + mốc |
 | POST / PUT | `/`, `/{id}` | `{ code (≤ 30, chữ không dấu / số / - _, viết hoa, duy nhất; **không đổi sau khi tạo**), name, kind: Internal/Client (Client bắt buộc ≥ 1 salesContractIds — một HĐ chỉ một dự án; HĐ **gắn thêm** phải xem được bên Sales — ISalesContractsLookup.VisibleToAsync: người phụ trách, cấp quản lý của họ, Xem tài chính; HR / admin không tự có. GET /sales-contracts cũng lọc theo quyền này), description?, departmentId?, businessLineId?, startOn? (mặc định hôm nay), endOn?, budgetManDays?, status (PUT), memberIds (POST) }`. Đóng → `ClosedOn` |
 | POST / PUT / DELETE | `/{id}/members`, `/{id}/members/{employeeId}` | Thêm (chuông `project_member_added`, link `/projects/{id}`), đổi vai trò, bỏ |

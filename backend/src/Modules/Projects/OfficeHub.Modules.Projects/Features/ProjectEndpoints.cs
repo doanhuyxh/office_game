@@ -26,10 +26,11 @@ public sealed record ProjectDepartmentDto(Guid Id, string Name, bool IsLead);
 /// <param name="CanWork">Tạo / sửa / chuyển việc — dự án đã đóng: chỉ quản lý dự án / HR trên web (TEST-213).</param>
 /// <param name="CanComment">Bình luận việc (kèm ảnh / tệp) — thành viên + quản lý, kể cả khi dự án đã đóng (TEST-213).</param>
 /// <param name="WikiPages">Số trang sổ tay dự án chưa xoá (TEST-215).</param>
+/// <param name="LastWorkedAt">Lần cuối người xem làm việc trong dự án (TEST-275) — chỉ có ở danh sách; null = chưa từng.</param>
 public sealed record ProjectDto(Guid Id, string Code, string Name, string? Description, ProjectKind Kind, ProjectStatus Status, List<ProjectDepartmentDto> Departments,
     Guid? BusinessLineId, List<SalesContractRef> Contracts, DateOnly? StartOn, DateOnly? EndOn, decimal? BudgetManDays, ProjectMemberRole? MyRole, bool CanManage, bool CanWork,
     int MemberCount, TaskCounts Tasks, int MilestonesOpen, int MilestonesAccepted, DateTimeOffset CreatedAt, ProjectProgress Progress, bool Sequential,
-    bool CanManageColumns = false, bool ViaDepartment = false, bool CanComment = false, int WikiPages = 0);
+    bool CanManageColumns = false, bool ViaDepartment = false, bool CanComment = false, int WikiPages = 0, DateTimeOffset? LastWorkedAt = null);
 /// <param name="WorkGuide">Hướng dẫn làm việc (Markdown) — chỉ ở chi tiết, không ở danh sách (dài).</param>
 /// <param name="Columns">Cột trạng thái công việc theo thứ tự.</param>
 /// <param name="WorkGuide">Hướng dẫn làm việc mới (Markdown, thay toàn bộ); null / "" = xoá.</param>
@@ -157,7 +158,14 @@ internal static class ProjectEndpoints
         if (status is { } s) q = q.Where(p => p.Status == s);
         if (departmentId is { } dep) q = q.Where(p => p.Departments.Any(d => d.DepartmentId == dep));
         var rows = await q.OrderBy(p => p.Status).ThenBy(p => p.Name).ToListAsync(ct);
-        return TypedResults.Ok(await ToDtosAsync(rows, v, db, dir, sales, clock.Today, ct));
+        // TEST-275: dự án người xem làm việc gần nhất lên đầu (mỗi người một thứ tự); chưa từng làm giữ thứ tự cũ phía sau
+        var me = v.Employee?.Id;
+        var shown = rows.Select(p => p.Id).ToList();
+        var recents = me is null ? []
+            : await db.Recents.AsNoTracking().Where(r => r.EmployeeId == me && shown.Contains(r.ProjectId)).ToDictionaryAsync(r => r.ProjectId, r => r.LastWorkedAt, ct);
+        rows = ProjectRecentRules.Order(rows, p => recents.TryGetValue(p.Id, out var at) ? at : null);
+        var dtos = await ToDtosAsync(rows, v, db, dir, sales, clock.Today, ct);
+        return TypedResults.Ok(dtos.Select(d => recents.TryGetValue(d.Id, out var at) ? d with { LastWorkedAt = at } : d).ToList());
     }
 
     internal static async Task<List<ProjectDto>> ToDtosAsync(IReadOnlyList<Project> rows, ProjectViewer v, ProjectsDbContext db, IEmployeeDirectory dir,

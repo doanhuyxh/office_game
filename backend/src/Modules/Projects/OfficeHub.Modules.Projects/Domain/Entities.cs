@@ -387,6 +387,17 @@ public sealed class WikiPageVersion
 }
 
 /// <summary>
+/// Lần cuối MỘT nhân viên "làm việc" trong MỘT dự án (TEST-275): tạo / sửa / xoá / chuyển việc, sửa việc phải chờ, thêm / xoá bình luận — kể cả qua token AI
+/// (đúng tài khoản thực hiện). Danh sách dự án xếp dự án làm gần nhất lên đầu, mỗi người một thứ tự. Ghi bằng upsert (<c>ProjectRecents.TouchAsync</c>).
+/// </summary>
+public sealed class ProjectRecent
+{
+    public Guid EmployeeId { get; set; }
+    public Guid ProjectId { get; set; }
+    public DateTimeOffset LastWorkedAt { get; set; }
+}
+
+/// <summary>
 /// Tuỳ chọn giao diện sổ tay của MỘT người ở MỘT dự án (mục lục bên trái / phải, thu gọn). Khoá (ProjectId, UserId) — UserId là tài khoản đăng nhập
 /// (admin không có hồ sơ nhân viên vẫn lưu được). Không phải dữ liệu nghiệp vụ, không có quyền riêng: ai xem được dự án thì lưu được của mình.
 /// </summary>
