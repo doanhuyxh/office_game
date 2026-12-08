@@ -5,7 +5,8 @@
 Luật ở AGENTS.md (import bên trên) là bắt buộc; phần dưới chỉ là công cụ của Claude Code (CLI khác chỉ đọc AGENTS.md).
 
 - **Tài liệu agent**: `.claude/architecture/` (kỹ thuật, vận hành, e2e, tiến độ) + `.claude/business/` (nghiệp vụ), mục lục `README.md` mỗi thư mục. Claude Code coi `.claude/` là thư mục bảo vệ → sửa tài liệu ở đây sẽ hỏi xác nhận (bot chạy `bypassPermissions` thì không).
-- **Luật theo phía** (`.claude/rules/`, tự nạp khi chạm file khớp `paths`): `backend.md`, `frontend.md`, `agent-runner.md`, `mcp.md`.
+- **Luật theo phía** (`.claude/rules/`, tự nạp khi chạm file khớp `paths`): `backend.md`, `frontend.md`, `agent-runner.md`, `mcp.md`; `officehub.md` (làm việc với bảng / sổ tay `TEST` qua MCP) luôn nạp.
+- **Lệnh** (`.claude/commands/`): `/task TEST-n` (đọc việc → kế hoạch → làm → kiểm), `/commit`, `/officehub-update TEST-n` (checklist + bình luận + trạng thái, hỏi trước), `/business <module>` (tra nghiệp vụ), `/dev-up` (dựng dev + kiểm sống).
 - **`/verify`** (`.claude/skills/verify/`): chạy kiểm tra bắt buộc của luật 8 theo phía có thay đổi + kích thước tài liệu. Không báo "xong" khi chưa chạy.
 - **Subagent `wiki-docs`** (`.claude/agents/`): cập nhật SRS + API trong Sổ tay `TEST` sau task đổi nghiệp vụ / endpoint — chỉ gọi khi người dùng đã đồng ý.
 - **Quyền + hook** (`.claude/settings.json`): hỏi trước khi đọc / sửa `.env`, push, cài gói, đụng DB; chặn `.keys/`, force push. Hook `check-doc-size.mjs` báo tài liệu agent vượt 8 KB.

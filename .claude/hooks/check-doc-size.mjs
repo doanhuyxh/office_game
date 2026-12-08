@@ -1,4 +1,4 @@
-// Tài liệu cho agent (AGENTS.md, CLAUDE.md, .claude/{architecture,business,rules,agents,skills}/**/*.md) tối đa 8 KB.
+// Tài liệu cho agent (AGENTS.md, CLAUDE.md, .claude/{architecture,business,rules,agents,skills,commands}/**/*.md) tối đa 8 KB.
 //  - File mới / đang dưới ngưỡng mà vượt 8 KB → báo để tách theo domain con.
 //  - File đã quá cỡ từ trước (ghi trong doc-size-baseline.json) → chỉ báo khi to hơn mốc đã ghi.
 //    Tách xong một file → xoá dòng của nó khỏi baseline (mốc chỉ được giảm, không được tăng).
@@ -17,7 +17,7 @@ const toRel = (file) => path.relative(root, path.resolve(root, file)).split(path
 const isAgentDoc = (rel) =>
   rel === 'AGENTS.md' ||
   rel === 'CLAUDE.md' ||
-  (rel.endsWith('.md') && /^\.claude\/(architecture|business|rules|agents|skills)\//.test(rel))
+  (rel.endsWith('.md') && /^\.claude\/(architecture|business|rules|agents|skills|commands)\//.test(rel))
 
 function loadBaseline() {
   try { return JSON.parse(readFileSync(path.join(root, '.claude/hooks/doc-size-baseline.json'), 'utf8')) } catch { return {} }
@@ -50,7 +50,7 @@ function walk(dir, out) {
 
 if (process.argv.includes('--all')) {
   const baseline = loadBaseline()
-  const files = ['AGENTS.md', 'CLAUDE.md', ...['architecture', 'business', 'rules', 'agents', 'skills'].map((d) => `.claude/${d}`).flatMap((d) => walk(path.join(root, d), []))]
+  const files = ['AGENTS.md', 'CLAUDE.md', ...['architecture', 'business', 'rules', 'agents', 'skills', 'commands'].map((d) => `.claude/${d}`).flatMap((d) => walk(path.join(root, d), []))]
     .map(toRel)
     .filter((rel) => isAgentDoc(rel) && existsSync(path.join(root, rel)))
   const errors = files.map((rel) => check(rel, statSync(path.join(root, rel)).size, baseline)).filter(Boolean)
