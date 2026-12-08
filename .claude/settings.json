@@ -10,7 +10,11 @@
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
-      "Bash(git show:*)"
+      "Bash(git show:*)",
+      "Edit(./.claude/architecture/**)",
+      "Write(./.claude/architecture/**)",
+      "Edit(./.claude/business/**)",
+      "Write(./.claude/business/**)"
     ],
     "ask": [
       "Read(./.env)",

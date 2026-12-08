@@ -11,6 +11,7 @@ File này chỉ chứa luật bất biến và con trỏ. Tài liệu thật n�
 | **Đầu phiên**: quyết định đã chốt, dữ liệu / tài khoản thử · bẫy đã gặp | [.claude/architecture/progress.md](.claude/architecture/progress.md) · [.claude/architecture/pitfalls.md](.claude/architecture/pitfalls.md) |
 | Việc còn lại / để sau / chờ chủ dự án | bảng dự án `TEST` trên OfficeHub (không ghi vào file local) |
 | Chạy / build / test / e2e / env / vận hành, kiến trúc, route, DB, front-end | mục lục [.claude/architecture/README.md](.claude/architecture/README.md) |
+| **Trước khi sửa code** (quy ước chi tiết theo phía — agent chạy qua runner không được nạp tự động, phải tự đọc) | `backend/` → [.claude/rules/backend.md](.claude/rules/backend.md) · `frontend/` → [.claude/rules/frontend.md](.claude/rules/frontend.md) · tool MCP (`OfficeHub.Mcp`, `features/mcp-tools`) → thêm [.claude/rules/mcp.md](.claude/rules/mcp.md) · `agent-runner/` → [.claude/rules/agent-runner.md](.claude/rules/agent-runner.md) |
 | Nghiệp vụ theo module (auth, nhân sự, chấm công, dự án, tài chính, MCP, agent-runner, văn phòng 3D…) | mục lục [.claude/business/README.md](.claude/business/README.md) → file mảng `index-*.md` → chỉ mở file của module |
 
 ## Luật không được vi phạm

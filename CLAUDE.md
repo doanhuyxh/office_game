@@ -4,7 +4,7 @@
 
 Luật ở AGENTS.md (import bên trên) là bắt buộc; phần dưới chỉ là công cụ của Claude Code (CLI khác chỉ đọc AGENTS.md).
 
-- **Tài liệu agent**: `.claude/architecture/` (kỹ thuật, vận hành, e2e, tiến độ) + `.claude/business/` (nghiệp vụ), mục lục `README.md` mỗi thư mục. Claude Code coi `.claude/` là thư mục bảo vệ → sửa tài liệu ở đây sẽ hỏi xác nhận (bot chạy `bypassPermissions` thì không).
+- **Tài liệu agent**: `.claude/architecture/` (kỹ thuật, vận hành, e2e, tiến độ) + `.claude/business/` (nghiệp vụ), mục lục `README.md` mỗi thư mục. Claude Code coi `.claude/` là thư mục bảo vệ; `settings.json` cho phép sẵn Edit / Write trong `.claude/architecture/**` và `.claude/business/**`, chỗ khác trong `.claude/` vẫn hỏi xác nhận (bot chạy `--setting-sources user` không nhận allow này — chỉ có `bypassPermissions`).
 - **Luật theo phía** (`.claude/rules/`, tự nạp khi chạm file khớp `paths`): `backend.md`, `frontend.md`, `agent-runner.md`, `mcp.md`; `officehub.md` (làm việc với bảng / sổ tay `TEST` qua MCP) luôn nạp.
 - **Lệnh** (`.claude/commands/`): `/task TEST-n` (đọc việc → kế hoạch → làm → kiểm), `/commit`, `/officehub-update TEST-n` (checklist + bình luận + trạng thái, hỏi trước), `/business <module>` (tra nghiệp vụ), `/dev-up` (dựng dev + kiểm sống).
 - **`/verify`** (`.claude/skills/verify/`): chạy kiểm tra bắt buộc của luật 8 theo phía có thay đổi + kích thước tài liệu. Không báo "xong" khi chưa chạy.
