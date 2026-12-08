@@ -8,7 +8,7 @@ export const ENTITY_LABEL: Record<string, string> = {
   Shift: 'Ca làm', ScheduleEntry: 'Lịch tuần', Holiday: 'Ngày lễ', LeaveType: 'Loại phép', LeaveAdjustment: 'Điều chỉnh phép',
   Asset: 'Tài liệu', Project: 'Dự án', DocType: 'Loại tài liệu',
   Category: 'Loại thiết bị', Device: 'Thiết bị', Service: 'Dịch vụ', ServiceSeat: 'Tài khoản dịch vụ',
-  SystemSetting: 'Cấu hình hệ thống',
+  SystemSetting: 'Cấu hình hệ thống', Milestone: 'Mốc nghiệm thu',
 };
 
 export const ACTION: Record<string, { label: string; tone: StatusTone }> = {
@@ -36,6 +36,9 @@ const FIELD_LABEL: Record<string, string> = {
   Url: 'Đường dẫn', SeatLimit: 'Số ghế tối đa', BillingCycle: 'Chu kỳ thanh toán', Cost: 'Chi phí mỗi kỳ', RenewalDate: 'Ngày gia hạn',
   OwnerDepartmentId: 'Phòng ban sở hữu', AdminEmployeeId: 'Người quản trị', ServiceId: 'Dịch vụ', AccountLogin: 'Tên đăng nhập',
   GrantedAt: 'Ngày cấp', RevokedAt: 'Ngày thu hồi',
+  Title: 'Tên', Order: 'Thứ tự', DueOn: 'Ngày dự kiến', InstallmentId: 'Đợt thu', AcceptedOn: 'Ngày nghiệm thu', AcceptedByName: 'Người nghiệm thu',
+  InstallmentDueBefore: 'Hạn đợt thu trước nghiệm thu', UnacceptedAt: 'Huỷ nghiệm thu lúc', UnacceptedByName: 'Người huỷ nghiệm thu', UnacceptReason: 'Lý do huỷ nghiệm thu',
+  ProjectId: 'Dự án',
   ValuesJson: 'Giá trị cấu hình', SecretsEncrypted: 'Giá trị bí mật', UpdatedById: 'Người sửa', UpdatedByName: 'Tên người sửa',
 };
 export const fieldLabel = (f: string) => FIELD_LABEL[f] ?? f;
@@ -43,6 +46,7 @@ export const fieldLabel = (f: string) => FIELD_LABEL[f] ?? f;
 const VALUE_LABEL: Record<string, string> = {
   Probation: 'Thử việc', Active: 'Chính thức', Resigned: 'Đã nghỉ việc', Indefinite: 'Không xác định thời hạn', Fixed: 'Có thời hạn / cố định',
   Flexible: 'Linh hoạt', InStock: 'Trong kho', InUse: 'Đang dùng', Repair: 'Bảo trì', Retired: 'Thanh lý', Lost: 'Mất',
+  Open: 'Chưa nghiệm thu', Accepted: 'Đã nghiệm thu',
   Monthly: 'Hàng tháng', Yearly: 'Hàng năm', Cancelled: 'Đã huỷ', true: 'Có', false: 'Không',
   Sunday: 'Chủ nhật', Monday: 'Thứ 2', Tuesday: 'Thứ 3', Wednesday: 'Thứ 4', Thursday: 'Thứ 5', Friday: 'Thứ 6', Saturday: 'Thứ 7',
 };

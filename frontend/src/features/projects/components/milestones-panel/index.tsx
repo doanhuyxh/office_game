@@ -1,7 +1,7 @@
-import { confirmDialog } from '@/components/common/confirm-dialog';
+import { confirmDialog, promptDialog } from '@/components/common/confirm-dialog';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { CheckCircle2, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react';
+import { CheckCircle2, Pencil, Plus, Trash2, TriangleAlert, Undo2 } from 'lucide-react';
 import { Button } from '@/components/common/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
@@ -25,6 +25,18 @@ export function MilestonesPanel({ d }: { d: IProjectDetail }) {
   const [edit, setEdit] = useState<IMilestone | null | undefined>(undefined);
   const [accepting, setAccepting] = useState<IMilestone | null>(null);
   const remove = useProjectMutation(projectApi.deleteMilestone);
+  const unaccept = useProjectMutation((a: { id: string; reason: string }) => projectApi.unacceptMilestone(a.id, a.reason));
+  // TEST-278: lỗi (409 đợt thu đã có tiền thu, dự án đóng…) → promptDialog toast thông điệp server, hộp vẫn mở.
+  const askUnaccept = (m: IMilestone) => promptDialog({
+    title: `Huỷ nghiệm thu "${m.title}"?`,
+    description: `Mốc về "Chưa nghiệm thu", lý do được nối vào ghi chú; tệp biên bản giữ nguyên.${m.installmentTitle
+      ? `\nĐợt thu "${m.installmentTitle}" được trả lại hạn cũ (nếu kế toán chưa sửa hạn) và kế toán được báo. Đợt đã có tiền thu thì không huỷ được.` : ''}`,
+    label: 'Lý do huỷ *', placeholder: 'Bấm nhầm…', multiline: true, required: true, confirmText: 'Huỷ nghiệm thu', cancelText: 'Đóng', destructive: true,
+    onConfirm: async (reason) => {
+      await unaccept.mutateAsync({ id: m.id, reason });
+      toast.success('Đã huỷ nghiệm thu');
+    },
+  });
   const canEdit = p.canManage && p.status === 'Active';
   return (
     <div className="grid gap-3">
@@ -48,6 +60,7 @@ export function MilestonesPanel({ d }: { d: IProjectDetail }) {
             <Button size="icon" variant="ghost" aria-label="Xoá mốc" onClick={async () => await confirmDialog({ title: `Xoá mốc "${m.title}"?`,
               description: m.attachments?.length ? `Xoá luôn ${m.attachments.length} tệp đính kèm của mốc.` : undefined, confirmText: 'Xoá', destructive: true, onConfirm: () => remove.mutateAsync(m.id) })}><Trash2 /></Button>
           </div>}
+          {canEdit && m.status === 'Accepted' && <Button size="sm" variant="outline" onClick={() => void askUnaccept(m)}><Undo2 /> Huỷ nghiệm thu</Button>}
           <MilestoneAttachments milestone={m} canEdit={canEdit} />
         </div>
       ))}
@@ -113,7 +126,7 @@ function AcceptDialog({ projectId, milestone, onClose }: { projectId: string; mi
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Nghiệm thu: {milestone?.title}</DialogTitle>
-          <DialogDescription>{milestone?.installmentTitle ? `Đợt thu "${milestone.installmentTitle}" sẽ đến hạn từ ngày nghiệm thu; kế toán được báo.` : 'Ghi nhận khách đã nghiệm thu mốc này.'} Không hoàn tác được.</DialogDescription>
+          <DialogDescription>{milestone?.installmentTitle ? `Đợt thu "${milestone.installmentTitle}" sẽ đến hạn từ ngày nghiệm thu; kế toán được báo.` : 'Ghi nhận khách đã nghiệm thu mốc này.'} Bấm nhầm thì huỷ nghiệm thu được (khi đợt thu chưa có tiền thu).</DialogDescription>
         </DialogHeader>
         {openCount > 0 && (
           <div className="grid gap-1.5 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm" data-testid="milestone-open-tasks">

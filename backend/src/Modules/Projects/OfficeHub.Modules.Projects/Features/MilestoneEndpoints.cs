@@ -19,6 +19,8 @@ public sealed record UpsertMilestone(string Title, DateOnly? DueOn = null, Guid?
 /// <param name="UploadIds">Vé tải lên biên bản / ảnh (<c>POST /milestones/{mid}/uploads</c>) gắn ngay khi nghiệm thu (TEST-277); không bắt buộc.</param>
 public sealed record AcceptMilestone(DateOnly AcceptedOn, string? Note = null, bool Force = false, List<Guid>? UploadIds = null);
 public sealed record MilestoneOpenTaskDto(string Code, string Title);
+/// <param name="Reason">Lý do huỷ nghiệm thu (bắt buộc, ≤ 500 ký tự — TEST-278).</param>
+public sealed record UnacceptMilestone(string? Reason);
 
 /// <summary>Mốc nghiệm thu. Gắn đợt thu của một trong các hợp đồng bán của dự án; nghiệm thu → đợt thu đến hạn (module Sales báo kế toán + người phụ trách HĐ).</summary>
 internal static class MilestoneEndpoints
@@ -29,6 +31,7 @@ internal static class MilestoneEndpoints
         g.MapPut("/milestones/{mid:guid}", UpdateAsync);
         g.MapDelete("/milestones/{mid:guid}", DeleteAsync);
         g.MapPost("/milestones/{mid:guid}/accept", AcceptAsync);
+        g.MapPost("/milestones/{mid:guid}/unaccept", UnacceptAsync);
     }
 
     internal static async Task<List<MilestoneDto>> ListForAsync(Project p, ProjectsDbContext db, ISalesContractsLookup sales, IFileStorage files, CancellationToken ct)
@@ -152,10 +155,46 @@ internal static class MilestoneEndpoints
         m.AcceptedOn = r.AcceptedOn;
         m.AcceptedByName = v.Name;
         if (MilestoneRules.AcceptNote(ProjectEndpoints.Clean(r.Note) ?? (openCount > 0 ? m.Note : null), openCount) is { } note) m.Note = note;
+        m.InstallmentDueBefore = null;
         await db.SaveChangesAsync(ct);
-        if (m.InstallmentId is { } iid)
-            await sales.MarkAcceptedAsync(iid, r.AcceptedOn, m.Title, $"{p.Code} · {p.Name}",
-                await db.MilestoneAttachments.CountAsync(a => a.MilestoneId == m.Id, ct), ct);
+        if (m.InstallmentId is { } iid
+            && await sales.MarkAcceptedAsync(iid, r.AcceptedOn, m.Title, $"{p.Code} · {p.Name}",
+                await db.MilestoneAttachments.CountAsync(a => a.MilestoneId == m.Id, ct), ct) is { } before)
+        {
+            m.InstallmentDueBefore = before; // TEST-278: huỷ nghiệm thu trả lại hạn này
+            await db.SaveChangesAsync(ct);
+        }
+        return TypedResults.NoContent();
+    }
+
+    /// <summary>
+    /// Huỷ nghiệm thu (bấm nhầm — TEST-278): quản lý dự án / HR, bắt buộc lý do. Đợt thu gắn mốc đã có tiền thu → 409, không đổi gì. Được → module Sales trả lại
+    /// hạn đợt thu cũ (nếu kế toán chưa sửa) + báo kế toán; mốc về Chưa nghiệm thu, lý do nối vào ghi chú. Tệp biên bản (TEST-277) giữ nguyên.
+    /// </summary>
+    private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> UnacceptAsync(Guid mid, UnacceptMilestone r, ClaimsPrincipal user,
+        ProjectsDbContext db, ProjectAccess access, ISalesContractsLookup sales, ProjectClock clock, CancellationToken ct)
+    {
+        var v = await access.ViewerAsync(user, ct);
+        var (m, p) = await LoadAsync(mid, db, ct);
+        if (m is null || p is null || !v.CanSee(p.Id)) return TypedResults.NotFound();
+        if (!v.CanManage(p.Id)) return ProjectEndpoints.Forbidden("Chỉ quản lý dự án hoặc HR được huỷ nghiệm thu");
+        var reason = ProjectEndpoints.Clean(r.Reason);
+        var val = new Validation().Required(reason, "reason", "Lý do huỷ nghiệm thu").MaxLength(reason, MilestoneRules.MaxUnacceptReason, "reason", "Lý do huỷ nghiệm thu");
+        if (val.Failed) return val.Problem();
+        if (p.Status != ProjectStatus.Active) return Problems.Conflict("Dự án đã đóng");
+        if (m.Status != MilestoneStatus.Accepted || m.AcceptedOn is not { } acceptedOn) return Problems.Conflict("Mốc chưa nghiệm thu");
+        if (m.InstallmentId is { } iid
+            && await sales.UnmarkAcceptedAsync(iid, m.InstallmentDueBefore, acceptedOn, m.Title, $"{p.Code} · {p.Name}", reason!, ct) == UnacceptResult.Blocked)
+            return Problems.Conflict("Đợt thu đã có tiền thu, liên hệ kế toán");
+        m.Status = MilestoneStatus.Open;
+        m.AcceptedOn = null;
+        m.AcceptedByName = null;
+        m.InstallmentDueBefore = null;
+        m.Note = MilestoneRules.UnacceptNote(m.Note, clock.Today, reason!);
+        m.UnacceptedAt = clock.Now;
+        m.UnacceptedByName = v.Name;
+        m.UnacceptReason = reason;
+        await db.SaveChangesAsync(ct);
         return TypedResults.NoContent();
     }
 }

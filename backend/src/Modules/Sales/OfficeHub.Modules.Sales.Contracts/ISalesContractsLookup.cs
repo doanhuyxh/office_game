@@ -18,9 +18,18 @@ public interface ISalesContractsLookup
     Task<IReadOnlySet<Guid>> VisibleToAsync(Guid userId, IReadOnlyCollection<Guid> contractIds, CancellationToken ct = default);
     /// <summary>
     /// Mốc dự án đã nghiệm thu → đợt thu gắn với nó đến hạn: hạn thu sau ngày nghiệm thu thì kéo về ngày nghiệm thu (đặt lại mốc nhắc), báo người phụ trách
-    /// hợp đồng + kế toán (<paramref name="attachmentCount"/> &gt; 0 → ghi "Kèm N tệp biên bản", TEST-277). Đợt đã huỷ / không tồn tại → false.
+    /// hợp đồng + kế toán (<paramref name="attachmentCount"/> &gt; 0 → ghi "Kèm N tệp biên bản", TEST-277). Trả hạn thu CŨ nếu đã bị kéo về (để huỷ nghiệm thu
+    /// trả lại — TEST-278); hạn không đổi / đợt đã huỷ / không tồn tại → null.
     /// </summary>
-    Task<bool> MarkAcceptedAsync(Guid installmentId, DateOnly acceptedOn, string milestoneTitle, string projectName, int attachmentCount = 0, CancellationToken ct = default);
+    Task<DateOnly?> MarkAcceptedAsync(Guid installmentId, DateOnly acceptedOn, string milestoneTitle, string projectName, int attachmentCount = 0, CancellationToken ct = default);
+
+    /// <summary>
+    /// Huỷ nghiệm thu mốc gắn đợt thu (TEST-278). Đợt đã có tiền thu → <see cref="UnacceptResult.Blocked"/>, không đổi gì.
+    /// Còn lại: hạn hiện tại vẫn bằng <paramref name="acceptedOn"/> và có <paramref name="restoreDueOn"/> → trả lại hạn cũ (đặt lại mốc nhắc); kế toán đã sửa
+    /// hạn khác thì giữ. Báo kế toán (quyền Ghi sổ) + người phụ trách HĐ kèm lý do. Đợt đã huỷ / không tồn tại → <see cref="UnacceptResult.NotLinked"/> (không báo).
+    /// </summary>
+    Task<UnacceptResult> UnmarkAcceptedAsync(Guid installmentId, DateOnly? restoreDueOn, DateOnly acceptedOn, string milestoneTitle, string projectName, string reason,
+        CancellationToken ct = default);
 
     /// <summary>Phụ lục (chưa huỷ) lập từ các yêu cầu thay đổi này — không có số tiền.</summary>
     Task<IReadOnlyList<AppendixRef>> AppendicesOfChangeRequestsAsync(IReadOnlyCollection<Guid> changeRequestIds, CancellationToken ct = default);
@@ -29,6 +38,9 @@ public interface ISalesContractsLookup
     Task NotifyChangeRequestApprovedAsync(IReadOnlyCollection<Guid> contractIds, string changeRequestCode, string changeRequestTitle, string projectName,
         CancellationToken ct = default);
 }
+
+/// <summary>Kết quả huỷ nghiệm thu phía Sales: Done = đã xử lý (có thể đã trả hạn), Blocked = đợt đã có tiền thu, NotLinked = đợt huỷ / không còn.</summary>
+public enum UnacceptResult { Done, Blocked, NotLinked }
 
 public sealed record AppendixRef(Guid Id, Guid ChangeRequestId, string Code, Guid ContractId, string ContractCode, DateOnly SignedOn);
 

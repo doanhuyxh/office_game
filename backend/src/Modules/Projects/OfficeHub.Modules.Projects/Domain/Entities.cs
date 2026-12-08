@@ -124,7 +124,10 @@ public sealed class AllocationFreeze
     public DateTimeOffset FrozenAt { get; set; }
 }
 
-/// <summary>Mốc nghiệm thu. Gắn đợt thu (module Sales) → nghiệm thu xong thì đợt thu đến hạn.</summary>
+/// <summary>
+/// Mốc nghiệm thu. Gắn đợt thu (module Sales) → nghiệm thu xong thì đợt thu đến hạn. [Audited]: nghiệm thu / huỷ nghiệm thu có trong nhật ký hệ thống (TEST-278).
+/// </summary>
+[Audited]
 public sealed class Milestone
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
@@ -137,6 +140,12 @@ public sealed class Milestone
     public DateOnly? AcceptedOn { get; set; }
     public string? AcceptedByName { get; set; }
     public string? Note { get; set; }
+    /// <summary>Hạn đợt thu trước khi lần nghiệm thu kéo về ngày nghiệm thu — huỷ nghiệm thu trả lại (TEST-278). null = nghiệm thu không đổi hạn.</summary>
+    public DateOnly? InstallmentDueBefore { get; set; }
+    // Lần huỷ nghiệm thu gần nhất (TEST-278).
+    public DateTimeOffset? UnacceptedAt { get; set; }
+    public string? UnacceptedByName { get; set; }
+    public string? UnacceptReason { get; set; }
 }
 
 /// <summary>Biên bản / ảnh nghiệm thu của mốc (TEST-277): chỉ lưu khoá S3 (<see cref="MilestoneFileRules.FileKey"/>). Xoá mốc → xoá dòng (cascade) + file S3.</summary>

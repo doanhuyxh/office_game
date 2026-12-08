@@ -6,7 +6,7 @@ using OfficeHub.Modules.Sales.Domain;
 
 namespace OfficeHub.Modules.Sales.Infrastructure;
 
-internal sealed class SalesContractsLookup(SalesDbContext db, IEmployeeDirectory dir, IFinanceAccess finance, INotifier notifier) : ISalesContractsLookup
+internal sealed class SalesContractsLookup(SalesDbContext db, IEmployeeDirectory dir, IFinanceAccess finance, INotifier notifier, CollectedCalculator calc) : ISalesContractsLookup
 {
     private async Task<List<SalesContractRef>> RefsAsync(IQueryable<SalesContract> q, CancellationToken ct)
     {
@@ -47,23 +47,58 @@ internal sealed class SalesContractsLookup(SalesDbContext db, IEmployeeDirectory
         await db.Installments.AsNoTracking().Where(i => i.ContractId == contractId).OrderBy(i => i.Order)
             .Select(i => new InstallmentRef(i.Id, i.ContractId, i.Title, i.DueOn, i.Cancelled)).ToListAsync(ct);
 
-    public async Task<bool> MarkAcceptedAsync(Guid installmentId, DateOnly acceptedOn, string milestoneTitle, string projectName, int attachmentCount = 0,
+    public async Task<DateOnly?> MarkAcceptedAsync(Guid installmentId, DateOnly acceptedOn, string milestoneTitle, string projectName, int attachmentCount = 0,
         CancellationToken ct = default)
     {
         var i = await db.Installments.FirstOrDefaultAsync(x => x.Id == installmentId, ct);
-        if (i is null || i.Cancelled) return false;
+        if (i is null || i.Cancelled) return null;
         var c = await db.Contracts.AsNoTracking().FirstAsync(x => x.Id == i.ContractId, ct);
+        DateOnly? before = null;
         if (i.DueOn > acceptedOn)
         {
+            before = i.DueOn;
             i.DueOn = acceptedOn;
-            i.RemindedSoonAt = null; i.RemindedDueAt = null; i.LastOverdueRemindOn = null; // để job nhắc lại theo hạn mới
+            ResetReminders(i); // để job nhắc lại theo hạn mới
             await db.SaveChangesAsync(ct);
         }
-        var owner = (await dir.GetAsync(c.OwnerEmployeeId, ct))?.UserId;
-        var to = (await finance.ListUserIdsAsync(FinancePermission.Record, ct)).Concat(owner is { } o ? [o] : []).Distinct().ToList();
-        await notifier.NotifyAsync(new NotificationRequest(to, NotificationCategories.ReceivableDue, $"Đã nghiệm thu: {milestoneTitle} — đến hạn thu HĐ {c.Code}",
+        await notifier.NotifyAsync(new NotificationRequest(await RecipientsAsync(c, ct), NotificationCategories.ReceivableDue, $"Đã nghiệm thu: {milestoneTitle} — đến hạn thu HĐ {c.Code}",
             $"Dự án {projectName} nghiệm thu ngày {acceptedOn:dd/MM/yyyy}. Đợt thu \"{i.Title}\" đến hạn {i.DueOn:dd/MM/yyyy}.{AcceptedFiles(attachmentCount)}", NotificationTarget.SalesReceivable(i.Id, c.Id)), ct);
-        return true;
+        return before;
+    }
+
+    public async Task<UnacceptResult> UnmarkAcceptedAsync(Guid installmentId, DateOnly? restoreDueOn, DateOnly acceptedOn, string milestoneTitle, string projectName,
+        string reason, CancellationToken ct = default)
+    {
+        var i = await db.Installments.Include(x => x.Collections).FirstOrDefaultAsync(x => x.Id == installmentId, ct);
+        if (i is null || i.Cancelled) return UnacceptResult.NotLinked;
+        // Chỉ lần thu còn hiệu lực ở sổ Finance (dòng thu đã huỷ ở sổ không tính) — như cột "Đã thu" của hợp đồng.
+        if (SalesRules.UnacceptBlocked((await calc.ByInstallmentAsync([i], ct))[i.Id])) return UnacceptResult.Blocked;
+        var c = await db.Contracts.AsNoTracking().FirstAsync(x => x.Id == i.ContractId, ct);
+        if (SalesRules.DueAfterUnaccept(i.DueOn, acceptedOn, restoreDueOn) is { } due)
+        {
+            i.DueOn = due;
+            ResetReminders(i);
+            await db.SaveChangesAsync(ct);
+        }
+        await notifier.NotifyAsync(new NotificationRequest(await RecipientsAsync(c, ct), NotificationCategories.ReceivableDue, $"Đã huỷ nghiệm thu: {milestoneTitle} — HĐ {c.Code}",
+            UnacceptedBody(projectName, i.Title, i.DueOn, reason), NotificationTarget.SalesReceivable(i.Id, c.Id)), ct);
+        return UnacceptResult.Done;
+    }
+
+    /// <summary>Nội dung thông báo huỷ nghiệm thu gửi kế toán / người phụ trách HĐ (TEST-278).</summary>
+    internal static string UnacceptedBody(string projectName, string installmentTitle, DateOnly dueOn, string reason) =>
+        $"Dự án {projectName} huỷ nghiệm thu. Đợt thu \"{installmentTitle}\" hạn {dueOn:dd/MM/yyyy}. Lý do: {reason}";
+
+    private static void ResetReminders(Installment i)
+    {
+        i.RemindedSoonAt = null; i.RemindedDueAt = null; i.LastOverdueRemindOn = null;
+    }
+
+    /// <summary>Kế toán (quyền Ghi sổ) + người phụ trách hợp đồng.</summary>
+    private async Task<List<Guid>> RecipientsAsync(SalesContract c, CancellationToken ct)
+    {
+        var owner = (await dir.GetAsync(c.OwnerEmployeeId, ct))?.UserId;
+        return (await finance.ListUserIdsAsync(FinancePermission.Record, ct)).Concat(owner is { } o ? [o] : []).Distinct().ToList();
     }
 
     /// <summary>Đuôi thông báo nghiệm thu khi mốc có biên bản / ảnh đính kèm (TEST-277); 0 tệp → rỗng.</summary>

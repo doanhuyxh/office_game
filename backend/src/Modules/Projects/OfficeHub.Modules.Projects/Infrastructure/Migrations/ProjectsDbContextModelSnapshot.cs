@@ -302,6 +302,9 @@ namespace OfficeHub.Modules.Projects.Infrastructure.Migrations
                     b.Property<DateOnly?>("DueOn")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("InstallmentDueBefore")
+                        .HasColumnType("date");
+
                     b.Property<Guid?>("InstallmentId")
                         .HasColumnType("uuid");
 
@@ -322,6 +325,17 @@ namespace OfficeHub.Modules.Projects.Infrastructure.Migrations
 
                     b.Property<string>("Title")
                         .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("UnacceptReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset?>("UnacceptedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UnacceptedByName")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 

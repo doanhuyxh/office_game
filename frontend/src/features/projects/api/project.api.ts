@@ -52,6 +52,8 @@ export const projectApi = {
   /** uploadIds: vé tệp biên bản / ảnh (createMilestoneUpload, đã PUT) gắn ngay khi nghiệm thu — TEST-277. */
   acceptMilestone: (mid: string, acceptedOn: string, note: string | null, force = false, uploadIds: string[] = []) =>
     httpPost<void>(`${base}/milestones/${mid}/accept`, { acceptedOn, note, force, uploadIds }),
+  /** Huỷ nghiệm thu (bấm nhầm — TEST-278): lý do bắt buộc; đợt thu đã có tiền thu → 409. */
+  unacceptMilestone: (mid: string, reason: string) => httpPost<void>(`${base}/milestones/${mid}/unaccept`, { reason }),
   /** Vé tải lên tệp nghiệm thu: PUT tệp thẳng lên `url` (putToS3) rồi gắn bằng attachMilestoneFiles / acceptMilestone. */
   createMilestoneUpload: (mid: string, file: File) =>
     httpPost<ICommentUploadTicket>(`${base}/milestones/${mid}/uploads`, { fileName: file.name, contentType: file.type || null, size: file.size }),

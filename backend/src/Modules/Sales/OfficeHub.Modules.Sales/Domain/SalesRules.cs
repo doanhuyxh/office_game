@@ -175,4 +175,13 @@ public static class SalesRules
         }
         return e;
     }
+    /// <summary>
+    /// Huỷ nghiệm thu (TEST-278): hạn đợt thu sau khi huỷ. Chỉ trả lại <paramref name="restoreDueOn"/> khi hạn hiện tại vẫn đúng bằng ngày nghiệm thu
+    /// (lần nghiệm thu đã kéo về và chưa ai sửa) — kế toán đã sửa tay hạn khác thì giữ. null = không đổi hạn.
+    /// </summary>
+    public static DateOnly? DueAfterUnaccept(DateOnly currentDue, DateOnly acceptedOn, DateOnly? restoreDueOn) =>
+        restoreDueOn is { } d && currentDue == acceptedOn && d != currentDue ? d : null;
+
+    /// <summary>Đợt thu đã có tiền thu (một phần hoặc đủ) → không cho huỷ nghiệm thu mốc gắn nó (TEST-278).</summary>
+    public static bool UnacceptBlocked(long collected) => collected > 0;
 }

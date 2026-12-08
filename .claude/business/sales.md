@@ -16,7 +16,7 @@ Theo **người phụ trách** (`OwnerEmployeeId`) — không theo vai trò admi
 | Quyền **Quản trị** tài chính | tất cả | tất cả |
 | Tài khoản không có hồ sơ (admin seed) | không gì (không tạo được khách → 403) | — |
 
-Nghiệm thu mốc dự án gắn đợt thu → `ISalesContractsLookup.MarkAcceptedAsync` (Sales.Contracts) kéo hạn đợt về ngày nghiệm thu + báo — [projects.md](projects.md). Một dự án có nhiều HĐ, một HĐ chỉ một dự án; `ISalesRevenueLookup` (có tiền, chỉ sau kiểm tra quyền) cho lãi / lỗ dự án — [projects-finance.md](projects-finance.md).
+Nghiệm thu mốc dự án gắn đợt thu → `ISalesContractsLookup.MarkAcceptedAsync` (Sales.Contracts) kéo hạn đợt về ngày nghiệm thu + báo — [projects.md](projects.md); huỷ nghiệm thu → `UnmarkAcceptedAsync` trả hạn cũ (nếu chưa ai sửa), chặn khi đợt đã có tiền thu — [projects-milestone-unaccept.md](projects-milestone-unaccept.md). Một dự án có nhiều HĐ, một HĐ chỉ một dự án; `ISalesRevenueLookup` (có tiền, chỉ sau kiểm tra quyền) cho lãi / lỗ dự án — [projects-finance.md](projects-finance.md).
 
 Không thấy → **404** (không lộ sự tồn tại). Thấy nhưng không sửa → 403. **Ghi nhận thu** chỉ người có quyền **Ghi sổ**. Giao người phụ trách: chỉ cho chính mình / cấp dưới (hoặc Quản trị tài chính) — sai → 400 `ownerEmployeeId`. Token AI (TEST-77): chỉ GET đọc (khách, việc hẹn, cơ hội, báo giá, HĐ bán, công nợ — tool MCP nhóm Kinh doanh, [mcp.md](mcp.md)); mọi POST / PUT / DELETE, `export.docx`, `/settings*` → 403.
 

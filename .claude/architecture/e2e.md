@@ -12,7 +12,7 @@
 | Dự án, công việc, sổ tay (phần 2) | [e2e/projects-2.md](e2e/projects-2.md) | 8 |
 | Dự án, công việc, sổ tay (phần 3) | [e2e/projects-3.md](e2e/projects-3.md) | 10 |
 | Dự án, công việc, sổ tay (phần 4) | [e2e/projects-4.md](e2e/projects-4.md) | 9 |
-| Dự án, công việc, sổ tay (phần 5) | [e2e/projects-5.md](e2e/projects-5.md) | 8 |
+| Dự án, công việc, sổ tay (phần 5) | [e2e/projects-5.md](e2e/projects-5.md) | 9 |
 | Bot / agent trong 3D, họp agent, đội agent | [e2e/bots.md](e2e/bots.md) | 7 |
 | Bot / agent trong 3D, họp agent, đội agent (phần 2) | [e2e/bots-2.md](e2e/bots-2.md) | 6 |
 | Bot / agent trong 3D, họp agent, đội agent (phần 3) | [e2e/bots-3.md](e2e/bots-3.md) | 3 |

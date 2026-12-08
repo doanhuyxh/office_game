@@ -156,6 +156,8 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
             e.Property(x => x.Title).HasMaxLength(200);
             e.Property(x => x.Note).HasMaxLength(1000);
             e.Property(x => x.AcceptedByName).HasMaxLength(200);
+            e.Property(x => x.UnacceptedByName).HasMaxLength(200);
+            e.Property(x => x.UnacceptReason).HasMaxLength(500);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
             e.HasIndex(x => x.ProjectId).HasDatabaseName("ix_milestones_project");
             e.HasIndex(x => x.InstallmentId).IsUnique().HasFilter("\"InstallmentId\" IS NOT NULL").HasDatabaseName("ux_milestones_installment");

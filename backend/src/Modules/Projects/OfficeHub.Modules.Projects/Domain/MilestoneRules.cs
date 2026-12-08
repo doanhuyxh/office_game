@@ -30,4 +30,21 @@ public static class MilestoneRules
         var head = note.Length > room ? note[..room].TrimEnd() : note;
         return $"{head}\n{suffix}";
     }
+    /// <summary>Lý do huỷ nghiệm thu: bắt buộc, ≤ 500 ký tự (TEST-278).</summary>
+    public const int MaxUnacceptReason = 500;
+
+    /// <summary>
+    /// Ghi chú của mốc sau khi huỷ nghiệm thu (TEST-278): nối dòng "(Huỷ nghiệm thu dd/MM/yyyy: lý do)" vào ghi chú cũ; tổng dài quá <see cref="MaxNote"/>
+    /// thì cắt bớt ghi chú cũ (giữ phần đầu) để dòng huỷ luôn còn.
+    /// </summary>
+    public static string UnacceptNote(string? note, DateOnly on, string reason)
+    {
+        var line = $"(Huỷ nghiệm thu {on:dd/MM/yyyy}: {reason})";
+        if (line.Length > MaxNote) line = line[..MaxNote];
+        if (string.IsNullOrWhiteSpace(note)) return line;
+        var room = MaxNote - line.Length - 1;
+        if (room <= 0) return line;
+        var head = note.Length > room ? note[..room].TrimEnd() : note;
+        return $"{head}\n{line}";
+    }
 }
