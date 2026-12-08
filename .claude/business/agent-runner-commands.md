@@ -13,7 +13,7 @@
 
 | Lệnh | Việc |
 | --- | --- |
-| `bun src/cli.ts doctor [--agent NV120] [--no-telegram] [--no-model-check]` | CLI `--version` + model thật (chạy thử), token đúng nhân viên, repo có origin, cài hook, bot Telegram (`getMe`), `gh auth status` |
+| `bun src/cli.ts doctor [--agent NV120] [--no-telegram] [--no-model-check]` | CLI `--version` + model thật (chạy thử), token đúng nhân viên, repo có origin, cài hook, bot Telegram (`getMe`), `gh auth status`; có `runner.mcp_codemode` → `tools/list ?codemode=1` thiếu `execute` thì cảnh báo + tạm tắt Code Mode loại phiên đó ([mcp-codemode.md](mcp-codemode.md#agent-runner-test-273)) |
 | `bun src/cli.ts start [--no-model-check] [--no-catchup]` | Dịch vụ (systemd: `deploy/officehub-runner.service`); lúc khởi động bắt bù việc đang giao |
 | `bun src/cli.ts run --agent NV120 --task TEST-45` | Chạy ngay một việc (bỏ qua Telegram, vẫn hỏi lại OfficeHub) |
 | `bun src/cli.ts report [--days 1]` | Chi phí theo agent, theo loại job (token không cache / ghi / đọc cache, tỉ lệ đọc cache) và theo model |
