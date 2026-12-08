@@ -29,27 +29,6 @@ bot gọi tool MCP (không runner) ─BotToolFeed─┘                         
 
 Làm sạch (`BotActivityFeed.Clean`) — **cắt, không từ chối**: quá độ dài → còn đúng giới hạn, ký tự cuối `…` (`output`: `…` ở đầu); trường nhiều dòng bỏ ký tự điều khiển trừ `\n` / `\t`; trường một dòng đổi mỗi ký tự điều khiển (`\r`, `\n`, `\t`) thành dấu cách; rỗng → null.
 
-## Cửa vào
-
-**`POST /mcp/activity`** (host Mcp, sau `BearerGate`, token AI của bot): body `{ events[] }` (không có `userId` — Mcp lấy từ token). Không token 401 · không phải bot 403 · > 5 lần / giây / token 429 · > 256 KB / JSON hỏng / rỗng / > 50 sự kiện / `kind` lạ / thiếu `id` → 400 cả lô · Realtime không nhận 503 · OK 204. Mcp không lưu, không ghi nội dung vào log / nhật ký AI. nginx web: `location = /mcp/activity` (`client_max_body_size 256k`).
-
-**`POST /rt/internal/bot-activity-feed`** (nội bộ Mcp → Realtime): `{ userId, events[] }`, khoá `X-Internal-Key` = `Chat__McpToRealtimeKey` (trống → `Chat__InternalKey`); sai khoá 401, body ≤ 2 MB, cùng luật 400; OK `{ accepted, lastSeq }`. Realtime không kiểm cờ bot — Mcp phải. (Không nhầm với `/rt/internal/bot-activity` = báo presence.)
-
-## Vòng đời đệm (`BotActivityFeed`, khoá theo bot)
-
-- Mỗi bot **200 sự kiện gần nhất của phiên hiện tại** (tràn → bỏ cũ nhất).
-- `session_start` → xoá đệm cũ rồi ghi. `session_end` → phát cho người xem rồi xoá đệm (xem sau = đệm rỗng).
-- `BotSweeper` (15 s): bot offline (5 phút không gọi tool) hoặc đệm không có sự kiện mới quá 5 phút → xoá, phát `Cleared`.
-- Móc: `Appended(userId, e)` (mới / cập nhật, gọi trong khoá bot — người nghe chỉ xếp hàng), `Cleared(userId)`; `Snapshot(userId)` cho người mới mở.
-
-## Phạm vi xem + hub `/rt/hub/office` (`BotWatch`)
-
-**Nghe được** (`OfficeMap.CanHear`, luật voice): cùng kênh voice (`VoiceAt`: phòng có tường chứa điểm, còn lại "open"); phòng `voice: "room"` → cả phòng; còn lại → ≤ `HearRange` **6 m** (PHẢI khớp `VOICE_FAR` FE). Đứng sát nhưng khác bên tường → không.
-
-- `WatchBot(botUserId)` → `BotWatchDto { botId, name, busy, task, events[] }` (đệm hiện tại). Từ chối (HubException): chưa vào hub; không phải bot đang hiện trong 3D (người thật của tài khoản đang trong văn phòng); ngoài phạm vi → "Hãy lại gần hơn để xem". Mỗi kết nối xem **một** bot (gọi lại = đổi). `UnwatchBot()` / ngắt kết nối → thôi.
-- `BotActivity(BotActivityDto { botId, events[], busy, task, cleared })` chỉ tới người đang xem bot đó, **gộp ≤ 4 lô / giây** (250 ms); `busy` / `task` đổi cũng đẩy lô (events có thể rỗng); `cleared` → FE xoá bảng.
-- `BotWatchGuard` mỗi giây (không theo `Move`): ra ngoài **7 m** (+1 m) hoặc khác kênh quá **3 giây** → `BotWatchEnded(botId, "range")`; bot offline / người thật vào → `"offline"`; người xem rời hub → `"left"`. Sau đó không phát nữa.
-
 ## Giao diện
 
 Bấm / chạm avatar bot → kiểm phạm vi ở client (chỉ gợi ý) → `WatchBot`; bảng nổi "Màn hình của bot" (TEST-98, `components/bot-activity-panel/` + `bot-activity-event/`): đầu bảng (tên bot, ● Trực tiếp, việc, model · thời gian đã chạy · lượt · chi phí) + dòng thời gian tự cuộn — lệnh = khối terminal (dấu quay khi chưa có kết quả, `output` cùng `id` về sau gắn đúng khối), file = đường dẫn + diff `-` đỏ / `+` xanh, đọc / tìm / tool = một dòng, suy nghĩ = chữ nghiêng mờ, lời agent = Markdown `noImages`, phiên = vạch ngăn. Nội dung agent sinh ra coi là **không tin cậy**: chỉ vẽ văn bản thuần. Chi tiết: [office-bots-watch.md](office-bots-watch.md).
@@ -63,3 +42,7 @@ Bấm / chạm avatar bot → kiểm phạm vi ở client (chỉ gợi ý) → `
 ## Mặc định chưa chốt riêng với chủ dự án
 
 Do dev đặt, đổi bằng hằng số: đệm **200** sự kiện / bot · ngưỡng **6 m**, ngắt khi **7 m** / sau **3 giây** · gộp 250 ms · giới hạn độ dài (bảng trên) · 50 sự kiện / lô, 5 lần / giây, 256 KB · đệm rảnh 5 phút thì xoá · bot không runner: 15 phút không gọi tool = hết phiên.
+
+## Chi tiết
+
+- [office-bots-activity-hub.md](office-bots-activity-hub.md) — cửa vào, vòng đời đệm, phạm vi xem + hub

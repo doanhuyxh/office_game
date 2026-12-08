@@ -19,36 +19,6 @@ Một file `.env` ở gốc repo cho BE + Docker Compose. `EnvLoader` dò ngư�
 | `Office__TimeZone` | ✔ | Múi giờ tính công (`Asia/Ho_Chi_Minh`) |
 | `Office__IpRanges` | – | CIDR, cách nhau dấu phẩy. Trống → mọi lần chấm công là "Remote". Ghi đè được trên trang Hệ thống → Cấu hình → IP văn phòng ([mục dưới](#cấu-hình-lưu-trong-db-test-41)) |
 | `Office__InactiveMinutes` | – | Khai báo nhưng **chưa được code dùng** |
-| `S3__Region`, `S3__AccessKey`, `S3__SecretKey`, `S3__BucketFiles` | ✔ | S3 cho file nghiệp vụ |
-| `S3__ServiceUrl`, `S3__ForcePathStyle` | – | Để trống/false với AWS; điền khi dùng S3-compatible (RustFS, MinIO) |
-| `S3__KeyPrefix` | – | Thư mục gốc trong bucket (bucket dùng chung dự án khác) |
-| `S3__PresignMinutes` | – (5) | Hạn presigned URL |
-| `S3__BucketBackup`, `S3__BucketWeb` | script | Dùng bởi `infra/backup/backup.sh`, `frontend/scripts/upload-web-s3.sh` |
-| `BACKUP_AGE_RECIPIENT` | khuyên đặt | Khoá **công khai** age (`age1…`) mã hoá file sao lưu DB + khoá DataProtection (TEST-16). Tạo `age-keygen -o officehub-backup.key` trên máy cá nhân, khoá bí mật cất offline. Trống → DB không mã hoá + **không** sao lưu khoá DataProtection; trang Vận hành cảnh báo |
-| `BACKUP_S3_ACCESS_KEY` / `BACKUP_S3_SECRET_KEY` | – | Access key S3 riêng cho container backup (chỉ quyền ghi `backup/`); trống = dùng key của app |
-| `Smtp__Host`, `Smtp__FromEmail` | ✔ | SMTP (MailKit, timeout 15s mỗi lần gửi). `Smtp__Port/UseSsl/Username/Password/FromName` tuỳ chọn. Cổng 587 ↔ `UseSsl=false` (STARTTLS), 465 ↔ `UseSsl=true` |
-| `Smtp__CheckCertificateRevocation` | – (true) | Kiểm tra thu hồi chứng chỉ TLS. Chủ dự án có thể đặt `false` trên máy dev macOS nếu Gmail báo "incomplete certificate revocation check" |
-| `LiveKit__Url/ApiKey/ApiSecret` | – | Thiếu → voice trả 503. Secret < 32 ký tự → Realtime không khởi động |
-| `LIVEKIT_NODE_IP` | `127.0.0.1` | Chỉ dev compose (`--node-ip`). Không đặt → LiveKit báo IP container, trình duyệt báo "Không kết nối được máy chủ voice". Test từ máy khác trong LAN → IP LAN + đổi `LiveKit__Url` theo |
-| `Seq__Url`, `Seq__ApiKey`, `Sentry__Dsn` | – | Log / lỗi; trống = tắt |
-| `Diagnostics__DbQueryStats` | – (true) | TEST-243: đếm câu truy vấn EF / request → thuộc tính `DbQueries`, `DbMs`, `Route`, `Auth` (cookie / token / anonymous) trên dòng log request; Development thêm header `Server-Timing: db;dur=…;desc="N queries"`. `false` = tắt hẳn ([architecture.md](architecture.md#đo-số-truy-vấn-db--request-test-243)) |
-| `Diagnostics__DbQueryWarnAt` | – (0 = tắt) | Request có ≥ N câu → dòng log request lên mức Warning (lọc nhanh trong Seq), không thêm dòng log mới |
-| `SystemTools__LogsUrl`, `SystemTools__MailUrl` | – | Link trên trang **Hệ thống** (admin). Trống: log = `http://localhost:5341` (chỉ Development), mail suy từ `Smtp__Host` (localhost/mailpit → Mailpit :8025, Gmail → mail.google.com) |
-| `Chat__InternalKey` | ✔ | Khoá nội bộ Realtime ↔ Api cho module Chat (header `X-Chat-Key`, dùng để cấp quyền xem kênh chat phòng). Tối thiểu 32 ký tự (`openssl rand -base64 32`); **cả Api và Realtime phải cùng giá trị** (compose dùng chung `.env`). Thiếu / ngắn → Api và Realtime không khởi động ([business/chat.md](business/chat.md)) |
-| `Chat__McpToRealtimeKey` / `Chat__RealtimeToApiKey` | – | TEST-29: khoá riêng cho chiều Mcp → Realtime (`/rt/internal/*`, header `X-Internal-Key`) và Realtime → Api (`/api/chat/internal/*`, `/api/meetings/internal/*` — TEST-76, `/api/projects/internal/*` — TEST-119; header `X-Chat-Key`). Trống = dùng `Chat__InternalKey`; đặt thì ≥ 32 ký tự. Khi đã đặt, khoá chung không còn mở được chiều đó |
-| `Chat__McpToApiKey` | – | TEST-134: khoá riêng chiều Mcp → Api (`/api/audit/internal/*` — mức dùng AI của phiên agent, header `X-Internal-Key`); đặt giống nhau ở Mcp + Api. Trống = `Chat__InternalKey`; đặt thì ≥ 32 ký tự |
-| `ALLOWED_HOSTS` | – | Compose → `AllowedHosts` của Api / Realtime / Mcp (TEST-25). Trống = `*`. Bật: `<APP_DOMAIN>;api;realtime;mcp;localhost` — thiếu tên container thì các host gọi nhau bị 400 |
-| `Facebook__GraphUrl` / `Facebook__VideoUrl` / `Facebook__ApiVersion` | – | Tuỳ chọn, mặc định `https://graph.facebook.com` / `https://graph-video.facebook.com` / `v23.0` — **không cần đặt** ở production; chỉ đổi khi test (trỏ máy chủ Graph giả, [assets-social.md](business/assets-social.md)). Token BM nhập trên giao diện (mã hoá bằng `Encryption__Key`), không để trong `.env` |
-| `Firebase__CredentialsPath` | – | Đường dẫn file service-account JSON (Firebase Console → Project settings → Service accounts → Generate new private key) để gửi push FCM (chuông/Thông báo, Chat 1-1/phòng, Bảng tin). Đường dẫn tương đối tính từ thư mục chứa `.env`. Trống → **chỉ tắt push**, chuông/email vẫn chạy bình thường. Không commit file key (gitignore) |
-| `Realtime__MapPath` | – | Mặc định `shared/office-map.json` |
-| `Realtime__ApiBaseUrl` | – (`http://localhost:5080`) | Realtime gọi Api để kiểm tra phiên. Prod compose: `http://api:8080` |
-| `Attendance__Reminders__Enabled`, `__Email`, `__GraceMinutes`, `__FlexibleAt`, `__NextMorningAt` | – (true, false, 30, 21:00, 08:00) | Nhắc quên chấm ra ([business/attendance-corrections.md](business/attendance-corrections.md)) |
-| `AccessTokens__Enabled`, `AccessTokens__RequestsPerMinute` | – (true, 120) | Công tắc kết nối AI toàn công ty; giới hạn request / phút / token |
-| `Mcp__ApiBaseUrl`, `Mcp__TokenCacheSeconds` | – (`http://localhost:5080`, 30) | OfficeHub.Mcp gọi lại Api bằng token người dùng; prod compose: `http://api:8080` |
-| `Mcp__RealtimeBaseUrl` | – (`http://localhost:5090`) | Mcp báo bot đang làm việc cho Realtime (hiện trong 3D, dùng khoá `Chat__InternalKey` — Mcp cũng cần biến này); prod compose: `http://realtime:8080` |
-| `Realtime__SessionCheckSeconds` | – (30, tối thiểu 5) | Chu kỳ kiểm tra lại phiên người đang online |
-| `APP_DOMAIN`, `HTTP_PORT`, `POSTGRES_HOST/PORT`, `SEQ_URL`, `SEQ_ADMIN_PASSWORD`, `SEQ_BIND` | prod | Chỉ cho `infra/docker-compose.yml`. Seq (`--profile logs`): `SEQ_URL=http://seq:5341` (mạng Docker nội bộ); `COMPOSE_PROFILES=logs` để `scripts/deploy.sh` / mọi lệnh compose đều tạo container Seq (thiếu → không có Seq, proxy logs báo 502); `SEQ_BIND` = địa chỉ mở giao diện `:5341` (mặc định `127.0.0.1`; proxy ở VPS khác qua Tailscale → IP Tailscale của máy chạy compose) |
-| `LiveKit__ApiUrl` | – (suy ra từ `LiveKit__Url`) | URL HTTP nội bộ tới API LiveKit; prod compose đặt `http://livekit:7880` |
 
 FE (`frontend/.env`, không có bí mật): `VITE_API_TARGET`, `VITE_RT_TARGET` (đích proxy khi dev), `VITE_SENTRY_DSN` (khai báo, chưa dùng).
 
@@ -72,11 +42,9 @@ Admin sửa **S3 (file nghiệp vụ), SMTP, FCM, IP văn phòng** ở trang H�
 
 Bí mật (secret key S3, mật khẩu SMTP, service account) mã hoá bằng `Encryption__Key` — mất khoá này thì phải nhập lại cấu hình. Realtime / Mcp không dùng các nhóm này (chỉ `.env`).
 
-## S3 CORS (kho tài liệu)
+## Chi tiết
 
-Kho tài liệu ([business/documents.md](business/documents.md)) cho trình duyệt **PUT thẳng** lên bucket `S3__BucketFiles` bằng presigned URL → bucket cần CORS (không có: tải lên báo "Không gửi được file lên kho S3", `documents-e2e.ts` in ⚠). Xem / tải (GET) không cần CORS. **Chủ dự án đã bật CORS 2026-11-07.** JSON đã dùng (IAM user `OfficeHub` của app không có quyền `PutBucketCors`; sửa trong AWS Console → S3 → bucket → Permissions → CORS):
-
-```json
-[{ "AllowedOrigins": ["https://office.lokid.me", "http://localhost:5173"], "AllowedMethods": ["PUT", "GET", "HEAD"],
-   "AllowedHeaders": ["*"], "ExposeHeaders": ["ETag"], "MaxAgeSeconds": 3600 }]
-```
+| File | Nội dung |
+|---|---|
+| [env-services.md](env-services.md) | S3, sao lưu, SMTP, LiveKit, Seq / Sentry, Diagnostics, `SystemTools`, `Chat__*`; S3 CORS (kho tài liệu) |
+| [env-internal.md](env-internal.md) | `ALLOWED_HOSTS`, Facebook, Firebase, Realtime, Attendance reminders, `AccessTokens`, `Mcp__*`, biến compose |

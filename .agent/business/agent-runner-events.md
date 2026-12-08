@@ -31,7 +31,7 @@ Người thật @nhắc bot trong kênh Toàn văn phòng / kênh phòng / nhóm
 1. **Kiểm tra lại** (`checkChat`, MCP `list_chats`, lúc nhận tin và ngay trước khi chạy): hội thoại còn `mentionedUnread > 0`; hết → bỏ (tin lặp không chạy lại). Kênh Toàn văn phòng: `list_chats` trả `conversation: "office"` → id không khớp hội thoại nào thì xét kênh office.
 2. **Hàng đợi**: đang có job chờ → gộp; đang chạy → `rerun = 1`, xong thì handler chat (`jobs/chat.ts`) gọi `accept` lại (đã đọc hết thì tự bỏ).
 3. **Prompt** (`prompt/chat.ts`): `get_my_role` → `read_chat` → trả lời tối đa một tin bằng `send_chat_message` nếu được hỏi / nhờ → `mark_chat_read`. Không chép nội dung tin. Ảnh trong tin → `view_attachment`; gửi ảnh đã có → `forwardAttachmentIds` (TEST-156 — phiên không Bash nên không `create_upload`).
-4. **Nối phiên** theo hội thoại theo quy tắc chung (TEST-142, [agent-runner-workspace.md](agent-runner-workspace.md#nối-phiên-test-142)): lần trước ≤ 10 phút + còn transcript; còn lại → phiên mới.
+4. **Nối phiên** theo hội thoại theo quy tắc chung (TEST-142, [agent-runner-workspace.md](agent-runner-workspace-resume.md#nối-phiên-test-142)): lần trước ≤ 10 phút + còn transcript; còn lại → phiên mới.
 
 ## meeting_turn (TEST-84)
 

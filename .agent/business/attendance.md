@@ -2,7 +2,7 @@
 
 > Nguồn sự thật là code (`backend/src/Modules/Attendance/`, `frontend/src/features/attendance/`); nếu code khác tài liệu, tin code và sửa tài liệu. Về [README.md](README.md).
 
-Route dưới `/api/attendance` (đăng nhập). Schema: [database.md](../database.md#schema-attendance--attendancedbcontext-migration-initialattendance). Nhân viên tra qua `IEmployeeDirectory` ([organization.md](organization.md)).
+Route dưới `/api/attendance` (đăng nhập). Schema: [database.md](../database-hr.md#schema-attendance--attendancedbcontext-migration-initialattendance). Nhân viên tra qua `IEmployeeDirectory` ([organization.md](organization.md)).
 
 ## Nguyên tắc
 

@@ -10,11 +10,12 @@ Mục lục chia theo mảng — mở file mảng, rồi CHỈ mở file module 
 
 | Mảng | File | Số dòng |
 |---|---|---|
-| AI & bot: MCP, giám sát / mức dùng AI, bot trong 3D, họp agent, đội agent, agent-runner | [index-ai.md](index-ai.md) | 12 |
-| Dự án: thành viên, công việc, cột trạng thái, sổ tay, tài chính dự án, CR | [index-projects.md](index-projects.md) | 14 |
-| Kinh doanh & tài sản: kho tài liệu, tài sản / MXH, kinh doanh, báo giá, tài chính | [index-business.md](index-business.md) | 12 |
-| Văn phòng 3D & giao tiếp: bản đồ / engine / nhân vật, chat, bảng tin, phòng họp | [index-office.md](index-office.md) | 6 |
-| Nhân sự & hệ thống: đăng nhập / 2FA / cache, tổ chức, chấm công, duyệt, nghỉ phép, hợp đồng, lương, báo cáo, thông báo, audit | [index-hr.md](index-hr.md) | 25 |
+| AI & bot: MCP, giám sát / mức dùng AI, bot trong 3D, họp agent, đội agent | [index-ai.md](index-ai.md) | 14 |
+| Bộ điều phối agent `agent-runner/`: worktree / in_place, nhiều repo, job follow, adapter CLI, dọn dẹp, transcript | [index-agent-runner.md](index-agent-runner.md) | 19 |
+| Dự án: thành viên, công việc, cột trạng thái, sổ tay, tài chính dự án, CR | [index-projects.md](index-projects.md) | 18 |
+| Kinh doanh & tài sản: kho tài liệu, tài sản / MXH, kinh doanh, báo giá, tài chính | [index-business.md](index-business.md) | 14 |
+| Văn phòng 3D & giao tiếp: bản đồ / engine / nhân vật, chat, bảng tin, phòng họp | [index-office.md](index-office.md) | 12 |
+| Nhân sự & hệ thống: đăng nhập / 2FA / cache, tổ chức, chấm công, duyệt, nghỉ phép, hợp đồng, lương, báo cáo, thông báo, audit | [index-hr.md](index-hr.md) | 33 |
 
 ## Nguyên tắc chung
 

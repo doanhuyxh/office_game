@@ -1,6 +1,6 @@
 # Kho tài liệu — tài sản số (module Documents)
 
-> Nguồn sự thật là code (`backend/src/Modules/Documents/`, `frontend/src/features/documents/`); nếu code khác tài liệu, tin code và sửa tài liệu. Về [README.md](README.md). Schema `documents`: [database-workflow.md](../database-workflow.md#schema-documents--documentsdbcontext-migration-initialdocuments).
+> Nguồn sự thật là code (`backend/src/Modules/Documents/`, `frontend/src/features/documents/`); nếu code khác tài liệu, tin code và sửa tài liệu. Về [README.md](README.md). Schema `documents`: [database-workflow.md](../database-workflow-audit-docs.md#schema-documents--documentsdbcontext-migration-initialdocuments).
 
 Video, ảnh, văn bản công việc là **tài sản của công ty**: mỗi file có mã, kho chủ quản, loại, người phụ trách, phiên bản, nhật ký truy cập, hạn lưu trữ. Chủ dự án chốt 2026-11-07: kho theo **phòng ban + dự án** (+ kho chung công ty), file tải **thẳng lên S3** bằng presigned URL, xem trước bằng link presigned; **ai cũng tạo được tài liệu**; mức bảo mật cao hơn "Nội bộ" để sẵn, chưa mở; làm giai đoạn 1 (kho) + 2 (ban hành, vòng đời).
 
@@ -20,22 +20,10 @@ Video, ảnh, văn bản công việc là **tài sản của công ty**: mỗi f
 ## Tải lên (thẳng S3, không qua Api)
 
 1. `POST /uploads { fileName, contentType, size }` → vé `{ ticketId, url, contentType, expiresAt }`. Chỉ nhận **đuôi trong danh sách cho phép** (`FileTypes`; MIME do server quyết, bỏ `contentType` trình duyệt gửi), tối đa **5 GB** (giới hạn PUT đơn của S3). Hạn mức: ≤ 20 vé chưa dùng và ≤ 20 GB đang chờ / người / 24 giờ. Link PUT 30 phút, trỏ vào key tạm `uploads/…` ([architecture.md](../architecture.md)). Key: `documents/{yyyy}/{MM}/{ticketId}/{tên-không-dấu}`.
-2. Trình duyệt `PUT url` với header `Content-Type` đúng như vé (XHR có % tiến độ). Bucket đã bật CORS cho PUT từ domain app (2026-11-07) — xem [env.md](../env.md#s3-cors-kho-tài-liệu).
+2. Trình duyệt `PUT url` với header `Content-Type` đúng như vé (XHR có % tiến độ). Bucket đã bật CORS cho PUT từ domain app (2026-11-07) — xem [env.md](../env-services.md#s3-cors-kho-tài-liệu).
 3. `POST /assets { ticketId, spaceKind, spaceId, folderId?, docTypeId?, title?, description?, tags? }` → Api chép key tạm → key chính rồi kiểm cỡ + chữ ký đầu file (chưa có → 409; chữ ký không khớp đuôi, vd `.exe` đổi tên `.png` → 400, file bị xoá), vé chỉ dùng một lần và chỉ của chính người xin. Loại mặc định theo nhóm file: ảnh → `HA`, video → `VD`, còn lại → `VB`; tiêu đề mặc định = tên file bỏ đuôi.
 - Nhập cả thư mục (chọn / kéo thả): FE gọi `POST /folders/ensure { path: "a/b/c" }` **tuần tự** cho từng thư mục rồi tải 3 file song song (`upload-queue/`).
 - Vé quá 24 giờ chưa dùng → job xoá file rác trên S3.
-
-## Tài sản (`assets`) + vòng đời
-
-- Mã `TL-{kho}-{năm}-{00001}` (bộ đếm theo năm, toàn công ty). Người phụ trách mặc định = người tạo.
-- **Cấu hình "Duyệt trước khi ban hành" (admin, mặc định TẮT — TEST-111)**: tắt → `POST /assets` ban hành ngay (`AutoPublished`), nháp có sẵn bấm "Ban hành ngay" là ban hành; bật → quy trình dưới đây. Chi tiết: [documents-publish.md](documents-publish.md).
-- `Draft` → gửi duyệt (`POST /assets/{id}/submit`, cần hồ sơ nhân viên; luồng duyệt `document_publish`, bước `[Manager]` — không có quản lý thì HR) → `PendingApproval` → duyệt: `Published` + số hiệu `{stt:000}/{năm}/{mã loại}-{mã kho}` (bộ đếm theo loại + kho + năm), `PublishedAt`, hạn lưu trữ tính lại từ ngày ban hành; từ chối / huỷ đơn → về `Draft` (giữ `RejectReason`). Handler idempotent. Người gửi lưu ở `SubmittedByEmployeeId` (có thể là trưởng phòng gửi giúp).
-- **Ai duyệt** (`GET /assets/{id}/approvers` → khung "Ai duyệt tài liệu này" trong chi tiết, kèm email): nháp → tính theo người đang xem; đang chờ → theo người đã gửi. `Self` = chức vụ người gửi bật **tự ban hành** (`org.positions.SelfPublishDocuments`, chỉ cấp 1–6 = Chuyên viên trở lên; HR bật ở tab Chức vụ) → nút "Ban hành ngay", `submit` ban hành luôn không tạo đơn; `Manager` = quản lý trực tiếp còn làm (admin duyệt thay được); `Hr` = HR trừ người gửi (không còn → admin) + lý do (chưa có / quản lý đã nghỉ); `None` = không gửi được (chưa có hồ sơ).
-- Chỉ `Draft` (và `Published` ban hành tự động — `AutoPublished`) được thay file (phiên bản mới, bản cũ giữ trên S3) và chuyển thùng rác; đổi loại chỉ khi `Draft`. `Published` → `Archived` (lưu trữ, chỉ đọc). Sửa tiêu đề / mô tả / thẻ / thư mục: mọi trạng thái trừ `Destroyed`. Sửa, thay file, xoá, khôi phục, xoá hẳn, gửi duyệt, lưu trữ, đổi người phụ trách, xem nhật ký: **quản lý kho, hoặc người tạo / phụ trách còn quyền ghi kho** (`DocumentAccess.CanActAsync`) — quyền ghi kho thôi không sửa được tài liệu người khác.
-- **Thùng rác**: xoá mềm (`DeletedAt`), khôi phục hoặc xoá hẳn (xoá S3 + hồ sơ); quá **30 ngày** job xoá hẳn.
-- **Hạn lưu trữ**: `RetentionUntil` = ngày (tạo / ban hành) + `DocType.RetentionYears` (null = vĩnh viễn). Job nhắc HR + người phụ trách một lần khi còn ≤ 30 ngày (`document_retention`). HR: đổi hạn (`PUT /admin/assets/{id}/retention`) hoặc **huỷ** (`POST /admin/assets/{id}/destroy { reason }` bắt buộc lý do): xoá file mọi phiên bản, giữ hồ sơ làm biên bản → `Destroyed`.
-- **Xem / tải**: `GET /assets/{id}/file?version=&download=` → presigned GET kèm `Content-Disposition` (inline cho ảnh / video / âm thanh / PDF / text, còn lại attachment; tên UTF-8). Link video / âm thanh 3 giờ, loại khác 15 phút. Mỗi lần gọi ghi `access_logs` (Xem / Tải về, IP).
-- `[Audited]` trên `Asset`, `Project`, `DocType` → hiện ở "Lịch sử thay đổi".
 
 ## Dự án
 
@@ -62,3 +50,7 @@ E2E: `scripts/dev/documents-e2e.ts` (65 kiểm tra, DB tạm) — [e2e.md](../e2
 Văn phòng 3D (nút HUD, tủ hồ sơ, thư viện, bảng tin `GET /recent`, chiếu lên màn hình phòng `file?present=true`): [office-documents.md](office-documents.md).
 
 **Chưa làm:** trích chữ / OCR + tìm toàn văn tiếng Việt (TEST-61), ảnh thu nhỏ / chuyển mã video, đóng dấu ảnh / Office (mới có PDF), upload multipart > 5 GB. Đã làm 2026-11-12: [documents-security.md](documents-security.md).
+
+## Chi tiết
+
+- [documents-lifecycle.md](documents-lifecycle.md) — mục "Tài sản (`assets`) + vòng đời".

@@ -4,7 +4,6 @@
 
 ## Ghi + API (TEST-134)
 
-
 Mcp / Api không biết số token → bên chạy agent (agent-runner, việc riêng) gửi sau mỗi phiên. Chủ dự án chốt 2026-11-17: mỗi người xem phần của mình, admin / HR xem tất cả; chi phí / token **được phép trống** (nhà cung cấp khác Claude); **không** nối Anthropic Admin API. Giao diện: TEST-136 (mục "Giao diện" bên dưới).
 
 ```
@@ -23,15 +22,7 @@ runner ─POST /mcp/usage (token AI của bot)─▶ Mcp (chỉ bot, gắn userI
 
 ## Giao diện (TEST-136)
 
-- **Kết nối AI (`/ai-access`) → tab "Mức dùng AI"** (`?tab=usage`, mọi người; tab "Toàn công ty" vẫn chỉ HR). Tab tải riêng (`React.lazy` → chunk `ai-usage-tab`). Bộ lọc trên URL: `usage=day|month|year` (mặc định day), `from` / `to` (yyyy-MM-dd; trống = mặc định BE: 30 ngày / 12 tháng; Năm gửi `from` = 1/1 chín năm trước = "tất cả" trong trần 10 năm), `kind` (ô "Loại phiên"), `status` (ô "Trạng thái" ngay sau ô Loại phiên: Mọi trạng thái · Xong · Lỗi · Bỏ qua; giá trị lạ trên URL = không lọc — TEST-195; lọc cả thẻ tổng / biểu đồ / bảng model / danh sách phiên / Excel, đổi → bảng phiên về trang 1), `user` (chỉ admin / HR — trống = `all`; người thường bỏ qua tham số, BE vẫn chặn).
-  - Thẻ tổng: Token vào · Token ra · Token cache (đọc + ghi, tooltip tách) · Chi phí (USD) + "N phiên không có chi phí" · Số phiên. Điện thoại 2 cột.
-  - Biểu đồ cột chồng theo model (`ai-usage-chart`): vẽ bằng CSS như Báo cáo → Trợ lý AI, **không thêm thư viện**; trục X đủ mọi kỳ trong khoảng (Năm: từ năm đầu có dữ liệu), Token (vào + ra + cache) ↔ Chi phí, màu model cố định (băm tên → bảng màu Tailwind), chú thích bấm ẩn / hiện, cột ≥ 14 px → cuộn ngang trên điện thoại. Trỏ / chạm / focus cột → thẻ nổi `ChartHoverCard` (TEST-224, [frontend-charts.md](../frontend-charts.md)): kỳ có thứ, tổng chỉ số đang xem + chỉ số còn lại, từng model (số rút gọn, %, giảm dần, bỏ model đang ẩn), dòng ⚠ phiên thiếu chi phí.
-  - Bảng theo model (gộp các kỳ): số phiên, token, chi phí, % tổng chi phí; `*` = có phiên thiếu chi phí; model không phiên nào có chi phí → "—".
-  - Danh sách phiên (`ai-usage-sessions`, BE phân trang, nút "Cột"): thời điểm, người / bot (chỉ khi admin xem "Tất cả"), loại, mã việc (link `/projects/{pid}?task={tid}` khi có id), model, token (rút gọn + tooltip đầy đủ), chi phí ("—" khi trống, không bao giờ $0), thời lượng, trạng thái (lỗi tô đỏ).
-  - Nút **"Làm mới"** (`data-testid="ai-access-reload"`, TEST-149) trên thanh tab, hiện ở cả 3 tab (Của tôi / Toàn công ty: đứng trước "Tạo token"): `invalidateQueries` theo tab đang mở — "Mức dùng AI" → `aiUsageKeys.all`, hai tab kia → `accessTokenKeys.all` (token, ứng dụng, webhook, nhật ký, kết nối toàn công ty); giữ bộ lọc / trang; đang tải → icon xoay + nút khoá (`useIsFetching`).
-  - "Xuất Excel" = `/api/ai-usage/export` cùng bộ lọc. Không có phiên → trạng thái trống: "Số liệu do agent-runner gửi sau mỗi phiên; người dùng Claude cá nhân qua MCP không có số token".
-  - Định dạng: số vi-VN (1.234.567), tiền `$1,23` (dưới 1 xu tới 4 chữ số), token ≥ 1 triệu → "1,2 tr" / "tỷ" (`utils/aiUsage.ts`).
-- **Hồ sơ (`/profile`) → thẻ "AI tháng này"** (`AiMonthCard`, export từ `@/features/ai-access`): `summary?group=month&from=<đầu tháng>&to=<hôm nay>` của chính mình; chỉ hiện khi có phiên. Tổng token, chi phí, model nhiều token nhất, số phiên, link "Xem chi tiết" → `/ai-access?tab=usage&usage=month`.
+Chi tiết: [ai-usage-ui.md](ai-usage-ui.md).
 
 ## Kiểm tra
 

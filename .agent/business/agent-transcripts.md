@@ -1,6 +1,6 @@
 # Transcript phiên agent trên cloud (TEST-144)
 
-> Về [README.md](README.md) · runner: [agent-runner.md](agent-runner.md), quy tắc nối phiên: [agent-runner-workspace.md](agent-runner-workspace.md#nối-phiên-test-142) · mức dùng AI (cùng đường Mcp → Api): [ai-usage.md](ai-usage.md)
+> Về [README.md](README.md) · runner: [agent-runner.md](agent-runner.md), quy tắc nối phiên: [agent-runner-workspace.md](agent-runner-workspace-resume.md#nối-phiên-test-142) · mức dùng AI (cùng đường Mcp → Api): [ai-usage.md](ai-usage.md)
 
 Chủ dự án chốt 2026-11-17: lưu **cả transcript**, giữ **90 ngày**, **mã hoá như lương**, **admin + HR** xem để tra soát. Khôi phục **lười theo từng phiên** (không có lệnh khôi phục toàn bộ). Bộ nhớ chính của việc vẫn là OfficeHub (bình luận + mục Bàn giao, chat, kênh phòng) — transcript chỉ dùng khi nối phiên trong ≤ 10 phút mà máy đã mất file, và để tra soát.
 
