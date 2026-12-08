@@ -3,7 +3,7 @@
 > Một phần mục lục [README.md](README.md). Chỉ mở file của module cần cho task.
 
 | Khi sửa | Đọc |
-|---|---|
+| --- | --- |
 | Dự án: thành viên, phân bổ, mốc nghiệm thu, công việc, ngày công, `IProjectDirectory` (kho tài liệu dự án), chép dự án cũ từ Documents | [projects.md](projects.md) |
 | Dự án — bảng endpoint `/api/projects` (dự án, thành viên, phân bổ, mốc, cột, việc, bình luận) | [projects-api.md](projects-api.md) |
 | Dự án — schema `projects` (bảng, migration) + giao diện `/projects` | [projects-schema-ui.md](projects-schema-ui.md) |

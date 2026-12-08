@@ -3,28 +3,28 @@
 > Lịch sử, chỉ tra khi cần (commit, migration, quyết định cũ). Về [progress.md](../progress.md). Liên kết `business/…` trỏ tới `.claude/business/`.
 
 | Hạng mục | Tài liệu (`business/`) |
-|---|---|
+| --- | --- |
 | **Kho tài liệu / tài sản số** (2026-11-07, đã commit `66a7fa4` + `f8a0377`; migration `InitialDocuments`; CORS bucket đã bật): kho công ty / phòng ban / dự án, tải thẳng S3, phiên bản, nhật ký xem / tải, ban hành qua duyệt + số hiệu, tự ban hành (chức danh chuyên viên, `b5a522e`), hạn lưu trữ + huỷ, thùng rác, bàn giao, báo cáo dung lượng S3. E2E 65/65 trên DB tạm. Văn phòng 3D: nút HUD, tủ hồ sơ / thư viện / bảng tin (E), kéo thả tải lên, chiếu lên màn hình phòng (`PinScreen`) — E2E 25/25. Còn: OCR / tìm toàn văn, MCP, mức Mật | `documents`, `office-documents` |
 | **7/11, đã commit**: 2FA TOTP bắt buộc admin / HR · uỷ quyền duyệt · nhắc hết thử việc · chặn CSRF / chiếm WebSocket · model Kenney Furniture Kit · sửa thẻ phép "−0" · phân trang (nhân viên, phép, lương, báo cáo, lịch sử sửa, thông báo) · sơ đồ tổ chức toàn màn hình · bộ chọn ngày tiếng Việt · bố cục màn hình lớn · Seq · nhúng iframe trang Hệ thống · đổi mật khẩu thiếu trường trả 400 · phòng "Kỹ thuật" đổi tên "Công nghệ" | `auth-2fa`, `approval-delegation`, `contracts-reminders`, `../architecture.md` |
 
 Kiểm tra ghi lần trước (trước 34 commit sau `6cea7c6`): `dotnet build -warnaserror` ✔, `dotnet test` ✔ (12 project; Organization 36, Mcp 58, Payroll 15), `bun run build` ✔. E2E trên DB tạm: lương + ký 48/48, quyền tổ chức + hướng dẫn + danh bạ 37/37, hồ sơ cá nhân 34/34; trên bản dev: phân quyền trang 8/8, nút cột 13/13; quét responsive 12 trang × 4 độ rộng sạch. Phiên 7/11 tối **không chạy lại** build / test. **Phiên 8/11 (module News)**: `dotnet build -warnaserror` ✔ 0 cảnh báo, `dotnet test` ✔ (17 project, News 39 test), `bun run build` ✔; `news-e2e.ts` 112/112 trên DB tạm.
 
 > **2026-11-11 (chưa commit)** — Giám sát agent / bot: nội dung lệnh ghi bằng token AI (che trường nhạy cảm, lưu 7 ngày) hiện ở `/ai-access`; job cảnh báo bất thường 5 phút / lần (bị chặn nhiều, lỗi liên tục, ghi dồn dập, bot duyệt đơn) → chuông mọi admin + khung Cảnh báo ở Báo cáo → Trợ lý AI. Migration `AiRequestSummary` + `AiAlerts` (Audit). Build / test / `bun run build` ✔; `ai-monitor-e2e.ts` 19/19 (DB tạm). Chi tiết [ai-monitoring.md](../../business/ai-monitoring.md).
-
+>
 > **2026-11-11 (chưa commit)** — Bot nhắn tin trong văn phòng ảo: chỉ tài khoản bot, Toàn văn phòng + 1-1 người khác mở, nhãn BOT, ≤ 60 tin / giờ, 4 tool MCP (69 tool), tin hiện ngay (Mcp → Realtime `/rt/internal/chat-message`) + bong bóng 💬 trên đầu bot; cảnh báo `chat_spam`. Migration `ChatByBot`. Build / test / `bun run build` ✔, `bot-chat-e2e.ts` 30/30. 4 điểm (kênh, ai dùng, tự mở 1-1, hạn mức) là phương án an toàn tôi tự chọn — **chờ chủ dự án xác nhận**. Chi tiết [office-bots.md](../../business/office-bots-chat.md).
-
+>
 > **2026-11-11 (chưa commit)** — Đội agent tự phối hợp qua bảng việc: (1) token không bao giờ duyệt, ≤ 20 việc / ngày, chuỗi bot ≤ 10, @mã-nhân-viên; (2) webhook cá nhân ký HMAC (thông báo + tin 1-1), khung Webhook ở `/ai-access`; (3) việc phụ thuộc + "Sẵn sàng". Migration `Webhooks` (Notification) + `TaskDependencies` (Projects). Build / test / `bun run build` ✔, `agent-team-e2e.ts` 46/46, `projects-workflow-e2e.ts` 84/84. Các mức (20 / 10 / người duyệt) là đề xuất của tôi — **chờ chủ dự án xác nhận**. Chi tiết [agent-team.md](../../business/agent-team.md).
-
+>
 > **2026-11-11 (chưa commit)** — Dự án tự cập nhật + toast: `GET /api/projects/activity` (con trỏ, bỏ thao tác của mình) + `ProjectLiveUpdates` hỏi 5 giây khi tab mở; đang xem đúng dự án → chỉ cập nhật, nơi khác → toast. Migration `ActivityFeedIndexes`. `project-activity-e2e.ts` 11/11, `project-live-ui-e2e.ts` 8/8 (Chrome). Chi tiết [projects-tasks.md](../../business/projects-tasks.md#tự-cập-nhật--toast-2026-11-11).
-
+>
 > **2026-11-11 (chưa commit)** — Bot đi bộ trong văn phòng 3D: tool `go_to` / `list_office_places` (71 tool), A* trên server (port từ FE), ở lại tới lần go_to kế, vào phòng → kênh chat phòng. Không migration. Build / test / `bun run build` ✔, `bot-walk-e2e.ts` 19/19, ảnh Chrome bot ngồi trong phòng họp nhỏ. Chi tiết [office-bots.md](../../business/office-bots.md#đi-lại-go_to).
-
+>
 > **2026-11-12 (chưa commit)** — Bot chiếu màn hình lên TV phòng họp (cách 1 — ảnh chụp cập nhật ≤ 1 / 3 giây, RAM): tool `present_screen` / `present_document` / `stop_presenting` (nay 75 tool), nhãn "● Trực tiếp"; nginx `/mcp` `client_max_body_size 4m`. Không migration. Build / test / `bun run build` ✔, `bot-screen-e2e.ts` 20/20, ảnh Chrome. Chi tiết [office-bots-screen.md](../../business/office-bots-screen.md).
-
+>
 > **2026-11-12 (chưa commit)** — `present_markdown` (trang Markdown live trên TV phòng họp, ≥ 1 giây / lần, ≤ 20.000 ký tự, 75 tool): ảnh base64 qua LLM quá đắt nên agent thực tế chỉ gửi 1 khung tĩnh. Build / test / `bun run build` ✔, `bot-screen-e2e.ts` 28/28. Tiếp theo (chờ chủ dự án chốt): chương trình chụp màn hình chạy cạnh agent đẩy khung 1–2 / giây (token ngắn hạn), LiveKit nếu cần mượt.
-
+>
 > **2026-11-16 (TEST-117 → TEST-123)** — Bot cần chú ý trong văn phòng 3D (lỗi job / việc chờ người duyệt hoặc trả lời → ngồi bàn, bong bóng ⚠ / ⏳, vòng đỏ / vàng dưới chân, bản đồ nhỏ, thanh trạng thái + bảng danh sách, hub `BotAlert`, Realtime hỏi `/api/projects/internal/bot-waiting` mỗi 30 giây). Không migration, không biến `.env` mới. E2E `bot-attention-e2e.ts` 41/41 — [business/office-bots-attention.md](../../business/office-bots-attention.md).
-
+>
 > **2026-11-16 (TEST-125 → TEST-128)** — Chat đầy đủ trong văn phòng 3D: `ChatProvider` bọc `/office`, khung chat HUD dùng chung `ConversationList` / `MessagePane` của `/chat` (1-1, nhóm, kênh phòng tự mở, tệp, sửa, thu hồi, cảm xúc, tìm, toast Trả lời), bấm nhân vật → Nhắn tin riêng / Đi tới cạnh. e2e (DB tạm): `office-chat-full-e2e.ts` 77/77 mới; viết lại `office-chat-e2e.ts` 19/19 + phần 3D `chat-ui-e2e.ts` 33/33; `bot-watch-e2e.ts` 143/143. Chi tiết [chat-office.md](../../business/chat-office.md).
-
+>
 > **2026-11-17 (TEST-137)** — E2E mức dùng AI xuyên khâu `ai-usage-flow-e2e.ts` 41/41 (giả runner → nginx web thật → Mcp `/mcp/usage` → Api → API đọc + Excel → Chrome tab "Mức dùng AI" + thẻ Hồ sơ). Không đổi code, chỉ test + tài liệu. Runner gửi usage (TEST-135) chưa có — [business/ai-usage.md](../../business/ai-usage.md#kiểm-tra).

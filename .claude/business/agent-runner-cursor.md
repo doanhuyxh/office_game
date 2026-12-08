@@ -21,7 +21,7 @@ executor:
 
 ## Lệnh runner chạy
 
-```
+```text
 agent -p --output-format stream-json --trust --workspace <cwd> --approve-mcps
   [--model <model>] [--resume <session_id>]
   [--force]                 # phiên có công cụ (worktree / in_place / none + builtin_tools)

@@ -11,7 +11,7 @@ Chủ dự án chốt: **người giữ BM, HR và Quản trị viên** được
 ## Graph API (page token qua header như mọi lệnh khác)
 
 | Việc | Lời gọi | Kết quả |
-|---|---|---|
+| --- | --- | --- |
 | Ẩn / hiện | `POST /{post-id}` form `is_hidden=true\|false` | `{"success":true}` (`false` → lỗi) |
 | Xoá | `DELETE /{post-id}` | `{"success":true}` |
 | Đồng bộ | `PostFields` thêm `is_hidden` | Có trường → cập nhật `IsHidden`; thiếu → giữ nguyên |
@@ -21,7 +21,7 @@ Tài liệu Meta không nói rõ quyền riêng cho ẩn / xoá (chỉ ghi "app 
 ## API (`/api/assets/social/facebook/pages/{id}` — `SocialPageEndpoints`)
 
 | Method | Path | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | POST | `/posts/{postId}/hide` · `/posts/{postId}/unhide` | Trả `SocialPagePostDto` sau khi đổi |
 | DELETE | `/posts/{postId}` | Đánh dấu `DeletedAt`; xoá lại bài đã xoá → 200, không gọi Facebook |
 | GET | `/posts?deleted=true` | Chỉ bài đã xoá (mặc định bỏ bài đã xoá) |

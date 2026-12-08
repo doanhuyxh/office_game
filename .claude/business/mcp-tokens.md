@@ -5,7 +5,7 @@
 ## Token truy cập (module Identity)
 
 | Method | Path | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/api/auth/access-tokens` | Token cá nhân của tôi (≤ 50, không gồm access token OAuth), `status` = `Active` / `Expired` / `Revoked` |
 | POST | `/api/auth/access-tokens` | `{ name (≤100), expiresInDays ∈ 30/90/180/365 (mặc định 90), confirm (mật khẩu / mã 2FA — bỏ qua nếu vừa đăng nhập ≤ 10 phút) }` → `{ accessToken, token }`; `token` hiện **một lần**. Tối đa 10 token đang dùng / người → 409 |
 | DELETE | `/api/auth/access-tokens/{id}` | Thu hồi (đặt `RevokedAt`, giữ dòng) → 204. Chủ token hoặc HR. Tự thu hồi hết khi đổi mật khẩu / khoá ([auth-sessions.md](auth-sessions.md)) |

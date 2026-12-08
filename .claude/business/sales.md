@@ -9,7 +9,7 @@ Dùng cho mảng **Outsource** và **Xây kênh MXH thuê** (có khách, hợp �
 Theo **người phụ trách** (`OwnerEmployeeId`) — không theo vai trò admin / hr (chủ dự án chốt 2026-11-08):
 
 | Người xem | Thấy | Sửa |
-|---|---|---|
+| --- | --- | --- |
 | Nhân viên | khách / cơ hội / hợp đồng / công nợ **mình phụ trách** (kể cả số tiền) | của mình |
 | Quản lý | của mình + **cấp dưới** (trực tiếp / gián tiếp, `GetSubordinateIdsAsync`) | như thấy |
 | Quyền tài chính **Xem** (chức vụ) | tất cả | không (trừ khi có **Quản trị**) |

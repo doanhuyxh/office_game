@@ -7,7 +7,7 @@
 > Tính bảng công / chấm công / tăng ca / `IWorkCalendar` đọc ca + lịch + ngày lễ từ ảnh chụp trong RAM (`Infrastructure/AttendanceCalendar.cs`, tag `attendance:calendar`, TEST-245): HR sửa ca / lịch / ngày lễ (cả xoá bằng ExecuteDelete) → xoá cache ngay. Trang cấu hình ca / lịch / ngày lễ vẫn đọc DB. Chi tiết: [catalog-cache.md](catalog-cache.md).
 
 | Path | Đọc | Ghi |
-|---|---|---|
+| --- | --- | --- |
 | `/shifts` | đăng nhập | HR: POST, PUT `/{id}`, DELETE `/{id}` (xoá mềm) |
 | `/schedules` | HR | HR: `PUT { employeeId?, effectiveFrom, days[7] }`, `DELETE ?employeeId=&effectiveFrom=` |
 | `/holidays?year=` | đăng nhập | HR: POST `{ date, name }`, DELETE `/{id}` |
@@ -15,7 +15,7 @@
 Validate ca (giờ `"HH:mm"`): `"Ca cố định cần giờ vào"`, `"Ca cố định cần giờ ra"`, `"Giờ ra phải sau giờ vào (chưa hỗ trợ ca qua đêm)"`, `"Số phút cho phép trễ từ 0 đến 120"`, `"Số giờ phải đủ từ 1 đến 16 tiếng"`, `"Giờ vào muộn nhất phải sau giờ vào sớm nhất"`, `"Nhập đủ cả giờ bắt đầu và kết thúc nghỉ"`, `"Giờ kết thúc nghỉ phải sau giờ bắt đầu"`. Lưu ca `Fixed` thì xoá các field linh hoạt và ngược lại.
 
 | Bị chặn | Thông báo |
-|---|---|
+| --- | --- |
 | Xoá ca đang trong bộ lịch hiện hành / tương lai | 409 `"Ca đang được dùng trong lịch làm việc, hãy đổi lịch trước"` |
 | Lịch không đủ 7 ngày | 400 `"Cần đủ 7 ngày trong tuần"` |
 | Xoá bộ lịch công ty duy nhất | 409 `"Không thể xoá lịch công ty duy nhất"` |

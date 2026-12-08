@@ -14,11 +14,12 @@ Route dưới `/api/attendance` (đăng nhập). Schema: [database.md](../archit
 ## Chấm công (`Features/Check/CheckEndpoints.cs`)
 
 | Method | Path | Kết quả |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/today` | `TodayDto { employee, checkedIn, nextAction "in"\|"out", day, shift, serverTime, currentWorkMode }` |
 | POST | `/check` | `{ source: "web" \| "office3d" }` → `TodayDto` sau khi ghi (gọi bằng token AI: luôn `Mcp` + `Remote`, [mcp.md](mcp.md)) |
 
 Bước của `/check` (giữ thứ tự):
+
 1. Tìm nhân viên theo user; `IsActive=false` → 403 `"Nhân viên đã nghỉ việc"`.
 2. Lấy sự kiện mới nhất **trong `WorkDate` hôm nay**. Cách < 1 phút → 409 `"Bạn vừa chấm công lúc HH:mm. Đợi 1 phút rồi thử lại."`.
 3. `Type` = `Out` nếu sự kiện cuối là `In`, ngược lại `In` (sang ngày mới luôn bắt đầu `In`).
@@ -34,13 +35,13 @@ Không cần đăng ký làm từ xa. Không giới hạn số lần vào/ra tro
 - `WorkMode` ngày: một loại → `Onsite`/`Remote`; nhiều loại → `Mixed`.
 
 | | Ca `Fixed` | Ca `Flexible` |
-|---|---|---|
+| --- | --- | --- |
 | Phải làm (`RequiredMinutes`) | `EndTime − StartTime − nghỉ` | `RequiredMinutes` |
 | Đi muộn | `FirstIn > StartTime + GraceMinutes` → tính từ `StartTime` | `FirstIn > LatestIn` → tính từ `LatestIn` |
 | `ShortMinutes` (chỉ khi `Present`) | về sớm: `EndTime − LastOut` | thiếu giờ: `Required − Worked` |
 
 | Trạng thái (`DayStatus`) | Khi |
-|---|---|
+| --- | --- |
 | `NotEmployed` | trước `JoinedAt` / sau `LeftAt` (gán ở `AttendanceService`, required = 0) |
 | `Holiday` | ngày lễ, không chấm (required = 0) |
 | `DayOff` | không có ca, không chấm |
@@ -55,7 +56,7 @@ Làm ngày nghỉ / ngày lễ vẫn ghi `Present` với required = 0. **Chưa c
 **Nghỉ phép đã duyệt** (`DayLeave`; sáng + chiều cùng ngày cộng thành cả ngày):
 
 | | Nghỉ cả ngày | Nghỉ nửa ngày |
-|---|---|---|
+| --- | --- | --- |
 | Phải làm | 0 | một nửa |
 | Không chấm công | `Leave` | `Absent` / `NotYet` (buổi còn lại) |
 | Đi muộn / về sớm | không xét | nghỉ sáng → không xét muộn; nghỉ chiều → không xét về sớm (ca cố định) |
@@ -69,7 +70,7 @@ Ca của nhân viên ngày D: bộ lịch **riêng** của nhân viên có `Effe
 ## Bảng công (`Features/Timesheets/TimesheetEndpoints.cs`)
 
 | Method | Path | Quyền | Phạm vi |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | GET | `/my?month=yyyy-MM` | nhân viên | cả tháng; `summary` chỉ tính tới hôm nay |
 | GET | `/employees/{id}?month=` | `AuthPolicies.Manager` + `CanViewAsync` | HR: mọi người; manager: bản thân + cấp dưới; khác → 403 `"Bạn không có quyền xem bảng công của nhân viên này"` |
 | GET | `/board?date=&page=&pageSize=` | Manager | 1 ngày (mặc định hôm nay), nhân viên đang làm trong phạm vi. Có `page` → `BoardPage`: sắp theo trạng thái (đang làm → đã xong → thiếu giờ ra → chưa chấm → phép → vắng → lễ / nghỉ) rồi mã, kèm `counts` theo trạng thái trên toàn bộ |

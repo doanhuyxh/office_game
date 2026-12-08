@@ -7,12 +7,13 @@ Luồng duyệt **dùng chung**. Module sở hữu đơn (Leave, Attendance) g�
 ## Gửi đơn (`IApprovalService.SubmitAsync`, project `Approval.Contracts`)
 
 `ApprovalSubmission { Type, SubjectId, RequesterEmployeeId, Title, Summary, Steps }`. `Type` ∈ `ApprovalTypes.Leave` (`"leave"`), `ApprovalTypes.AttendanceCorrection` (`"attendance_correction"`), `ApprovalTypes.Overtime` (`"overtime"`), `ApprovalTypes.DocumentPublish` (`"document_publish"`, ban hành tài liệu — bước `[Manager]`, [documents.md](documents.md)), `ApprovalTypes.ExpenseRequest` (`"expense_request"`, đề nghị chi — bước `[Manager, Finance]`, [finance.md](finance.md)). Mỗi (`Type`, `SubjectId`) chỉ một đơn (unique index).
+
 - `quote_discount` (module Sales, [sales-quotes.md](sales-quotes.md)): `[Finance]` — báo giá chiết khấu vượt ngưỡng; SubjectId = mã vòng duyệt (mới mỗi lần gửi).
 
 Tạo bước (`Infrastructure/ApprovalService.cs`):
 
 | `ApprovalStepKind` | Người duyệt | Khi nào bỏ qua |
-|---|---|---|
+| --- | --- | --- |
 | `Manager` | `ManagerId` của người gửi (lưu `ApproverEmployeeId`) | Không có quản lý, hoặc quản lý đã nghỉ việc |
 | `Hr` | Bất kỳ ai có vai trò `hr` / `admin` | — |
 | `Finance` | Bất kỳ ai có quyền tài chính **Duyệt chi** trên chức vụ (`IFinanceAccess`; vai trò hr / admin **không** đủ). Thông báo gửi những người này | — |
@@ -24,7 +25,7 @@ Nếu mọi bước bị bỏ qua thì luôn còn 1 bước `Hr`. Bước đầu
 ## Ai được quyết định (`CanDecide`)
 
 | Điều kiện | Kết quả |
-|---|---|
+| --- | --- |
 | Đơn không còn `Pending` | Không ai |
 | Người thao tác chính là người gửi | **Không** (không tự duyệt), kể cả HR / admin |
 | Người đã duyệt một bước trước của đơn (kể cả duyệt thay) | **Không** quyết bước sau (tách nhiệm vụ — vd quản lý kiêm HR không duyệt cả 2 bước), trừ admin. So `ApprovalStep.DecidedByUserId` (`ApprovalRules.DecidedEarlierStep`) |
@@ -36,7 +37,7 @@ Hàm thuần `Domain/ApprovalRules.cs` (`Right` → `Approver` / `Delegate` / `A
 ## Endpoint (`Features/ApprovalEndpoints.cs`, `/api/approval`, cần đăng nhập)
 
 | Method | Path | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/inbox`, `/inbox/count` | Đơn tôi được quyết định ngay bây giờ |
 | GET | `/mine` | Đơn tôi gửi (200 dòng mới nhất) |
 | GET | `/{id}` | Người gửi, HR, người duyệt của một bước, người đã quyết định một bước, người đang được uỷ quyền của người duyệt; khác → 403 `"Bạn không có quyền xem đơn này"` |

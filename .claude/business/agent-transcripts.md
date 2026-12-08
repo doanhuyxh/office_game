@@ -4,7 +4,7 @@
 
 Chủ dự án chốt 2026-11-17: lưu **cả transcript**, giữ **90 ngày**, **mã hoá như lương**, **admin + HR** xem để tra soát. Khôi phục **lười theo từng phiên** (không có lệnh khôi phục toàn bộ). Bộ nhớ chính của việc vẫn là OfficeHub (bình luận + mục Bàn giao, chat, kênh phòng) — transcript chỉ dùng khi nối phiên trong ≤ 10 phút mà máy đã mất file, và để tra soát.
 
-```
+```text
 runner ─POST/GET /mcp/transcripts (token AI bot)─▶ Mcp (chỉ bot, gắn userId) ─/api/audit/internal/agent-transcripts (X-Internal-Key)─▶ Api
   Api: audit.agent_transcripts (metadata, bản bàn giao mã hoá) + S3 {S3__KeyPrefix}files/agent-transcripts/{userId}/{id}.enc (nội dung mã hoá)
 ```
@@ -33,6 +33,7 @@ Unit: `tests/OfficeHub.Modules.Audit.Tests/AgentTranscriptTests.cs` (validate, m
 ## Giao diện tra soát (TEST-145)
 
 Kết nối AI → tab **"Transcript agent"** (`?tab=transcripts`, cạnh "Toàn công ty", chỉ hiện khi `isHr` = admin / HR; người khác vào thẳng link → tab "Của tôi", không gọi API). Code: `frontend/src/features/ai-access/components/agent-transcript-tab/` (tải lười như "Mức dùng AI"), `api/agentTranscript.api.ts`, `hooks/useAgentTranscripts.ts`, `utils/agentTranscript.ts`.
+
 - Bảng (BE phân trang, mới nhất trước, nút "Cột"): Cập nhật · Bot · Loại (Việc / Chat / Họp) · Khoá · Nhánh · Bản bàn giao (2 dòng, bỏ ký hiệu Markdown; bấm → hộp thoại Markdown đủ + nút tải) · Kích thước · Hạn xoá · **Tải về**.
 - Lọc bot (chỉ tài khoản bot trong danh bạ) + loại, trên URL `?bot=<userId>&tkind=task|chat|meeting` (tên riêng, không lẫn `kind` / `user` của tab mức dùng); giá trị lạ = không lọc; đổi bộ lọc → trang 1. Nút "Làm mới" của trang tải lại tab đang mở.
 - Tải về: `httpDownload` (`services/api-client.ts`) lấy blob qua cookie → lưu đúng tên `transcript-<kind>-<key>.jsonl.gz`; nút `loading` (chỉ dòng bấm xoay, dòng khác khoá); 404 (bản vừa hết hạn) → toast "đã hết hạn… Làm mới".

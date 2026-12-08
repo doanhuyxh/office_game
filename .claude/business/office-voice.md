@@ -9,7 +9,7 @@
 `POST /rt/voice/token` (đăng nhập) → `{ url, token, room, channel, meeting, screen }`:
 
 | Quy tắc | Xử lý |
-|---|---|
+| --- | --- |
 | Room | **Server quyết định** theo vị trí hiện tại trong `Presence` (bỏ qua mọi tham số client) → đứng ngoài không xin được token phòng họp |
 | Chưa vào hub văn phòng | 409 `"Hãy vào văn phòng 3D trước khi bật voice"` |
 | Phiên hết hiệu lực | 401 · thiếu `LiveKit__*` → 503 · secret < 32 ký tự → Realtime không khởi động |

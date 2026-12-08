@@ -3,7 +3,7 @@
 > Một phần mục lục [README.md](README.md). Chỉ mở file của module cần cho task.
 
 | Khi sửa | Đọc |
-|---|---|
+| --- | --- |
 | Văn phòng 3D, SignalR hub, bản đồ `shared/office-map.json`, chat HUD, voice token, chấm công trong 3D | [office.md](office.md) |
 | Hub SignalR `/rt/hub/office` (sự kiện, quy tắc server, kiểm tra phiên, họ tên hiển thị) | [office-hub.md](office-hub.md) |
 | Voice văn phòng 3D: kênh theo vị trí, token LiveKit, `VoiceGuard` | [office-voice.md](office-voice.md) |

@@ -7,7 +7,7 @@
 Công ty đa ngành, ~100 nhân sự:
 
 | Mảng | Cách ra tiền |
-|---|---|
+| --- | --- |
 | Outsource web / app | Khách trả theo mốc nghiệm thu hoặc theo tháng |
 | Affiliate TikTok Shop / Shopee | Hoa hồng nền tảng trả về (**đang dự định triển khai**) |
 | Xây kênh mạng xã hội thuê | Phí cố định hằng tháng |
@@ -33,7 +33,7 @@ Không làm (giữ ranh giới):
 Chức vụ hiện là **cấp bậc** (`org.positions`, nhiều chức vụ được cùng cấp, đã có cờ `SelfPublishDocuments`). Thêm bộ quyền tài chính trên chức vụ:
 
 | Quyền | Được làm |
-|---|---|
+| --- | --- |
 | `finance.view` — Xem tài chính | Số dư quỹ, sổ thu chi, công nợ toàn công ty, giá trị mọi hợp đồng bán, lãi / lỗ mảng + dự án, dự báo dòng tiền |
 | `finance.record` — Ghi sổ | Ghi thu / chi / chuyển quỹ, lập và ghi nhận đợt thu, chi theo đề nghị đã duyệt (kế toán) |
 | `finance.approve` — Duyệt chi | Là người duyệt bước "Tài chính" của đề nghị chi, báo giá giảm sâu (giám đốc) |
@@ -69,7 +69,7 @@ Danh mục **Mảng** (`finance.business_lines`): Outsource, Affiliate, Kênh MX
 ### 3a. Module `Finance` (schema `finance`)
 
 | Thành phần | Nội dung |
-|---|---|
+| --- | --- |
 | Tài khoản tiền | Quỹ tiền mặt, tài khoản ngân hàng (tên, ngân hàng, 4 số cuối), số dư đầu kỳ, đang dùng / đóng |
 | Danh mục thu chi | Cây mặc định (Thu: doanh thu dịch vụ, hoa hồng affiliate, khác… · Chi: lương, BH, thuê VP, quảng cáo, phần mềm, hàng mẫu, thuê ngoài, thuế…), `finance.admin` sửa |
 | Giao dịch | Thu / Chi / Chuyển quỹ: ngày, số tiền **VND (số nguyên)**, tài khoản, danh mục, mảng, đối tác, tham chiếu (hợp đồng / dự án / kênh / đề nghị chi), số hoá đơn VAT (tuỳ chọn), chứng từ đính kèm (S3 `finance/`, presigned như kho tài liệu), người ghi |
@@ -87,7 +87,7 @@ Danh mục **Mảng** (`finance.business_lines`): Outsource, Affiliate, Kênh MX
 ### 3b. Module `Sales` (schema `sales`)
 
 | Thành phần | Nội dung |
-|---|---|
+| --- | --- |
 | Khách hàng | Doanh nghiệp / cá nhân, MST, địa chỉ, nguồn khách, **người phụ trách**, người liên hệ (nhiều), ghi chú |
 | Chăm sóc | Nhật ký gọi / gặp / email / nhắn, hẹn việc tiếp theo (nhắc chuông) |
 | Cơ hội bán | Mảng (Outsource / Kênh MXH), giai đoạn kanban (Tiềm năng → Đã liên hệ → Báo giá → Đàm phán → **Thắng** / **Thua** + lý do), giá trị dự kiến, xác suất theo giai đoạn, ngày dự kiến chốt |
@@ -110,7 +110,7 @@ Quyền ở Sales: ai thuộc phòng gắn mảng Outsource / Kênh MXH (hoặc 
 
 **Chi phí nhân công (theo công hệ thống):**
 
-```
+```text
 chi phí người A cho dự án P trong tháng M
   = chi phí công ty cho A trong tháng M   (lương gross + BH phần công ty, từ kỳ lương đã chốt; chưa chốt → ước từ lương hợp đồng)
   × (công thực tế của A ở dự án P)
@@ -171,7 +171,7 @@ Mảng đang dự định triển khai → làm **bản tối thiểu**, mở r�
 > Giai đoạn 1 + 2 đã xong. Giai đoạn 3: Lưu trữ (TEST-51). Giai đoạn 5: xong (TEST-50 → TEST-220 / 221 / 223); phần tuỳ chọn 3D + tool MCP để sau (TEST-222). Giai đoạn 4: Không làm (TEST-49). Phần lẻ của giai đoạn 1 (PDF báo giá, ký hợp đồng bán điện tử, đối soát sao kê, đề nghị chi từ lương, 2FA + thông báo đổi quyền tài chính): Lưu trữ (TEST-52).
 
 | Giai đoạn | Khối lượng |
-|---|---|
+| --- | --- |
 | 1. Quyền tài chính + Finance lõi + Sales + công nợ | ~3 tuần |
 | 2. Projects (chuyển dự án, mốc, việc, phân bổ nhân công, lãi lỗ) | ~2–3 tuần |
 | 3. Affiliate tối thiểu + đặt lịch studio | ~2 tuần |

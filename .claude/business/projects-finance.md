@@ -31,6 +31,7 @@ Bảng `projects.contracts` (PK dự án + hợp đồng, **unique `ContractId`*
 `nhân công(A, P, M) = chi phí công ty cho A tháng M × % phân bổ A vào P` (= chi phí × công ở P / công thực tế). Không có ngày có mặt trong tháng → 0 (thuộc chi phí chung). Tổng % < 100 → phần còn lại là chi phí chung.
 
 Chi phí công ty lấy từ **`Payroll.Contracts.IPayrollCosts`** = `EmployerCost` của phiếu = Gross + BH phần công ty (không gồm khoản cộng / trừ không chịu thuế như tạm ứng):
+
 - Kỳ lương **đã chốt** → phiếu đã lưu (cố định).
 - **Tháng đang chạy** → `PayrollService.BuildAsync(assumeFullAttendance: true)`: lương hợp đồng **đủ công chuẩn** + BH (không để ngày chưa tới bị tính "không hưởng lương" → mất BH) → cờ `Estimated`.
 - Tháng đã qua mà chưa chốt → tính như bảng lương (chấm công thật, gồm khoản cộng / trừ của kỳ Draft nếu có) → `Estimated`. UI ghi "ước tính".
@@ -51,7 +52,7 @@ Chỉ gọi sau khi kiểm tra quyền. Mỗi hợp đồng: trước / sau thu�
 ## API (`/api/projects`)
 
 | Method | Path | Quyền | Ghi chú |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | GET | `/{id}/financials` | **Xem tài chính** (quản lý dự án / thành viên 403, người không thấy dự án 404) | Tổng + hợp đồng + theo tháng (ngày công, nhân công, ước tính?, chi trực tiếp, thu khác, khách đã trả) + danh mục. `people` (nhân công theo người) **chỉ Quản trị tài chính**, người khác `null` |
 | GET | `/financials?status` | Xem tài chính | Mọi dự án, bỏ `months` / `categories` / `people` |
 | GET | `/financials/alerts` | Xem tài chính | Dự án đang chạy lỗ / vượt / sắp vượt (≥ 80 %) ngân sách ngày công (`ProjectCostRules.Alerts`), token AI 403 — [finance-dashboard.md](finance-dashboard.md) |

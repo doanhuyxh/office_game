@@ -14,7 +14,7 @@ Chủ dự án chốt (2026-11-06): **lịch đặt + hiển thị trong 3D**, m
 ## Endpoint (`/api/meetings`, đăng nhập)
 
 | Method | Path | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/rooms` | `[{ id, name, capacity }]` |
 | GET | `/bookings?from=&to=&roomId=&mine=true` | `from` / `to` ISO 8601 **kèm múi giờ** (thiếu → 400); mặc định hôm nay (giờ VN) → +7 ngày; ≤ 62 ngày. `isMine`, `canCancel` |
 | GET | `/bookings/now` | Mỗi phòng: lịch đang diễn ra + lịch kế tiếp trong hôm nay (văn phòng 3D) |

@@ -5,7 +5,7 @@
 ## API (`/api/sales`, đăng nhập)
 
 | Method | Path | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/customers?search&ownerId&includeInactive&page` | Luôn phân trang. `search` ILIKE tên / MST / điện thoại / email / tên + điện thoại người liên hệ. Kèm số cơ hội mở, HĐ hiệu lực |
 | GET | `/customers/{id}` | Khách + liên hệ + 100 chăm sóc gần nhất + cơ hội + hợp đồng (có số đã thu) + `canEdit` |
 | POST / PUT | `/customers[/{id}]` | `{ name, kind: Company/Individual, taxCode?, address?, phone?, email?, source?, note?, ownerEmployeeId?, isActive }`. Mã `KH-00001` (identity). **MST trùng → 400** kèm mã khách cũ. Email lưu chữ thường. Không xoá — `isActive = false` |

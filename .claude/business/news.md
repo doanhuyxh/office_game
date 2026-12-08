@@ -7,7 +7,7 @@ Chủ dự án chốt 2026-11-07 (đừng hỏi lại): bảng tin **kiểu Face
 ## Phạm vi người xem (`Audience`)
 
 | Giá trị | Ai xem được |
-|---|---|
+| --- | --- |
 | `Company` | Mọi tài khoản |
 | `Departments` | Người thuộc phòng đích **hoặc phòng con** của nó (`NewsRules.DepartmentChain` đi ngược lên cha; bài cho phòng con thì phòng cha **không** thấy) |
 | `Custom` | Đúng những tài khoản được chọn |
@@ -20,7 +20,7 @@ Chủ dự án chốt 2026-11-07 (đừng hỏi lại): bảng tin **kiểu Face
 ## Schema `news` (migration `InitialNews`)
 
 | Bảng | Nội dung |
-|---|---|
+| --- | --- |
 | `posts` | `Seq` (identity = con trỏ feed), `AuthorUserId` + `AuthorName` (snapshot), `ContentHtml` (đã lọc) + `PlainText`, `Audience`, `CommentsDisabled`, `SendEmail`, `PinnedUntil`, `HiddenAt` + `HiddenReason` + `HiddenByUserId`, `EditedAt`, `DeletedAt`, `ReactionCount` / `CommentCount` (bản sao để feed không phải đếm) |
 | `post_targets` | `(PostId, Kind, TargetId)` — `Department` = id phòng ban, `User` = id tài khoản |
 | `post_media` | `Kind` (Image / Video / File), `FileKey`, `FileName`, `ContentType`, `Size`, `Order` |
@@ -44,7 +44,7 @@ Xoá bài / bình luận là **xoá mềm**; bình luận gốc đã xoá mà c�
 ## Email + thông báo
 
 | Khi | Ai nhận | Kênh | `Category` |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Đăng bài có ☑ "Gửi email" | mọi người trong phạm vi (trừ tác giả) | email + app | `news_published` |
 | Bình luận / trả lời | chủ bài · người được trả lời | chỉ app | `news_comment` |
 | Được @nhắc (bài / bình luận) | người được nhắc, nếu xem được bài | chỉ app | `news_mention` |

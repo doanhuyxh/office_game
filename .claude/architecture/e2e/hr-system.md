@@ -3,7 +3,7 @@
 > Về [mục lục e2e](../e2e.md) · dựng môi trường: [setup.md](setup.md).
 
 | Script | Việc |
-|---|---|
+| --- | --- |
 | `seed-org.ts` | Tạo lại phòng ban + 12 tài khoản thử + ghi `account.txt` (bỏ qua cái đã có) |
 | `seed-contracts.ts` | Hợp đồng mẫu cho tài khoản thử |
 | `phase2-e2e.ts <mẫu.docx>` | Giai đoạn 2 (Api :5080): Excel bảng công / tăng ca / phép + quyền, tiền tăng ca / phép, mẫu hợp đồng (upload, trường bị tách run, xuất .docx — chỉ hợp đồng tài khoản thử), đặt phòng (múi giờ, trùng giờ, sát giờ, mời + thông báo, huỷ). Cần `fflate` (có trong `frontend/node_modules` → chạy từ `frontend/`) |

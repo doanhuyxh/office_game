@@ -9,6 +9,7 @@ Tab **Cấu hình** (`?tab=config&section=…`, TEST-234): menu mục bên trái
 **Log request** (mọi host): dòng `HTTP … responded … · N db / M ms` có thuộc tính `DbQueries`, `DbMs`, `Route`, `Auth` — tìm request nhiều truy vấn trong Seq; tắt / ngưỡng Warning bằng `Diagnostics__DbQueryStats` / `Diagnostics__DbQueryWarnAt` ([architecture.md](architecture-cache.md#đo-số-truy-vấn-db--request-test-243), TEST-243).
 
 Tab **Vận hành** (`GET /api/system/ops`, chỉ admin, `OfficeHub.Api/OpsReport.cs`):
+
 - **Phiên bản**: `scripts/deploy.sh` đặt `GIT_SHA` + `BUILD_TIME` → build-arg của `backend/Dockerfile` (env `OFFICEHUB_COMMIT/BUILD_TIME`, chung image Api / Realtime / MCP) và
   `frontend/Dockerfile` (`VITE_APP_COMMIT/BUILD_TIME`). Dev: lấy sha trong `AssemblyInformationalVersion`. Web khác back-end → nhắc tải lại trang.
   Dòng **Múi giờ** = `Office__TimeZone` + độ lệch UTC (`BuildInfoDto.TimeZone/UtcOffset`); mọi mốc thời gian trên tab hiện kèm `GMT+7` (`formatDateTimeTz`).
@@ -20,6 +21,7 @@ Tab **Vận hành** (`GET /api/system/ops`, chỉ admin, `OfficeHub.Api/OpsRepor
 ## Tổng quan → "Thông tin máy chủ": CPU, RAM, ổ cứng
 
 `GET /api/system/info` (chỉ admin, ngoài allowlist token AI) trả thêm `resources` (TEST-124, `OfficeHub.Api/ServerResources.cs`; FE `features/system/components/server-resources`). Chỉ đo khi có request (mở trang / "Kiểm tra lại"), không job nền, không tự làm mới.
+
 - **CPU** cả máy: % bận = chênh lệch hai lần đọc `/proc/stat` cách ~200 ms (idle + iowait là rảnh); số nhân = dòng `cpuN`; load 1 / 5 / 15 phút từ `/proc/loadavg`.
 - **RAM** cả máy từ `/proc/meminfo`: đã dùng = `MemTotal − MemAvailable`; RAM riêng tiến trình Api (`WorkingSet64`); giới hạn container `/sys/fs/cgroup/memory.max` (`max` = không giới hạn → null).
 - **Ổ cứng**: phân vùng `/` (`DriveInfo`) + phân vùng chứa `DataProtection__KeysPath` (volume `keys`) nếu khác (khác tổng / còn trống). % = đã dùng / (đã dùng + còn dùng được) như `df`.

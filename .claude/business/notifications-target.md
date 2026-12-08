@@ -14,7 +14,7 @@ Thông báo mang **đối tượng** nó trỏ tới để mọi client (web, ap
 ## Loại → màn hình web (`NotificationLinkBuilder` — dựng URL nút email; FE `targetToRoute` + `sw.js` `targetUrl` giữ khớp bảng này)
 
 | Loại | Id | Params | Màn hình web |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `project_task` | việc | `projectId`, `commentId?` | `/projects/{p}?task={id}[&comment=]` |
 | `project` | dự án | `tab?` (`page?` từ backfill) | `/projects/{id}[?tab=…]` |
 | `wiki_share` | link chia sẻ | `projectId`, `pageId?` | `/projects/{p}?tab=wiki[&page=]` |

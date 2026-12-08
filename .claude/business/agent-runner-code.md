@@ -5,7 +5,7 @@
 ## Cây `src/`
 
 | Nơi | Việc |
-|---|---|
+| --- | --- |
 | `cli.ts` | Đọc dòng lệnh (`node:util` `parseArgs` — cờ lạ báo lỗi, mã thoát 2), đọc cấu hình, mở `Store` + `Runner`, gọi lệnh trong bảng `COMMANDS` |
 | `commands/` | Mỗi lệnh một file trả mã thoát: `start.ts`, `doctor.ts`, `run.ts`, `report.ts`, `usage-push.ts`, `cleanup.ts`; `context.ts` (`CliContext`, `CliFlags`). Lệnh `mcp-bridge` (CLI agent tự gọi, không đọc `agents.yaml`) xử lý thẳng trong `cli.ts` → `hub/mcp-bridge.ts` |
 | `runner.ts` | Nối dây: tạo agent, Listener (Telegram), `accept(agent, wake)` (nhận tin, chung cho mọi loại), Scheduler, `process(job)` gọi handler của loại job |
@@ -34,7 +34,7 @@ Chi tiết: [agent-runner-code-rules.md](agent-runner-code-rules.md).
 ## Thêm cái mới vào đâu
 
 | Cần thêm | Sửa |
-|---|---|
+| --- | --- |
 | Bước kiểm tra `doctor` | Một hàm trong `doctor/agent.ts`, gọi trong `diagnoseAgent` |
 | Kênh báo cáo mới lên OfficeHub | File mới trong `hub/` dùng `HubEndpoint` + `FailureLog`; gắn vào `AgentState` |
 | Hằng số chính sách | `policy.ts` |

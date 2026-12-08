@@ -5,7 +5,7 @@
 ## Quyết định (chủ dự án chốt 2026-11-05)
 
 | Câu hỏi | Quyết định |
-|---|---|
+| --- | --- |
 | Ai xem | **HR / admin**: mọi hợp đồng, thêm / sửa / chấm dứt / xoá, phụ lục, file. **Nhân viên**: chỉ xem (kể cả lương, file) hợp đồng của chính mình. **Quản lý không** xem hợp đồng cấp dưới |
 | Lương | Lưu lương cơ bản + phụ cấp, **mã hoá AES-256-GCM** (`IFieldEncryptor`, khoá `Encryption__Key`). Mất / đổi khoá = mất lương đã lưu |
 | Nhắc hết hạn | **30 và 7 ngày** trước ngày kết thúc, gửi **HR** (không có HR → admin) + **quản lý trực tiếp** (email + chuông). Thử việc: nhắc riêng 7 / 3 ngày + quá hạn ([contracts-reminders.md](contracts-reminders.md)) |
@@ -13,7 +13,7 @@
 ## Quy tắc (`Domain/ContractRules.cs`, test `tests/OfficeHub.Modules.LaborContracts.Tests`)
 
 | Loại (`Type`) | Ngày kết thúc |
-|---|---|
+| --- | --- |
 | `Indefinite` (không xác định thời hạn) | phải trống → `"Hợp đồng không xác định thời hạn không có ngày kết thúc"` |
 | `Fixed` (xác định thời hạn) | bắt buộc, sau ngày bắt đầu, `< start + 36 tháng` → `"… tối đa 36 tháng"` |
 | `Probation` (thử việc) | bắt buộc, ≤ **180 ngày** tính cả ngày đầu → `"Thời gian thử việc tối đa 180 ngày"` |
@@ -34,7 +34,7 @@ Job `ContractReminderJob` (mỗi giờ): hợp đồng thường 30 / 7 ngày (`
 ## Endpoint (`/api/contracts`, đăng nhập)
 
 | Method | Path | Quyền |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/` (`?employeeId=&status=&filter=&search=&page=&pageSize=`) | HR — `filter` all \| active (Active + Upcoming) \| expiring (Active, còn ≤ 30 ngày) \| ended (Expired + Terminated); `search` = tên / mã NV / số HĐ; có `page` → trang, chỉ giải mã lương của trang |
 | GET | `/summary` | HR — `{ all, active, expiring, ended, withoutContract[] }` (số theo nút lọc + nhân viên đang làm chưa có HĐ hiệu lực) |
 | GET | `/my` | nhân viên (không có hồ sơ → 409 `no_employee_profile`) |
@@ -56,5 +56,5 @@ File lưu `contracts/{employeeId}/{contractId}[/amendments/{aid}]/{uuid}.{ext}` 
 ## Chi tiết
 
 | Phần | File |
-|---|---|
+| --- | --- |
 | Upload mẫu `.docx`, trường điền tự động, xuất hợp đồng | [contracts-templates.md](contracts-templates.md) |

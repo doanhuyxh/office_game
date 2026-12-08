@@ -1,13 +1,13 @@
 # Script E2E (`scripts/dev/`)
 
 > Chạy từ gốc repo. `TEST_PASSWORD` = mật khẩu trong `account.txt`. Về [progress.md](progress.md) · lệnh chung [commands.md](commands.md).
-
+>
 > **S3 thật** (TEST-156): Api tạm của script ghi file lên bucket thật phải chạy với **`S3__KeyPrefix=e2e/`** → file thử nằm dưới `e2e/files/…`, không lẫn `officehub/files/…` của dữ liệu thật, dọn một lần theo prefix. `chat-e2e.ts` / `bot-chat-e2e.ts` dừng ngay nếu link S3 không ở đó (`s3-e2e-guard.ts`). Không cần bucket thật thì dùng S3 tạm RustFS như `agent-image-exchange-e2e.ts`.
 
 **Tìm một script**: `grep -rn "<tên-script>" .claude/architecture/e2e/` — mỗi script một dòng trong file nhóm dưới đây. Script mới → thêm dòng vào file nhóm (file > 8 KB thì mở `<nhóm>-<n+1>.md` và thêm vào bảng này).
 
 | Nhóm | File | Số script |
-|---|---|---|
+| --- | --- | --- |
 | Dự án, công việc, sổ tay | [e2e/projects.md](e2e/projects.md) | 8 |
 | Dự án, công việc, sổ tay (phần 2) | [e2e/projects-2.md](e2e/projects-2.md) | 8 |
 | Dự án, công việc, sổ tay (phần 3) | [e2e/projects-3.md](e2e/projects-3.md) | 10 |

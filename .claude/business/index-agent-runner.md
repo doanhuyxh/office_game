@@ -3,7 +3,7 @@
 > Một phần mục lục [README.md](README.md); MCP / bot / họp agent ở [index-ai.md](index-ai.md). Chỉ mở file cần cho task.
 
 | Khi sửa | Đọc |
-|---|---|
+| --- | --- |
 | Tổng quan: Telegram → kiểm tra lại qua MCP → CLI trong worktree riêng → PR + bình luận chi phí; mode `none` cho agent nghiệp vụ (không repo / git, chỉ tool MCP; `builtin_tools: true` = có shell); việc nối tiếp đọc BÀN GIAO của việc `dependsOn` | [agent-runner.md](agent-runner.md) |
 | Executor: adapter CLI (claude / codex / antigravity / cursor / custom), model thật, log tiến độ, văn phòng 3D, env | [agent-runner-executor.md](agent-runner-executor.md) |
 | Lúc khởi động: log từng giai đoạn (TEST-159), bắt bù việc đang giao (TEST-158) | [agent-runner-startup.md](agent-runner-startup.md) |

@@ -6,7 +6,7 @@
 
 Mcp / Api không biết số token → bên chạy agent (agent-runner, việc riêng) gửi sau mỗi phiên. Chủ dự án chốt 2026-11-17: mỗi người xem phần của mình, admin / HR xem tất cả; chi phí / token **được phép trống** (nhà cung cấp khác Claude); **không** nối Anthropic Admin API. Giao diện: TEST-136 (mục "Giao diện" bên dưới).
 
-```
+```text
 runner ─POST /mcp/usage (token AI của bot)─▶ Mcp (chỉ bot, gắn userId của token) ─POST /api/audit/internal/ai-usage (X-Internal-Key)─▶ Api → audit.ai_usage_sessions / ai_usage_models
 ```
 

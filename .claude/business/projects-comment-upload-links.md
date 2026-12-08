@@ -21,7 +21,7 @@ Người đang đăng nhập tạo link → mở trên điện thoại / máy kh
 ## API (`Features/UploadLinkEndpoints.cs`)
 
 | Route | Ai | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | `POST /api/projects/tasks/{tid}/upload-links` `{minutes?}` | thành viên, cookie | → `{id, token, expiresAt}` |
 | `GET /api/projects/tasks/{tid}/upload-links` | người xem được dự án | link còn hạn **của tôi** `{id, createdAt, expiresAt, fileCount}` (không token) |
 | `DELETE /api/projects/upload-links/{id}` | chỉ người tạo (khác → 404) | thu hồi (204) |

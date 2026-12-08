@@ -18,7 +18,7 @@ Xem [database-workflow.md](database-workflow.md) (đơn, duyệt, nghỉ phép, 
 ## Dữ liệu seed khi khởi động
 
 | Seeder | Điều kiện | Tạo |
-|---|---|---|
+| --- | --- | --- |
 | `IdentitySeeder` | luôn | 4 vai trò; admin từ `Seed__*` nếu chưa có user vai trò admin (vai trò `admin` + `hr`) |
 | `AttendanceSeeder` | bảng `shifts` trống (kể cả bản xoá mềm) | ca "Hành chính" 08:30–17:30 (nghỉ 12:00–13:30, trễ 5′), ca "Linh hoạt 8 tiếng" (480′, vào 07:00–10:00, nghỉ 12:00–13:00), lịch công ty `EffectiveFrom = 2000-01-01`: T2–T6 = Hành chính, T7/CN nghỉ |
 | `OrgMigrator`, `ApprovalMigrator`, `NotificationMigrator` | — | chỉ migrate |
@@ -40,7 +40,7 @@ Không transaction trải nhiều module (mỗi request gọi `SaveChangesAsync`
 ## Chi tiết
 
 | File | Nội dung |
-|---|---|
+| --- | --- |
 | [database-hr.md](database-hr.md) | Schema `identity`, `org`, `attendance` |
 | [database-projects.md](database-projects.md) | Schema `projects`, `sales` |
 | [database-finance-news.md](database-finance-news.md) | Schema `finance`, `news`, `settings`, ghi chú `audit` / `meetings` |

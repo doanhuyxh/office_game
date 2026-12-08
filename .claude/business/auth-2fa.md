@@ -7,7 +7,7 @@ Chủ dự án chốt 2026-11-07: **ứng dụng TOTP** (Google / Microsoft Auth
 ## Endpoint (đăng nhập, cookie; token AI bị chặn vì không có trong danh sách route AI)
 
 | Method | Path | Kết quả |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/api/auth/2fa/status` | `{ enabled, required, recoveryCodesLeft }` (`required` = bắt buộc theo `TwoFactorPolicy`) |
 | POST | `/api/auth/2fa/setup` | `{ reset=false }` → `{ sharedKey, authenticatorUri }`. Chưa có khoá chờ (hoặc `reset`) → tạo khoá mới (đổi security stamp → cấp lại cookie phiên hiện tại); có rồi → trả lại khoá đó (mở trang 2 lần không đổi mã QR). Đã bật → 409 |
 | POST | `/api/auth/2fa/enable` | `{ code }` → `{ recoveryCodes[10] }` **một lần**; mã sai → 400 key `code`; đã bật → 409; chưa setup → 409 |
@@ -23,6 +23,7 @@ Chủ dự án chốt 2026-11-07: **ứng dụng TOTP** (Google / Microsoft Auth
 
 1. `POST /auth/login` mật khẩu đúng + đã bật 2FA → **403 `title: "2fa_required"`** + cookie tạm `officehub.2fa` (scheme `Identity.TwoFactorUserId`, HttpOnly, **5 phút**, `AuthCookie.ConfigureTwoFactor`). Chưa có cookie đăng nhập.
 2. `POST /auth/login/2fa`: cookie tạm hết hạn / không có → 401 `2fa_expired` (FE quay về bước mật khẩu); mã sai → 401 `2fa_invalid`; khoá → 423.
+
 - **Mã sai (TOTP lẫn mã dự phòng) cộng vào số lần sai** chung với mật khẩu: N lần → khoá M phút (cấu hình Bảo mật → Mật khẩu, mặc định 5 / 15). Identity không đếm mã dự phòng → code tự gọi `AccessFailedAsync`. Đúng → reset bộ đếm, ghi `LastLoginAt`.
 - Mã dự phòng dùng **một lần**. Đăng nhập bằng mã dự phòng vẫn cấp cookie theo `rememberMe`.
 - Không có "ghi nhớ thiết bị này" (không dùng cookie `TwoFactorRememberMe`).
@@ -30,5 +31,5 @@ Chủ dự án chốt 2026-11-07: **ứng dụng TOTP** (Google / Microsoft Auth
 ## Chi tiết
 
 | Phần | File |
-|---|---|
+| --- | --- |
 | Chính sách bắt buộc 2FA (`TwoFactorPolicy`), HR đặt lại, lịch sử sửa và UI | [auth-2fa-policy.md](auth-2fa-policy.md) |

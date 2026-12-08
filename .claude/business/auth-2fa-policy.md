@@ -25,7 +25,7 @@
 ## UI (`frontend/src/features/auth/`)
 
 | Component | Ở đâu | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | `TwoFactorLoginStep` | `/login` bước 2 (khi 403 `2fa_required`) | input `#totp-code` / `#recovery-code`, nút "Dùng mã dự phòng", "← Đăng nhập lại" |
 | `TwoFactorSetupPage` | `/setup-2fa` (`requireTwoFactorSetup`: cần phiên, mật khẩu tạm → đổi trước) | QR (`qrcode.react`), khoá nhập tay + sao chép, `#totp-code`, "Tạo mã QR mới" (`reset`), bắt buộc → nút "Đăng xuất", tự nguyện → "Huỷ" |
 | `RecoveryCodesPanel` | sau khi bật / tạo lại | 10 mã, sao chép, tải `.txt`; phải tick "Tôi đã lưu mã dự phòng" mới "Tiếp tục" |

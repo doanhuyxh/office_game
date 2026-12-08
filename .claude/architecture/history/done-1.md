@@ -1,17 +1,17 @@
 # Nhật ký đã xong (phần 1/4)
 
 > Lịch sử, chỉ tra khi cần (commit, migration, quyết định cũ). Về [progress.md](../progress.md). Liên kết `business/…` trỏ tới `.claude/business/`.
-
+>
 > Cập nhật **2026-11-09** (chưa commit): **tài sản** — khấu hao, biên bản giao nhận, ảnh / hoá đơn thiết bị ([assets-handover.md](../../business/assets-handover.md)) + tab **Vận hành** ở trang Hệ thống ([ops.md](../ops.md)); xem dòng 9/11 ở bảng dưới. Mọi mục "chưa commit" ngày 8/11 bên dưới **đã được commit** (working tree sạch đầu phiên 9/11, HEAD `e958b01` — thao tác hàng loạt nhân viên). Chủ dự án báo đã điền VAPID key (9/11).
-
+>
 > Trước đó **2026-11-08**: thêm **push FCM** cho Thông báo + Chat (Direct/Room) + Bảng tin (đã commit `cccf5f3`) + **đăng nhập 1 thiết bị** (xem bảng dưới, backend-only, **chưa commit**). Sau commit FCM, deploy báo lỗi khởi động (`DELETE /push-tokens` thiếu `[FromBody]` — Minimal API không tự suy ra body cho DELETE) → đã sửa, build sạch; **chưa xác nhận lại deploy thành công**. Kiểm tra production bằng `prod-smoke.ts` + gọi trực tiếp API mới (chat/news/assets/avatar đều trả 401 chứ không phải 404): production **đã** có các module Chat/News/Assets/Documents/Avatar dù doc trước đó ghi vẫn ở `ab8fac0` — có vẻ đã deploy mà chưa cập nhật tài liệu, không khẳng định chắc commit chính xác (không có SSH vào VPS). Trước đó: thêm **module Chat** + âm báo thông báo + màn hình quản trị "Công cụ AI (MCP)". **CORS bucket S3 đã bật** (chủ dự án xác nhận) — trình duyệt PUT tài liệu lên kho được. Đầu phiên khởi động lại theo [commands.md](../commands.md). Chi tiết: bảng định tuyến [AGENTS.md](../../../AGENTS.md); kế hoạch tổng `docs/ARCHITECTURE_V2.md`.
-
+>
 > **2026-11-10 (chưa commit)** — Bot / agent bên ngoài làm việc qua MCP, giai đoạn 1/4 (Dự án): quy trình "Xong cần duyệt", hướng dẫn làm việc, lịch sử việc, nhãn BOT, tool `get_task` / `update_task` (65 tool). Migration `TaskWorkflowAndBot` (Projects), không biến `.env` mới. Build / test / `bun run build` ✔, `projects-workflow-e2e.ts` 53/53. Kế hoạch còn lại: (2) tài liệu — tool ghi; (3) webhook cá nhân + `list_notifications` lọc; (4) nhãn BOT ở các module khác. Chat cho AI: để sau. Chi tiết [projects-tasks.md](../../business/projects-tasks.md).
-
+>
 > **2026-11-11 (chưa commit)** — Cột trạng thái công việc tự do: thêm / đổi tên / màu / kéo thả / xoá, cờ hoàn thành + cần người duyệt, quyền theo chức vụ `ManageTaskColumns`; quy trình làm lại (đi lần lượt theo cột, lùi cần lý do). Migration `TaskColumns` (Projects, chép dữ liệu, xoá `tasks.State`) + `PositionManageTaskColumns` (Org) — tự chạy khi Api khởi động. Build / test / `bun run build` ✔, `projects-workflow-e2e.ts` 84/84 (DB tạm + MCP thật). Chi tiết [projects-tasks.md](../../business/projects-tasks.md).
 
 | Hạng mục | Tài liệu (`business/`) |
-|---|---|
+| --- | --- |
 | Identity, Organization, chấm công + giải trình + tăng ca, phê duyệt, nghỉ phép, thông báo, hợp đồng (+ mẫu Word) | `auth`, `organization`, `attendance*`, `approval`, `leave`, `notifications`, `contracts` |
 | Báo cáo + Excel, quy ra tiền tăng ca / phép (khi nghỉ việc) · đặt phòng họp (+ "Đang họp" trong 3D) | `reports`, `meetings` |
 | Nhắc quên chấm ra (chuông) · nhập nhân viên từ Excel · lịch sử sửa dữ liệu nhân sự (`[Audited]`, che lương) | `attendance-corrections`, `employee-import`, `audit` |

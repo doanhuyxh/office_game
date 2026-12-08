@@ -24,7 +24,7 @@ Chủ dự án chốt 2026-11-13: **chỉ người thật mở và dừng**; tr�
 
 ## Tin hệ thống
 
-- Mở họp → tin `AgentMeetingTurnRules.OpenNotice`: "<người mở> mở cuộc họp agent "<chủ đề>" — chủ trì: <bot>, N bot dự, tối đa X lượt / Y phút." (TEST-83, cùng đường `PostSystemAsync` với tin kết thúc).
+- Mở họp → tin `AgentMeetingTurnRules.OpenNotice`: "<người mở> mở cuộc họp agent "<chủ đề>" — chủ trì: \<bot>, N bot dự, tối đa X lượt / Y phút." (TEST-83, cùng đường `PostSystemAsync` với tin kết thúc).
 - FE nhận ra tin hệ thống bằng `senderId` rỗng (`00000000-…`, người gửi `OfficeHub`) → `chat/utils/labels.ts` `isSystemMessage`; `MessageItem` hiện dòng giữa khung (nền `info`), không bong bóng / menu.
 
 ## Cấu hình trần

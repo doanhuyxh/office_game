@@ -3,7 +3,7 @@
 > Về [mục lục e2e](../e2e.md) · dựng môi trường: [setup.md](setup.md).
 
 | Script | Việc |
-|---|---|
+| --- | --- |
 | `office-e2e.ts` (+ `cdp.ts` — Chrome macOS mặc định; Windows tự dùng `C:\Program Files\Google\Chrome\Application\chrome.exe`, nơi khác đặt `CHROME_PATH`) | 2 Chrome headless vào `/office`: tìm đường, va chạm tường, ngồi / đứng, ghế đã có người, đồng bộ vị trí, lỗi console. Dùng hook dev `window.__officeScene` |
 | `voice-e2e.ts` | 2 Chrome micro giả: nghe gần / huỷ nhận âm khi xa, phím M, đổi kênh vào phòng họp, server không cấp token phòng khi đứng ngoài, chia sẻ màn hình, `VoiceGuard` đẩy client không đổi kênh. Cần container `livekit` (`docker compose … up -d livekit`). Hook `window.__officeVoice` |
 | `office-chat-e2e.ts` | Viết lại theo khung chat 3D mới (TEST-128), 3 Chrome: A, B vào Phòng họp lớn → kênh phòng tự mở, tin phòng chỉ A, B nhận (C ngoài phòng 404), Toàn văn phòng tới cả 3 + số chưa đọc, joystick trên điện thoại giả lập — 19/19 (2026-11-16). **Chỉ DB tạm**; dựng Api / Realtime / Vite như đầu `office-chat-full-e2e.ts` |

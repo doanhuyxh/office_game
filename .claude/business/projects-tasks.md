@@ -11,7 +11,7 @@
 - Bật / tắt `IsDone` → đặt / xoá `CompletedAt` của việc trong cột. Xoá cột còn việc → bắt buộc `moveTo` (ghi lịch sử Moved, note "Xoá trạng thái …"); không xoá cột hoàn thành cuối cùng.
 
 | Method | Path | |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/{id}/columns` | `[{ id, name, position, color, isDone, approverOnly, taskCount }]` (cũng có trong `GET /{id}` → `columns`, `project.canManageColumns`) |
 | POST | `/{id}/columns` | `{ name, color?, isDone, approverOnly }` — thêm cuối bảng; thiếu màu → màu bảng gợi ý |
 | PUT | `/columns/{cid}` | như POST; `color` null = giữ |

@@ -3,7 +3,7 @@
 Chủ dự án chốt 2026-11-06. Về [organization.md](organization.md).
 
 | Nhóm | Trường (`Employee`) | Ai sửa |
-|---|---|---|
+| --- | --- | --- |
 | Liên hệ | `Phone`, `CurrentAddress`, `PermanentAddress`, `EmergencyContactName/Relation/Phone` | **Nhân viên tự sửa, hiệu lực ngay** (+ HR) |
 | Ảnh đại diện | `AvatarKey` (S3 `employees/{id}/avatar/{uuid}.{ext}`, JPG/PNG/WebP ≤ 2 MB) | Nhân viên |
 | Cần duyệt | `DateOfBirth`, `IdNumberEncrypted` (CCCD 12 số), `IdIssuedOn`, `IdIssuedPlace`, `BankName`, `BankAccountEncrypted` (6–20 số), `BankAccountHolder` (viết HOA) | Nhân viên **gửi yêu cầu → HR duyệt**; HR sửa thẳng. HR **không** tự duyệt / sửa thẳng hồ sơ của chính mình → 403 (nhờ HR khác hoặc admin; admin không bị chặn) |
@@ -16,7 +16,7 @@ Chủ dự án chốt 2026-11-06. Về [organization.md](organization.md).
 ## API `/api/org/profile` — CỐ Ý ngoài allowlist token AI (`AccessTokenAuth`): CCCD / ngân hàng không bao giờ ra MCP
 
 | Method | Path | Quyền |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/me` | chính chủ → `MyProfileDto` (công việc chỉ xem, `contact`, `sensitive` giải mã, `pending`, `lastDecided`); 404 `no_employee_profile` |
 | PUT | `/me/contact` | chính chủ (validate SĐT, độ dài) |
 | POST / DELETE | `/me/avatar` | chính chủ (multipart `file`; ảnh cũ xoá best-effort) |

@@ -2,6 +2,7 @@
 
 > Phần của [agent-runner.md](agent-runner.md) — mục 5 của luồng — adapter CLI (claude / codex / antigravity / cursor / custom), model thật, log tiến độ, sự kiện xem trực tiếp, văn phòng 3D, tiến trình và env.
 
+<!-- markdownlint-disable-next-line MD029 -- mục 5 của luồng -->
 5. **Executor** (`executor/`): chạy CLI theo đường dẫn cấu hình, adapter:
    - `claude` (kiểm với Claude Code 2.1.x): `-p … --output-format stream-json --verbose --mcp-config <job>/mcp.json --strict-mcp-config --setting-sources user --permission-mode bypassPermissions [--model] [--max-budget-usd] [--resume <session>]`. `--setting-sources user` = không nạp `.claude/settings.json` của repo (agent sửa được file đó); `CLAUDE.md` / `AGENTS.md` vẫn đọc.
    - `codex` (OpenAI Codex CLI, kiểm với 0.170): `exec [resume] --json`, MCP qua `-c mcp_servers.…`, không có chi phí USD / trần ngân sách — [agent-runner-codex.md](agent-runner-codex.md).

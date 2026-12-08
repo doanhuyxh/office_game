@@ -7,7 +7,7 @@ Mọi route dưới `/api/org` yêu cầu đăng nhập. Ghi = policy `AuthPolic
 ## Nhân viên (`Features/Employees/EmployeeEndpoints.cs`)
 
 | Method | Path | Quyền | Ghi chú |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | GET | `/employees?search=&departmentId=&status=&includeResigned=&page=&pageSize=` | đăng nhập | Danh bạ liên lạc cho mọi người (có `page` → trang, theo mã NV; không → cả danh sách cho MCP / form). `search` ILIKE `FullName`/`Code`/`Email`. **Chỉ HR**: `includeResigned`, lọc `status`, `account`. `status` / `joinedAt` / `leftAt` = null trừ khi người xem là HR, chính chủ hoặc quản lý (trực tiếp / gián tiếp) — `HrFieldsVisibilityAsync` (chủ dự án chốt 2026-11-06) |
 | GET | `/employees/me` | đăng nhập | 404 nếu tài khoản chưa gắn hồ sơ |
 | GET | `/employees/next-code` | HR | `NV` + số lớn nhất + 1, 3 chữ số (`NV001`) |
@@ -23,7 +23,7 @@ UI `/employees`: tab **Nhân viên** chỉ người đang làm; tab **Đã ngh�
 ### Validate khi tạo / sửa (`ValidateAsync`, 400 theo field)
 
 | Field | Lỗi |
-|---|---|
+| --- | --- |
 | `fullName` | `"Họ tên không được để trống"`, tối đa 200 |
 | `code` | `"Mã nhân viên đã tồn tại"`, tối đa 30 |
 | `email` | `"Email không hợp lệ"`, `"Email đã được dùng cho nhân viên khác"` (so chữ thường) |
@@ -35,7 +35,7 @@ UI `/employees`: tab **Nhân viên** chỉ người đang làm; tab **Đã ngh�
 ### Nghỉ việc / khôi phục
 
 | Thao tác | Tác động |
-|---|---|
+| --- | --- |
 | `resign` | `leftAt < joinedAt` → 400 `"Ngày nghỉ việc phải sau ngày vào làm"`. `Status = Resigned`, `LeftAt`; gỡ `ManagerId` của mọi cấp dưới và `HeadEmployeeId` của phòng ban (ExecuteUpdate); `IAccountService.SetActiveAsync(false)` |
 | `reactivate` | `Status = Active`, `LeftAt = null`; mở khoá tài khoản. **Không** khôi phục quan hệ quản lý / trưởng phòng đã gỡ |
 
@@ -48,6 +48,6 @@ Mời qua email / mật khẩu tạm, đổi vai trò, bảo vệ vai trò admin
 ## Chi tiết
 
 | Phần | File |
-|---|---|
+| --- | --- |
 | Quy tắc phòng ban (cây), chức vụ (cấp bậc, cờ quyền, quyền tài chính), bảng endpoint | [organization-positions.md](organization-positions.md) |
 | Hàm tra cứu `IEmployeeDirectory` + cache RAM, UI `features/employees/` | [organization-ui.md](organization-ui.md) |

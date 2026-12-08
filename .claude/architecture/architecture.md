@@ -4,7 +4,7 @@
 
 ## Cây thư mục (rút gọn)
 
-```
+```text
 backend/                         ASP.NET Core .NET 10 — solution OfficeHub.slnx
   src/OfficeHub.Api/             host REST: Program.cs liệt kê IModule[]; /api/*, /health, /openapi, /scalar
   src/OfficeHub.Realtime/        host SignalR: Hubs/OfficeRoomHub.cs, Simulation/(OfficeMap, Presence, OfficeLoop), Voice/
@@ -37,7 +37,6 @@ Bảng tiền tố `/api/*` → module và danh sách trang / guard: [routes.md]
 - **LiveKit**: voice theo khoảng cách / phòng riêng ([business/office.md](../business/office.md)).
 - **Log**: Serilog → console + Seq; Sentry bật khi có DSN.
 
-
 ## Vận hành
 
 Trang Hệ thống → tab Vận hành (phiên bản, sao lưu, hàng đợi email, job nền `JobMonitor`): [ops.md](ops.md).
@@ -45,6 +44,6 @@ Trang Hệ thống → tab Vận hành (phiên bản, sao lưu, hàng đợi ema
 ## Chi tiết
 
 | File | Nội dung |
-|---|---|
+| --- | --- |
 | [architecture-flow.md](architecture-flow.md) | Ranh giới module, luồng request, cookie Api ↔ Realtime, host Api |
 | [architecture-cache.md](architecture-cache.md) | Dữ liệu phía client, cache phía server, đo số truy vấn DB / request (TEST-243) |

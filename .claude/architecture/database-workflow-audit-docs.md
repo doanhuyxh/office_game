@@ -5,7 +5,7 @@
 ## Schema `meetings` — `MeetingsDbContext` (migration `InitialMeetings`, `AgentMeetings`)
 
 | Bảng | Cột chính | Ràng buộc |
-|---|---|---|
+| --- | --- | --- |
 | `bookings` | `RoomId` (≤50, id phòng trong `shared/office-map.json`), `Title` ≤200, `StartAt` / `EndAt` (timestamptz UTC), `OrganizerEmployeeId`, `OrganizerUserId`, `OrganizerName`, `Note` ≤1000, `CreatedAt`, `CancelledAt?` | index (`RoomId`, `StartAt`); không trùng giờ kiểm tra bằng code + `pg_advisory_xact_lock` theo phòng ([business/meetings.md](../business/meetings.md)) |
 | `attendees` | PK (`BookingId`, `EmployeeId`), `UserId?`, `Name` | FK `bookings` cascade; index `EmployeeId` |
 | `agent_sessions` | Phiên họp agent (TEST-74): `RoomId` ≤50, `Topic` ≤300, người mở (`OpenedByEmployeeId` / `UserId` / `Name`), `ChairEmployeeId`, `Status` (string `Active` / `Ended`), `EndReason?` (string), `EndedByName?`, `TurnsUsed`, `MaxTurns` / `MaxMinutes` (chụp lúc mở), `StartedAt`, `EndedAt?`; lượt nói (TEST-75, migration `AgentMeetingTurns`): `CurrentSpeakerEmployeeId?`, `TurnStartedAt?`, `QueuedSpeakerIds` uuid[] (mặc định `{}`) | unique một phần `ux_agent_sessions_room_active` (`RoomId`) WHERE `"Status" = 'Active'`; index (`Status`, `StartedAt`) ([business/meetings-agents.md](../business/meetings-agents.md)) |
@@ -17,7 +17,7 @@ Reporting **không có schema** (chỉ đọc qua `*.Contracts`).
 ## Schema `audit` — `AuditDbContext` (migration `InitialAudit`, `ChangeLog`, `AiRequestSummary`, `AiAlerts`, `AiUsage`, `AgentTranscripts`, `AiAlertSettings`)
 
 | Bảng | Cột chính | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | `ai_requests` | request bằng token AI | index (`UserId`,`OccurredAt`), `OccurredAt`; tự xoá > 180 ngày ([business/mcp-oauth.md](../business/mcp-oauth.md)); `RequestSummary` (jsonb, nội dung lệnh ghi đã che) đặt null sau 7 ngày ([business/ai-monitoring.md](../business/ai-monitoring.md)) |
 | `ai_alerts` | `CreatedAt`, `UserId`, `Rule`, `WindowStart`, `WindowEnd`, `Count`, `Total` | index `CreatedAt`, (`UserId`,`Rule`,`CreatedAt`); xoá > 180 ngày ([business/ai-monitoring.md](../business/ai-monitoring.md)) |
 | `ai_alert_settings` (TEST-232) | một dòng `Id` = 1: `BlockedThreshold`, `ErrorsThreshold`, `ErrorsPercent`, `BurstWritesThreshold`, `ChatSpamThreshold`, `WindowMinutes`, `CooldownMinutes`, `UpdatedAt`, `UpdatedByName` (≤ 200) | `[Audited]`; chưa có dòng = mặc định 10 / 20 / 50 % / 60 / 20 / 15 / 60; `DELETE` API xoá dòng = khôi phục mặc định ([business/ai-monitoring.md](../business/ai-monitoring.md#b1-ngưỡng-cảnh-báo-chỉnh-trên-web-auditai_alert_settings-test-232)) |

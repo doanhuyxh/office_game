@@ -7,7 +7,7 @@ Chủ dự án hỏi 2026-11-11 "đội agent tự làm việc với nhau đư�
 ## 1. Rào chắn + @nhắc (`AgentTeamRules`, áp cho mọi request bằng token AI — người hay bot đều vậy)
 
 | Luật | Chi tiết |
-|---|---|
+| --- | --- |
 | Token **không bao giờ duyệt** | `CanApprove = CanManage && !IsAccessToken()` → không chuyển vào / ra cột `ApproverOnly`, không tạo việc ở đó, `TaskDetailDto.canApprove = false` — kể cả quản lý dự án / HR dùng Claude |
 | ≤ **N việc / ngày** / tài khoản qua token (mặc định 50) | đếm `task_activities` Kind=Created, ByBot, `ActorEmployeeId`, từ 0 giờ VN (`ProjectClock.StartOfToday`) → 429 |
 | Chuỗi bot ≤ **M** (mặc định 10) | một việc có M thao tác bot liên tiếp (chuyển trạng thái / giao người / bình luận / đặt việc chờ; tạo + sửa nội dung không tính) mà chưa có sự kiện của người thật → 409 với mọi thao tác bot trên việc đó cho tới khi người thật bình luận / thao tác. Chặn 2 bot @nhắc nhau qua lại. Bị chặn → chuông quản lý dự án (người thật) **một lần mỗi lần chạm trần** (TEST-182, `BotStreakGuard`: dấu lịch sử `StreakBlocked`, `StreakAlertDue`) |

@@ -9,7 +9,7 @@ OfficeHub là công cụ nội bộ của **một công ty** (~12 nhân sự, 1 
 Mục lục chia theo mảng — mở file mảng, rồi CHỈ mở file module trong đó. Tìm nhanh theo từ khoá: `grep -rn "<từ khoá>" .claude/business/index-*.md`. Module mới → thêm dòng vào file mảng (file > 8 KB thì mở `index-<mảng>-<n+1>.md` và thêm vào bảng này).
 
 | Mảng | File | Số dòng |
-|---|---|---|
+| --- | --- | --- |
 | AI & bot: MCP, giám sát / mức dùng AI, bot trong 3D, họp agent, đội agent | [index-ai.md](index-ai.md) | 14 |
 | Bộ điều phối agent `agent-runner/`: worktree / in_place, nhiều repo, job follow, adapter CLI, dọn dẹp, transcript | [index-agent-runner.md](index-agent-runner.md) | 19 |
 | Dự án: thành viên, công việc, cột trạng thái, sổ tay, tài chính dự án, CR | [index-projects.md](index-projects.md) | 18 |
@@ -27,7 +27,6 @@ Mục lục chia theo mảng — mở file mảng, rồi CHỈ mở file module 
 - **Xoá mềm** dữ liệu nhân sự (`DeletedAt` / `Status = Resigned`); sự kiện chấm công không bao giờ sửa.
 - **Lỗi** trả ProblemDetails với `detail` tiếng Việt; validate theo field (400) dùng key camelCase. FE hiển thị qua `fieldErrors` / `errorMessage`.
 - **Thông báo tiếng Việt** viết trực tiếp trong code back-end (chưa có i18n).
-
 
 ## Điểm cần lưu ý / nợ kỹ thuật đã biết
 

@@ -11,7 +11,7 @@
 ## Graph API (page token qua header Bearer)
 
 | Việc | Lời gọi |
-|---|---|
+| --- | --- |
 | Bình luận cấp 1 | `GET /{post-id}/comments?fields=id,message,from{id,name,picture},created_time,like_count,comment_count,attachment,can_reply_privately&filter=toplevel&order=reverse_chronological&limit=25[&after=]` |
 | Trả lời của bình luận | `GET /{comment-id}/comments?fields=…&order=chronological&limit=25[&after=]` |
 | Trả lời | `POST /{comment-id}/comments` form `message` → `{"id"}`. Chỉ chữ, không ảnh |
@@ -23,7 +23,7 @@ Phân trang bằng `paging.cursors.after`, chỉ khi có `paging.next` (không t
 ## API (`/api/assets/social/facebook/pages/{id}/posts/{postId}` — `SocialPageEndpoints`)
 
 | Method | Path | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/comments?after=` | `SocialCommentListDto { items, after, canReply, replyBlockedReason }`, 25 / lần |
 | GET | `/comments/{commentId}/replies?after=` | Trả lời, cũ nhất trước |
 | POST | `/comments/{commentId}/replies` body `{ message }` | `SocialCommentReplyResultDto { reply, duplicate }` |

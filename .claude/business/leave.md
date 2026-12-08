@@ -7,7 +7,7 @@ Route `/api/leave` (đăng nhập). Duyệt qua [approval.md](approval.md). Đ�
 ## Loại phép (seed `LeaveSeeder`, bảng `leave.types`)
 
 | Code | Tên | `IsPaid` | Trừ quỹ phép năm |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `annual` | Phép năm | ✔ | ✔ (`UsesAnnualBalance`) |
 | `sick` | Nghỉ ốm | — | — |
 | `personal_paid` | Việc riêng có lương (cưới, tang…) | ✔ | — |
@@ -25,7 +25,7 @@ Chưa có API thêm / sửa loại phép.
 Số dư (`LeaveBalanceService.ComputeAsync`, năm = năm hiện tại theo `Office__TimeZone`):
 
 | Field | Cách tính |
-|---|---|
+| --- | --- |
 | `AccruedThisYear` | tích luỹ năm nay |
 | `CarriedFromPreviousYears` | tích luỹ các năm trước + điều chỉnh trước 1/1 − đã nghỉ (đơn `Approved`, `StartDate` năm trước) |
 | `AdjustedThisYear` | điều chỉnh tạo từ 1/1 |
@@ -51,7 +51,7 @@ Ngày quá khứ được phép (nghỉ ốm khai sau). Được xin phép năm 
 ## Endpoint khác
 
 | Method | Path | Quyền | Ghi chú |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | GET | `/types` | đăng nhập | loại đang dùng |
 | GET | `/balance` | nhân viên | số dư của tôi |
 | GET | `/preview?startDate&endDate&period` | nhân viên | `{ days, workingDays[] }` — FE hiện trước khi gửi |

@@ -7,7 +7,7 @@ Việc **cấp tài khoản cho nhân viên** do HR làm ở module Organization
 ## Endpoint (`Features/Auth/AuthEndpoints.cs`, `PasswordEndpoints.cs`)
 
 | Method | Path | Auth | Kết quả |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | POST | `/api/auth/login` | ẩn danh, rate limit | `{ login, password, rememberMe=true }` → 200 `MeResponse` + cookie |
 | POST | `/api/auth/logout` | đăng nhập | 204, đổi security stamp rồi xoá cookie ([auth-sessions.md](auth-sessions.md)) |
 | GET | `/api/auth/me` | đăng nhập | `MeResponse { id, userName, email, fullName, roles[], mustChangePassword, avatar, twoFactorEnabled, mustSetupTwoFactor }`; 401 nếu user không tồn tại hoặc `IsActive=false`. `avatar` = nhân vật 3D (null = mặc định) |
@@ -27,7 +27,7 @@ Việc **cấp tài khoản cho nhân viên** do HR làm ở module Organization
 - **Mỗi lúc chỉ 1 thiết bị** (chốt 2026-11-08): đăng nhập thành công (bước mật khẩu nếu không 2FA, hoặc sau khi xác thực 2FA xong) → `UserManager.UpdateSecurityStampAsync` đổi security stamp rồi **đăng nhập lại** (`SignInAsync` / 2FA: `SignInWithClaimsAsync` + `amr=mfa`) để cấp cookie stamp mới cho **chính thiết bị vừa đăng nhập**. ⚠ **Không dùng `RefreshSignInAsync`** ở đây: nó chỉ cấp lại khi request đã có cookie đăng nhập — request `/login` chưa có → cookie vừa cấp mang stamp cũ → 401 ngay (lỗi của bản đầu `b063b06`, sửa 2026-11-08). Phản hồi đăng nhập có **2 `Set-Cookie: officehub.auth`**, trình duyệt giữ cái sau. Thiết bị khác (nếu đang mở) có cookie mang stamp cũ → bị 401 ở request kế tiếp (cùng cơ chế "Kiểm tra security stamp ở mọi request" bên dưới) → FE tự chuyển về `/login` (`App.tsx`, `onUnauthorized`). Áp dụng cho web; **không** ảnh hưởng token AI (`ohk_…`, scheme Bearer riêng, không qua stamp cookie). Mở nhiều tab **cùng** trình duyệt vẫn bình thường (không đăng nhập lại = không đổi stamp).
 
 | Quy tắc | Giá trị (`IdentityModule.cs`) |
-|---|---|
+| --- | --- |
 | Mật khẩu | Theo cấu hình Bảo mật → Mật khẩu & đăng nhập sai (nhóm `password`, TEST-260; `AppUserManager` áp mỗi request, lỗi tiếng Việt `ViIdentityErrorDescriber`, FE đọc `GET /api/auth/password-policy` ẩn danh). Mặc định: ≥ 8 ký tự, có chữ số, có chữ thường; không bắt buộc chữ hoa / ký tự đặc biệt. Mật khẩu tạm HR cấp: dài max(10, tối thiểu), có thường + hoa + số (+ đặc biệt nếu bắt buộc) |
 | Khoá / chặn | Đăng nhập: `LoginThrottle` — N lần sai / M phút (cấu hình `password`: `maxFailures` 3–20, `blockMinutes` 1–1440; mặc định 5 / 15) **theo tài khoản + IP** (chỉ IP đó bị chặn), 30 lần / giờ / tài khoản từ mọi IP; **không** khoá tài khoản bằng lockout Identity. Lockout Identity (cùng N lần → M phút) còn cho: mã 2FA, mật khẩu hiện tại khi đổi mật khẩu / tắt 2FA, xác nhận tạo token |
 | Rate limit (`RateLimits.Auth`) | 30 request / phút / (IP + path) cho login, forgot-password, reset-password, change-password, 2FA → 429. Cookie đăng nhập: trần chung 600 request / phút / người (`CookieRequestsPerMinute`) |
@@ -48,6 +48,6 @@ Việc **cấp tài khoản cho nhân viên** do HR làm ở module Organization
 ## Chi tiết
 
 | Phần | File |
-|---|---|
+| --- | --- |
 | Mật khẩu tạm / lời mời / quên mật khẩu, hợp đồng `IAccountService`, seed admin đầu tiên | [auth-account.md](auth-account.md) |
 | Component, route và hook của `frontend/src/features/auth/` | [auth-ui.md](auth-ui.md) |

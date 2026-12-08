@@ -3,7 +3,7 @@
 > Một phần mục lục [README.md](README.md). Chỉ mở file của module cần cho task.
 
 | Khi sửa | Đọc |
-|---|---|
+| --- | --- |
 | Đăng nhập, cookie, mật khẩu, quên mật khẩu, link mời, admin seed, `IAccountService` (+ `ListByRoleAsync`) | [auth.md](auth.md) |
 | Tài khoản: mật khẩu tạm, link mời, quên mật khẩu, `IAccountService`, admin seed | [auth-account.md](auth-account.md) |
 | Đăng nhập: giao diện FE (form, route, hook) | [auth-ui.md](auth-ui.md) |

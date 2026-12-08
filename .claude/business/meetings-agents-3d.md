@@ -6,7 +6,7 @@ Chủ dự án chốt 2026-11-13 (chuỗi "Họp agent" 4/5): mở phiên → bo
 
 ## Luồng
 
-```
+```text
 Realtime AgentMeetingWatch ──mỗi 3 s GET /api/meetings/internal/live (X-Chat-Key = Chat__RealtimeToApiKey, trống = Chat__InternalKey)──▶ Api
    └─ BotPresence.SyncMeetings → PlayerJoined (bot chưa online) / OfficeLoop phát Positions từng bước / BotStatus (bong bóng)
 ```
@@ -26,7 +26,7 @@ Realtime AgentMeetingWatch ──mỗi 3 s GET /api/meetings/internal/live (X-Ch
 ## Bong bóng
 
 | Lúc | Hiện |
-|---|---|
+| --- | --- |
 | Đang đi vào phòng | `🚶 <tên phòng>` |
 | Giữ lượt nói | `🎤 Đang phát biểu` (`BotPresence.SpeakingBubble`) — tool khác không che |
 | Không giữ lượt | `👥 Đang họp` (`BotPresence.InMeetingBubble`) — không ghi chủ đề (đã có ở thanh "Họp với AI") để bong bóng bot ngồi cạnh nhau không chồng lên nhau (TEST-89) |

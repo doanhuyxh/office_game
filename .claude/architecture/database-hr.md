@@ -18,6 +18,7 @@ OAuth: `oauth_clients`, `oauth_codes`, `oauth_grants` (FK `users` / client, casc
 
 `password_reset_requests` (TEST-28): `Id`, `UserId` (FK `users`, cascade), `CreatedAt`, `Attempts`, `NextAttemptAt` (null = xong / bỏ; index), `SentAt`, `Error` (≤500). Hàng đợi email quên mật khẩu — **không lưu token** (tạo lúc gửi). Dòng xong > 1 ngày bị xoá.
 `user_avatars`: `UserId` PK (FK `users`, cascade), `Look` jsonb, `UpdatedAt` — nhân vật 3D, không dòng = mặc định ([business/office-avatar.md](../business/office-avatar.md)).
+
 - `UserName` duy nhất (`UserNameIndex`). Email **không bắt buộc**; nếu có thì duy nhất: index `ux_users_email` trên `NormalizedEmail` lọc `IS NOT NULL` (`User.RequireUniqueEmail = false`).
 - `PasswordHash` null = tài khoản được mời, chưa đặt mật khẩu (`InvitePending`).
 - Vai trò seed: `admin`, `hr`, `manager`, `employee`.
@@ -27,7 +28,7 @@ OAuth: `oauth_clients`, `oauth_codes`, `oauth_grants` (FK `users` / client, casc
 Mọi entity kế thừa `Entity` (`Id`, `CreatedAt`, `UpdatedAt`, `DeletedAt`). `SaveChangesAsync` tự điền `CreatedAt/UpdatedAt`. **Xoá mềm** (`DeletedAt`) + `HasQueryFilter(x => x.DeletedAt == null)` cho cả 3 bảng.
 
 | Bảng | Field chính | Ràng buộc / index |
-|---|---|---|
+| --- | --- | --- |
 | `departments` | `Name` (≤150), `Code` (≤30), `ParentId`, `HeadEmployeeId`, `MapZone` (≤50, id zone trong `shared/office-map.json`), `SortOrder`, `Description` (≤500), `Guide` (≤10000), `GuideUpdatedAt`, `GuideUpdatedByName` (migration `OrgGuides`) | `Name` unique (lọc `DeletedAt IS NULL`); FK `ParentId` → departments (Restrict). `HeadEmployeeId` **không có FK** |
 | `positions` | `Name` (≤150), `Level` (cấp bậc, 1 = cao nhất; 0 = dữ liệu cũ chưa chuyển), `SortOrder`, `SelfPublishDocuments` (migration `PositionSelfPublish`), `FinancePermissions` (int bit, mặc định 0; migration `PositionFinancePermissions`), `Description` (≤500), `Guide` (≤10000), `GuideUpdatedAt`, `GuideUpdatedByName` | `Name` unique (lọc chưa xoá); index `Level` (migration `PositionLevelJobTitle`) |
 | `employees` | `Code` (≤30), `FullName` (≤200), `Email` (≤256, lưu chữ thường), `Phone`, `DateOfBirth`, `DepartmentId`, `PositionId`, `JobTitle` (≤150, chức danh), địa chỉ / liên hệ khẩn cấp / `AvatarKey` / `IdNumberEncrypted` / `IdIssuedOn` / `IdIssuedPlace` / `BankName` / `BankAccountEncrypted` / `BankAccountHolder` (migration `PersonalProfile`, [business/profile.md](../business/profile.md)), `ManagerId`, `Status` (`Probation`/`Active`/`Resigned`), `JoinedAt`, `LeftAt`, `UserId`, `Note` (≤2000) | `Code` unique (lọc chưa xoá); `UserId` unique (lọc NOT NULL); index `DepartmentId`, `ManagerId`, `PositionId`; FK Department/Position/Manager đều Restrict |
@@ -38,13 +39,14 @@ Mọi entity kế thừa `Entity` (`Id`, `CreatedAt`, `UpdatedAt`, `DeletedAt`).
 ## Schema `attendance` — `AttendanceDbContext` (migration `InitialAttendance`)
 
 | Bảng | Field chính | Ràng buộc / index |
-|---|---|---|
+| --- | --- | --- |
 | `shifts` | `Name` (≤100), `Type` (`Fixed`/`Flexible`), `StartTime`, `EndTime`, `GraceMinutes`, `RequiredMinutes`, `EarliestIn`, `LatestIn`, `BreakStart`, `BreakEnd` (TimeOnly), `CreatedAt`, `DeletedAt` | xoá mềm + query filter |
 | `schedules` | `EmployeeId` (null = lịch công ty), `EffectiveFrom`, `DayOfWeek`, `ShiftId` (null = nghỉ), `CreatedAt` | unique (`EmployeeId`,`EffectiveFrom`,`DayOfWeek`) với **NULLS NOT DISTINCT**; FK `ShiftId` → shifts (Restrict) |
 | `events` | `EmployeeId`, `OccurredAt` (UTC), `WorkDate` (ngày theo giờ VP), `Type` (`In`/`Out`), `Source` (`Web`/`Office3D`/`Device`/`Manual`), `WorkMode` (`Onsite`/`Remote`), `Ip` (≤64), `UserAgent` (≤512), `Note`, `IdempotencyKey` (≤100) | index (`EmployeeId`,`WorkDate`), index `WorkDate`, `IdempotencyKey` unique (lọc NOT NULL) |
 | `holidays` | `Date`, `Name` (≤150) | `Date` unique |
 
 Quy tắc ghi:
+
 - `events` **chỉ thêm, không sửa / xoá** (sự kiện thô). Không có bảng bảng công — bảng công tính lại khi đọc ([business/attendance.md](../business/attendance.md)).
 - `schedules`: đổi lịch = thêm bộ 7 dòng với `EffectiveFrom` mới; lưu lại cùng `EffectiveFrom` thì `ExecuteDeleteAsync` bộ cũ rồi thêm. Không sửa bộ có hiệu lực trước đó.
 - `shifts` xoá mềm (bảng công cũ vẫn tra được tên ca: `AttendanceService` dùng `IgnoreQueryFilters()`).

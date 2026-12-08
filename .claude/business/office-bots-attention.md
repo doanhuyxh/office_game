@@ -5,6 +5,7 @@
 ## Hợp đồng (TEST-117)
 
 Chủ dự án chốt 2026-11-16, các việc nối tiếp (Mcp, Projects, Realtime, FE, runner) dùng chung `BuildingBlocks/Office`:
+
 - **Lỗi**: `BotWork.Error = "error"`, `BotPresenceReport` thêm `Error` / `TaskId` / `ProjectId` (null mặc định); `BotActivity.Error` (`BotError(Text, Task, TaskId, ProjectId)`, chỉ khi `FromRunner`, null = hết lỗi). Bong bóng chỉ loại lỗi ngắn ≤ `BotWork.MaxError` (40); lỗi giữ tới khi runner báo trạng thái khác.
 - **Chờ người** (`BotAttention.cs`): Realtime POST `BotWaitingRoute.Path` (`/api/projects/internal/bot-waiting`, khoá `X-Chat-Key` như `/api/meetings/internal/live`) mỗi 30 giây, ≤ 200 bot, ≤ 10 việc / bot; `Kind` = `approval` | `reply`. Nhận biết theo thao tác cuối trên việc là của chính bot, chưa có người thật thao tác lại — không dựa vào cột.
   - **Api (TEST-119)**: `Projects/Features/BotWaitingEndpoints.cs` (`AllowAnonymous` + kiểm khoá, sai / thiếu → 401; > 200 userId → 400; ≤ 16 KB; nginx 404 từ ngoài `location ^~ /api/projects/internal/`). userId → nhân viên đang làm (`IEmployeeDirectory.ListActiveAsync`); việc giao cho họ, chưa xong, dự án `Active`, không còn việc phụ thuộc chưa xong. Chỉ trả bot có việc chờ, việc mới nhất trước.

@@ -20,7 +20,7 @@ executor:
 
 ## Lệnh runner chạy
 
-```
+```text
 agy --output-format stream-json
   --settings '{"permissions":{"allow":["mcp(officehub/*)"][,"deny":["command(*)"]]}}'
   [--model <model>] [--conversation <id>]

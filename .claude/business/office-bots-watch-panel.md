@@ -11,7 +11,7 @@
 - **Từng loại sự kiện** (`BotActivityEvent`, `memo` — sự kiện không đổi không vẽ lại):
 
 | `kind` | Vẽ |
-|---|---|
+| --- | --- |
 | `command` | Khối terminal **luôn nền tối**, chữ mono: `title` (mờ) + `$ text`; `ok` và `output` đều chưa có + phiên còn chạy → dấu quay; `output` → dưới vạch đứt, > 12 dòng thì chỉ hiện **12 dòng cuối** (lỗi thường ở cuối) + nút "Xem cả N dòng"; `ok = false` → viền đỏ + nhãn "lỗi" |
 | `file_edit` / `file_write` | Đường dẫn + diff: dòng `+` xanh, `-` đỏ, `@@` mờ; > 12 dòng → 12 dòng đầu + nút mở |
 | `file_read` / `search` / `tool` (+ loại lạ) | Một dòng: biểu tượng + đường dẫn / mẫu tìm / tiêu đề tool + chữ phụ |

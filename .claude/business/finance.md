@@ -9,7 +9,7 @@ Chủ dự án chốt 2026-11-08: **chỉ giám đốc + kế toán xem tiền, 
 Bit trên `org.positions.FinancePermissions` — cấu hình + ai được đổi: [organization.md](organization.md) (mục Phòng ban & chức vụ). Kiểm tra bằng `IFinanceAccess` (Organization.Contracts) qua endpoint filter `RequireFinance(...)` (`Infrastructure/FinanceServices.cs`). **Vai trò admin / hr không thay thế** — admin seed (không hồ sơ) không xem được tiền.
 
 | Quyền | Được |
-|---|---|
+| --- | --- |
 | Xem (1) | `/overview`, `/accounts`, `/entries`, `/lock`, `/expenses?scope=all` |
 | Ghi sổ (2) | ghi / huỷ giao dịch, "Đã chi" đề nghị đã duyệt |
 | Duyệt chi (4) | bước `Finance` của luồng duyệt (module Approval) |

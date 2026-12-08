@@ -5,7 +5,7 @@
 Module **không có DB**: đọc dữ liệu các module khác qua `*.Contracts` rồi tính theo `Domain/PayRules.cs` (test: `tests/OfficeHub.Modules.Reporting.Tests`).
 
 | Contract dùng | Từ module | Việc |
-|---|---|---|
+| --- | --- | --- |
 | `IEmployeeDirectory.ListEmployedAsync(from, to)` | Organization | Nhân viên làm việc trong kỳ (gồm người đã nghỉ trong kỳ) |
 | `IAttendanceReports.MonthAsync` / `ApprovedOvertimeAsync` | Attendance | Bảng công tháng (dùng lại `TimesheetCalculator`), tăng ca đã duyệt + loại ngày / hệ số |
 | `IWorkCalendar.StandardDaysAsync` | Attendance | Ngày công chuẩn |
@@ -23,7 +23,7 @@ Module **không có DB**: đọc dữ liệu các module khác qua `*.Contracts`
 ## Endpoint (`/api/reports`, không có trong danh sách route của token AI)
 
 | Method | Path | Quyền | Kết quả |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | GET | `/timesheet.xlsx?month=yyyy-MM` | Manager (HR: tất cả; quản lý: bản thân + cấp dưới) | 3 sheet: Tổng hợp · Lưới công (số giờ / P / ½P / L / V / Q / –) · Chi tiết (giờ vào / ra **đã đổi giờ VN**) |
 | GET | `/overtime-pay?month=` · `.xlsx` | HR | Theo nhân viên + từng đơn: lương, công chuẩn, lương giờ, giờ theo hệ số, thành tiền. Có `page` → `OvertimePayPage` (chỉ người có tăng ca, kèm tổng tháng) |
 | GET | `/leave-payout` · `.xlsx` | HR | Người đang làm + đã nghỉ trong năm: quỹ phép, lương ngày, tiền phép (`payoutDue` = đã nghỉ → phải trả). Có `page` → `LeavePayoutPage` (tính cho trang + `due` toàn bộ) |

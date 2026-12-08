@@ -7,7 +7,7 @@
 ## 1. Giả định đang dùng (chưa được xác nhận)
 
 | Câu hỏi | Giả định | Đổi thì ảnh hưởng gì |
-|---|---|---|
+| --- | --- | --- |
 | Mặt bằng | Một tầng 24 × 16 m (~384 m²), cửa chính phía nam | Chỉ sửa file JSON |
 | Kiểu hình | Low-poly, **camera chéo cố định** (xoay được từng 90°), không bay tự do | Đổi sang góc nhìn thứ ba = viết lại camera + điều khiển |
 | Thiết bị | **Laptop là chính**; điện thoại làm sau (giai đoạn 4) | Cần mobile sớm → thêm joystick ở giai đoạn 1 |
@@ -16,7 +16,7 @@
 ## 2. Mặt bằng đề xuất
 
 | Khu | Vị trí | Vì sao |
-|---|---|---|
+| --- | --- | --- |
 | **Sảnh & Lễ tân** + máy chấm công | Ngay cửa chính | Vào văn phòng là gặp lễ tân; máy chấm công trên đường đi vào (giống văn phòng thật, nhắc chấm công) |
 | **Khu nghỉ** (sofa, bàn game) và **Pantry** (bàn ăn 6 chỗ, cà phê) | Hai bên sảnh | Chỗ "gặp tình cờ" — lý do xã hội để mở văn phòng ảo; xa khu cần yên tĩnh |
 | **Khu làm việc chung** | Giữa | Cụm bàn theo phòng ban: **Kỹ thuật** (6, góc tây xa sảnh, yên tĩnh), **Kinh doanh** (6, giữa), **HCNS** (4, gần máy in, gần sảnh để tiếp khách / ứng viên) |
@@ -30,7 +30,7 @@
 ### Gán chỗ ngồi đề xuất (tham khảo — không làm tính năng gán chỗ, xem giai đoạn 2 đã bỏ)
 
 | Chỗ | Người | Chỗ | Người |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | BGD-01 | NV009 Đoàn Quang Huy | KD-01 | NV015 Hoàng Đức Long (trưởng phòng) |
 | BGD-02 | NV010 Nguyễn Văn Thành | KD-02, KD-03 | NV016 Đặng Thu Trang, NV017 Bùi Quốc Bảo |
 | HCNS-01 | NV011 Trần Thị Hạnh (trưởng phòng) | KTH-01 | NV018 Ngô Thanh Tùng (trưởng phòng) |
@@ -45,7 +45,7 @@ Khi duyệt mặt bằng: đổi `departments.MapZone` từ `work` sang khu riê
 Đơn vị mét, gốc (0,0) góc tây-bắc, x sang đông, z xuống nam. Một file dùng chung cho FE (vẽ) và Realtime (kiểm tra di chuyển) như bản v1.
 
 | Phần | Nội dung |
-|---|---|
+| --- | --- |
 | `floor`, `outerDoors`, `wallHeight`, `spawn` | Sàn, cửa chính, chiều cao tường, điểm xuất hiện |
 | `rooms[]` | Hình chữ nhật có `kind` (office / meeting / booth / open / lounge / lobby / pantry), `zone`, `walls` (có tường hay khu mở), `glass`, `doors[]` (`side` n/s/e/w, `at` = khoảng cách từ góc, `w` = rộng), `capacity`, `voice: "room"` (vào phòng = vào kênh voice riêng) |
 | `areas[]` | Khu của từng phòng ban trong khu mở (`dept`) — để biết "đang ở khu Kỹ thuật" |
@@ -72,7 +72,7 @@ Khi duyệt mặt bằng: đổi `departments.MapZone` từ `work` sang khu riê
 ## 6. Lộ trình
 
 | Giai đoạn | Làm gì | Xong khi |
-|---|---|---|
+| --- | --- | --- |
 | **1. Thế giới** ✅ | Engine mới theo mục 5; dựng mặt bằng v2; tường, cửa, đồ vật; va chạm FE + server; bấm để đi + WASD; bản đồ nhỏ; avatar có animation; ngồi vào chỗ của mình (phím E) | Đi lại tự nhiên trong văn phòng, không xuyên tường, ngồi được |
 | ~~**2. Hiện diện**~~ ✕ | **Bỏ** — chủ dự án quyết định không cần (2026-11-05): gán chỗ ngồi, trạng thái trên đầu avatar, "tìm đồng nghiệp", người offline hiện mờ tại bàn | — |
 | **3. Giao tiếp** ✅ (trừ chat theo phòng) | Voice theo khoảng cách + phòng họp / phòng gọi có kênh riêng, chia sẻ màn hình trong phòng họp; chat theo phòng | Họp và trao đổi nhanh ngay trong văn phòng ảo |

@@ -23,5 +23,5 @@
 ## Chi tiết
 
 | Phần | File |
-|---|---|
+| --- | --- |
 | Khi nào gửi từng sự kiện (giao việc, trả lại, hết chờ, @nhắc, họp, hoàn thành) và định dạng tin | [notifications-telegram-events.md](notifications-telegram-events.md) |

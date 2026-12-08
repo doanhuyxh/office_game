@@ -9,6 +9,7 @@
 ## Trình xem ảnh toàn màn hình (TEST-147)
 
 `components/common/image-viewer` → `<ImageViewer images index onIndex onDownload? />`; `images: { id, url, fileName, caption?, downloadable? }[]`, `index: number | null` (null = đóng). **Mọi chỗ xem ảnh lớn dùng component này** — không tự bọc `<img>` trong `Dialog`.
+
 - Radix Dialog (giữ `role="dialog"` + bẫy tiêu điểm → engine 3D / phím tắt HUD bỏ qua phím, xem `TYPING_SCOPES`) nhưng tự vẽ: lớp phủ `bg-black/90` + blur, nội dung `fixed inset-0`; luôn tối ở cả theme sáng / tối (màu đen / trắng cố ý, không dùng token).
 - Thanh trên tách khỏi ảnh: `caption` + tên tệp (cắt "…") | bộ đếm "3 / 12" | Tải về (khi có `onDownload` và `downloadable !== false`, nút `loading`) | Mở tab mới | Đóng. Nhiều ảnh: cột nút trước / sau hai bên (không đè ảnh), phím ← →, vòng tròn; một ảnh thì ẩn nút + bộ đếm.
 - Ảnh ở giữa, kích thước thật, chỉ thu nhỏ khi vượt khung (không phóng to ảnh nhỏ). Zoom tự viết (pointer events + CSS transform, không thư viện): nhấp / chạm đúp vừa màn hình ↔ 100% (ảnh nhỏ: ↔ 200%), lăn chuột quanh con trỏ (vừa màn hình → 400%), kéo khi đang zoom, chụm hai ngón; đổi ảnh = đặt lại zoom (`Stage` có `key` theo ảnh). Không vuốt ngang chuyển ảnh (xung đột chụm).

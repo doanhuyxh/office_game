@@ -5,7 +5,7 @@
 Luồng (HR): **Tải file mẫu → chọn file → xem trước (lỗi từng dòng) → Nhập**. Có lỗi ở bất kỳ dòng nào → không nhập dòng nào (transaction). Chỉ tạo **hồ sơ**; cấp tài khoản làm riêng ở từng nhân viên.
 
 | Method | Path | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/api/org/employees/import-template` | `mau-nhap-nhan-vien.xlsx`: sheet "Nhân viên" (tiêu đề + 1 dòng ví dụ, ô định dạng chữ) + "Hướng dẫn" (cột, phòng ban / chức vụ hiện có) |
 | POST | `/api/org/employees/import/preview` | multipart `file` (.xlsx ≤ 5 MB) → `{ rows[{ row, code, …, errors[] }], validCount, errorCount, fileError }` |
 | POST | `/api/org/employees/import` | Như trên; lỗi → **400 kèm bản xem trước**; đúng → `{ created, codes }` |

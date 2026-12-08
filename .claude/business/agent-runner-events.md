@@ -5,7 +5,7 @@
 `parseWake` (`validator.ts`) phân loại theo trường `event` của dòng JSON → `Wake` có `kind`:
 
 | `event` | `kind` | Trường bắt buộc | Khoá job (`jobs.task_id`) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | không có / `assigned` / `returned` / `ready` / `mentioned` | `task` | `employee_code`, `project_id`, `task_id`, `task_code` | id việc |
 | `chat_mention` | `chat` | `employee_code`, `conversation_id`, `message_id` (GUID) | `<mã NV>:<id hội thoại>` |
 | `meeting_turn` | `meeting` | `employee_code`, `session_id`, `conversation_id` (GUID) | `<mã NV>:<id phiên họp>` |

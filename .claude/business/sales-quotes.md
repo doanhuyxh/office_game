@@ -25,7 +25,7 @@ Như khách hàng ([sales.md](sales.md)): thấy = người phụ trách khách 
 ## API (`/api/sales`)
 
 | Method | Path | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/quotes?search&status&customerId&includeOld&page` | Mặc định bỏ *Đã thay* / *Đã huỷ* |
 | GET | `/quotes/{id}` | + dòng, `versions[]`, `needsApproval`, `discountLimitPercent`, `canEdit` |
 | POST / PUT | `/quotes`, `/quotes/{id}` | `{ customerId, title, validUntil, vatRate, lines[{description, unit?, quantity, unitPrice}], discountPercent, issuedOn?, opportunityId? (của khách), businessLineId?, terms?, note? }`; PUT chỉ Nháp, không đổi khách |

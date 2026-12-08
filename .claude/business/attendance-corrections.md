@@ -7,7 +7,7 @@ Nhân viên quên chấm hoặc chấm sai → khai **một** lần chấm (vào
 ## Endpoint (`/api/attendance`, nhân viên)
 
 | Method | Path | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | POST | `/corrections` | `{ workDate, type: "In"\|"Out", time: "HH:mm", workMode: "Onsite"\|"Remote", reason }` → `CorrectionDto` |
 | GET | `/corrections/my?month=yyyy-MM` | 200 dòng mới nhất |
 | GET | `/corrections/pending` | (Quản lý / HR, TEST-79 — MCP `list_pending_corrections`) mọi giải trình **Pending** của người được xem (HR: mọi người đang làm; quản lý: bản thân + cấp dưới), cũ nhất trước, ≤ 500 → `[{ employee, correction }]`; gồm cả đơn đang chờ bước khác (khác hộp duyệt) |
@@ -17,7 +17,7 @@ Không có API sửa / xoá giải trình; huỷ qua `/api/approval/{id}/cancel`
 ## Validate (400 theo field) — giữ nguyên thứ tự gửi
 
 | Field | Lỗi |
-|---|---|
+| --- | --- |
 | `type` | `"Chọn giờ vào hoặc giờ ra"`; trùng giải trình cùng ngày, cùng loại đang chờ → `"Đã có giải trình cùng ngày, cùng loại đang chờ duyệt"` |
 | `time` | `"Giờ phải có dạng HH:mm"`; hôm nay mà giờ chưa tới → `"Giờ giải trình chưa tới"` |
 | `workMode` | `"Chọn hình thức làm việc"` |
@@ -44,6 +44,7 @@ Bảng công tính lại khi đọc nên tự đúng ngay. Giải trình một l
 ## Nhắc quên chấm ra (`Infrastructure/CheckoutReminderJob.cs`, quy tắc `Domain/ReminderRules.cs`)
 
 Job nền mỗi 10 phút (host Api, một instance):
+
 - **Trong ngày**: lần chấm cuối hôm nay là VÀO và đã tới giờ nhắc → "Bạn chưa chấm công ra". Ca cố định: giờ kết thúc + `GraceMinutes` (30, quá nửa đêm → 23:59); ca linh hoạt / không có ca: `FlexibleAt` (21:00).
 - **Sáng hôm sau** (từ `NextMorningAt`, 08:00): hôm qua lần chấm cuối là VÀO và chưa có giải trình giờ ra (chờ duyệt / đã duyệt) → nhắc gửi giải trình.
 - Mỗi (nhân viên, ngày, loại) nhắc **một lần**: bảng `attendance.reminders` (unique `EmployeeId, WorkDate, Kind`; ghi dấu trước khi gửi). Chỉ nhân viên đang làm, có tài khoản.

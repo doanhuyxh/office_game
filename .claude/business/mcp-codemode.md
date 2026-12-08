@@ -23,7 +23,7 @@ Gọi thẳng một tool không có trong danh sách vẫn chạy như trước 
 
 Tool đọc gọi được trong `execute` ở hồ sơ hiện tại (`ToolProfiles.CallableInExecute`), khớp **nguyên từ** không phân biệt dấu (mỗi từ: tên +3, tiêu đề +2, mô tả +1; cả cụm có trong tiêu đề +4 / mô tả +2; tiêu đề nằm trong cụm +3 — "dự án trễ" ra `list_projects` đầu tiên, không lẫn "du" / "an" trong từ khác), trả chữ ký TypeScript sinh từ `inputSchema` thật của SDK + tiêu đề + mô tả (≤ 600 ký tự — mô tả có các trường kết quả vì tool chưa có `outputSchema`):
 
-```
+```text
 // Dự án — Dự án tôi xem được (…)
 officehub.list_projects(args: { mine?: boolean = false /* true = chỉ dự án tôi là thành viên */; includeClosed?: boolean = false /* … */ }): Promise<any>
 ```
@@ -35,7 +35,7 @@ Bỏ trống `query` → danh mục `tên — tiêu đề` của mọi tool đ�
 `code` là **thân một hàm async**: `await officehub.<tool>(args)` → kết quả đã `JSON.parse` (chữ không phải JSON giữ nguyên chuỗi); `Promise.all` để gọi song song; lỗi tool → `throw Error(message)`, bắt bằng `try / catch`; `return` giá trị cuối (JSON.stringify). Không `return` → `null`.
 
 | Giới hạn (`SandboxLimits.Default`) | Giá trị |
-|---|---|
+| --- | --- |
 | Thời gian cả lần chạy (gồm chờ tool) | 20 giây |
 | Bộ nhớ Jint | 32 MB |
 | Câu lệnh / độ sâu đệ quy / mảng | 500.000 / 64 / 100.000 phần tử |

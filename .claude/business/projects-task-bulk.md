@@ -10,7 +10,7 @@ Chọn nhiều việc ở tab Công việc (**cả Danh sách lẫn kanban**) r�
 Body `{ taskIds[], action, … }` — `action` + trường đi kèm:
 
 | `action` | Trường | Gọi handler đơn lẻ |
-|---|---|---|
+| --- | --- | --- |
 | `move` | `columnId`, `note?` (lý do lùi, dùng chung cả loạt) | `TaskEndpoints.MoveAsync` |
 | `assign` | `assigneeEmployeeId` (null = bỏ giao) | `UpdateAsync` với bản `UpsertTask` giữ nguyên mọi trường khác |
 | `due` | `dueMode` = `set` (+`dueOn`) / `clear` / `shift` (+`shiftDays` ≠ 0, ±365, âm = lùi) | `UpdateAsync` |
@@ -25,7 +25,7 @@ Body `{ taskIds[], action, … }` — `action` + trường đi kèm:
 ## Giao diện (`features/projects/`)
 
 | File | Việc |
-|---|---|
+| --- | --- |
 | `components/kanban-task-card` | Thẻ việc kanban + ô tích chọn trong thẻ |
 | `components/task-bulk-bar` | Thanh dính đáy khung tab: "Đã chọn N việc · Bỏ chọn", Chuyển trạng thái, Giao cho, Đổi hạn, Theo dõi ▾ (thêm / bỏ), ⋯ Xoá; giữ ca "một phần": việc đã làm bỏ chọn, việc bỏ qua giữ chọn |
 | `components/task-bulk-dialog` | Hộp thoại 5 thao tác; **xem trước** chuyển trạng thái ở FE (`movePlan` = `moveBlockReason` của kanban: "N chuyển được · M bỏ qua" + lý do), ô lý do khi có việc lùi, đổi hạn 3 cách (đặt / dời N ngày / xoá, báo số việc chưa có hạn) |

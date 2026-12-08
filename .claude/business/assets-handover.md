@@ -41,7 +41,7 @@ Thiết bị thanh lý / mất vẫn thêm được (lưu chứng từ thanh lý
 ## Endpoint mới (`/api/assets`)
 
 | Method | Path | Ai |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/handovers/my` | mọi người (biên bản của mình, chờ xác nhận lên đầu) |
 | POST | `/handovers/{id}/confirm` | chính nhân viên trong biên bản |
 | GET | `/handovers/{id}/docx` | HR hoặc chính nhân viên |

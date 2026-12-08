@@ -5,7 +5,7 @@
 ## Route `/api/projects/{id}/wiki`
 
 | Route | Việc |
-|---|---|
+| --- | --- |
 | `GET /` | Cây: `pages[]` (id, parentId, title, summary, position, version, locked, updatedAt, updatedByName, updatedByBot, contentLength — **không** nội dung) + `canEdit`, `canManage`, `maxPages`, `maxDepth`, `maxContent` |
 | `PUT /prefs` | Lưu tuỳ chọn của CHÍNH người gọi `{tocSide?, tocCollapsed?}` (null = giữ nguyên; `tocSide` khác left / right → 400). Ai xem được dự án đều lưu được, kể cả dự án đóng / người xem nhờ phòng ban. Ngoài allowlist token AI → 403. `GET /` trả `prefs` của người gọi |
 | `GET /search?q=` | ILIKE (`Like.Contains`, `%` `_` là ký tự thường) trong tiêu đề + tóm tắt + nội dung; khớp tiêu đề lên đầu rồi mới sửa trước; ≤ 20 kết quả kèm `snippet` (±80 ký tự quanh chỗ khớp, gộp khoảng trắng, "…") |

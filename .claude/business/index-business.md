@@ -3,7 +3,7 @@
 > Một phần mục lục [README.md](README.md). Chỉ mở file của module cần cho task.
 
 | Khi sửa | Đọc |
-|---|---|
+| --- | --- |
 | Kho tài liệu / tài sản số: kho + quyền, tải thẳng S3, phiên bản, ban hành, hạn lưu trữ, thùng rác, dự án, bàn giao | [documents.md](documents.md) · [documents-security.md](documents-security.md) · tải lên là ban hành luôn / cấu hình duyệt (admin): [documents-publish.md](documents-publish.md) |
 | Kho tài liệu: tài sản + vòng đời (trạng thái, phiên bản, ban hành, hạn lưu trữ, thùng rác) | [documents-lifecycle.md](documents-lifecycle.md) |
 | Tài liệu trong văn phòng 3D: tủ hồ sơ / thư viện / bảng tin (E), kéo thả tải lên, chiếu lên màn hình phòng (`PinScreen`) | [office-documents.md](office-documents.md) |

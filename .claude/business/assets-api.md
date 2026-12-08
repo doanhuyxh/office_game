@@ -5,7 +5,7 @@
 ## Endpoint (`/api/assets`, đăng nhập; ghi = HR)
 
 | Method | Path | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | GET/POST/PUT | `/categories` | HR ghi |
 | GET | `/devices?search=&categoryId=&status=&holderId=&page=&pageSize=` | HR; phân trang theo quy ước; tìm theo mã, tên, serial, tên người giữ |
 | POST/PUT/DELETE | `/devices`, `/devices/{id}` | |

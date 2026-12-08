@@ -8,7 +8,7 @@ số trang (`project.wikiPages`) là nhãn đếm trên tab. FE **chỉ hiển t
 ## Code (`frontend/src/features/projects/`)
 
 | File | Việc |
-|---|---|
+| --- | --- |
 | `api/wiki.api.ts` | Gọi `/api/projects/{id}/wiki*` + `wikiKeys` — mọi key `['projects', 'wiki', projectId, …]` nên nút "Làm mới" của trang dự án (TEST-150) và lệnh ghi làm mới cả cây / trang / tìm / lịch sử |
 | `hooks/useWiki.ts` | `useWikiTree` / `useWikiPage` / `useWikiSearch` / `useWikiVersions` / `useWikiVersion`; `useWikiMutation` (invalidate `wikiKeys.all` + chi tiết dự án vì số trang) |
 | `types/wiki.types.ts` · `utils/wiki-tree.ts` | DTO; dựng cây từ danh sách phẳng (`buildWikiTree`, `flattenWikiTree`, `subtreeHeight`, `subtreeIds`) |
@@ -22,7 +22,7 @@ số trang (`project.wikiPages`) là nhãn đếm trên tab. FE **chỉ hiển t
 
 ## Hành vi
 
-- **Bố cục** (container `@4xl/content`): 3 cột `cây trang (16 rem / `@6xl` 18 rem) | nội dung `minmax(0,1fr)` | mục lục (14 / 16 rem)`. Nội dung **chiếm hết** phần còn lại
+- **Bố cục** (container `@4xl/content`): 3 cột: cây trang (16 rem / `@6xl` 18 rem) · nội dung `minmax(0,1fr)` · mục lục (14 / 16 rem). Nội dung **chiếm hết** phần còn lại
   (đã bỏ `max-w-[88rem]`, chữ tràn sát mép theo yêu cầu chủ dự án 2026-11-24). Cây + mục lục dính khi cuộn (`top-20`, cuộn riêng). Hẹp → 1 cột: cây thu gọn sau nút
   "Trang (N) ▾", mục lục là khối `<details>` "Mục lục (N)" ngay trên trang (`wiki-toc-narrow`); đang tìm thì kết quả luôn hiện. 375 px không cuộn ngang.
 - **Mục lục** (`wiki-toc-panel`, dùng lại `WorkGuideToc` + `activeId`): chỉ ở chế độ **xem** trang có ≥ 2 tiêu đề `##` (soạn / tạo → ẩn, nội dung mở rộng). Mặc định **cột phải**;

@@ -19,7 +19,7 @@ Trước đây MỌI request đã đăng nhập đọc lại DB để xác thự
 ## Xoá cache ngay (phần bảo mật)
 
 | Thay đổi | Đi qua | Xoá |
-|---|---|---|
+| --- | --- | --- |
 | Mọi `SaveChanges` của `OfficeIdentityDbContext` thêm / sửa / xoá `users` (stamp: đăng xuất, đăng nhập mới, đổi / đặt / cấp mật khẩu tạm, 2FA bật / tắt / đặt lại; khoá / mở; lockout do sai mật khẩu / xác nhận; họ tên…), `user_roles`, `user_claims` | `AuthCacheSaveChangesInterceptor` (sau khi ghi xong; lỗi giữa chừng cũng xoá) | `user:{id}` |
 | `roles` / `role_claims` | như trên | toàn bộ (`identity`) |
 | Thu hồi 1 token (`DELETE /auth/access-tokens/{id}`), grant OAuth (HR / người dùng thu hồi, refresh token bị dùng lại) | như trên (entity tracked) | `token:{id}` / `grant:{id}` |
@@ -37,7 +37,7 @@ Xoá cache chỉ trong tiến trình. Chạy **≥ 2 bản Api** thì bắt bu�
 ## Số liệu (DB tạm ~96 nhân viên, 240 việc; `db-query-count-e2e.ts`)
 
 | Request | Trước (B1) | Sau |
-|---|--:|--:|
+| --- | --: | --: |
 | cookie rỗng (404) / token rỗng | 5 / 3 | 0 / 0 |
 | `/auth/me` cookie / token | 7 / 9 | 3 / 3 |
 | `/projects/{id}` cookie | 27 | 20 |

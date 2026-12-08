@@ -13,7 +13,7 @@ Chưa chấm dứt, `EndDate` trong `[hôm nay, hôm nay + 30]` → `ContractRul
 Hợp đồng thử việc **không** còn nhắc chung 30 / 7 ngày (thay hẳn bằng nhắc riêng — tránh hai thông báo cho cùng một việc). `ContractRules.DueProbationReminder(c, hợp đồng cùng nhân viên, hôm nay)`:
 
 | Điều kiện | Kết quả |
-|---|---|
+| --- | --- |
 | Đã chấm dứt (`TerminatedOn`), đã xoá, hoặc nhân viên đã có hợp đồng khác (chưa xoá) **bắt đầu từ ngày kết thúc thử việc trở đi** | Không nhắc |
 | Còn 4–7 ngày, chưa nhắc 7 | Nhắc 7 ngày |
 | Còn 0–3 ngày, chưa nhắc 3 | Nhắc 3 ngày (tạo muộn chỉ nhắc mốc gần nhất) |

@@ -14,7 +14,7 @@ Kích thước chọn **50 × 30 m = đúng 1 500 m²**, giữ gốc tây-bắc,
 
 ![Bản nháp 50 × 30 m](drafts/floor-plan-1500.svg)
 
-```
+```text
 z=0  ┌─────────┬──────────────┬──────────┬──────┬──────────┬──────────┐
      │ Giám đốc│ Hội trường   │ Họp lớn  │ Họp  │ Kế toán  │ Phòng    │
      │ 80 m²   │ 20 ng · kính │ 10 · kính│ nhỏ 6│ 64 m²    │ yên tĩnh │
@@ -35,7 +35,7 @@ z=30 └────────────────────┴───
 ### Phòng có tường (dải bắc z 0–8, cửa mở xuống hành lang)
 
 | id | Tên | x | Kích thước | Ghi chú |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `bgd` | Phòng Giám đốc | 0–10 | 80 m² | **2 bàn** (`BGD-01..02`, giữ như hiện nay — chủ dự án chốt 2026-11-06), sofa tiếp khách, bàn họp 4 — kênh voice riêng theo khoảng cách như nay |
 | `meeting-hall` *(mới)* | Hội trường | 10–22 | 96 m² · kính | 20 chỗ, 2 màn hình, bục; `voice: "room"`, đặt được qua Meetings |
 | `meeting-large` | Phòng họp lớn | 22–30 | 64 m² · kính | **giữ id** (lịch đặt phòng đã có `RoomId`), 10 chỗ |
@@ -49,7 +49,7 @@ z=30 └────────────────────┴───
 Từ tây sang đông (chủ dự án chốt 2026-11-06): **Kinh doanh sát tường tây** (2 cụm thường, hàng A + B), **Kỹ thuật** 1 cụm xoay dọc kế bên, rồi **5 cột × 2 hàng** cụm thường (hàng A z 9,5–13; hàng B z 14,5–18) và 1 cụm xoay dọc sát phòng gọi. Cụm thường = 6 chỗ như hiện tại (3 bàn đối diện 3 bàn); khoảng hở giữa các cụm 1,5 m. Lối đi chính 2 m (z 18,2–20,2); dải z 20,2–22 đặt cây, tủ đồ, bảng tin, bảng trắng, máy in.
 
 | Cụm | Khu (`areas[].id`) | Chỗ | Vì sao ở đó |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Sát tường tây, hàng A + B | `dept-kd` (giữ id) | 12 (`KD-01..12`) | Bảng trắng trên tường tây |
 | Kế bên Kinh doanh (cả 2 hàng) | `dept-kth` (giữ id) | 6 (`KTH-01..06`, 3 bàn đôi **xoay 90°**: bàn xếp dọc, ghế quay mặt đông / tây) | Xa sảnh, yên tĩnh |
 | Cột 5, hàng B | `dept-hcns` (giữ id) | 6 (`HCNS-01..06`) | Sát sảnh + pantry, cạnh máy in; tiếp ứng viên |
@@ -62,7 +62,7 @@ Lối đi chính z 17,5–20 để trống. Dải z 20–22 từ tây sang đôn
 ### Dải nam (z 22–30)
 
 | Phòng | x | Nội dung |
-|---|---|---|
+| --- | --- | --- |
 | `lounge` Khu nghỉ | 0–17 | 2 bộ sofa, sofa góc, 4 beanbag, bàn game, kệ sách, TV tường (`interact: screen`) — góc "town-hall" nhỏ |
 | `lobby` Sảnh & Lễ tân | 17–33 | Bàn lễ tân (`LT-01..02`), **2 máy chấm công** hai bên lối vào (giảm chen nhau), logo, bảng tin, ghế chờ, cây. Cửa chính `at: 24, w: 2`; spawn (25, 29) |
 | `pantry` Pantry | 33–50 | Quầy bếp dài, 2 tủ lạnh, 2 máy cà phê, máy nước, 3 bàn ăn 6 chỗ |
@@ -76,7 +76,7 @@ Schema v2, thuật toán lưới / A* / `CanStand`, luật voice theo vị trí,
 ## 3. Phải đổi ngoài JSON (nhỏ, đã rà code)
 
 | Chỗ | Hiện tại | Đổi |
-|---|---|---|
+| --- | --- | --- |
 | `engine/OfficeScene.ts` (~dòng 88) | Khung bóng đổ của nắng cố định ±16 × ±12 m quanh tâm sàn → với 50 × 30 phần rìa **không có bóng** | Cho khung bóng **đi theo người chơi** (giữ ±16, map 2048) |
 | `components/Minimap.tsx` `SCALE = 9` | Minimap 450 × 270 px → che màn hình điện thoại | Tính `SCALE` theo bề rộng tối đa ~240 px (≈ 4,8 px/m) |
 | `OfficeScene.zoom` giới hạn 8–32 | Nhìn bao quát khó hơn | Nâng trần lên 40 (tuỳ chọn) |

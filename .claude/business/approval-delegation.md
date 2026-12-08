@@ -19,7 +19,7 @@ Chủ dự án chốt 2026-11-07: **quản lý tự uỷ quyền theo khoảng n
 ## Endpoint (`/api/approval/delegations`, đăng nhập)
 
 | Method | Path | Quyền / ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/` | Của tôi: `{ employeeId, canDelegate, given[], received[] }` (200 dòng mới nhất) |
 | GET | `/all?status=current\|all&page=&pageSize=` | HR — `current` (mặc định) = chưa thu hồi + chưa hết hạn |
 | POST | `/` | `{ delegatorEmployeeId?, delegateEmployeeId, fromDate, toDate, note? }` — `delegatorEmployeeId` trống = tôi; người khác → chỉ HR (403 `"Chỉ HR được tạo uỷ quyền thay người khác"`) |
@@ -30,7 +30,7 @@ DTO `DelegationDto`: người uỷ quyền / được uỷ quyền (`PersonBrief
 ## Thông báo (`ApprovalNotifications`, `Category = approval_delegation`, link `/approvals`)
 
 | Khi | Ai nhận | Kênh |
-|---|---|---|
+| --- | --- | --- |
 | Tạo uỷ quyền | Người được uỷ quyền (kèm số đơn đang chờ nếu hiệu lực ngay) | email + app |
 | ″ do HR tạo thay | + người uỷ quyền | chỉ app |
 | Thu hồi | Người được uỷ quyền | email + app |

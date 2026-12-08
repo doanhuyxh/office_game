@@ -4,7 +4,7 @@
 
 ## Ranh giới và luồng request
 
-```
+```text
 Trình duyệt (SPA :5173)
   ├─ /api/*  ──(Vite proxy dev | nginx VPS → container web prod)──▶ OfficeHub.Api ─▶ <M>Module endpoints ─▶ DbContext (schema riêng) ─▶ PostgreSQL
   │                                                     └─▶ IAccountService / IEmployeeDirectory (Contracts) giữa các module

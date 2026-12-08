@@ -7,6 +7,7 @@ Vấn đề: mỗi việc để lại trên máy worktree (kèm `node_modules`, 
 ## Dọn ngay khi việc sang Xong (tin `task_closed`)
 
 **Máy chủ:** `UpdateAsync` / `MoveAsync` của việc (cả thao tác hàng loạt) → `ClosedTaskWakeRules.ShouldWake` (từ trạng thái chưa xong / cột đã xoá VÀO trạng thái hoàn thành; giữa hai trạng thái hoàn thành, tạo việc thẳng vào cột xong → không gửi) → `WakeClosedAsync` → `ITelegramWakeup.TaskClosedAsync` cho người làm + người theo dõi là bot đang hoạt động, mỗi tài khoản một tin, **kể cả người vừa chuyển và dự án đã đóng**. Tin `{"employee_code","project_id","task_id","task_code","event":"task_closed"}` (hàng đợi `Kind = task_closed`, danh mục `projects.task_closed`, không chuông / webhook). Runner bản cũ coi là tin việc → `checkTask` "việc đã xong" → bỏ. Runner (`Runner.onMessage` → `cleanupClosedTask` → `Cleaner.closeTask`) **không chờ** `after_done_hours`:
+
 - Chỉ xét phiên của chính agent cho việc đó: khoá `<id việc>` (làm) + `<mã NV>:<id việc>` (theo dõi); máy không có → bỏ.
 - Hỏi lại `get_task` bằng token của agent: chưa `done` (tin giả, việc vừa bị mở lại) / không hỏi được → không xoá (lượt theo nhịp xét sau).
 - Khoá còn job đang chờ / chạy (vd bot DevOps được `column_entered` ở cột Xong để deploy) → nhớ trong RAM, dọn khi job đó xong (`process` → finally). Runner khởi động lại mất ghi nhớ → lượt theo nhịp dọn sau.
@@ -17,6 +18,7 @@ Vấn đề: mỗi việc để lại trên máy worktree (kèm `node_modules`, 
 Mã: `src/core/cleanup.ts` (`Cleaner`, `cleanupDue`). Bắt những việc không nhận được tin (runner tắt lúc đó, việc bị xoá, tin lỗi). `start` chạy một lượt ở nền lúc khởi động rồi mỗi `CLEANUP_INTERVAL_MIN` = 360 phút; lệnh `cleanup [--agent NV] [--dry-run]` chạy tay (cả khi `enabled: false`).
 
 Xét từng dòng `task_sessions` chưa dọn (`cleaned_at` trống), lần chạy cuối cách ≥ `after_done_hours`, khoá không còn job đang chờ / chạy, agent còn trong `agents.yaml`:
+
 - **Việc / follow**: `get_task` (token của agent) → `task.done = true` → dọn. Lần chạy cuối cách ≥ `stale_days` → dọn luôn, không hỏi (việc bị bỏ / xoá / đổi người). `get_task` lỗi → để lượt sau. Tối đa `CLEANUP_MAX_TASK_CHECKS` = 50 lần hỏi / lượt.
 - **Chat / họp**: quá `after_done_hours` là dọn (chỉ nối phiên trong ≤ 10 phút).
 - **Log job**: thư mục `jobs/{id}` của job đã kết thúc quá `logs_keep_days` ngày.
@@ -31,7 +33,7 @@ Xét từng dòng `task_sessions` chưa dọn (`cleaned_at` trống), lần ch�
 ## Xoá gì
 
 | Nơi chạy (`task_sessions.worktree`) | Xoá |
-|---|---|
+| --- | --- |
 | Dưới `worktrees_dir` | `git worktree remove --force` + `git branch -D` nhánh việc (lấy lại từ origin — `prepareWorktree` `existing: 'origin'`) + cả thư mục transcript của cwd (`Adapter.cwdPaths`) |
 | Dưới `{data_dir}/work` (mode none, chat, họp) | Thư mục chạy + cả thư mục transcript của cwd |
 | Nơi khác (mode `in_place` = repo dùng chung với người) | **Chỉ** transcript của các phiên runner (`Adapter.sessionPaths` cho mọi `jobs.session_id` của khoá); repo + phiên Claude Code của người không đụng |

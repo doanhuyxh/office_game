@@ -4,7 +4,7 @@
 
 ## Cây thư mục `frontend/src`
 
-```
+```text
 assets/styles/global.css      # Tailwind v4 + biến màu theme shadcn
 components/common/            # shadcn (tên file thường: button.tsx, dialog.tsx…) + FormField, SelectField, SettingsFormFooter (chân khối cấu hình: ghi chú trái, nút phụ + Lưu canh phải)
 components/feedback/          # Spinner, ComingSoon, NotFoundPage, Forbidden, error-page / maintenance-page / app-error-boundary → frontend-errors.md
@@ -21,7 +21,7 @@ utils/                        # cn.ts, date.ts, errors.ts
 
 ## Cấu trúc một feature (mẫu: `features/employees`)
 
-```
+```text
 features/employees/
 ├── api/org.api.ts          # hàm gọi API + query key (orgKeys)
 ├── hooks/useOrg.ts         # useQuery / useMutation; mutation invalidate theo key gốc

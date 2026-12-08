@@ -14,7 +14,7 @@ Giai đoạn 5, chia 3 việc: **1/3 back-end số liệu (TEST-220, xong)** · 
 ## API
 
 | Method | Route | Quyền | Mô tả |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | GET | `/api/finance/dashboard?months=12` | `RequireFinance(View)` | Thu / chi / lãi theo tháng × mảng + công nợ + pipeline. `months` 1–24 (mặc định 12, ngoài khoảng → 400), tính cả tháng hiện tại theo giờ VN (`FinanceClock`) |
 | GET | `/api/projects/financials/alerts` | `ProjectViewer.FinanceView` (như `/financials`) | Dự án **đang chạy** cần chú ý: lỗ / vượt / sắp vượt ngân sách ngày công |
 

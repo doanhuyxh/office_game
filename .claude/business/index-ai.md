@@ -3,10 +3,10 @@
 > Một phần mục lục [README.md](README.md). Bộ điều phối `agent-runner/`: [index-agent-runner.md](index-agent-runner.md). Chỉ mở file của module cần cho task.
 
 | Khi sửa | Đọc |
-|---|---|
+| --- | --- |
 | Kết nối AI (MCP): tool cho Claude / Cursor / Codex, số lượng tool | [mcp.md](mcp.md) · bảng tool theo nhóm [mcp-tools.md](mcp-tools.md) · chi tiết nhóm Dự án / Sổ tay / Tài liệu / Quản lý–HR: [mcp-tools-projects.md](mcp-tools-projects.md) · Code Mode `?codemode=1` (`search_tools` + `execute` sandbox JS chỉ gọi tool đọc, TEST-272): [mcp-codemode.md](mcp-codemode.md) |
 | Token truy cập AI (`ohk_…`), xác thực, danh sách route cho phép `IsAllowed` | [mcp-tokens.md](mcp-tokens.md) |
-| Hồ sơ tool MCP theo loại phiên (`?profile=chat|meeting|task`, TEST-143) | [mcp-profiles.md](mcp-profiles.md) |
+| Hồ sơ tool MCP theo loại phiên (`?profile=chat\|meeting\|task`, TEST-143) | [mcp-profiles.md](mcp-profiles.md) |
 | Kết nối AI: OAuth 2.1 (DCR, PKCE, refresh), nhật ký AI (Audit), HR thu hồi, giới hạn / công tắc tắt | [mcp-oauth.md](mcp-oauth.md) |
 | Giám sát agent / bot: nội dung lệnh ghi (7 ngày), cảnh báo bất thường gửi admin | [ai-monitoring.md](ai-monitoring.md) |
 | Mức dùng AI theo phiên agent (token / chi phí): runner gửi, API ngày / tháng / năm theo model | [ai-usage.md](ai-usage.md) · giao diện tab "Mức dùng AI" ở Kết nối AI + thẻ Hồ sơ (TEST-136): [ai-usage-ui.md](ai-usage-ui.md) |
@@ -15,7 +15,7 @@
 ## Bot trong văn phòng 3D
 
 | Khi sửa | Đọc |
-|---|---|
+| --- | --- |
 | Bot (agent AI qua MCP) hiện trong văn phòng 3D: cờ tài khoản `IsBot`, online 5 phút, xếp bàn theo khu, `BotStatus`, đi lại `go_to` | [office-bots.md](office-bots.md) |
 | Bot nhắn tin trong văn phòng 3D (kênh, giới hạn 60 tin / giờ, tệp, phát ngay) | [office-bots-chat.md](office-bots-chat.md) |
 | Bot chiếu ảnh màn hình đang làm việc / tài liệu lên TV phòng họp (`present_screen`) | [office-bots-screen.md](office-bots-screen.md) |

@@ -7,7 +7,7 @@
 Một file `.env` ở gốc repo cho BE + Docker Compose. `EnvLoader` dò ngược từ thư mục chạy và **dừng ở gốc git** (thư mục có `.git`): git worktree (agent-runner, `.claude/worktrees`) không đọc `.env` của repo chính — cần thì đặt `.env` / biến môi trường riêng cho worktree. Quy ước `Section__Key` ↔ `Section:Key`. Biến môi trường đã có sẵn **không bị ghi đè** bởi `.env`. Thiếu biến bắt buộc → app dừng với thông báo `Thiếu <Tên__Biến> trong .env`.
 
 | Biến | Bắt buộc | Ý nghĩa |
-|---|---|---|
+| --- | --- | --- |
 | `App__Name`, `App__BaseUrl` | ✔ | Tên app; URL public (dùng trong link email mời/quên mật khẩu) |
 | `ConnectionStrings__Default` | ✔ | Postgres (Npgsql). Thiếu → `Thiếu ConnectionStrings__Default trong .env` |
 | `POSTGRES_DB/USER/PASSWORD` | compose | Chỉ cho container postgres |
@@ -29,7 +29,7 @@ FE (`frontend/.env`, không có bí mật): `VITE_API_TARGET`, `VITE_RT_TARGET` 
 Admin sửa **S3 (file nghiệp vụ), SMTP, FCM, IP văn phòng** ở trang Hệ thống → Cấu hình (mục Hạ tầng → Lưu trữ (S3) / Email (SMTP), Thông báo → Thông báo đẩy (FCM), Chấm công → IP văn phòng; `?tab=config&section=s3|smtp|fcm|office-ips`; mục SMTP có khung "Đang dùng" + tình trạng kết nối, mục S3 có báo cáo dung lượng); lưu là có hiệu lực ngay (cache 30 giây, lưu thì xoá cache — client S3 / Firebase tự tạo lại). Nhóm đã lưu trong DB (`settings.system_settings`) **được ưu tiên hơn `.env`**; nhóm chưa lưu (hoặc bấm "Dùng lại .env") đọc biến dưới đây như cũ. Biến `.env` vẫn là mặc định và vẫn bắt buộc như bảng trên (`S3__Region/AccessKey/SecretKey/BucketFiles`, `Smtp__Host/FromEmail`) — app chưa khởi động được nếu thiếu, kể cả khi DB đã có cấu hình.
 
 | Nhóm trong DB | Thay cho biến | Còn ở `.env` |
-|---|---|---|
+| --- | --- | --- |
 | `s3` | `S3__Region`, `S3__ServiceUrl`, `S3__ForcePathStyle`, `S3__AccessKey`, `S3__SecretKey`, `S3__BucketFiles`, `S3__KeyPrefix`, `S3__PresignMinutes` (chỉ cho Api) | `S3__BucketBackup`, `S3__BucketWeb`, `BACKUP_S3_*` — container backup và script upload web **không** đọc DB |
 | `smtp` | `Smtp__*` | — |
 | `fcm` | `Firebase__CredentialsPath` (DB lưu nội dung service account JSON + project id) | `VITE_FIREBASE_*` của FE |
@@ -45,6 +45,6 @@ Bí mật (secret key S3, mật khẩu SMTP, service account) mã hoá bằng `E
 ## Chi tiết
 
 | File | Nội dung |
-|---|---|
+| --- | --- |
 | [env-services.md](env-services.md) | S3, sao lưu, SMTP, LiveKit, Seq / Sentry, Diagnostics, `SystemTools`, `Chat__*`; S3 CORS (kho tài liệu) |
 | [env-internal.md](env-internal.md) | `ALLOWED_HOSTS`, Facebook, Firebase, Realtime, Attendance reminders, `AccessTokens`, `Mcp__*`, biến compose |

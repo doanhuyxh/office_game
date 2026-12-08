@@ -5,7 +5,7 @@ Chủ dự án chốt 2026-11-06: mỗi phòng ban / chức vụ có **mô tả 
 ## Dữ liệu (`Department`, `Position` — [Audited])
 
 | Cột | Giới hạn | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | `Description` | ≤ 2.000 | Chức năng phòng / tóm tắt vai trò cấp — hiện ở danh sách, AI dùng để tìm đúng phòng / cấp |
 | `Guide` | ≤ 40.000 | Trách nhiệm, quyền hạn, quy trình, đầu mối liên hệ, KPI… Chỉ trả ở API chi tiết (đỡ tốn token) |
 | `GuideUpdatedAt`, `GuideUpdatedByName` | | Hiện "cập nhật bởi ai, lúc nào" |
@@ -23,11 +23,11 @@ Nhân viên **không** có trường riêng: vai trò = chức danh + hướng d
 ## API (`Features/Guides/GuideEndpoints.cs`)
 
 | Method | Path | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/api/org/departments/{id}` | Chi tiết + `guide { description, guide, guideUpdatedAt, guideUpdatedByName }`, `parentName`, `headName`, `canEditGuide` |
 | PUT | `/api/org/departments/{id}/guide` | `{ description, guide }` → 200 `GuideDto`; 403 nếu không phải HR / trưởng phòng đó; 400 quá dài |
 | GET / PUT | `/api/org/positions/{id}`, `/api/org/positions/{id}/guide` | PUT chỉ HR |
-| GET | `/api/org/employees/me/role` | `MyRoleDto { me, position, departments (mình → cha, `OrgGuide.Chain`, chống vòng lặp), manager, headOf }`; 404 `no_employee_profile` |
+| GET | `/api/org/employees/me/role` | `MyRoleDto { me, position, departments (mình → cha, OrgGuide.Chain, chống vòng lặp), manager, headOf }`; 404 `no_employee_profile` |
 | GET | `/api/org/departments`, `/api/org/positions` | Thêm `description`, `hasGuide` (không kèm nội dung dài) |
 
 ## MCP (`OfficeHub.Mcp/Tools/DirectoryTools.cs`, ghi: `OrgGuideTools.cs`)

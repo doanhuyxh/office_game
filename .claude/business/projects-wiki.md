@@ -25,7 +25,7 @@ Chia sẻ công khai trang cho người ngoài có thời hạn (TEST-228): [pro
 ## Quyền (`WikiRules`)
 
 | Ai | Được |
-|---|---|
+| --- | --- |
 | Người xem được dự án (`CanSee` — gồm người xem nhờ phòng ban tham gia, quyền Xem tài chính) | Đọc cây, trang, lịch sử, phiên bản, tìm |
 | Thành viên — người và bot (`CanWork`) | Tạo, sửa, nối thêm, di chuyển / sắp xếp trang **chưa khoá** |
 | Quản lý dự án, HR / admin (`CanManage`) | Thêm: xoá trang, khoá / mở khoá, khôi phục phiên bản, sửa trang đã khoá |

@@ -3,7 +3,7 @@
 > Về [mục lục e2e](../e2e.md) · dựng môi trường: [setup.md](setup.md).
 
 | Script | Việc |
-|---|---|
+| --- | --- |
 | `profile-e2e.ts` | Hồ sơ cá nhân: liên hệ, ảnh (S3 thật, tự xoá), yêu cầu CCCD / ngân hàng → từ chối / duyệt / huỷ, HR sửa thẳng, lịch sử che số, chặn token AI, sheet "Chuyển khoản", trường CCCD mẫu hợp đồng. **Chỉ DB tạm** |
 | `approval-delegation-e2e.ts a\|b` | Uỷ quyền duyệt: chặn tự uỷ quyền / trùng / quá 90 ngày / ngày đã qua / người không có cấp dưới / nhân viên tạo thay / token AI, duyệt thay → bước HR (ghi "duyệt thay"), không tự duyệt, thu hồi → mất quyền + 403, HR tạo / thu hồi thay, chuông + Mailpit. Pha b (khởi động lại Api, đợi ≥ 40 s): nhắc thử việc 3 ngày / quá hạn, có HĐ tiếp theo thì không, HĐ thường vẫn nhắc chung. **Chỉ DB tạm + Mailpit** (`E2E_LOCAL_DB=1 API_URL=… MAILPIT_URL=… ADMIN_LOGIN=… ADMIN_PASSWORD=…`, hướng dẫn đầu file) |
 | `hr-read-e2e.ts` | TEST-79 tool Nhân sự chỉ đọc: `GET /api/org/employees/{id}/summary` (đúng tập trường, không email / điện thoại / ngày sinh / ghi chú / CCCD / ngân hàng / lương), quỹ phép một người, giải trình / tăng ca đang chờ — HR mọi người, quản lý bản thân + cấp dưới (cả gián tiếp), nhân viên thường 403; đơn đã qua bước quản lý rời hộp duyệt nhưng vẫn ở danh sách đang chờ; token: `GET /employees/{id}`, `/export`, `/org/profile`, `/contracts`, `/payroll`, `/leave/balances` → 403; MCP 4 tool khi có `MCP_URL` — 35/35 (2026-11-13). **Chỉ DB tạm** (lệnh đầu file) |

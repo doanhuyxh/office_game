@@ -3,7 +3,7 @@
 > Về [mục lục e2e](../e2e.md) · dựng môi trường: [setup.md](setup.md).
 
 | Script | Việc |
-|---|---|
+| --- | --- |
 | `project-live-ui-e2e.ts` (+ `cdp.ts`) | Chrome: đang mở dự án → thẻ bot tạo tự hiện / tự đổi cột, không toast; ở danh sách / dự án khác → toast, "Mở" về dự án — 8/8 (2026-11-11). **Chỉ DB tạm**; Vite `VITE_API_TARGET=http://localhost:5180 bun run dev --port 5174`, `BASE_URL=http://localhost:5174` |
 | `task-link-e2e.ts` (+ `cdp.ts`) | TEST-66 link chuông việc: BE `?task=` / `&comment=` (giao, bình luận, đổi cột; chuông thêm thành viên giữ link cũ), Chrome: bấm chuông → trang dự án + hộp thoại đúng việc, bình luận cuộn + tô sáng, đóng → bỏ `task`/`comment` (F5 không mở lại), `?tab=members&task=` → tab Công việc + việc đã xong, id sai / việc dự án khác / không phải GUID → toast, link cũ như trước, bấm thẻ kanban ghi `?task=`, nút "+" — 25/25 (2026-11-13). **Chỉ DB tạm**; Vite `VITE_API_TARGET=<Api tạm> bun run dev --port 5175` |
 | `task-drag-e2e.ts` (+ `cdp.ts`) | TEST-72 kéo thả việc (Chrome, mạng chậm / lỗi giả lập bằng bọc `fetch` POST `…/move`): thẻ nguồn mờ, cột nhảy bước / "Xong" mờ + lý do, thả vào không gửi request; thả → sang cột mới + đếm ngay, spinner + khoá, nháy viền; lỗi → về cột cũ + toast, việc khác không bị trả; kéo lùi hỏi lý do (huỷ đứng yên); kéo nhanh 2 thẻ + "Chỉ việc của tôi" + giảm dần không nhảy ngược — 32/32 (2026-11-13). **Chỉ DB tạm** (container riêng, lệnh ở đầu file) |

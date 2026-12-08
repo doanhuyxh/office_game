@@ -10,7 +10,7 @@
 ## 0. Trạng thái hiện tại
 
 | Hạng mục | Trạng thái |
-|---|---|
+| --- | --- |
 | Cấu hình tập trung trong `.env`, báo thiếu key khi khởi động, `/health/ready` kiểm tra DB / S3 / SMTP | ✅ |
 | Đăng nhập bằng email hoặc tên đăng nhập, cookie dùng chung giữa Api và Realtime, đổi mật khẩu bắt buộc, khoá 15 phút sau 5 lần sai | ✅ |
 | Tự chạy migration, tự tạo admin đầu tiên từ `.env` | ✅ |
@@ -45,7 +45,7 @@
 ## 1. Bối cảnh và yêu cầu đã chốt
 
 | Yếu tố | Đã chốt | Ảnh hưởng tới thiết kế |
-|---|---|---|
+| --- | --- | --- |
 | Người dùng | Công ty của chính bạn, dùng nội bộ | Một tổ chức (single-tenant), không có `tenant_id`, không làm quản trị SaaS |
 | Địa điểm | Một văn phòng, không có chi nhánh | Công ty → phòng ban → nhân viên. Một dải IP văn phòng |
 | Quy mô | **12 nhân sự** | VPS 2 vCPU / 4 GB là đủ. Luồng duyệt ngắn (quản lý → HR) |
@@ -61,7 +61,7 @@
 ### Chức năng
 
 | Nhóm | Chức năng |
-|---|---|
+| --- | --- |
 | **Tổ chức** | Phòng ban (cây nhiều cấp), chức vụ, quản lý trực tiếp, hồ sơ nhân viên, nhập từ Excel |
 | **Tài khoản** | HR tạo nhân viên → mời qua email **hoặc** cấp tên đăng nhập + mật khẩu tạm; đổi mật khẩu lần đầu; quên mật khẩu; 2FA |
 | **Chấm công** | Ca làm, nút chấm công (3D / web), webhook máy chấm công, đi muộn, về sớm, tăng ca, giải trình |
@@ -122,7 +122,7 @@ flowchart LR
 ### Định tuyến (production cùng một domain)
 
 | Đường dẫn | Tới | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | `/`, `/office`, `/leave`, … | `web` (nginx) | SPA, mọi đường dẫn trả `index.html` |
 | `/api/*` | `OfficeHub.Api` | REST, cookie đăng nhập |
 | `/rt/hub/office` | `OfficeHub.Realtime` | SignalR (WebSocket, MessagePack) |
@@ -134,7 +134,7 @@ Cùng một domain nên cookie đăng nhập dùng chung, không cần CORS.
 ### Cổng khi dev
 
 | Dịch vụ | Cổng |
-|---|---|
+| --- | --- |
 | Front-end (Vite, proxy `/api` và `/rt`) | 5173 |
 | OfficeHub.Api | 5080 |
 | OfficeHub.Realtime | 5090 |
@@ -146,7 +146,7 @@ Cùng một domain nên cookie đăng nhập dùng chung, không cần CORS.
 
 ### 4.1 Solution
 
-```
+```text
 backend/
 ├── OfficeHub.slnx
 ├── global.json                    # .NET SDK 10
@@ -179,11 +179,12 @@ backend/
 ### 4.2 Hai host
 
 | Host | Chứa gì | Vì sao tách |
-|---|---|---|
+| --- | --- | --- |
 | **`OfficeHub.Api`** | REST cho toàn bộ nghiệp vụ, OpenAPI (`/openapi/v1.json`), Scalar UI (`/scalar`, chỉ khi dev); ⏳ job nền, webhook máy chấm công | Nghiệp vụ dính nhau, chung một process thì giao dịch đơn giản và đúng |
 | **`OfficeHub.Realtime`** | SignalR hub `/rt/hub/office`, vòng lặp 10 Hz, token voice | Giữ kết nối lâu. Deploy lại `Api` không làm rớt người đang trong văn phòng |
 
 **Cookie dùng chung:**
+
 - `Api` cấp cookie (`officehub.auth`, scheme `Identity.Application`), `Realtime` đọc lại cookie đó.
 - Điều kiện để đọc được: hai host dùng **cùng scheme**, **cùng tên cookie** và **cùng thư mục khoá DataProtection** (`DataProtection__KeysPath`, application name `OfficeHub`).
 
@@ -202,7 +203,7 @@ public interface IModule
 
 `OfficeHub.Api/Program.cs` chỉ liệt kê các module. Thêm module mới thì thêm một dòng vào danh sách.
 
-```
+```text
 Modules/<M>/OfficeHub.Modules.<M>/
 ├── Domain/            # entity, quy tắc nghiệp vụ
 ├── Features/          # vertical slice: mỗi use case một thư mục (Endpoint + Handler + Validator)
@@ -212,6 +213,7 @@ Modules/<M>/OfficeHub.Modules.<M>/
 ```
 
 **Quy tắc ranh giới (test kiến trúc kiểm tra trong CI):**
+
 - Module **không tham chiếu project của module khác**.
 - Khi module A cần dùng phần công khai của module B: tách thành project `OfficeHub.Modules.B.Contracts`. Test cho phép tham chiếu tới project có hậu tố `.Contracts`.
   - Vì quy ước này, module hợp đồng lao động tên là **`LaborContracts`**, không phải `Contracts`.
@@ -222,7 +224,7 @@ Modules/<M>/OfficeHub.Modules.<M>/
 ### 4.4 Danh sách module
 
 | Module | Route | Schema | Trạng thái | Trách nhiệm |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `Identity` | `/api/auth` | `identity` | ✅ | Tài khoản, đăng nhập, mật khẩu, vai trò |
 | `Organization` | `/api/org` | `org` | ✅ | Phòng ban, chức vụ, nhân viên, cấp tài khoản cho nhân viên |
 | `Attendance` | `/api/attendance` | `attendance` | ✅ | Chấm công, ca làm, lịch tuần, ngày lễ, bảng công, giải trình, tăng ca · ⏳ webhook máy |
@@ -242,7 +244,7 @@ Module khung hiện chỉ có `GET /api/<route>/_status` (cần đăng nhập).
 **Endpoint:**
 
 | Method | Đường dẫn | Mô tả |
-|---|---|---|
+| --- | --- | --- |
 | POST | `/api/auth/login` | `{ login, password, rememberMe }`. `login` là email **hoặc** tên đăng nhập. Trả `MeResponse`, đặt cookie |
 | POST | `/api/auth/logout` | Xoá cookie |
 | GET | `/api/auth/me` | `{ id, userName, email, fullName, roles[], mustChangePassword }`; 401 nếu chưa đăng nhập |
@@ -255,18 +257,21 @@ Module khung hiện chỉ có `GET /api/<route>/_status` (cần đăng nhập).
 **`IAccountService`** (project `Identity.Contracts`): module khác dùng để tạo tài khoản (mật khẩu tạm / mời qua email), gửi lại lời mời, cấp lại mật khẩu tạm, đổi vai trò, khoá / mở khoá. Đổi vai trò hoặc khoá tài khoản sẽ đổi security stamp, làm cookie cũ mất hiệu lực.
 
 **Quy tắc:**
+
 - Mật khẩu: tối thiểu 8 ký tự, có chữ số và chữ thường.
 - Khoá 15 phút sau 5 lần đăng nhập sai.
 - Tài khoản bị tắt (`IsActive = false`) thì không đăng nhập được.
 - Lỗi trả theo chuẩn **ProblemDetails**: 401 sai thông tin, 423 bị khoá, 403 + `title: "2fa_required"` khi cần 2FA.
 
 **Dữ liệu:**
+
 - `AppUser : IdentityUser<Guid>`, thêm `FullName`, `MustChangePassword`, `IsActive`, `CreatedAt`, `LastLoginAt`.
 - Email **không bắt buộc**, nhưng nếu có thì phải duy nhất (unique index lọc giá trị NULL).
 
 **Cookie** chứa thêm claim `full_name`, và `must_change_password` khi đang dùng mật khẩu tạm. Realtime dùng các claim này để hiện tên trên avatar và từ chối kết nối khi người dùng chưa đổi mật khẩu.
 
 **Khởi động** (`IdentitySeeder`):
+
 1. Chạy migration (nếu `Database__MigrateOnStartup=true`).
 2. Tạo 4 vai trò: `admin`, `hr`, `manager`, `employee`.
 3. Nếu chưa có admin: tạo từ `Seed__AdminEmail` / `Seed__AdminPassword` với vai trò `admin` + `hr`. Thiếu hai key này thì dừng và báo lỗi.
@@ -276,7 +281,7 @@ Module khung hiện chỉ có `GET /api/<route>/_status` (cần đăng nhập).
 ### 4.6 Organization ✅
 
 | Method | Đường dẫn | Quyền | Mô tả |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | GET | `/api/org/employees?search=&departmentId=&status=&includeResigned=` | đăng nhập | Danh bạ. Thông tin tài khoản chỉ trả cho HR |
 | GET | `/api/org/employees/{id}` · `/me` · `/next-code` | đăng nhập · đăng nhập · HR | Chi tiết / hồ sơ của tôi / mã tiếp theo (NV001…) |
 | POST · PUT | `/api/org/employees` · `/{id}` | HR | Thêm / sửa. Kiểm tra: mã và email không trùng, quản lý không tạo vòng lặp |
@@ -288,6 +293,7 @@ Module khung hiện chỉ có `GET /api/<route>/_status` (cần đăng nhập).
 **Quy tắc phân quyền vai trò:** chỉ **admin** được cấp vai trò admin, đổi vai trò hoặc đặt lại mật khẩu của một admin. Admin không tự gỡ được vai trò admin của chính mình.
 
 **`IEmployeeDirectory`** (project `Organization.Contracts`) cho phép module khác:
+
 - tìm nhân viên theo tài khoản;
 - liệt kê nhân viên đang làm;
 - lấy danh sách cấp dưới (trực tiếp và gián tiếp);
@@ -296,7 +302,7 @@ Module khung hiện chỉ có `GET /api/<route>/_status` (cần đăng nhập).
 ### 4.7 Attendance ✅
 
 | Method | Đường dẫn | Quyền | Mô tả |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | GET | `/api/attendance/today` | nhân viên | Trạng thái hôm nay, ca, các phiên, hình thức sẽ ghi nhận (theo IP hiện tại) |
 | POST | `/api/attendance/check` | nhân viên | `{ source: web \| office3d }`. Đổi trạng thái vào ↔ ra. Giờ server, ghi IP / user-agent. Bấm lại trong 1 phút thì trả 409 |
 | GET | `/api/attendance/my?month=yyyy-MM` | nhân viên | Bảng công tháng của tôi + tổng hợp |
@@ -319,7 +325,7 @@ Module khung hiện chỉ có `GET /api/<route>/_status` (cần đăng nhập).
 **Hub** `/rt/hub/office` (`[Authorize]`, MessagePack):
 
 | Hướng | Thông điệp | Nội dung |
-|---|---|---|
+| --- | --- | --- |
 | server → client | `Welcome` | `selfId`, `mapName`, danh sách người đang online |
 | server → client | `PlayerJoined` / `PlayerLeft` | Người vào / ra |
 | server → client | `Positions` | Gói vị trí đã thay đổi, 10 lần/giây |
@@ -330,11 +336,13 @@ Module khung hiện chỉ có `GET /api/<route>/_status` (cần đăng nhập).
 | client → server | `SendChat(text)` | Tối đa 200 ký tự, 1 tin/giây |
 
 **Quy tắc:**
+
 - **Một tài khoản chỉ một kết nối.** Kết nối cũ nhận `Kicked` rồi bị ngắt sau 500ms. Client nhận `Kicked` sẽ không tự kết nối lại.
 - Bản đồ đọc từ `shared/office-map.json` (đường dẫn qua `Realtime__MapPath`). Front-end dùng chung file này để vẽ.
 - Trạng thái chỉ nằm trong RAM (`Presence`), không lưu Postgres.
 
 **Voice:** `POST /rt/voice/token` trả `{ url, token, room, channel, meeting }` — room do server chọn theo vị trí (chi tiết `.claude/business/office.md`).
+
 - Cần `LiveKit__*`. Secret ngắn hơn 32 ký tự thì app không khởi động.
 - Không cấu hình thì trả 503.
 
@@ -346,7 +354,7 @@ Module khung hiện chỉ có `GET /api/<route>/_status` (cần đăng nhập).
 
 **Công cụ:** React 19 + Vite + TypeScript, chạy bằng **bun**. Kiến trúc **feature-based**.
 
-```
+```text
 frontend/
 ├── index.html  vite.config.ts  tsconfig.json  components.json (shadcn)  orval.config.ts
 ├── Dockerfile  nginx.conf  .env.example
@@ -397,7 +405,7 @@ frontend/
 
 TanStack Router khai báo bằng code trong `routes/router.tsx`. Mọi màn hình được lazy load: mỗi feature là một file JS riêng, trong lúc tải hiện `Spinner`.
 
-```
+```text
 root
 ├── /login              guestOnly          → features/auth LoginForm
 ├── /forgot-password    guestOnly          → features/auth ForgotPasswordForm
@@ -415,6 +423,7 @@ root
 - Menu sidebar lọc theo vai trò (`navigation.ts`). Server vẫn là nơi kiểm tra quyền thật.
 
 **Thêm một màn hình:**
+
 1. Tạo `features/<x>/` (+ `index.ts`).
 2. Thêm đường dẫn vào `config/paths.ts`.
 3. Thêm một dòng `page(...)` trong `routes/router.tsx`.
@@ -432,7 +441,7 @@ root
 ### Build
 
 | Chunk | Kích thước (gzip) | Tải khi |
-|---|---|---|
+| --- | --- | --- |
 | `index` (React, Router, Query, layout, auth) | ~118 KB | Luôn |
 | Mỗi màn hình nhân sự | < 2 KB | Mở màn hình đó |
 | `office` | ~26 KB | Vào `/office` |
@@ -444,7 +453,7 @@ root
 
 ### 6.1 Mọi nguồn đổ về một chỗ
 
-```
+```text
  Nút chấm công (3D / web) ──┐
  Webhook máy chấm công ─────┼──▶ attendance_events (chỉ thêm) ──▶ Bộ tính công ──▶ timesheets (người × ngày)
  Giải trình đã duyệt ───────┘                                       ▲ tính lại khi có sự kiện mới,
@@ -454,7 +463,7 @@ root
 **`attendance_events`:**
 
 | Cột | Ghi chú |
-|---|---|
+| --- | --- |
 | `employee_id`, `occurred_at` | Giờ server |
 | `type` | `check_in` / `check_out` |
 | `source` | `office3d` / `web` / `device` / `manual` |
@@ -463,6 +472,7 @@ root
 | `idempotency_key` UNIQUE | Chống ghi trùng |
 
 **Bảng công không lưu sẵn: tính trực tiếp mỗi lần xem.**
+
 - Database chỉ lưu bảng `attendance.events`. Mỗi lần xem, `AttendanceService` lấy sự kiện + lịch + ngày lễ rồi gọi `TimesheetCalculator`.
 - `TimesheetCalculator` là hàm thuần, có 12 unit test.
 - Với 12 người, cách này nhanh, luôn đúng theo ca và ngày lễ hiện hành, không cần job chạy nền.
@@ -471,6 +481,7 @@ root
 Trạng thái ngày: `Present` (đủ cặp vào/ra), `Working` (đang làm), `MissingCheckout` (ngày đã qua còn phiên mở, phiên đó không tính giờ), `Absent`, `NotYet`, `DayOff`, `Holiday`, `NotEmployed` (trước ngày vào làm / sau ngày nghỉ việc).
 
 **Bộ tính công** cho ra mỗi ngày:
+
 - giờ vào đầu tiên, giờ ra cuối cùng;
 - phút đi muộn, về sớm / thiếu giờ;
 - tổng giờ (cộng các cặp vào → ra), giờ tăng ca;
@@ -479,7 +490,7 @@ Trạng thái ngày: `Present` (đủ cặp vào/ra), `Working` (đang làm), `M
 ### 6.2 Ca làm: cố định + linh hoạt
 
 | | Ca cố định (`fixed`) | Ca linh hoạt (`flexible`) |
-|---|---|---|
+| --- | --- | --- |
 | Cấu hình | Giờ vào/ra, nghỉ trưa, số phút cho phép trễ (mặc định 5) | Số giờ phải đủ, khung giờ được vào, giờ lõi (tuỳ chọn), nghỉ trưa |
 | Đi muộn | Vào sau giờ bắt đầu + số phút cho phép | Vào sau giờ muộn nhất, hoặc vắng trong giờ lõi |
 | Về sớm | Ra trước giờ kết thúc | Tổng giờ không đủ (**thiếu giờ**) |
@@ -488,6 +499,7 @@ Trạng thái ngày: `Present` (đủ cặp vào/ra), `Working` (đang làm), `M
 Tăng ca tính theo giờ trên đơn đã duyệt (không đối chiếu chấm công), hệ số theo loại ngày — chi tiết `.claude/business/attendance-overtime.md`.
 
 **Gán ca (`schedules`):** nhân viên (hoặc mặc định cả công ty) × ngày trong tuần × `effective_from/to`.
+
 - Đổi ca thì thêm dòng mới, không sửa dòng cũ, để bảng công các tháng trước vẫn đúng.
 
 ### 6.3 Nút chấm công
@@ -518,7 +530,7 @@ Tăng ca tính theo giờ trên đơn đã duyệt (không đối chiếu chấm
 ## 7. Tài khoản
 
 | Cách | Luồng | Trạng thái |
-|---|---|---|
+| --- | --- | --- |
 | Admin đầu tiên | Tạo từ `Seed__*` khi khởi động | ✅ |
 | Đăng nhập | Email hoặc tên đăng nhập + mật khẩu | ✅ |
 | Mật khẩu tạm → bắt buộc đổi | Cờ `MustChangePassword`; front-end chuyển sang `/change-password`; Realtime từ chối kết nối | ✅ |
@@ -536,11 +548,13 @@ Tăng ca tính theo giờ trên đơn đã duyệt (không đối chiếu chấm
 **✅ `identity`** (migration `InitialIdentity`): `users`, `roles`, `user_roles`, `user_claims`, `user_logins`, `user_tokens`, `role_claims`.
 
 **✅ `org`** (migration `InitialOrganization`):
+
 - `departments` (`ParentId`, `HeadEmployeeId`, `MapZone`, xoá mềm);
 - `positions`;
 - `employees` (`Code` duy nhất, `Email`, `DepartmentId`, `PositionId`, `ManagerId`, `Status` Probation/Active/Resigned, `JoinedAt`, `LeftAt`, `UserId` duy nhất, xoá mềm).
 
 **✅ `attendance`** (migration `InitialAttendance`):
+
 - `shifts` (Fixed / Flexible, xoá mềm);
 - `schedules` (`EmployeeId` null = công ty, `EffectiveFrom`, `DayOfWeek`, `ShiftId` null = nghỉ; duy nhất theo người × ngày hiệu lực × thứ);
 - `events` (`OccurredAt`, `WorkDate`, `Type` In/Out, `Source` Web/Office3D/Device/Manual, `WorkMode` Onsite/Remote, `Ip`, `UserAgent`, `IdempotencyKey`);
@@ -555,6 +569,7 @@ Tăng ca tính theo giờ trên đơn đã duyệt (không đối chiếu chấm
 Mỗi schema có bảng `__ef_migrations` riêng.
 
 **⏳ Thiết kế:**
+
 - **`org`:** thêm `company_settings`, `seat_id`; CCCD, số tài khoản, lương **mã hoá**.
 - **`attendance`:** thêm `devices`, `device_user_mappings`.
 - **`leave`:** chính sách phép cấu hình được (hiện cố định trong `AnnualLeavePolicy`), quy ra tiền.
@@ -565,9 +580,8 @@ Mỗi schema có bảng `__ef_migrations` riêng.
 
 Hiện tại các tương tác dưới đây được làm **đồng bộ qua `*.Contracts`**: `ApprovalDecided` = `IApprovalHandler`; `LeaveApproved` → Attendance đọc `ILeaveCalendar` khi tính công; `EmployeeDeactivated` → Organization gọi `IAccountService.SetActiveAsync`, Realtime tự đẩy ra qua kiểm tra phiên. Bảng dưới là thiết kế khi chuyển sang sự kiện bất đồng bộ.
 
-
 | Sự kiện | Phát từ | Ai nghe | Kết quả |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `CheckInRequested` / `CheckOutRequested` | Realtime | Attendance | Ghi sự kiện, tính lại công, trả kết quả về HUD |
 | `PresenceChanged` | Realtime | Attendance | Lưu thời gian vắng để đối soát |
 | `LeaveApproved` | Leave | Realtime, Attendance, Notification | Avatar "Nghỉ phép"; bảng công ghi phép; gửi thông báo |
@@ -600,7 +614,7 @@ Hiện tại các tương tác dưới đây được làm **đồng bộ qua `*
 ### Dev (`infra/docker-compose.dev.yml`) ✅
 
 | Dịch vụ | Ghi chú |
-|---|---|
+| --- | --- |
 | `postgres` | PostgreSQL 17 |
 | `s3` + `s3-init` | **RustFS** (S3 giả lập; MinIO đã ngừng phát hành image), tự tạo 3 bucket. Chỉ cần khi chạy offline; `.env` hiện trỏ vào AWS S3 thật |
 | `mailpit` | Bắt email, xem ở :8025 |
@@ -610,7 +624,7 @@ Hiện tại các tương tác dưới đây được làm **đồng bộ qua `*
 ### Production (`infra/docker-compose.yml`) ✅ (chưa deploy thật)
 
 | Dịch vụ | Ghi chú |
-|---|---|
+| --- | --- |
 | `traefik` v3 | HTTPS Let's Encrypt; route `/api` → api, `/rt` → realtime, còn lại → web |
 | `api`, `realtime` | Image từ GHCR. Volume `keys` dùng chung cho DataProtection |
 | `web` | nginx phục vụ bản build FE (SPA fallback, asset cache 1 năm) |
@@ -620,6 +634,7 @@ Hiện tại các tương tác dưới đây được làm **đồng bộ qua `*
 | `backup` | Mỗi ngày `pg_dump` + nén thư mục khoá → `S3__BucketBackup` |
 
 **CI** (`.github/workflows/ci.yml`):
+
 - Back-end: build với `-warnaserror` + chạy test.
 - Front-end: `bun install --frozen-lockfile && bun run build`.
 - Khi merge vào `main`: build và đẩy 3 image lên GHCR.
@@ -630,12 +645,13 @@ Hiện tại các tương tác dưới đây được làm **đồng bộ qua `*
 **Đang dùng (từ 2026-11-05):** AWS S3, bucket riêng **`officehubdoanhuyxh`** (region `ap-southeast-2`), IAM user riêng **`OfficeHub`**. Mọi thứ vẫn nằm dưới tiền tố `S3__KeyPrefix=officehub/`:
 
 | Đường dẫn | Dùng cho | Ghi bởi |
-|---|---|---|
+| --- | --- | --- |
 | `officehub/files/…` | Hợp đồng, CCCD scan, avatar | `IFileStorage` (Api). Key truyền vào là đường dẫn tương đối; tiền tố được thêm tự động; key chứa `..` bị từ chối |
 | `officehub/backup/db/…`, `officehub/backup/keys/…` | Sao lưu DB + khoá DataProtection | Container `backup` (`infra/backup/backup.sh`) |
 | `officehub/web/releases/<version>/` | Lưu các bản build FE để rollback | `frontend/scripts/upload-web-s3.sh` |
 
 **Bảo mật (đã kiểm tra 2026-11-05):**
+
 - Bucket không public: gọi URL trực tiếp trả 403, chỉ đọc được qua presigned URL (mặc định 5 phút). **Không mở policy public.**
 - IAM user `OfficeHub` chỉ có quyền trên tiền tố `officehub/` (Put / Get / Delete + List có điều kiện prefix) — đã thử: ghi, liệt kê, đọc, xoá được.
 - Khi dùng AWS, `S3FileStorage` gửi kèm SSE AES256. Nên bật **versioning** để không mất hợp đồng khi ghi đè hoặc xoá nhầm.
@@ -664,7 +680,7 @@ Trước đó (tới 2026-11-05) dùng bucket chung `finsplit` + IAM user `finsp
 ### Bảo mật
 
 | Biện pháp | Trạng thái |
-|---|---|
+| --- | --- |
 | Cookie `HttpOnly`, `SameSite=Lax`, `Secure` khi chạy HTTPS | ✅ |
 | Khoá tài khoản khi sai nhiều lần | ✅ |
 | `ForwardedHeaders` sau Traefik, để lấy đúng IP client cho chấm công | ✅ |
@@ -691,7 +707,7 @@ Trước đó (tới 2026-11-05) dùng bucket chung `finsplit` + IAM user `finsp
 ### Back-end
 
 | Lớp | Đang dùng ✅ | Dự kiến ⏳ |
-|---|---|---|
+| --- | --- | --- |
 | Nền tảng | .NET 10, ASP.NET Core Minimal APIs | |
 | Realtime | SignalR + MessagePack | Redis backplane khi chạy nhiều node |
 | Database | PostgreSQL (server công ty: **18.6**; container dev/prod: 17), EF Core 10 + Npgsql | `ltree`, `daterange`, `EXCLUDE` cho nghiệp vụ |
@@ -709,7 +725,7 @@ Trước đó (tới 2026-11-05) dùng bucket chung `finsplit` + IAM user `finsp
 ### Front-end
 
 | Lớp | Đang dùng ✅ | Dự kiến ⏳ |
-|---|---|---|
+| --- | --- | --- |
 | Nền tảng | React 19, Vite, TypeScript, **bun** | |
 | Route / dữ liệu | TanStack Router (code-based), TanStack Query | TanStack Table |
 | UI | Tailwind v4, shadcn/ui (button, input, label, card) | Thêm component shadcn khi cần |
@@ -732,7 +748,7 @@ Trước đó (tới 2026-11-05) dùng bucket chung `finsplit` + IAM user `finsp
 ## 11. Đã chốt (2026-11-05)
 
 | Câu hỏi | Quyết định |
-|---|---|
+| --- | --- |
 | Làm từ xa có cần đăng ký/duyệt? | **Không.** Đăng nhập, bấm chấm công là được. Hệ thống tự ghi tại văn phòng / từ xa theo IP |
 | Chấm công trong 3D | **Bấm nút chủ động** (máy ở lễ tân, nút trên HUD, nút ở trang Tổng quan) |
 | Ca làm | **Cả cố định lẫn linh hoạt**, gán theo nhân viên × ngày trong tuần |
@@ -743,6 +759,7 @@ Trước đó (tới 2026-11-05) dùng bucket chung `finsplit` + IAM user `finsp
 | Hạ tầng / file | **VPS riêng** / **S3** |
 
 **Giá trị mặc định** (không chặn việc code, HR chỉnh lại được):
+
 - Cho phép trễ **5 phút** ở ca cố định.
 - Tăng ca **phải có đơn được duyệt** mới tính vào công.
 - Luồng duyệt: **quản lý trực tiếp → HR**. Người không có quản lý thì chuyển thẳng HR.
@@ -750,7 +767,7 @@ Trước đó (tới 2026-11-05) dùng bucket chung `finsplit` + IAM user `finsp
 **Nghỉ phép** (chốt 2026-11-05):
 
 | Câu hỏi | Quyết định |
-|---|---|
+| --- | --- |
 | Phép năm | 12 ngày/năm + 1 ngày cho mỗi 5 năm thâm niên, cộng dồn mỗi tháng |
 | Loại phép | Phép năm, nghỉ ốm, việc riêng có lương, nghỉ không lương |
 | Phép chưa dùng cuối năm | Hai lựa chọn: **chuyển sang năm sau** (không có hạn sử dụng) hoặc **quy ra tiền** theo lương ngày công |
@@ -760,7 +777,7 @@ Trước đó (tới 2026-11-05) dùng bucket chung `finsplit` + IAM user `finsp
 **Hợp đồng lao động** (chốt 2026-11-05):
 
 | Câu hỏi | Quyết định |
-|---|---|
+| --- | --- |
 | Ai xem | HR quản lý tất cả; nhân viên xem hợp đồng của mình; quản lý không xem của cấp dưới |
 | Lương | Lưu lương + phụ cấp, mã hoá khi lưu (`Encryption__Key`) |
 | Nhắc hết hạn | 30 và 7 ngày trước, gửi HR + quản lý trực tiếp |
@@ -768,7 +785,7 @@ Trước đó (tới 2026-11-05) dùng bucket chung `finsplit` + IAM user `finsp
 **Tăng ca** (chốt 2026-11-05):
 
 | Câu hỏi | Quyết định |
-|---|---|
+| --- | --- |
 | Khi nào đăng ký | Trước khi làm, hoặc khai bù trong 7 ngày |
 | Giờ được tính | Theo giờ trên đơn đã duyệt (không đối chiếu chấm công) |
 | Hệ số | Tách theo loại ngày: thường 150%, nghỉ tuần 200%, lễ 300% (chỉ thống kê giờ) |
@@ -779,7 +796,7 @@ Trước đó (tới 2026-11-05) dùng bucket chung `finsplit` + IAM user `finsp
 ## 12. Lộ trình
 
 | Giai đoạn | Nội dung | Kết quả |
-|---|---|---|
+| --- | --- | --- |
 | **Base** ✅ | Solution .NET, Identity, Realtime tối giản, front-end feature-based, cấu hình `.env`, Docker, CI | Đăng nhập, vào văn phòng 3D, thấy nhau, chat |
 | **Organization + Chấm công** ✅ | Phòng ban, chức vụ, nhân viên, cấp/mời tài khoản, quên mật khẩu; chấm công web + 3D, ca cố định/linh hoạt, lịch tuần, ngày lễ, bảng công | HR quản lý nhân viên; cả công ty chấm công được |
 | **Phê duyệt + Nghỉ phép + Giải trình** ✅ | Luồng duyệt quản lý → HR, quỹ phép năm, đơn nghỉ, lịch nghỉ, giải trình chấm công; khoá tài khoản hiệu lực ngay | Xin nghỉ, giải trình bằng hệ thống |
@@ -793,5 +810,6 @@ Trước đó (tới 2026-11-05) dùng bucket chung `finsplit` + IAM user `finsp
 | **3. Mở rộng** ✅ (trừ máy chấm công) | PWA/mobile ✅ (không push), ký điện tử nội bộ + OTP ✅, bảng lương ✅ · webhook máy chấm công: chủ dự án chưa làm | Tuỳ nhu cầu |
 
 **Việc còn lại theo dõi trên bảng dự án `TEST`** (không ghi danh sách ở đây). Tình trạng 2026-11-12:
+
 - **Lưu trữ (để sau):** webhook máy chấm công, chốt công tháng, ca qua đêm, API loại phép, chính sách phép cấu hình (TEST-53) · tổng quan giám đốc + dự báo dòng tiền (TEST-50) · Affiliate + lịch studio (TEST-51) · phần lẻ tài chính / kinh doanh (TEST-52) · chat / bảng tin / kho tài liệu (TEST-54) · CAPTCHA đăng nhập (TEST-26).
 - **Không làm:** gói xây kênh MXH (TEST-49) · MXH Zalo / TikTok / Instagram, MCP (Client ID Metadata, HR bật / tắt AI theo người), agent-runner mở rộng (TEST-55) · diễn tập khôi phục backup, tắt email theo người, xuất sơ đồ tổ chức ra ảnh / PDF (TEST-56).

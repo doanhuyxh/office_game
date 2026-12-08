@@ -7,7 +7,7 @@
 Dùng cho claude.ai / Claude Desktop / app điện thoại (bắt buộc OAuth, máy chủ Anthropic phải gọi tới được → cần domain HTTPS public), và tuỳ chọn cho Claude Code, Cursor, Codex. Tự viết tối thiểu (không OpenIddict): access token OAuth **là dòng `access_tokens`** (`ohk_`, có `GrantId`) nên đi qua đúng `AccessTokenHandler` + danh sách route cho phép + audit như token cá nhân.
 
 | Bước | Ở đâu |
-|---|---|
+| --- | --- |
 | 1. Client gọi `/mcp` không token → 401 `WWW-Authenticate: Bearer resource_metadata="<base>/.well-known/oauth-protected-resource/mcp"` | `BearerGate` (Mcp) |
 | 2. `GET /.well-known/oauth-protected-resource[/mcp]` (RFC 9728), `GET /.well-known/oauth-authorization-server` (RFC 8414). Issuer = `App__BaseUrl` | Mcp phục vụ (`OAuthMetadata`); nginx / Vite chuyển `/.well-known/oauth-*` → Mcp |
 | 3. `POST /api/oauth/register` (DCR, RFC 7591, ẩn danh, CORS `*`, 30/phút/IP) → `client_id` `ohc_…`; luôn client công khai (`token_endpoint_auth_method=none` dù client xin secret) | Identity |
@@ -16,6 +16,7 @@ Dùng cho claude.ai / Claude Desktop / app điện thoại (bắt buộc OAuth, 
 | 6. `refresh_token` → cặp mới (xoay vòng). `POST /api/oauth/revoke` (RFC 7009, luôn 200) | Identity |
 
 Quy tắc (`Domain/OAuthRules.cs`, test `tests/OfficeHub.Modules.Identity.Tests`):
+
 - `redirect_uri`: https, http **loopback** (khớp bỏ qua cổng — RFC 8252), hoặc scheme riêng (`cursor://…`); cấm http thường, `javascript:`, `data:`, `file:`, fragment, userinfo. Khớp tuyệt đối với danh sách đã đăng ký.
 - client_id / redirect_uri sai → **không chuyển hướng** (chỉ hiện lỗi). Lỗi khác (thiếu PKCE, response_type ≠ code, `resource` khác host — RFC 8707) → chuyển về ứng dụng kèm `error` + `state`.
 - PKCE **S256 bắt buộc**. Mã sống 2 phút, dùng 1 lần; dùng lại → thu hồi grant đã cấp từ mã đó. Sai `code_verifier` không tiêu mã.

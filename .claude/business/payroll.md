@@ -5,7 +5,7 @@ Chủ dự án chốt 2026-11-06: **tính đầy đủ theo luật VN**, mọi t
 ## Dữ liệu vào (chỉ qua `*.Contracts`)
 
 | Nguồn | Dùng |
-|---|---|
+| --- | --- |
 | `IEmployeeDirectory.ListEmployedAsync` | Ai có phiếu: làm ít nhất một ngày trong tháng (gồm người nghỉ giữa tháng) |
 | `IAttendanceReports.MonthAsync` | Trạng thái từng ngày (Present / Working / MissingCheckout = có đi làm) |
 | `ILeaveCalendar` | Phần ngày nghỉ **có lương** đã duyệt (cộng tối đa 1 ngày) |
@@ -33,7 +33,7 @@ Chủ dự án chốt 2026-11-06: **tính đầy đủ theo luật VN**, mọi t
 ## API `/api/payroll`
 
 | | Đường dẫn | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | HR | `GET/POST /settings` | POST `{ effectiveFrom, rules }`; validate: tỉ lệ 0–50 %, bậc thuế tăng dần, bậc cuối không giới hạn |
 | HR | `GET /profiles`, `PUT /profiles/{employeeId}` | GET có `?page=&pageSize=` → trang (chỉ đọc hồ sơ của trang) |
 | HR | `GET/POST /periods`, `GET /periods/{id}` | POST `{ month: "yyyy-MM" }` tạo + tính ngay; trùng → 409; tháng tương lai → 400 |

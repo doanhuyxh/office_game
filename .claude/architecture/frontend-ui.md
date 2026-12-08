@@ -23,6 +23,7 @@
 ## Gợi ý @nhắc (TEST-71)
 
 Dùng chung ở Bảng tin (soạn bài, bình luận), bình luận việc, chat: `utils/mention.ts` + `hooks/useMentionNav.ts` + `components/common/mention-list`.
+
 - Gõ: `nextMentionQuery(trước-con-trỏ, từ-khoá-đang-mở)` — một từ ≤ 20 ký tự; **khi gợi ý đang mở** cho thêm dấu cách (≤ 3 từ / 40 ký tự). Đóng: hai dấu cách liền, xuống dòng, Esc, hoặc từ khoá có dấu cách mà hết người khớp (biến `live` ở ô nhập). Chọn → `replaceMentionQuery(text, caret, query, insert)` thay cả từ khoá; vẫn chèn `@<mã>` (việc, chat) / `@Họ tên` (Bảng tin) như cũ.
 - Server tìm (Bảng tin, chat) — [news-extras.md](../business/news-extras.md); thành viên dự án lọc ở FE bằng `rankPeople` (bỏ dấu, tách từ, xếp hạng giống `PersonSearch` ở BE). Gọi server sau 200 ms (`useDebounce`).
 - `MentionList`: cao ~8 dòng, cuộn, ↑↓ cuộn theo (`data-index` + `scrollIntoView`), tô chữ khớp (`highlightMatches`), dòng phụ `mentionHint(mã, phòng ban, chức danh)`, avatar + chip BOT; prop `open` → "Đang tìm…" / "Không tìm thấy ai"; đủ 20 → "Gõ thêm … để thu hẹp".
@@ -34,5 +35,5 @@ Dùng chung ở Bảng tin (soạn bài, bình luận), bình luận việc, cha
 ## Chi tiết
 
 | File | Nội dung |
-|---|---|
+| --- | --- |
 | [frontend-ui-modal-theme.md](frontend-ui-modal-theme.md) | shadcn/ui, modal, xác nhận, màu và theme token |

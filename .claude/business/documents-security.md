@@ -7,7 +7,7 @@ Chủ dự án chốt 2026-11-12: Hạn chế / Mật **chỉ quản trị, HR v
 ## Mức bảo mật (`Asset.Classification`)
 
 | Mức | Ai thấy (chi tiết, danh sách, tìm, file) |
-|---|---|
+| --- | --- |
 | `Internal` (Nội bộ, mặc định) | như cũ: ai đọc được kho |
 | `Restricted` (Hạn chế) · `Confidential` (Mật) | **chỉ admin / HR + người tạo** (`CreatedByUserId`); người duyệt ban hành thêm khi đang chờ duyệt (`CanSeeAsync`). Người khác — kể cả cùng kho, người phụ trách được bàn giao, quản lý kho — nhận **404** (không lộ là có tài liệu) |
 

@@ -3,7 +3,7 @@
 > Về [mcp.md](mcp.md) (quyết định, luồng, token, số lượng tool). Nguồn sự thật: `backend/src/OfficeHub.Mcp/Tools/*.cs`; catalog FE `frontend/src/features/mcp-tools/utils/catalog.ts` (màn hình `/mcp-tools`, mọi nhân viên xem được) bảo trì thủ công (luật #9 [AGENTS.md](../../AGENTS.md)). Đổi tool → sửa bảng này + số lượng ở [mcp.md](mcp.md#tool-114). Nhóm xếp theo **người dùng tool** (giống nhóm của catalog), không theo file: vd `get_employee` nằm ở `DirectoryTools.cs` nhưng thuộc nhóm Quản lý / HR; `list_team_leave` / `get_employee_leave_balance` ở `LeaveTools.cs`, tool quản lý chấm công ở `AttendanceTools.cs`, `update_*_guide` ở `OrgGuideTools.cs`. Số tool / nhóm (114): Chung 9 · Chấm công 10 · Nghỉ phép 5 · Duyệt 6 · Phòng họp 4 · Văn phòng 3D 6 · Tin nhắn 6 · Cuộc họp agent 4 · Bảng tin 3 · Tài sản 2 · Kinh doanh 9 · Tài chính 6 · Dự án 13 + Sổ tay 8 · Tài liệu 8 · Quản lý / HR 13 · Code Mode 2.
 
 | Nhóm | Tool |
-|---|---|
+| --- | --- |
 | Chung | `get_my_profile` (tài khoản, hồ sơ, `now` giờ VN), `list_notifications` (mỗi mục có `target` { type, id, params }, không còn `link` — TEST-237 / TEST-238), `mark_notifications_read`, `search_colleagues` (bỏ thông tin tài khoản; có `jobTitle`, `positionLevel`), `list_departments`, `list_positions`, `get_my_role`, `get_department`, `get_position` (vai trò + hướng dẫn: [org-guides.md](org-guides.md)) |
 | Chấm công | `get_today_attendance`, `check_in_out`, `get_my_timesheet`, `list_holidays`, `list_shifts`, `list_my_corrections`, `submit_attendance_correction`, `list_my_overtime`, `preview_overtime`, `register_overtime` |
 | Nghỉ phép | `list_leave_types`, `get_leave_balance`, `list_my_leave_requests`, `preview_leave`, `submit_leave_request` (`leaveType` = mã / tên / id) |

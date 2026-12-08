@@ -3,6 +3,7 @@
 > Về [notifications.md](notifications.md) · Telegram: [notifications-telegram.md](notifications-telegram.md).
 
 **Nguồn duy nhất**: `NotificationCatalog` (`backend/src/Modules/Notification/OfficeHub.Modules.Notification/Features/NotificationCatalog.cs`) — mỗi sự kiện có mã `nhóm.tên` (vd `projects.task_assigned`), nhóm, tên + mô tả tiếng Việt (ai nhận, khi nào) và nguồn phát:
+
 - `Category` = hằng `NotificationCategories` → có **chuông** + **push** + **webhook** `notification` (Notifier luôn làm cả ba). Một category có thể tách nhiều sự kiện (vd `project_task` → giao việc, trả lại, chờ duyệt, đã duyệt, hoạt động chung, bình luận, @nhắc, sẵn sàng, đến hạn, dự án cập nhật).
 - `Email`: `None` · `Optional` (nơi gửi chọn email, người nhận tắt được ở `/profile`) · `Conditional` (+ `EmailNote` bắt buộc — vd chỉ khi duyệt bước cuối) · `Always` (`account_security`, xem `EmailPolicy`). Phải khớp `SendEmail` ở nơi gọi `NotifyAsync`.
 - `Telegram` = tên phương thức `ITelegramWakeup` (`TaskAssignedAsync`, `TaskReturnedAsync`, `TaskReadyAsync`, `TaskMentionedAsync`, `TaskColumnEnteredAsync`, `ChatMentionedAsync`, `MeetingTurnAsync`).
@@ -18,7 +19,7 @@
 Mã đầy đủ = `nhóm.tên` (vd `projects.task_bot_blocked`). Kênh / email / Telegram từng sự kiện xem trong code hoặc trang Hệ thống → Kênh thông báo. Thêm / xoá sự kiện → sửa cả bảng này.
 
 | Nhóm | Sự kiện |
-|---|---|
+| --- | --- |
 | Phê duyệt (`approval`) | `requested` Có đơn chờ duyệt · `approved` Đơn được duyệt · `rejected` Đơn bị từ chối · `cancelled` Đơn bị huỷ · `delegation` Uỷ quyền duyệt |
 | Chấm công (`attendance`) | `reminder` Nhắc chấm công |
 | Nhân sự & tài khoản (`people`) | `profile_change_requested` Đề nghị sửa hồ sơ · `profile_change_approved` Hồ sơ được duyệt · `profile_change_rejected` Hồ sơ bị từ chối · `account_security` Bảo mật tài khoản |
@@ -36,6 +37,7 @@ Mã đầy đủ = `nhóm.tên` (vd `projects.task_bot_blocked`). Kênh / email 
 ## Bắt buộc đồng bộ khi thêm / xoá sự kiện
 
 Thêm / đổi / xoá nơi phát thông báo → sửa `NotificationCatalog` **trong cùng commit**:
+
 - Hằng mới trong `NotificationCategories` → thêm ≥ 1 sự kiện có `Category` đó; hằng không còn nơi nào dùng → xoá hằng + sự kiện.
 - Phương thức mới trong `ITelegramWakeup` → sự kiện có `Telegram = nameof(...)`; `WebhookEvents` mới → sự kiện có `WebhookEvent` (trừ `ping` — kỹ thuật).
 - Gọi `NotifyAsync` với category là **hằng**, không viết chuỗi.

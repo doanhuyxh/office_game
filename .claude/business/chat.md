@@ -6,7 +6,7 @@ Chủ dự án chốt 2026-11-07 (đừng hỏi lại): chat ra ngoài 3D, **đ�
 
 ## Kiến trúc
 
-```
+```text
 Trình duyệt (/chat + HUD 3D) ──WS /rt/hub/chat──▶ Realtime (ChatHub: chuyển tiếp + phát) ──/api/chat/… (cookie người dùng)──▶ Api · module Chat (lưu DB, quyền)
 OfficeRoomHub.SendChat / SendRoomChat (FE không còn gọi từ TEST-125; giữ cho client khác / script cũ) ──cùng đường ChatApi → ChatFanout──▶ ChatHub + HUD 3D
 Realtime ──POST /api/chat/internal/rooms/{id}/members (X-Chat-Key)──▶ Api   (chỉ cấp thành viên kênh phòng)
@@ -17,7 +17,7 @@ Api là nguồn sự thật (lưu, quyền, giới hạn 1 tin / giây / tài kh
 ## Schema `chat`
 
 | Bảng (migration `InitialChat`) | Nội dung |
-|---|---|
+| --- | --- |
 | `conversations` | `Type` (Office / Room / Direct), `RoomId`, `UserLowId` < `UserHighId`, `LastSeq`, `LastMessageAt`, `LastPreview` (bản sao để liệt kê). Unique: một Office, một dòng / `RoomId`, một dòng / cặp |
 | `room_members` | `(ConversationId, UserId)`, `JoinedAt` — người từng ở trong phòng / thành viên nhóm |
 | `messages` | `Id` (v7), `Seq` (identity, con trỏ cuộn), `ConversationId`, `SenderId`, `SenderName` (snapshot), `Text` ≤ 1000, `CreatedAt`, `DeletedAt` (xoá mềm), `ClientId` (unique cùng hội thoại + người gửi), `ByBot` (token bot — migration `ChatByBot`), `MentionedUserIds uuid[]` (@nhắc — `ChatMentions`, [chat-extras.md](chat-extras.md#nhắc-trong-tin-test-70)) |
@@ -28,7 +28,7 @@ Api là nguồn sự thật (lưu, quyền, giới hạn 1 tin / giây / tài kh
 ## Hội thoại
 
 | Loại | Ai thấy / gửi | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | `Office` | mọi tài khoản | tên "Toàn văn phòng"; bí danh `office` |
 | `Room` | **thành viên** (từng đứng trong phòng ở 3D) | mỗi phòng có tường trong `shared/office-map.json` một kênh (tạo lúc khởi động, `ChatMigrator`); bí danh `room:<id>`; thành viên gửi được cả từ web |
 | `Direct` | đúng hai người | người ngoài (kể cả admin / HR) nhận **404** |

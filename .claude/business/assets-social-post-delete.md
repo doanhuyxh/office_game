@@ -12,7 +12,7 @@
 ## Quy tắc
 
 | | |
-|---|---|
+| --- | --- |
 | Bài xoá được | Không còn đích Chờ / Đang đăng — bài Đã đăng, Lỗi một phần, Lỗi, Đã huỷ. Còn đích chờ → 409 "bấm Huỷ phần chưa đăng trước"; đang đăng → 409 (`CannotDeletePost`) |
 | Ai xoá | Người đăng + HR / Quản trị viên (`CanDeletePost`). Người giữ BM không phải tác giả → 403; người không xem được bài → 404 |
 | Xoá lại | Bài đã xoá → 200, giữ người xoá / lúc xoá cũ |
@@ -24,7 +24,7 @@
 ## API (`/api/assets/social/facebook`)
 
 | Method | Path | |
-|---|---|---|
+| --- | --- | --- |
 | DELETE | `/posts/{id}` | đánh dấu đã xoá, trả `SocialPostDto` |
 | GET | `/posts?deleted=true` | chỉ bài đã xoá, mới xoá trước; HR / Quản trị viên, khác 403. Mặc định (không `deleted`) bỏ bài đã xoá |
 | GET | `/posts/counts` | `{ deletedCount }` cho bộ lọc — HR / Quản trị viên, khác 403 |

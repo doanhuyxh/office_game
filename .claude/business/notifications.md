@@ -15,7 +15,7 @@ Ba kênh: **chuông trong app** + **email** (chốt 2026-11-05) + **push FCM** (
 Mỗi tài khoản nhận một dòng `notifications` (bỏ trùng, bỏ tài khoản đã khoá). Email lấy từ `IAccountService.GetManyAsync` (email + `FullName` của tài khoản):
 
 | `EmailStatus` | Khi |
-|---|---|
+| --- | --- |
 | `None` | `SendEmail = false` (thông báo phụ, chỉ app), tài khoản không có email, hoặc người nhận **đã tắt email** (`EmailPolicy.ShouldEmail`; riêng `account_security` vẫn gửi) |
 | `Skipped` | Tên miền dành riêng (`EmailPolicy.IsDeliverable`): `.test`, `.example`, `.invalid`, `.localhost`, `.local`, `example.com/net/org` — vd tài khoản thử `@officehub.test`, admin seed `admin@example.com`. Không bao giờ gửi (tránh thư dội lại) |
 | `Pending` → `Sent` / `Failed` | Còn lại: worker gửi |
@@ -27,7 +27,7 @@ Mỗi tài khoản nhận một dòng `notifications` (bỏ trùng, bỏ tài kh
 ## Sự kiện phê duyệt (`ApprovalNotifications`, gọi **sau** khi lưu đơn, không bao giờ ném lỗi)
 
 | Khi | Ai nhận | Kênh | `Category` |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Gửi đơn (`SubmitAsync`) | Người duyệt bước đầu | email + app | `approval_requested` |
 | Duyệt bước trung gian | Người duyệt bước kế | email + app | `approval_requested` |
 | ″ | Người gửi ("X đã duyệt", chờ bước tiếp) | chỉ app | `approval_approved` |
@@ -41,7 +41,7 @@ Người duyệt: bước `Manager` → tài khoản của quản lý (`Employee
 ## Endpoint (`/api/notifications`, đăng nhập, chỉ thấy của chính mình)
 
 | Method | Path | Kết quả |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/?take=20` (1–100) | Chuông: `{ unreadCount, items: [{ id, category, title, body, target: { type, id, params }, createdAt, read }] }` mới nhất trước |
 | GET | `/?page=&pageSize=&unread=true` | Trang `/notifications`: `NotificationPage` = `PagedResult` + `unreadCount` (tổng chưa đọc, không theo bộ lọc); `unread=true` chỉ lấy chưa đọc |
 | GET | `/unread-count` | `{ count }` |
@@ -52,6 +52,6 @@ Người duyệt: bước `Manager` → tài khoản của quản lý (`Employee
 ## Chi tiết
 
 | Phần | File |
-|---|---|
+| --- | --- |
 | Kênh push FCM (đăng ký token, gửi lô, FE service worker) | [notifications-push.md](notifications-push.md) |
 | UI chuông / trang `/notifications`, âm thanh, email / push ở `/profile`, danh sách thông báo của module khác | [notifications-ui.md](notifications-ui.md) |

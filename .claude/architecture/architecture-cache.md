@@ -8,7 +8,7 @@
 - Query key gốc theo module, mutation invalidate cả nhánh:
 
 | Key | Nơi | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | `['auth','me']` | `features/auth/api/auth.api.ts` (`authKeys`) | `staleTime` 60s; null = chưa đăng nhập; guard gọi `queryClient.fetchQuery(meQuery)` |
 | `['org', …]` | `features/employees/api/org.api.ts` (`orgKeys`) | mọi mutation org → invalidate `['org']` |
 | `['attendance', …]` | `features/attendance/api/attendance.api.ts` (`attendanceKeys`) | `today`, `board` tự refetch 60s; `useCheck` ghi thẳng `today` rồi invalidate phần còn lại |
@@ -23,6 +23,7 @@
 ### Đo số truy vấn DB / request (TEST-243)
 
 Chi phí chính là round trip (~30 ms prod) × số câu nối tiếp, không phải thời gian SQL (~1 ms) → đo **số câu / request** trước khi cache.
+
 - `BuildingBlocks/Persistence/DbQueryStats.cs`: `DbQueryCountInterceptor` (gắn mọi DbContext qua `AddModuleDbContext`) cộng vào bộ đếm `AsyncLocal` do middleware `UseDbQueryStats` mở (trong `UseOfficeHubDefaults`, trước `UseSerilogRequestLogging`). Job nền / ghi sau response (vd `audit.ai_requests` của token AI) không có bộ đếm → không tính.
 - Dòng log request: `… · {DbQueries} db / {DbMs} ms` + thuộc tính `Route` (route template), `Auth` (cookie / token / anonymous) — Seq: `DbQueries > 20`, nhóm theo `Route`. Development: header `Server-Timing` (DevTools → Network → Timing). Cấu hình `Diagnostics__*` ([env.md](env.md)).
 - Mốc số liệu (B1, ~96 nhân viên, 240 việc): `scripts/dev/db-query-count-e2e.ts`. Trước cache — cookie: xác thực = 3 + 2 × số vai trò câu `identity.*` mỗi request; token AI: `access_tokens` + `users` + `user_roles` (+ claims) + 1 `INSERT audit.ai_requests` sau response. Sau cache xác thực (TEST-244): phần xác thực 0 câu khi cache trúng (bảng trước / sau ở [business/auth-cache.md](../business/auth-cache.md)); đo Api trước cache thì đặt `BEFORE_AUTH_CACHE=1`. Sau cache danh mục (TEST-245): request nóng 0 câu `org.*` / ca / lịch / ngày lễ (trừ trang `/org/employees`), vd `/attendance/today` 8 → 4, `/attendance/board` 9 → 3, MCP `get_task` 37 → 25 ([business/catalog-cache.md](../business/catalog-cache.md)); Api trước B2b: `BEFORE_CATALOG_CACHE=1`.

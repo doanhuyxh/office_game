@@ -19,7 +19,7 @@ Người thật dán / kéo-thả / chọn ảnh, tệp vào bình luận việc
 ## API (`Features/CommentFileEndpoints.cs`, `TaskEndpoints.cs`)
 
 | Route | Quyền | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | `POST /api/projects/tasks/{tid}/uploads` `{fileName, contentType?, size}` | thành viên dự án đang chạy (như bình luận) | → `{id, url (PUT presigned 30 phút, key tạm), contentType, expiresAt}`; PUT với đúng `Content-Type` trả về |
 | `POST /api/projects/tasks/{tid}/comments` `{content?, uploadIds?}` | như cũ | vé phải của chính người gửi + cùng việc; chép key tạm → key chính + kiểm chữ ký đầu file (`PromoteUploadAsync`, TEST-13); chưa PUT → 409; vé lạ / của người khác / đã dùng → 400 |
 | `CommentDto.attachments` | người xem được dự án | `[{id, fileName, contentType, size, isImage, url}]` theo thứ tự tải lên |

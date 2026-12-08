@@ -4,7 +4,7 @@ Tách từ [agent-runner-code.md](agent-runner-code.md). Adapter đang có: `cla
 
 ## Cấu trúc
 
-```
+```text
 agent-runner/src/executor/
   types.ts            Adapter, ExecContext, ExecResult
   run.ts              chạy tiến trình, đọc stdout từng dòng, gọi adapter

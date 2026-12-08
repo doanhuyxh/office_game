@@ -5,6 +5,7 @@
 Chủ dự án chốt 2026-11-12 (đừng hỏi lại): sửa tin **không quá 24 giờ** sau khi gửi; cảm xúc **emoji tự do**; **ai cũng tạo được** nhóm chat. Giới hạn tự đặt (chưa chủ dự án xác nhận): nhóm ≤ **100** người, ≤ **20** loại emoji / tin, tìm ≤ **50** kết quả.
 
 ## Hiển thị tin có ảnh (TEST-146)
+
 `message-item` (dùng chung `/chat` + khung chat 3D): ảnh **không nằm trong bong bóng có nền**. Tin chỉ có ảnh → không bong bóng / padding, ảnh bo góc hiện thẳng; tin có chữ + ảnh → chữ (và tệp thường) trong bong bóng, ảnh tách ra bên dưới. Trạng thái trên tin chỉ có ảnh: đang gửi = mờ, gửi lỗi = viền `destructive`, @nhắc tôi = viền `warning` quanh ảnh.
 
 ## Sửa tin
@@ -22,7 +23,7 @@ Chủ dự án chốt 2026-11-12 (đừng hỏi lại): sửa tin **không quá 
 ## Nhóm tuỳ chọn (`ConversationType.Group`)
 
 | Method | Path | Kết quả |
-|---|---|---|
+| --- | --- | --- |
 | POST | `/conversations/group` `{title, userIds}` | tạo nhóm (tên ≤ 100, ≥ 1 người khác, tài khoản phải đang hoạt động → 400) — người tạo + người được mời thành thành viên |
 | GET | `/conversations/{id}/members` | `[{userId, fullName, code, isCreator}]` |
 | POST | `/conversations/{id}/members` `{userIds}` | **thành viên nào cũng thêm được** người; người mới có `read_states` = tin mới nhất (lịch sử cũ không tính chưa đọc); thêm lại người đã có → 204 |
@@ -37,6 +38,7 @@ Hub `/rt/hub/chat`: `Edit(messageId, text)` và `React(messageId, emoji)` gọi 
 ## @nhắc trong tin (TEST-70)
 
 Cú pháp **`@<mã NV>`** như bình luận việc (regex chung `BuildingBlocks/Text/MentionCodes`, FE `utils/mention.ts`). Có ở Office / Room / Group; **1-1 không** (`ChatRules.CanMention`).
+
 - **Lưu**: gửi / sửa tin → `ChatRules.MentionTargets` giữ mã khớp **thành viên hội thoại** (Office = mọi nhân viên đang làm có tài khoản; Room / Group = `room_members`), bỏ người gửi, bỏ trùng, ≤ **10** người → cột `messages.MentionedUserIds uuid[]` (migration `ChatMentions`). `MessageDto.mentions = [{userId, code, name}]` (tên hiện tại; người đã nghỉ bị bỏ → FE hiện chữ thường). Sửa tin tính lại; chỉ người **mới** được nhắc nhận thông báo.
 - **Gợi ý**: `GET /conversations/{id}/mention-candidates?search=` → `[{userId, fullName, code, isBot, avatarUrl, departmentName, title}]` ≤ **20**, trừ mình; 1-1 → `[]`; người ngoài → 404; không trong route token AI (403). Tìm + xếp hạng chung với Bảng tin (TEST-71, [news-extras.md](news-extras.md)): Office → `IEmployeeDirectory.SearchActiveAsync` (lọc trong DB, có chức danh); Room / Group → `PersonSearch.Search` trên thành viên (`title` = null).
 - **Đếm**: `ConversationDto.mentionedUnread` = số tin chưa đọc nhắc tới tôi (FE chấm "@" cạnh số chưa đọc; MCP `list_chats`).

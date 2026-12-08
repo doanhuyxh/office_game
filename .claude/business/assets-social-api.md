@@ -5,7 +5,7 @@
 ## Endpoint Facebook (`/api/assets/social/facebook` — mỗi nền tảng một tiền tố, TEST-207: `SocialRules.FacebookApiPrefix`)
 
 | Method | Path | Ai |
-|---|---|---|
+| --- | --- | --- |
 | GET/POST | `/accounts` · GET/PUT `/accounts/{id}` | HR. POST nhận `token?` (kiểm tra + đồng bộ ngay) |
 | PUT | `/accounts/{id}/token` `{ token }` · POST `/accounts/{id}/sync` | HR |
 | POST | `/accounts/{id}/assign` `{ employeeId, note? }` · `/return` `{ note? }` · `/status` `{ status }` | HR |
@@ -22,6 +22,7 @@ Kiểm tra bài (`SocialRules.ValidatePost`): có chữ / link / tệp; ≤ 63 2
 ## Front-end
 
 Mỗi nền tảng một trang + một sub-tab (TEST-207) — route, cấu trúc thư mục, cách thêm nền tảng: [assets-social-platforms.md](assets-social-platforms.md).
+
 - `/assets?tab=social&platform=facebook` (HR): bảng BM → sheet chi tiết (token chỉ ghi + "Quyền của token" + hướng dẫn token System User, Đồng bộ trang, người giữ, trang, lịch sử). "Của tôi" + hồ sơ nhân viên + cảnh báo nghỉ việc hiện BM đang giữ.
 - `/social/facebook/pages/$pageId`: chi tiết Fanpage + bài viết đồng bộ từ Facebook — [assets-social-page-posts.md](assets-social-page-posts.md).
 - `/social/facebook` (menu Mạng xã hội → Facebook): trái soạn bài (chọn trang theo BM, nội dung, link hoặc ảnh / video tải thẳng S3, hẹn giờ giờ VN), phải danh sách bài + kết quả từng trang (link bài, lỗi, Đăng lại, Huỷ); tự làm mới 4 giây khi đang đăng.

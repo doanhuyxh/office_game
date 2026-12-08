@@ -5,11 +5,13 @@
 ## Prompt (`prompt/follow.ts`)
 
 Thứ tự đọc (TEST-187 — hướng dẫn riêng của cột, [projects-column-guides.md](projects-column-guides.md)): `get_task` **trước** (trạng thái hiện tại + `columnGuide`) → `get_my_role` → rồi:
+
 - **Có `columnGuide`** → đó là việc bot phải làm ở trạng thái này; **không gọi `get_project`** (trừ khi `columnGuide` bảo xem thêm hướng dẫn dự án). `columnGuide` ghi dành cho vai trò khác (cột không chọn bot, mọi bot theo dõi được gọi) → không có bước.
 - **Không có `columnGuide`** (dự án chưa viết hướng dẫn cột / OfficeHub trước TEST-186) → `get_project` (workGuide, columns) và **tự xét** như trước.
 - Hướng dẫn chức vụ khác `columnGuide` / workGuide → theo `columnGuide` / workGuide. Phiên nối tiếp: bỏ `get_my_role` / `get_project` đã đọc, vẫn `get_task` (cột có thể đã khác → `columnGuide` khác).
 
 Sau đó, ở trạng thái hiện tại vai trò mình có bước không:
+
 - Không (hoặc hướng dẫn không nói gì) → **dừng ngay, không bình luận, không gọi tool ghi**.
 - Có → làm đúng các bước hướng dẫn; điều kiện trước chưa đủ (vd chưa có review đạt) → bình luận thiếu gì + mention, dừng.
 - **Một** bình luận kết quả theo mẫu của hướng dẫn, **cả khi thành công lẫn thất bại**, kết thúc bằng mục **Bàn giao**.

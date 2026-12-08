@@ -12,7 +12,7 @@ Tài khoản **bot** (agent AI bên ngoài làm việc qua MCP) hiện trong vă
 
 ## Luồng
 
-```
+```text
 Bot ──tool──▶ OfficeHub.Mcp ──(call-tool filter, chạy nền)──▶ POST /rt/internal/bot-activity (X-Internal-Key = Chat__InternalKey)
                  └─ /api/auth/me (isBot, tên, avatar) + /api/org/employees/me + /api/org/departments (MapZone) — nhớ 5 phút / token
 Realtime: BotPresence (RAM) → PlayerJoined { bot: true, status } / BotStatus(id, status) / PlayerLeft ; BotSweeper 15 s xoá bot quá hạn
@@ -24,7 +24,7 @@ Realtime: BotPresence (RAM) → PlayerJoined { bot: true, status } / BotStatus(i
 ## Xếp bàn (`BotPresence.PickSeat`)
 
 | Thứ tự | Bàn |
-|---|---|
+| --- | --- |
 | 1 | `seats[]` có `zone` = khu phòng ban |
 | 2 | khu làm việc chung `work` (ghế `MR-xx`) |
 | 3 | bàn bất kỳ; không còn bàn → đứng ở `spawn` |
@@ -34,7 +34,7 @@ Bỏ qua bàn của bot khác và bàn có người đang ngồi (`anim` 2). Th�
 ## Bot và người thật cùng tài khoản
 
 | Tình huống | Xử lý |
-|---|---|
+| --- | --- |
 | Người thật đang trong văn phòng | Không tạo avatar bot; `BotStatus` gắn bong bóng lên avatar người thật |
 | Người thật vào khi bot đang hiện | Gửi `PlayerLeft(id)` trước `PlayerJoined` người thật |
 | Người thật rời, bot còn hạn | `PlayerJoined` lại avatar bot |

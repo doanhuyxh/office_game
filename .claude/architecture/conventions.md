@@ -15,7 +15,7 @@
 
 ### Cấu trúc một module (mẫu: Organization)
 
-```
+```text
 src/Modules/<M>/
 ├── OfficeHub.Modules.<M>/
 │   ├── Domain/            # entity, enum, quy tắc thuần (vd Attendance/Domain/TimesheetCalculator.cs)

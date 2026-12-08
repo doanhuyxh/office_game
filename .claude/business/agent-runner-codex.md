@@ -20,7 +20,7 @@ executor:
 
 ## Lệnh runner chạy
 
-```
+```text
 codex exec [resume] --json --skip-git-repo-check
   -c mcp_servers.officehub.url="<mcp_url>?profile=…"
   -c mcp_servers.officehub.bearer_token_env_var="OFFICEHUB_TOKEN"
@@ -39,7 +39,7 @@ codex exec [resume] --json --skip-git-repo-check
 ## Khác adapter `claude`
 
 | | `claude` | `codex` |
-|---|---|---|
+| --- | --- | --- |
 | Tắt công cụ có sẵn (phiên chỉ MCP) | `--tools ""` — tắt hẳn | **Không tắt được shell**: chỉ sandbox `read-only` (lệnh vẫn chạy, đọc được file user đó đọc được, không ghi / không ra mạng). `caps.toolRestriction = false` → `doctor` cảnh báo |
 | System prompt ngắn cho phiên MCP (TEST-140) | `--system-prompt` | bỏ qua |
 | Chi phí USD | có | không (chỉ token: `input_tokens` đã gồm `cached_input_tokens`, `output_tokens` của `turn.completed`) |

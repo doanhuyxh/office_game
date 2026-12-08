@@ -5,7 +5,7 @@
 ## UI (`frontend/src/features/auth/`)
 
 | Component | Route | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | `LoginForm` | `/login` | input `#login`, `#password`; link "Quên mật khẩu?"; 403 `2fa_required` → bước mã (`TwoFactorLoginStep`); sau đăng nhập → `/change-password` nếu `mustChangePassword`, `/setup-2fa` nếu `mustSetupTwoFactor`, ngược lại `safeReturnPath(returnUrl)` hoặc `/` |
 | `ChangePasswordForm` | `/change-password` | kiểm tra "nhập lại" khớp ở client; lỗi server hiện `ApiError.messages` |
 | `ForgotPasswordForm` | `/forgot-password` | luôn hiện "Nếu email … có tài khoản…" khi thành công |

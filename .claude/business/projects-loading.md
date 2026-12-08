@@ -27,6 +27,7 @@ Prod mỗi lượt API ↔ DB ~30 ms → số request **nối tiếp** quyết �
 ## Làm mới khi người khác thay đổi (`ProjectLiveUpdates`)
 
 Hỏi `/api/projects/activity` mỗi 5 giây như cũ; có hoạt động mới → chỉ invalidate (`liveUpdateKeys`):
+
 - mỗi dự án có hoạt động: `detail(id)` (đếm / tiến độ) + `tasks(id)`;
 - mỗi việc có hoạt động: `task(tid)` + `comments(tid)`;
 - `myTasks` + `['projects','list']` (đếm việc / tiến độ ở /projects);

@@ -18,7 +18,7 @@ Không nhầm với [documents.md](documents.md) ("tài sản số" = file do c�
 Tham chiếu nhân viên bằng `EmployeeId` thuần (không FK chéo schema); tên / trạng thái lấy qua `IEmployeeDirectory`.
 
 | Bảng | Cột chính |
-|---|---|
+| --- | --- |
 | `categories` | `Code` (tiền tố mã: MT, MH, DT, PK, KH), `Name`, `SortOrder`, `IsActive`. Seed 5 loại; HR thêm / sửa |
 | `devices` `[Audited]` | `Code` `TB-{loại}-{00001}` (bộ đếm theo loại, bảng `sequences`), `CategoryId`, `Name`, `Brand`, `Model`, `SerialNumber` (duy nhất khi có), `PurchaseDate`, `PurchasePrice` (VND), `WarrantyUntil`, `DepreciationMonths?` (riêng, null = theo loại), `Status`, `HolderEmployeeId`, `Note`, `DeletedAt`, `WarrantyReminded30At/7At` |
 | `device_assignments` | `DeviceId`, `EmployeeId`, `AssignedAt/By`, `ReturnedAt/By`, `ReturnNote` — chỉ thêm / đóng, không xoá (lịch sử giao nhận) |
@@ -40,7 +40,7 @@ Tham chiếu nhân viên bằng `EmployeeId` thuần (không FK chéo schema); t
 ## Quyền
 
 | Ai | Được |
-|---|---|
+| --- | --- |
 | HR / admin (`AuthPolicies.Hr`) | Toàn bộ: danh mục, thiết bị, dịch vụ, cấp / thu hồi, tổng quan. Chỉ HR thấy giá mua / chi phí trên trang Tài sản — riêng **chi phí + ngày gia hạn dịch vụ** người có quyền Xem tài chính thấy trong dự báo dòng tiền (TEST-221) |
 | Manager | Xem tài sản đang giữ của bản thân + cấp dưới (`GetSubordinateIdsAsync`), không thấy giá |
 | Nhân viên | Chỉ xem tài sản đang giữ của mình (tên, mã, serial, tên đăng nhập; không giá) |
@@ -48,7 +48,7 @@ Tham chiếu nhân viên bằng `EmployeeId` thuần (không FK chéo schema); t
 ## Thông báo (`INotifier`, ghi cờ ngay sau khi gửi, không ném lỗi)
 
 | Khi | Ai nhận | Kênh | `Category` |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Cấp thiết bị / ghế | Nhân viên được cấp | chuông + email | `asset_assigned` |
 | Thu hồi thiết bị / ghế | Nhân viên bị thu hồi | chỉ chuông | `asset_returned` |
 | Bảo hành / gia hạn dịch vụ còn ≤ 30, ≤ 7 ngày | HR (không có → admin) + `AdminEmployeeId` của dịch vụ | chuông + email | `asset_expiring` |

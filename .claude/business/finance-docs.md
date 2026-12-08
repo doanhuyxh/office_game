@@ -17,7 +17,7 @@ Gắn **dòng sổ** (`OwnerType = Entry`) hoặc **đề nghị chi** (`Expense
 Quy tắc (`AttachmentRules`): PDF, ảnh (png / jpg / webp / heic), Excel, Word, csv, **XML (hoá đơn điện tử)**, zip, txt; ≤ 20 MB; ≤ 20 chứng từ / chủ.
 
 | | Đọc | Thêm | Xoá |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Dòng sổ | Xem tài chính | Ghi sổ, dòng còn hiệu lực | như thêm, **trừ kỳ đã khoá** (kỳ khoá vẫn thêm được) |
 | Đề nghị chi | người gửi, **quản lý trực tiếp** của người gửi, Xem tài chính | người gửi khi Chờ duyệt / Đã duyệt; Ghi sổ luôn | như thêm |
 

@@ -22,7 +22,7 @@ Chủ dự án chốt 2026-11-06: **ký nội bộ** (không qua nhà cung cấp
 ## API (`Features/SignEndpoints.cs`, nhóm `/api/contracts`)
 
 | | Đường dẫn | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | HR | `POST /{id}/sign-requests` | 409 nếu chưa có PDF / nhân viên chưa có tài khoản / đang có yêu cầu chờ |
 | Mọi người | `GET /sign-requests?contractId=` | HR thấy tất cả, nhân viên thấy của mình; `canSign` |
 | HR | `DELETE /sign-requests/{rid}` | Huỷ yêu cầu Pending |

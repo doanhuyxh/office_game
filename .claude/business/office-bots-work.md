@@ -8,10 +8,9 @@ Chủ dự án chốt thêm 2026-11-13: **bot đang làm một việc thì việ
 ## Nguồn trạng thái
 
 | Ưu tiên | Nguồn | Cách |
-|---|---|---|
+| --- | --- | --- |
 | 1 | **agent-runner** | `POST /mcp/presence` (host Mcp, sau `BearerGate`, token AI) `{ state: "working" \| "idle" \| "error", task?, activity?, error?, taskId?, projectId? }` → 204; không phải bot 403, state lạ 400, Realtime không nhận 503. `error` (TEST-118): rảnh (`Busy=false`, `Task=null`), `BotActivity.Error = BotError(loại lỗi một dòng — bỏ ký tự điều khiển, cắt 40 ký tự + "…", trống → "Lỗi"; task; taskId; projectId)`, bong bóng `⚠ MÃ · lỗi` (không có việc → `⚠ lỗi`); `working` / `idle` → `Error=null` (hết lỗi). Nội dung lỗi không ghi log / nhật ký AI. Còn hiệu lực 5 phút (`BotActivityRoute.OnlineMinutes`) — trong thời gian đó trạng thái suy từ bảng việc bị bỏ qua |
 | 2 | **Việc bot vừa đụng tới** (bot không chạy qua runner) | Tool MCP trên một việc (`get_task`, `update_task_status`, `update_task`, `comment_task`, `list_task_comments` — tham số `task`) → đang làm việc đó, **ở cột nào cũng vậy**; nhớ "MÃ · tên" (id → hỏi chi tiết việc; mã → tìm tên trong việc của tôi) theo token **15 phút** (`BotWork.TaskWindowMinutes`), mỗi lần đụng việc tính lại. Tool khác không đổi; hết 15 phút không đụng việc nào → rảnh. Mcp khởi động lại → quên (rảnh tới lần đụng việc kế) |
-
 
 ## Chỗ ngồi + đi lại (`BotPresence`)
 
@@ -26,7 +25,7 @@ Chủ dự án chốt thêm 2026-11-13: **bot đang làm một việc thì việ
 ## Bong bóng (`BotPresence.Bubble`)
 
 | Trạng thái | Hiện |
-|---|---|
+| --- | --- |
 | Đang làm, có task | `🛠 WEB-12 · <thao tác>` (thao tác runner gửi hoặc tiêu đề tool); thao tác đã có mã việc / `💬` / `🚶` → giữ nguyên |
 | Rảnh | `☕ Đang nghỉ`; trừ `💬` (chat), `🚶` (đi lại), `🖥` / `📝` (trình chiếu); cần chú ý → `⚠` / `⏳` ([office-bots-attention.md](office-bots-attention.md)) |
 | Không rõ | tiêu đề tool như trước |
@@ -34,6 +33,7 @@ Chủ dự án chốt thêm 2026-11-13: **bot đang làm một việc thì việ
 ## Bot cần chú ý (lỗi / chờ người)
 
 Chi tiết: [office-bots-attention.md](office-bots-attention.md). Tóm tắt:
+
 - **Nguồn**: lỗi = runner báo `/mcp/presence` `state: "error"` (giữ tới khi runner báo `working` / `idle`, Mcp gọi tool không xoá); chờ người = Realtime (`BotWaitingWatch`) hỏi Api `POST /api/projects/internal/bot-waiting` (đường nội bộ, khoá `X-Chat-Key`, nginx web 404) **mỗi 30 giây** cho các bot online.
 - **Luật chờ**: thao tác cuối trên việc (bình luận / chuyển / giao) là của chính bot làm việc, chưa có người thật thao tác lại; không dựa vào cột. `approval` khi cột kế tiếp là cột cần duyệt, còn lại `reply`; việc còn `dependsOn` chưa xong không tính; bot đang làm việc nào thì việc đó không tính chờ.
 - **Chỗ ngồi**: không ra Khu nghỉ; đang ở chỗ nghỉ → đi bộ về bàn (trừ giữ chỗ `go_to`, đang họp, người thật cùng tài khoản trong văn phòng); hết cần chú ý + rảnh ≥ 60 s → ra Khu nghỉ như cũ.

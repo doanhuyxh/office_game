@@ -5,7 +5,7 @@
 ## Đầu phiên
 
 | Khi bạn cần… | Đọc |
-|---|---|
+| --- | --- |
 | Quyết định đã chốt, dữ liệu / tài khoản thử, cách chạy dev | [progress.md](progress.md) |
 | Bẫy đã gặp | [pitfalls.md](pitfalls.md) |
 | Nhật ký hạng mục đã xong 2026-11-06 → 11-17 (commit, migration) — chỉ khi cần tra lịch sử | [history/](history/done-1.md) |
@@ -14,7 +14,7 @@
 ## Chạy, cấu hình, vận hành
 
 | Khi bạn cần… | Đọc |
-|---|---|
+| --- | --- |
 | Chạy dev, build, test, migration, CI, deploy | [commands.md](commands.md) |
 | CI, deploy, kiểm tra bản đã deploy | [commands-deploy.md](commands-deploy.md) |
 | Biến `.env` (S3 / SMTP / FCM / IP văn phòng sửa được ở Hệ thống → Cấu hình, ưu tiên hơn `.env`) | [env.md](env.md) |
@@ -26,7 +26,7 @@
 ## Kiến trúc, back-end, dữ liệu
 
 | Khi bạn cần… | Đọc |
-|---|---|
+| --- | --- |
 | Viết code đúng chuẩn: module BE, validation, đặt tên | [conventions.md](conventions.md) |
 | Luồng request, cookie Api ↔ Realtime, cache | [architecture.md](architecture.md) |
 | Ranh giới module, luồng request, host Api | [architecture-flow.md](architecture-flow.md) |
@@ -46,7 +46,7 @@
 ## Front-end
 
 | Khi bạn cần… | Đọc |
-|---|---|
+| --- | --- |
 | Cây thư mục, cấu trúc feature, quy tắc import / API / ngày giờ | [frontend.md](frontend.md) |
 | Form, bảng (nút "Cột"), modal, xác nhận, màu token, shadcn/ui | [frontend-ui.md](frontend-ui.md) |
 | shadcn/ui, modal, xác nhận, màu và theme token | [frontend-ui-modal-theme.md](frontend-ui-modal-theme.md) |

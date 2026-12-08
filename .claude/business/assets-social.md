@@ -11,7 +11,7 @@
 ## Dữ liệu (schema `assets`, migration `AssetsSocialAccounts`)
 
 | Bảng | Cột chính |
-|---|---|
+| --- | --- |
 | `social_accounts` `[Audited]` | `Platform` (Facebook), `Name`, `ExternalId` (ID BM, chữ số, duy nhất khi có), `LoginHint` (email / SĐT quản trị), `OwnerDepartmentId`, `Status` (Active / Disabled), `HolderEmployeeId`, `TokenEncrypted`, `TokenStatus` (None / Valid / Invalid), `TokenError`, `TokenCheckedAt`, `TokenOwnerName`, `TokenPermissions` (jsonb) / `TokenPermissionsError`, `PagesSyncedAt` |
 | `social_account_assignments` | lịch sử bàn giao: chỉ thêm / đóng (`AssignedAt/By`, `ReturnedAt/By`, ghi chú) |
 | `social_pages` | Fanpage đồng bộ từ BM: `ExternalId`, `Name`, `Category`, `Link`, `PictureUrl`, `TokenEncrypted` (page token), `IsActive` (false = không còn trong BM, giữ cho lịch sử). Duy nhất `(AccountId, ExternalId)` |
@@ -25,7 +25,7 @@ Trạng thái bài tính từ các đích (`SocialRules.PostStatus`): Đang đă
 ## Quyền
 
 | Ai | Được |
-|---|---|
+| --- | --- |
 | HR / admin | Quản lý BM (thêm, sửa, token, đồng bộ, bàn giao / thu hồi, ngừng dùng); đăng lên mọi trang của BM đang dùng; xem / huỷ / đăng lại mọi bài |
 | Người đang giữ BM | Đăng lên trang của BM đó; xem / huỷ / đăng lại bài trên trang của mình (kể cả bài HR đăng) |
 | Nhân viên khác | Không thấy trang, đăng → 403; bài của người khác → 404 |

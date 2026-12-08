@@ -13,7 +13,7 @@ Chủ dự án chốt 2026-11-08: **"Dự án" là module riêng**; dev outsourc
 ## Quyền (`Infrastructure/ProjectServices.cs` → `ProjectAccess` / `ProjectViewer`)
 
 | | Thấy | Quản lý (sửa, thành viên, mốc, nghiệm thu, phân bổ) | Làm việc (tạo / sửa / kéo việc, bình luận) | Ngày công |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Thành viên | ✓ | — | ✓ (dự án đang chạy) | — |
 | Quản lý dự án | ✓ | ✓ | ✓ | ✓ |
 | HR / admin | mọi dự án | ✓ | ✓ | ✓ |
@@ -28,10 +28,9 @@ Chủ dự án chốt 2026-11-08: **"Dự án" là module riêng**; dev outsourc
 Chi tiết chuyển sang các file phần:
 
 | Nội dung | File |
-|---|---|
+| --- | --- |
 | Bảng endpoint `/api/projects` | [projects-api.md](projects-api.md) |
 | Schema `projects` + giao diện `/projects` | [projects-schema-ui.md](projects-schema-ui.md) |
-
 
 ## Quy tắc (`Domain/EffortRules.cs`, test `tests/OfficeHub.Modules.Projects.Tests`)
 

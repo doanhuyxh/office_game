@@ -23,7 +23,7 @@ Mỗi tài khoản chọn **dáng người (nam / nữ), màu da, tóc + màu t�
 Màu = chỉ số trong bảng (`skin`, `hair`, `eyes`, `cloth`), `null` = màu gốc của model. `Domain/AvatarRules.cs` kiểm tra theo danh mục **nhúng vào assembly** (`EmbeddedResource` trỏ `shared/avatar-catalog.json`; Docker build chép `shared/` vào `/shared`), bỏ trường lạ, ghi JSON gọn theo thứ tự cố định.
 
 | Method | Path | Quyền | Mô tả |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | GET | `/api/auth/me` | đăng nhập | thêm `avatar` (object hoặc null) |
 | PUT | `/api/auth/avatar` | đăng nhập (chính mình) | body = Look → 200 bản chuẩn hoá; sai → 400 ValidationProblem (key = field) |
 | DELETE | `/api/auth/avatar` | đăng nhập | 204, về mặc định |
@@ -39,7 +39,7 @@ Token AI: bị chặn (không có trong allowlist `AccessTokenAuth`); MCP `get_m
 ## Front-end (`features/office/`)
 
 | File | Vai trò |
-|---|---|
+| --- | --- |
 | `engine/avatarLook.ts` | Kiểu `AvatarLook`, `AVATAR_CATALOG`, `DEFAULT_LOOK`, `validLook` (giống BE), `parseLook` (lỗi → mặc định), `withBody`, `randomLook` — không phụ thuộc Three.js |
 | `engine/character.ts` | `loadBody` (cache 1 GLB / giới), `buildCharacter` (SkeletonUtils.clone, giữ 4 phần, tô màu theo tên vật liệu; vật liệu dùng chung theo (vật liệu, màu) → **không dispose**), `applySitPose` (bộ model không có clip ngồi: hạ hông 0,56 m, đùi ra trước, cẳng chân xuống sàn, xương bàn chân IK `FootL/R` dời theo, tay ra trước) |
 | `engine/avatar.ts` | `Avatar(id, name, isMe, look)`: hiện khối low-poly tô theo màu đã chọn ngay, tải GLB xong thì thay; `setLook`; đi = clip `Run` (tốc độ 4,2 m/s), đứng = `Idle`, ngồi = `Idle` + `applySitPose`; `wave()` cho xem trước |

@@ -9,7 +9,7 @@
 ## Trang (FE)
 
 | Đường dẫn | Trang | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | `/social` | — | Link cũ trong chuông / email: `redirect` (replace) sang `/social/facebook` (`routes/router.tsx`, `socialLegacy`) |
 | `/social/facebook` | `FacebookPostsPage` | Soạn bài + danh sách bài (trước là `/social`) |
 | `/social/zalo-oa` · `/social/tiktok` | `ZaloOaPage` · `TiktokPage` (`unsupported-platform-page`) | "Chưa hỗ trợ" + `note`; HR có link sang sub-tab ở Tài sản. Không gọi API |

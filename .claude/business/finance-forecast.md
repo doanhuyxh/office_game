@@ -14,7 +14,7 @@ Giao diện tab **Dự báo** (`/finance?tab=forecast`, TEST-223): [finance-dash
 ## API
 
 | Method | Route | Quyền | Mô tả |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | GET | `/api/finance/forecast` | View | Dự báo 13 tuần + cấu hình đang dùng |
 | PUT | `/api/finance/forecast/settings` | Admin | `{ payrollPayDay 1–28, pipelineDelayDays 0–180 }` → 204; sai → 400 theo field |
 | GET | `/api/finance/recurring` | View | Khoản định kỳ dự kiến (đang dùng trước) |

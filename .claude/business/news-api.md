@@ -5,7 +5,7 @@
 ## API (`/api/news`, đăng nhập)
 
 | Method | Path | Kết quả |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/feed?cursor=&take=&authorId=&mine=` | `{ pinned (chỉ trang đầu), items, nextCursor }` — con trỏ `Seq` giảm dần, take 1–30 |
 | GET | `/posts/{id}` · POST `/posts` · PUT `/posts/{id}` · DELETE `/posts/{id}` | chi tiết · đăng · sửa (không đổi được `SendEmail`; `removeMediaIds` gỡ tệp) · xoá mềm (tác giả hoặc HR) |
 | PUT / DELETE | `/posts/{id}/reaction` · `/comments/{id}/reaction` | thả / gỡ cảm xúc → `{ total, counts, mine }` |
@@ -15,7 +15,7 @@
 | POST | `/uploads` · GET `/media/{id}/url?download=` | vé + presigned PUT · link mới |
 | GET | `/people?search=` · `/departments` | ≤ 20 người (tìm + xếp hạng chung — [news-extras.md](news-extras.md) TEST-71) · phòng ban (kèm `parentId`) |
 | GET | `/unseen-count` · POST `/seen` | số bài mới của người khác · đánh dấu đã xem (lần đầu tự coi như đã xem hết) |
-| POST | `/admin/posts/{id}/hide|unhide|pin|unpin`, `/admin/comments/{id}/hide|unhide` | **`AuthPolicies.Hr`**; ẩn **bắt buộc lý do**; ghim 1–90 ngày (mặc định 7) chỉ cho bài `Company` đang hiện |
+| POST | `/admin/posts/{id}/hide\|unhide\|pin\|unpin`, `/admin/comments/{id}/hide\|unhide` | **`AuthPolicies.Hr`**; ẩn **bắt buộc lý do**; ghim 1–90 ngày (mặc định 7) chỉ cho bài `Company` đang hiện |
 
 ## Front-end (`features/news/`)
 

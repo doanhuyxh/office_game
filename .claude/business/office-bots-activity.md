@@ -4,7 +4,7 @@
 
 Chủ dự án duyệt 2026-11-14: bấm vào bot trong 3D → bảng như chia sẻ màn hình (lệnh, diff, suy nghĩ, lời agent) theo thời gian thực. Đã chốt: luồng **có cấu trúc** (không ảnh / video); **không lưu lịch sử** (chỉ RAM, không DB / S3 / localStorage); **có hiện suy nghĩ**; bong bóng trên đầu bot **giữ nhãn thô** (`/mcp/presence`); **ai đứng trong phạm vi nghe được cũng xem được**, kiểm ở back-end. Việc: TEST-92 nền móng · 94 cửa Mcp · 95 hub xem · 96 bot không runner · 97 FE chọn bot · 98 bảng đầy đủ · 93 / 99 runner · 101 e2e + tài liệu.
 
-```
+```text
 agent-runner ─POST /mcp/activity (token bot)─▶ Mcp ─POST /rt/internal/bot-activity-feed (X-Internal-Key)─▶ Realtime BotActivityFeed (RAM)
 bot gọi tool MCP (không runner) ─BotToolFeed─┘                                        └─Appended / Cleared─▶ BotWatch ─BotActivity─▶ người xem
 ```
@@ -17,7 +17,7 @@ bot gọi tool MCP (không runner) ─BotToolFeed─┘                         
 ## Hợp đồng `BotActivityEvent`
 
 | Trường | Giới hạn | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | `id` | ≤ 64, bắt buộc | Gửi lại cùng `id` = **cập nhật** (trường null giữ cũ, giữ `seq` + `at`) — vd thêm `output` / `ok` cho lệnh |
 | `kind` | bắt buộc | `session_start` · `session_end` · `command` · `file_edit` · `file_write` · `file_read` · `search` · `thinking` · `say` · `tool` (phân biệt hoa thường) |
 | `title` / `path` | 200 / 400, một dòng | |

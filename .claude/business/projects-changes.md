@@ -13,7 +13,7 @@ Luồng: quản lý dự án ghi **CR** (phần việc + ngày công ước tín
 - Quyền: thấy = ai thấy dự án; tạo / sửa / đổi trạng thái = quản lý dự án / HR, dự án đang chạy (đóng → 409).
 
 | Method | Path | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/api/projects/{id}/change-requests` | Mới trước. `appendix` = phụ lục còn hiệu lực lập từ CR (số, HĐ, ngày ký — **không tiền**, qua `AppendicesOfChangeRequestsAsync`) |
 | POST / PUT | `/{id}/change-requests`, `/change-requests/{cid}` | `{ title ≤ 300, description? ≤ 5000, estimateManDays? (0–100 000), billable }` |
 | POST | `/change-requests/{cid}/status` | `{ status, decidedOn?, note? ≤ 1000 }` |

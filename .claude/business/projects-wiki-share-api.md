@@ -14,7 +14,7 @@
 ## API
 
 | Route | Ai | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | `POST /api/projects/{id}/wiki/shares` `{scope, pages: [{pageId, includeChildren}], days?, expiresOn?, label?, recipientName?, password?}` | quản lý dự án / HR, cookie | → `{id, token, expiresAt, share}`; `scope` trống = `pages`; `pageId` + `includeChildren` (cũ) = viết tắt một trang; sai → 400 (`pages` / `scope`) |
 | `GET /api/projects/{id}/wiki/shares?pageId=` | quản lý dự án / HR | mọi link của dự án, mới nhất trước, không token; `pageId` tuỳ chọn = chỉ link có chứa trang đó (kể cả qua kèm con / toàn bộ); `scope`, `pageCount`, `pages` [{id, title, includeChildren, deleted}], `status` active / expired / revoked / gone, `hasPassword`, `viewCount`, `lastViewedAt` |
 | `DELETE /api/projects/{id}/wiki/shares/{shareId}` | quản lý dự án / HR | thu hồi (204, lặp lại vẫn 204) |

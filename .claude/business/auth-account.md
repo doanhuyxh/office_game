@@ -5,7 +5,7 @@
 ## Mật khẩu tạm / lời mời / quên mật khẩu
 
 | Luồng | Cách làm | Sau đó |
-|---|---|---|
+| --- | --- | --- |
 | HR cấp mật khẩu tạm | `CreateWithPasswordAsync` → `MustChangePassword = true` | Đăng nhập được, API khác 403 `password_change_required` ([auth-sessions.md](auth-sessions.md)), FE bắt sang `/change-password`. Đổi xong → cờ về false, `RefreshSignInAsync` cấp cookie mới |
 | HR mời qua email | `CreateInvitedAsync` (user **không có mật khẩu**) → bên gọi lưu liên kết → `SendInviteAsync` gửi link `{App__BaseUrl}/accept-invite?uid=&token=` | Không đăng nhập được tới khi đặt mật khẩu |
 | Quên mật khẩu | `/forgot-password`: chỉ gửi nếu user tồn tại, `IsActive`, có email; lỗi SMTP chỉ ghi log | Link `{App__BaseUrl}/reset-password?uid=&token=` |
@@ -19,7 +19,7 @@
 Module khác **chỉ** thao tác tài khoản qua interface này.
 
 | Hàm | Lỗi trả về (`AccountResult.Errors`) |
-|---|---|
+| --- | --- |
 | `CreateWithPasswordAsync(NewAccount, tempPassword)` | `"Tên đăng nhập '{x}' đã tồn tại"`, `"Email '{x}' đã có tài khoản"`, `"Vai trò không hợp lệ: …"`, lỗi mật khẩu Identity |
 | `CreateInvitedAsync(NewAccount)` | như trên + `"Cần email để gửi lời mời"`. **Không gửi email** |
 | `SendInviteAsync(userId)` (gửi / gửi lại) | `"Không tìm thấy tài khoản"`, `"Tài khoản đã đặt mật khẩu, không cần mời lại"`, `"Tài khoản không có email"`; SMTP lỗi → **không ném**, trả `Code = AccountErrors.EmailFailed` |

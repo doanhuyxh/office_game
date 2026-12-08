@@ -7,7 +7,7 @@ Nhân viên đăng nhập vào một văn phòng 3D để gặp đồng nghiệp
 ## Tính năng
 
 | Đã có | Đang làm tiếp |
-|---|---|
+| --- | --- |
 | Đăng nhập bằng email hoặc mã nhân viên, quên mật khẩu, mời qua email, mật khẩu tạm; khoá tài khoản có hiệu lực ngay | Quy ra tiền tăng ca / phép năm |
 | Quản lý nhân viên, phòng ban, chức vụ, vai trò (admin / HR / quản lý / nhân viên) | Quy ra tiền phép năm / tăng ca |
 | Chấm công trên web hoặc tại máy chấm công trong văn phòng 3D; tự nhận biết làm tại văn phòng hay từ xa | Nhắc quên chấm ra |
@@ -41,6 +41,6 @@ Hướng dẫn đầy đủ (biến môi trường, test, migration, deploy): [.
 ## Tài liệu
 
 | Tài liệu | Nội dung |
-|---|---|
+| --- | --- |
 | [AGENTS.md](AGENTS.md) → [.claude/](.claude/) | Mô tả code **đang chạy**: lệnh, quy ước, kiến trúc, database, nghiệp vụ. Dùng cho cả dev và AI agent |
 | [docs/ARCHITECTURE_V2.md](docs/ARCHITECTURE_V2.md) | Thiết kế tổng thể và lộ trình (gồm cả phần chưa làm) |

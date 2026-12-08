@@ -16,7 +16,7 @@ Danh mục ít đổi nhưng đọc ở gần như mọi request (nhân viên, c
 ## Danh mục đang cache
 
 | Module | Tag (= khoá) | Nội dung | Xoá khi ghi bảng | Dùng ở |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Organization | `org:employees` | Mọi nhân viên chưa xoá mềm (cả người đã nghỉ): `EmployeeRef` theo id / userId / thứ tự mã, chức vụ của từng người, cây quản lý (quản lý → cấp dưới trực tiếp) | `org.employees`, `org.departments` (EmployeeRef có tên phòng) | `IEmployeeDirectory`: `GetAsync`, `GetByUserIdAsync`, `GetManyAsync`, `ListActiveAsync`, `ListEmployedAsync`, `GetSubordinateIdsAsync`, `GetPositionAsync`; `IFinanceAccess` |
 | Organization | `org:departments` | Phòng ban chưa xoá (`DepartmentRef`, theo `SortOrder`, tên) | `org.departments` | `ListDepartmentsAsync` |
 | Organization | `org:positions` | Chức vụ chưa xoá (`PositionRef`) + bit quyền tài chính | `org.positions` | `GetPositionAsync`, `IFinanceAccess.GetAsync / ListUserIdsAsync` |
@@ -29,7 +29,7 @@ Không cache: tìm người (`SearchActiveAsync`), hồ sơ chi tiết (`GetProf
 Trước = HEAD sau B2a (TEST-244), sau = B2b. `scripts/dev/db-query-count-e2e.ts` (2026-11-26):
 
 | Request | Trước | Sau |
-|---|--:|--:|
+| --- | --: | --: |
 | `GET /api/attendance/today` (cookie / token) | 8 | 4 |
 | `GET /api/attendance/board` (giám đốc) | 9 | 3 |
 | `GET /api/leave/requests` (giám đốc / trưởng nhóm) | 5 | 2 |

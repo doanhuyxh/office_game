@@ -5,7 +5,7 @@
 ## Dữ liệu (migration `AssetsSocialTokenPermissions`, bảng `assets.social_accounts`)
 
 | Cột | Ý nghĩa |
-|---|---|
+| --- | --- |
 | `TokenPermissions` jsonb | `[{"permission","status"}]` từ `GET /me/permissions` (bỏ trùng, sắp theo tên, `status` chữ thường: `granted` / `declined` / `expired`). null = chưa lấy được |
 | `TokenPermissionsError` ≤ 500 | Token hợp lệ nhưng không lấy được danh sách quyền: "Không lấy được danh sách quyền: …" |
 
@@ -20,7 +20,7 @@
 ## Quyền OfficeHub cần (`SocialRules.RequiredPermissions`, Graph API v23)
 
 | Quyền | Thiếu thì |
-|---|---|
+| --- | --- |
 | `pages_show_list` | không lấy được danh sách trang |
 | `pages_manage_posts` | không đăng bài lên trang được |
 | `pages_read_engagement` | không đọc bài / tương tác được (Meta cũng bắt buộc khi đăng bài; đồng bộ bài viết cần) |

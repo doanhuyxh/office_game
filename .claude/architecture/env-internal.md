@@ -3,7 +3,7 @@
 > Phần của [env.md](env.md) — biến `.env` của Facebook, Firebase, Realtime, MCP, nhắc chấm công, token AI và biến chỉ dùng cho Docker Compose.
 
 | Biến | Bắt buộc | Ý nghĩa |
-|---|---|---|
+| --- | --- | --- |
 | `Chat__InternalKey` | ✔ | Khoá nội bộ Realtime ↔ Api cho module Chat (header `X-Chat-Key`, dùng để cấp quyền xem kênh chat phòng). Tối thiểu 32 ký tự (`openssl rand -base64 32`); **cả Api và Realtime phải cùng giá trị** (compose dùng chung `.env`). Thiếu / ngắn → Api và Realtime không khởi động ([business/chat.md](../business/chat.md)) |
 | `Chat__McpToRealtimeKey` / `Chat__RealtimeToApiKey` | – | TEST-29: khoá riêng cho chiều Mcp → Realtime (`/rt/internal/*`, header `X-Internal-Key`) và Realtime → Api (`/api/chat/internal/*`, `/api/meetings/internal/*` — TEST-76, `/api/projects/internal/*` — TEST-119; header `X-Chat-Key`). Trống = dùng `Chat__InternalKey`; đặt thì ≥ 32 ký tự. Khi đã đặt, khoá chung không còn mở được chiều đó |
 | `Chat__McpToApiKey` | – | TEST-134: khoá riêng chiều Mcp → Api (`/api/audit/internal/*` — mức dùng AI của phiên agent, header `X-Internal-Key`); đặt giống nhau ở Mcp + Api. Trống = `Chat__InternalKey`; đặt thì ≥ 32 ký tự |

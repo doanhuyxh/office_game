@@ -5,7 +5,7 @@
 ## Route API
 
 | Tiền tố | Module | Tài liệu |
-|---|---|---|
+| --- | --- | --- |
 | `/api/auth/*` | Identity | [business/auth.md](../business/auth.md) |
 | `/api/org/*` | Organization | [business/organization.md](../business/organization.md), hồ sơ cá nhân `/api/org/profile/*` [business/profile.md](../business/profile.md) |
 | `/api/attendance/*` | Attendance | [business/attendance.md](../business/attendance.md), [business/attendance-corrections.md](../business/attendance-corrections.md), [business/attendance-overtime.md](../business/attendance-overtime.md) |
@@ -20,7 +20,7 @@
 | `/rt/hub/chat` | Realtime (`ChatHub`, tin nhắn cho cả web) | [business/chat.md](../business/chat.md) |
 | `/api/branding`, `/api/branding/logo` | Module Settings (TEST-261) — **ẩn danh**: tên + link logo công ty, logo → 302 link S3 tạm; miễn cổng 2FA / mật khẩu tạm | [ops.md](ops.md) |
 | `/api/reports/*` | Reporting (Excel, tiền tăng ca / phép) | [business/reports.md](../business/reports.md) |
-| `/api/meetings/*` | Meetings (đặt phòng họp; `/sessions` phiên họp agent — token AI chỉ GET + `POST /sessions/{id}/pass|assign` (TEST-75), `/agent-settings` trần — chỉ admin, ngoài allowlist token AI; `/agent-bots` danh sách bot cho hộp thoại "Họp với AI" — cookie người thật, TEST-83; `/internal/live` phiên đang họp cho Realtime — khoá `X-Chat-Key`, nginx chặn từ ngoài, TEST-76) | [business/meetings.md](../business/meetings.md) · [business/meetings-agents.md](../business/meetings-agents.md) · [business/meetings-agents-3d.md](../business/meetings-agents-3d.md) |
+| `/api/meetings/*` | Meetings (đặt phòng họp; `/sessions` phiên họp agent — token AI chỉ GET + `POST /sessions/{id}/pass\|assign` (TEST-75), `/agent-settings` trần — chỉ admin, ngoài allowlist token AI; `/agent-bots` danh sách bot cho hộp thoại "Họp với AI" — cookie người thật, TEST-83; `/internal/live` phiên đang họp cho Realtime — khoá `X-Chat-Key`, nginx chặn từ ngoài, TEST-76) | [business/meetings.md](../business/meetings.md) · [business/meetings-agents.md](../business/meetings-agents.md) · [business/meetings-agents-3d.md](../business/meetings-agents-3d.md) |
 | `/api/documents/*` | Documents (kho tài liệu, dự án; `/admin/*` chỉ HR) | [business/documents.md](../business/documents.md) |
 | `/api/projects/*` | Projects (dự án, thành viên, phân bổ, ngày công, mốc, việc (+ `POST /{id}/tasks/bulk` thao tác hàng loạt), bình luận — `DELETE /comments/{id}` chỉ người viết; `?departmentId=`, `GET /{id}/appendix` tab Phụ lục, nhân viên phòng ban tham gia xem chỉ đọc; thấy: thành viên / HR / quyền Xem tài chính; token AI bị chặn). `/internal/*` chỉ Realtime gọi (TEST-119: `POST /internal/bot-waiting` việc bot chờ người, khoá `X-Chat-Key`, không cookie; nginx web trả 404). `/{id}/wiki*` sổ tay dự án (TEST-215: cây, tìm, trang, phiên bản, khoá, xoá — token AI chỉ đọc / tạo / sửa / nối thêm, [business/projects-wiki.md](../business/projects-wiki.md)). `/public/upload-links/{token}*` (TEST-175): ẩn danh, chỉ token link, rate-limit theo IP — [business/projects-comment-upload-links.md](../business/projects-comment-upload-links.md). `/api/documents/projects*` đã bỏ | [business/projects.md](../business/projects.md), [business/office-bots-attention.md](../business/office-bots-attention.md) |
 | `/api/sales/*` | Sales (khách, cơ hội, hợp đồng bán, đợt thu, công nợ; thấy theo người phụ trách + cấp dưới + quyền Xem tài chính; token AI chỉ GET đọc — TEST-77) | [business/sales.md](../business/sales.md) |
@@ -32,6 +32,6 @@
 ## Chi tiết
 
 | File | Nội dung |
-|---|---|
+| --- | --- |
 | [routes-system.md](routes-system.md) | Route API: branding, `/api/system/*`, audit, transcript, ai-usage |
 | [routes-pages.md](routes-pages.md) | Danh sách trang FE, guard, component |

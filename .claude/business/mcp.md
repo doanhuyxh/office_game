@@ -13,7 +13,7 @@ Nhân viên dùng trợ lý AI của mình (Claude web / Desktop / điện tho�
 
 ## Luồng
 
-```
+```text
 AI client ──POST /mcp (Bearer ohk_…)──▶ OfficeHub.Mcp (BearerGate → tool) ──/api/* (cùng Bearer)──▶ OfficeHub.Api
 ```
 

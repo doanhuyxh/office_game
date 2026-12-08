@@ -7,7 +7,7 @@ Nhân viên đăng ký **một khoảng giờ trong một ngày** → duyệt qu
 ## Quy tắc (chủ dự án chốt 2026-11-05)
 
 | Câu hỏi | Quyết định |
-|---|---|
+| --- | --- |
 | Khi nào đăng ký | **Trước** (tối đa 31 ngày tới) **hoặc khai bù** trong **7 ngày** sau ngày tăng ca |
 | Giờ được tính | **Theo giờ trên đơn đã duyệt**, không đối chiếu chấm công (ngày `Absent` / `DayOff` vẫn có giờ tăng ca) |
 | Hệ số | Theo loại ngày (BLLĐ 2019 Đ.98): ngày có ca **150%** · ngày nghỉ tuần (không có ca) **200%** · ngày lễ **300%**. Chỉ thống kê giờ, **chưa quy ra tiền**, chưa tách giờ đêm |
@@ -18,7 +18,7 @@ Loại ngày (`OvertimeRules.Classify`) xác định **lúc đọc** (lịch + n
 ## Endpoint (`/api/attendance`, nhân viên)
 
 | Method | Path | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/overtime/preview?workDate=&startTime=&endTime=` | `{ minutes, kind, percent, monthMinutes, yearMinutes, warnings[] }` — cùng validate như tạo (trừ lý do) |
 | POST | `/overtime` | `{ workDate, startTime: "HH:mm", endTime, reason }` → `{ overtime: OvertimeDto, warnings[] }` |
 | GET | `/overtime/my?month=yyyy-MM` | 200 dòng mới nhất (`?page=&pageSize=` → trang), kèm `kind` / `percent` tính theo lịch hiện tại |
@@ -29,7 +29,7 @@ Loại ngày (`OvertimeRules.Classify`) xác định **lúc đọc** (lịch + n
 ## Validate (400 theo field)
 
 | Field | Lỗi |
-|---|---|
+| --- | --- |
 | `startTime` / `endTime` | `"Giờ phải có dạng HH:mm"` |
 | `endTime` | `"Giờ kết thúc phải sau giờ bắt đầu (chưa hỗ trợ tăng ca qua đêm)"`, `"Tăng ca tối thiểu 15 phút"`, `"Mỗi đơn tối đa 12 giờ"` |
 | `workDate` | `"Chỉ khai bù tăng ca trong 7 ngày gần nhất"`, `"Chỉ đăng ký trước tối đa 31 ngày"`, `"Ngày tăng ca trước ngày vào làm"` |

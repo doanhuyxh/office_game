@@ -16,7 +16,7 @@ TEST-74 làm phần nền (bảng, API mở / dừng / xem, trần, job hết gi
 ## Endpoint (`/api/meetings`, đăng nhập)
 
 | Method | Path | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/sessions?roomId=&active=true` | Mới nhất trước, ≤ 50. Người thật (cookie) thấy mọi phiên; **token AI chỉ thấy phiên mình là bot dự** |
 | GET | `/sessions/{id}` | Như trên; không dự → 404 |
 | POST | `/sessions` | `{ roomId, topic, chairEmployeeId, botIds }` → **200** + phiên (`status`, `bots[]` chủ trì đầu, `maxTurns`, `maxMinutes`, `expiresAt`, `canStop`). Người thật, cookie |

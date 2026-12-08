@@ -8,7 +8,7 @@ Chủ dự án duyệt 2026-11-14: bấm vào bot trong văn phòng 3D → thấ
 ## Trạng thái
 
 | Việc | Nội dung | Trạng thái |
-|---|---|---|
+| --- | --- | --- |
 | TEST-93 | Tách sự kiện có cấu trúc (file này) | ✅ |
 | TEST-99 | Gửi `POST <mcp_url>/activity` theo lô, nối vào luồng job | ✅ (chưa chạy với CLI thật + máy chủ thật) |
 
@@ -17,7 +17,7 @@ Chủ dự án duyệt 2026-11-14: bấm vào bot trong văn phòng 3D → thấ
 Khớp `BotActivityEvent` (`backend/.../BuildingBlocks/Office/BotActivityFeed.cs`): `id`, `kind`, `title`, `text`, `path`, `diff`, `output`, `ok`, `task`, `model`, `turns`, `costUsd`. Gửi lại cùng `id` = cập nhật (trường không gửi giữ giá trị cũ).
 
 | Nguồn trong stream-json | `kind` | Gửi gì |
-|---|---|---|
+| --- | --- | --- |
 | `Bash` | `command` | `text` = lệnh, `title` = mô tả của agent hoặc "Chạy lệnh". `tool_result` cùng id → `output` (4 000 ký tự **cuối**) + `ok` |
 | `Edit` / `MultiEdit` / `NotebookEdit` | `file_edit` | `path` + `diff` dòng `-` / `+` (dựng từ `old_string` / `new_string`) |
 | `Write` | `file_write` | `path` + `diff` toàn dòng `+` |

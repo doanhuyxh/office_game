@@ -5,7 +5,7 @@
 ## Hub `/rt/hub/office` (`Hubs/OfficeRoomHub.cs`, `[Authorize]`, MessagePack)
 
 | Hướng | Tên | Dữ liệu |
-|---|---|---|
+| --- | --- | --- |
 | server → client | `Welcome` | `{ selfId, mapName, players[] }` |
 | | `PlayerJoined` / `PlayerLeft` | `PlayerDto { id, name, x, z, r, anim, look }` / `id` (`look` = nhân vật, [office-avatar.md](office-avatar.md)) |
 | | `LookChanged` | `(id, look)` — ai đó đổi nhân vật |
@@ -23,7 +23,7 @@
 Quy tắc server:
 
 | Tình huống | Xử lý |
-|---|---|
+| --- | --- |
 | Cookie có `must_change_password` / `must_setup_2fa` | `Context.Abort()` ngay khi kết nối |
 | Phiên không còn hợp lệ lúc kết nối (`SessionValidator` hỏi Api → 401/403) | `Kicked(SessionWatch.ExpiredReason)` rồi `Abort` |
 | Cùng tài khoản kết nối lần 2 | kết nối cũ nhận `Kicked("Tài khoản vừa đăng nhập ở nơi khác")`, bị `Abort` sau 500ms |
@@ -37,7 +37,7 @@ Quy tắc server:
 Realtime không đọc được dữ liệu tài khoản (ranh giới module) nên hỏi Api `GET {Realtime__ApiBaseUrl}/api/auth/me` bằng chính cookie `officehub.auth*` của người dùng (lưu ở `Player.AuthCookie` lúc kết nối):
 
 | Khi | Kết quả |
-|---|---|
+| --- | --- |
 | Kết nối hub, xin token voice | Api 401/403 → từ chối (voice trả 401) |
 | `SessionWatch` mỗi `Realtime__SessionCheckSeconds` (30s) cho mọi người online | 401/403 → `Kicked("Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.")`, `Abort` sau 500ms; `fullName` khác `Player.Name` → cập nhật + `NameChanged` |
 | Api không trả lời / 5xx | `Unknown` → **cho qua** (ghi log `WRN`), để Api restart không đá cả văn phòng |

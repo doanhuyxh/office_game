@@ -12,7 +12,7 @@
 ## Lệnh (`agent-runner/`)
 
 | Lệnh | Việc |
-|---|---|
+| --- | --- |
 | `bun src/cli.ts doctor [--agent NV120] [--no-telegram] [--no-model-check]` | CLI `--version` + model thật (chạy thử), token đúng nhân viên, repo có origin, cài hook, bot Telegram (`getMe`), `gh auth status` |
 | `bun src/cli.ts start [--no-model-check] [--no-catchup]` | Dịch vụ (systemd: `deploy/officehub-runner.service`); lúc khởi động bắt bù việc đang giao |
 | `bun src/cli.ts run --agent NV120 --task TEST-45` | Chạy ngay một việc (bỏ qua Telegram, vẫn hỏi lại OfficeHub) |

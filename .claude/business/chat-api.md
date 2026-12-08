@@ -5,7 +5,7 @@
 ## API (`/api/chat`, đăng nhập; enum dạng chuỗi)
 
 | Method | Path | Kết quả |
-|---|---|---|
+| --- | --- | --- |
 | GET | `/conversations` | Office đầu, còn lại theo tin mới nhất: `id, type, title, roomId, peerUserId, lastMessageAt, lastPreview, unread` |
 | GET | `/unread-count` · `/people?search=` | `{count}` · ≤ 20 người để nhắn 1-1 (tìm không dấu theo tên / mã) |
 | POST | `/conversations/direct` `{userId}` | lấy hoặc tạo 1-1 (chính mình 400, tài khoản khoá 404) |

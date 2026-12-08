@@ -24,11 +24,11 @@
 Job `AiAlertMonitor` (Api, `JobMonitor` key `audit.ai-alerts`): chạy 50 s sau khi khởi động rồi **5 phút / lần** (cố định), GROUP BY theo người trên cửa sổ gần nhất (mặc định 15 phút) (`WindowStats`, `COUNT … FILTER`). Ngưỡng / cửa sổ / chống lặp: mặc định trong bảng dưới, **admin chỉnh trên web** (mục B1, TEST-232).
 
 | Luật (`AiAlertRules`) | Điều kiện trong cửa sổ (giá trị mặc định) | Email |
-|---|---|---|
+| --- | --- | --- |
 | `blocked` | ≥ 10 lệnh 403 / 429 | không |
 | `errors` | ≥ 20 lệnh lỗi (≥ 400, trừ 403 / 429) **và** > 50 % tổng | không |
 | `burst_writes` | ≥ 60 lệnh ghi | không |
-| `bot_approval` | tài khoản **bot** (`IsBot`) POST `/api/approval/{id}/approve|reject` (kể cả thất bại) | **có** |
+| `bot_approval` | tài khoản **bot** (`IsBot`) POST `/api/approval/{id}/approve\|reject` (kể cả thất bại) | **có** |
 | `chat_spam` | ≥ 20 tin chat (POST `/api/chat/conversations/{id}/messages`) — thêm 2026-11-11 cùng [chat của bot](office-bots-chat.md) | không |
 
 - Chống lặp: cùng (người, luật) tối đa 1 cảnh báo / **1 giờ** (mặc định, đọc `ai_alerts`). Lưu cảnh báo **trước** khi gửi → gửi lỗi cũng không báo lặp.

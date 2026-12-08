@@ -14,7 +14,7 @@ Code: `agent-runner/src/hub/usage.ts` (dựng phiên + `UsageReporter`), `store.
 ## Body (`POST <mcp_url>/usage`, hợp đồng `AiUsageSession`)
 
 | Trường | Lấy từ |
-|---|---|
+| --- | --- |
 | `sourceId` | `<tên máy ≤ 40, bỏ ":">:<mã runner.db 8 hex>:<mã NV>:<id job>` — mã DB (bảng `meta.db_id`, tạo một lần) để máy bị xoá / DB mới đếm job lại từ 1 không ghi đè phiên cũ (lệch nhẹ so với mô tả việc `<máy>:<NV>:<jobId>`, có chủ ý) |
 | `kind` | `jobs.kind` (null = `task`) |
 | `taskId` / `projectId` / `taskCode` | chỉ job việc (GUID hợp lệ; mã việc ≤ 50). Chat / họp: không gửi (`task_id` là khoá `<NV>:<id>`, `task_code` là nhãn log) |
@@ -29,7 +29,7 @@ Code: `agent-runner/src/hub/usage.ts` (dựng phiên + `UsageReporter`), `store.
 ## Phản hồi
 
 | Mã | Runner làm |
-|---|---|
+| --- | --- |
 | 200 | `jobs.usage_sent_at` = giờ gửi; log `đã gửi mức dùng AI` (created / updated) |
 | 400 / 413 | Gửi lại **từng phiên**; phiên vẫn 400 → `jobs.usage_error` (câu `detail` của máy chủ), runner không tự gửi lại — `usage push` thử lại |
 | 401 / 403 | Ngừng gửi cho agent đó tới khi khởi động lại (token sai / tài khoản chưa được HR đánh dấu bot), log một lần |

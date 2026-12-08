@@ -3,7 +3,7 @@
 > Phần của [env.md](env.md) — biến `.env` của S3 / sao lưu / SMTP / LiveKit / log / chẩn đoán / khoá chat, và S3 CORS.
 
 | Biến | Bắt buộc | Ý nghĩa |
-|---|---|---|
+| --- | --- | --- |
 | `S3__Region`, `S3__AccessKey`, `S3__SecretKey`, `S3__BucketFiles` | ✔ | S3 cho file nghiệp vụ |
 | `S3__ServiceUrl`, `S3__ForcePathStyle` | – | Để trống/false với AWS; điền khi dùng S3-compatible (RustFS, MinIO) |
 | `S3__KeyPrefix` | – | Thư mục gốc trong bucket (bucket dùng chung dự án khác) |

@@ -7,7 +7,7 @@
 ## Thử lại khi Facebook báo lỗi (`SocialRules.ClassifyPublishError`)
 
 | Lỗi Graph | Xử lý |
-|---|---|
+| --- | --- |
 | HTTP 429, mã 4 / 17 / 32 / 341 / 613 (giới hạn tần suất), không kết nối được | chắc Facebook **chưa** nhận → thử lại sau 1 rồi 5 phút, tối đa 3 lần |
 | HTTP 5xx, mã 1 / 2 (lỗi không xác định) | có thể Facebook **đã** nhận → Lỗi "Không rõ kết quả, kiểm tra Trang trước khi đăng lại (…)", **không** tự đăng lại |
 | Hết giờ chờ (timeout HttpClient) | như trên, "(Facebook phản hồi quá lâu)" |

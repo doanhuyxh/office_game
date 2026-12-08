@@ -7,7 +7,7 @@ Chủ dự án chốt 2026-11-22: lấy **100 bài mới nhất** mỗi trang; �
 ## Dữ liệu (migration `AssetsSocialPagePosts`)
 
 | Bảng / cột | Ý nghĩa |
-|---|---|
+| --- | --- |
 | `social_page_posts` | `PageId` (FK `social_pages`), `ExternalPostId` (duy nhất theo `(PageId, ExternalPostId)`), `Message` (text), `CreatedTime` (giờ đăng trên Facebook, UTC), `Permalink`, `PictureUrl` (link CDN Facebook — có thể hết hạn, **không** chép về S3), `StatusType`, `ReactionCount`, `CommentCount`, `ShareCount`, `SyncedAt`, `PostTargetId?` (FK `social_post_targets`, SetNull) |
 | `social_pages` + `PostsSyncedAt`, `PostsSyncError` | Lần đồng bộ bài thành công gần nhất · lỗi lần gần nhất (null = lần gần nhất thành công) |
 
@@ -27,7 +27,7 @@ Chủ dự án chốt 2026-11-22: lấy **100 bài mới nhất** mỗi trang; �
 ## API (`/api/assets/social/facebook/pages/{id}` — `SocialPageEndpoints`)
 
 | Method | Path | Ghi chú |
-|---|---|---|
+| --- | --- | --- |
 | GET | `` | `SocialPageDetailDto`: trang, trạng thái BM / token BM, người giữ, `postsSyncedAt`, `postsSyncError`, `postsSyncing`, `postCount`, `canSync` |
 | GET | `/posts?page=&pageSize=` | Bài đã đồng bộ, mới nhất trước (`CreatedTime`), `fromOfficeHub` + `postId` |
 | POST | `/sync-posts` | Đồng bộ ngay rồi trả chi tiết mới. Đang đồng bộ / vừa thành công < 1 phút (`PostsSyncCooldown`) → trả kết quả hiện có. Trang không còn trong BM / không có page token → 409 |

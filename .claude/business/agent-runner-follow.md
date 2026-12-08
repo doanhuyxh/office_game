@@ -20,7 +20,7 @@ Code: `src/jobs/follow.ts`, `src/prompt/follow.ts`, `checkFollow` / `actedOnTask
 ## Công cụ theo cấu hình agent (`toolsOf`, không theo loại việc)
 
 | Agent | Nơi chạy | Phiên |
-|---|---|---|
+| --- | --- | --- |
 | `worktree` | `{worktrees_dir}/{mã NV}/FOLLOW-{mã việc}` ở `origin/{base}` detached; đã có thì `checkout --force --detach origin/{base}` (bỏ thay đổi cũ) | `OFFICEHUB_READONLY=1` → hook pre-push chặn mọi push; agent tự lấy code người làm (`gh pr checkout <số> --detach`, hoặc `git fetch origin <nhánh>` + checkout `FETCH_HEAD`). Hợp với review code |
 | `none` + `builtin_tools` | thư mục trống của việc (`workspaces.none`) | có shell, không repo. Hợp với deploy (ssh / gh theo hướng dẫn) |
 | `none` | như trên | chỉ tool MCP (`--tools ""`). Hợp với bot nghiệp vụ (xem tệp, tài liệu, số liệu) |

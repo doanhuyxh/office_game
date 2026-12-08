@@ -17,7 +17,7 @@ Mặt bằng **68 × 30 m (2 040 m²)** = lõi 50 × 30 m chủ dự án duyệt
 ## Chi tiết
 
 | Phần | File |
-|---|---|
+| --- | --- |
 | Hub `/rt/hub/office`, quy tắc server, kiểm tra phiên | [office-hub.md](office-hub.md) |
 | Voice (LiveKit, `VoiceGuard`) | [office-voice.md](office-voice.md) |
 
