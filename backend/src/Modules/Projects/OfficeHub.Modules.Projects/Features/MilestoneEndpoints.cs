@@ -14,7 +14,9 @@ namespace OfficeHub.Modules.Projects.Features;
 public sealed record MilestoneDto(Guid Id, int Order, string Title, DateOnly? DueOn, MilestoneStatus Status, Guid? InstallmentId, string? InstallmentTitle,
     DateOnly? InstallmentDueOn, DateOnly? AcceptedOn, string? AcceptedByName, string? Note, int TasksOpen, int TasksDone);
 public sealed record UpsertMilestone(string Title, DateOnly? DueOn = null, Guid? InstallmentId = null, string? Note = null);
-public sealed record AcceptMilestone(DateOnly AcceptedOn, string? Note = null);
+/// <param name="Force">true = vẫn nghiệm thu khi mốc còn việc chưa xong (TEST-276); false mà còn việc mở → 409 kèm openTasks + tasks.</param>
+public sealed record AcceptMilestone(DateOnly AcceptedOn, string? Note = null, bool Force = false);
+public sealed record MilestoneOpenTaskDto(string Code, string Title);
 
 /// <summary>Mốc nghiệm thu. Gắn đợt thu của một trong các hợp đồng bán của dự án; nghiệm thu → đợt thu đến hạn (module Sales báo kế toán + người phụ trách HĐ).</summary>
 internal static class MilestoneEndpoints
@@ -120,10 +122,21 @@ internal static class MilestoneEndpoints
         if (p.Status != ProjectStatus.Active) return Problems.Conflict("Dự án đã đóng"); // TEST-249
         if (m.Status == MilestoneStatus.Accepted) return Problems.Conflict("Mốc đã nghiệm thu");
         if (r.AcceptedOn > clock.Today) return new Validation().Add("acceptedOn", "Ngày nghiệm thu không ở tương lai").Problem();
+        var open = db.Tasks.Where(t => t.MilestoneId == m.Id && t.CompletedAt == null);
+        var openCount = await open.CountAsync(ct);
+        if (MilestoneRules.OpenTasksBlock(openCount, r.Force))
+        {
+            var list = await open.OrderBy(t => t.Number).Take(MilestoneRules.MaxListedTasks).Select(t => new { t.Number, t.Title }).ToListAsync(ct);
+            return TypedResults.Problem(MilestoneRules.OpenTasksMessage(openCount), statusCode: StatusCodes.Status409Conflict, extensions: new Dictionary<string, object?>
+            {
+                ["openTasks"] = openCount,
+                ["tasks"] = list.Select(t => new MilestoneOpenTaskDto(EffortRules.TaskCode(p.Code, t.Number), t.Title)).ToList(),
+            });
+        }
         m.Status = MilestoneStatus.Accepted;
         m.AcceptedOn = r.AcceptedOn;
         m.AcceptedByName = v.Name;
-        if (ProjectEndpoints.Clean(r.Note) is { } note) m.Note = note.Length > 1000 ? note[..1000] : note;
+        if (MilestoneRules.AcceptNote(ProjectEndpoints.Clean(r.Note) ?? (openCount > 0 ? m.Note : null), openCount) is { } note) m.Note = note;
         await db.SaveChangesAsync(ct);
         if (m.InstallmentId is { } iid) await sales.MarkAcceptedAsync(iid, r.AcceptedOn, m.Title, $"{p.Code} · {p.Name}", ct);
         return TypedResults.NoContent();

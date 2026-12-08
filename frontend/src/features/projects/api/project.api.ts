@@ -49,7 +49,7 @@ export const projectApi = {
   addMilestone: (id: string, b: IMilestoneRequest) => httpPost<string>(`${base}/${id}/milestones`, b),
   updateMilestone: (mid: string, b: IMilestoneRequest) => send<void>('PUT', `${base}/milestones/${mid}`, b),
   deleteMilestone: (mid: string) => send<void>('DELETE', `${base}/milestones/${mid}`),
-  acceptMilestone: (mid: string, acceptedOn: string, note: string | null) => httpPost<void>(`${base}/milestones/${mid}/accept`, { acceptedOn, note }),
+  acceptMilestone: (mid: string, acceptedOn: string, note: string | null, force = false) => httpPost<void>(`${base}/milestones/${mid}/accept`, { acceptedOn, note, force }),
   /** Bản gọn (TEST-240): description = null, mediaLinks rỗng, chỉ mediaCount — hộp thoại việc lấy chi tiết qua `task(tid)`. */
   tasks: (id: string) => http<ITask[]>(`${base}/${id}/tasks?summary=true`),
   bulkTasks: (projectId: string, b: IBulkTasksRequest) => httpPost<IBulkTasksResult>(`${base}/${projectId}/tasks/bulk`, b),

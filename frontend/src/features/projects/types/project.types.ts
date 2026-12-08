@@ -136,6 +136,8 @@ export interface ITaskRequest {
   /** Lý do khi chuyển lùi trạng thái (bắt buộc nếu dự án đi lần lượt). */
   note?: string | null;
 }
+/** Việc còn mở của mốc — 409 khi nghiệm thu mốc chưa xong việc (TEST-276). */
+export interface IMilestoneOpenTask { code: string; title: string }
 export interface IMilestoneRequest { title: string; dueOn?: string | null; installmentId?: string | null; note?: string | null }
 
 export type ChangeRequestStatus = 'Draft' | 'Sent' | 'Approved' | 'Rejected' | 'Cancelled';

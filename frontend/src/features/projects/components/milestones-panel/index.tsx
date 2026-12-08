@@ -1,17 +1,18 @@
 import { confirmDialog } from '@/components/common/confirm-dialog';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { CheckCircle2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/common/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { SelectField } from '@/components/common/SelectField';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { fmtDate, todayVn } from '@/features/finance';
+import { ApiError } from '@/services/api-client';
 import { errorMessage, fieldErrors } from '@/utils/errors';
 import { projectApi } from '../../api/project.api';
-import { useInstallments, useProjectMutation } from '../../hooks/useProjects';
-import type { IMilestone, IMilestoneRequest, IProjectDetail, ISalesContractRef } from '../../types/project.types';
+import { useInstallments, useProjectMutation, useTasks } from '../../hooks/useProjects';
+import type { IMilestone, IMilestoneOpenTask, IMilestoneRequest, IProjectDetail, ISalesContractRef } from '../../types/project.types';
 
 const onErr = (err: unknown) => !Object.keys(fieldErrors(err)).length && toast.error(errorMessage(err));
 
@@ -36,7 +37,7 @@ export function MilestonesPanel({ d }: { d: IProjectDetail }) {
               {m.status === 'Accepted' ? <StatusBadge tone="success">Đã nghiệm thu {fmtDate(m.acceptedOn)}</StatusBadge> : <StatusBadge tone="muted">Chưa nghiệm thu</StatusBadge>}</div>
             <div className="text-xs text-muted-foreground">{m.dueOn && `Dự kiến ${fmtDate(m.dueOn)} · `}{m.tasksDone}/{m.tasksOpen + m.tasksDone} việc xong
               {m.installmentTitle && ` · Đợt thu: ${m.installmentTitle}`}{m.acceptedByName && ` · ${m.acceptedByName}`}</div>
-            {m.note && <div className="text-xs text-muted-foreground">{m.note}</div>}
+            {m.note && <div className="whitespace-pre-line text-xs text-muted-foreground">{m.note}</div>}
           </div>
           {canEdit && m.status === 'Open' && <div className="flex gap-1">
             <Button size="sm" onClick={() => setAccepting(m)}><CheckCircle2 /> Nghiệm thu</Button>
@@ -46,7 +47,7 @@ export function MilestonesPanel({ d }: { d: IProjectDetail }) {
         </div>
       ))}
       <MilestoneDialog projectId={p.id} contracts={p.contracts} milestone={edit} used={d.milestones.filter((m) => m.installmentId).map((m) => m.installmentId!)} onClose={() => setEdit(undefined)} />
-      <AcceptDialog milestone={accepting} onClose={() => setAccepting(null)} />
+      <AcceptDialog projectId={p.id} milestone={accepting} onClose={() => setAccepting(null)} />
     </div>
   );
 }
@@ -77,12 +78,28 @@ function MilestoneDialog({ projectId, contracts, milestone, used, onClose }: { p
   );
 }
 
-function AcceptDialog({ milestone, onClose }: { milestone: IMilestone | null; onClose: () => void }) {
+/** 409 "Mốc còn N việc chưa xong" (TEST-276): server trả `openTasks` + `tasks` (≤ 10 việc đầu). */
+function openTasksConflict(err: unknown): { openTasks: number; tasks: IMilestoneOpenTask[] } | null {
+  if (!(err instanceof ApiError) || err.status !== 409) return null;
+  const x = err.problem as { openTasks?: number; tasks?: IMilestoneOpenTask[] };
+  return typeof x.openTasks === 'number' ? { openTasks: x.openTasks, tasks: x.tasks ?? [] } : null;
+}
+
+function AcceptDialog({ projectId, milestone, onClose }: { projectId: string; milestone: IMilestone | null; onClose: () => void }) {
   const [date, setDate] = useState(todayVn());
   const [note, setNote] = useState('');
-  const run = useProjectMutation((a: { id: string }) => projectApi.acceptMilestone(a.id, date, note || null));
+  const run = useProjectMutation((a: { id: string; force: boolean }) => projectApi.acceptMilestone(a.id, date, note || null, a.force));
   useEffect(() => { if (milestone) { run.reset(); setDate(todayVn()); setNote(''); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [milestone?.id]);
   const errors = fieldErrors(run.error);
+  // Cảnh báo việc còn mở: danh sách lấy từ việc của dự án (đã có cache ở trang dự án); server trả 409 (dữ liệu đã đổi) → dùng danh sách của server.
+  const tasks = useTasks(projectId, !!milestone && milestone.tasksOpen > 0).data;
+  const conflict = openTasksConflict(run.error);
+  const openList = conflict?.tasks ?? (tasks ?? []).filter((t) => t.milestoneId === milestone?.id && !t.done).map((t) => ({ code: t.code, title: t.title }));
+  const openCount = conflict?.openTasks ?? milestone?.tasksOpen ?? 0;
+  const submit = (force: boolean) => milestone && run.mutate({ id: milestone.id, force }, {
+    onSuccess: () => { toast.success('Đã nghiệm thu'); onClose(); },
+    onError: (err) => !openTasksConflict(err) && onErr(err),
+  });
   return (
     <Dialog open={!!milestone} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
@@ -90,10 +107,22 @@ function AcceptDialog({ milestone, onClose }: { milestone: IMilestone | null; on
           <DialogTitle>Nghiệm thu: {milestone?.title}</DialogTitle>
           <DialogDescription>{milestone?.installmentTitle ? `Đợt thu "${milestone.installmentTitle}" sẽ đến hạn từ ngày nghiệm thu; kế toán được báo.` : 'Ghi nhận khách đã nghiệm thu mốc này.'} Không hoàn tác được.</DialogDescription>
         </DialogHeader>
+        {openCount > 0 && (
+          <div className="grid gap-1.5 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm" data-testid="milestone-open-tasks">
+            <div className="flex items-center gap-2 font-medium text-warning"><TriangleAlert className="size-4 shrink-0" /> Mốc còn {openCount} việc chưa xong</div>
+            {openList.length > 0 && <ul className="grid gap-0.5 text-xs">
+              {openList.map((t) => <li key={t.code} className="truncate"><span className="font-mono text-muted-foreground">{t.code}</span> {t.title}</li>)}
+              {openCount > openList.length && <li className="text-muted-foreground">… và {openCount - openList.length} việc khác</li>}
+            </ul>}
+            <p className="text-xs text-muted-foreground">Vẫn nghiệm thu thì ghi chú được nối "(Nghiệm thu khi còn {openCount} việc chưa xong)".</p>
+          </div>
+        )}
         <FormField id="ac-date" label="Ngày nghiệm thu *" type="date" max={todayVn()} value={date} onChange={(e) => setDate(e.target.value)} error={errors.acceptedOn} />
         <FormField id="ac-note" label="Ghi chú (biên bản…)" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
         <DialogFooter><Button variant="outline" onClick={onClose}>Huỷ</Button>
-          <Button loading={run.isPending} disabled={!date} onClick={() => milestone && run.mutate({ id: milestone.id }, { onSuccess: () => { toast.success('Đã nghiệm thu'); onClose(); }, onError: onErr })}>Xác nhận nghiệm thu</Button>
+          {openCount > 0
+            ? <Button loading={run.isPending} disabled={!date} onClick={() => submit(true)}>Vẫn nghiệm thu</Button>
+            : <Button loading={run.isPending} disabled={!date} onClick={() => submit(false)}>Xác nhận nghiệm thu</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>
