@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using OfficeHub.BuildingBlocks.Http;
+using OfficeHub.BuildingBlocks.Storage;
 using OfficeHub.Modules.Projects.Domain;
 using OfficeHub.Modules.Projects.Infrastructure;
 using OfficeHub.Modules.Sales.Contracts;
@@ -12,10 +13,11 @@ using OfficeHub.Modules.Sales.Contracts;
 namespace OfficeHub.Modules.Projects.Features;
 
 public sealed record MilestoneDto(Guid Id, int Order, string Title, DateOnly? DueOn, MilestoneStatus Status, Guid? InstallmentId, string? InstallmentTitle,
-    DateOnly? InstallmentDueOn, DateOnly? AcceptedOn, string? AcceptedByName, string? Note, int TasksOpen, int TasksDone);
+    DateOnly? InstallmentDueOn, DateOnly? AcceptedOn, string? AcceptedByName, string? Note, int TasksOpen, int TasksDone, List<MilestoneAttachmentDto> Attachments);
 public sealed record UpsertMilestone(string Title, DateOnly? DueOn = null, Guid? InstallmentId = null, string? Note = null);
 /// <param name="Force">true = vẫn nghiệm thu khi mốc còn việc chưa xong (TEST-276); false mà còn việc mở → 409 kèm openTasks + tasks.</param>
-public sealed record AcceptMilestone(DateOnly AcceptedOn, string? Note = null, bool Force = false);
+/// <param name="UploadIds">Vé tải lên biên bản / ảnh (<c>POST /milestones/{mid}/uploads</c>) gắn ngay khi nghiệm thu (TEST-277); không bắt buộc.</param>
+public sealed record AcceptMilestone(DateOnly AcceptedOn, string? Note = null, bool Force = false, List<Guid>? UploadIds = null);
 public sealed record MilestoneOpenTaskDto(string Code, string Title);
 
 /// <summary>Mốc nghiệm thu. Gắn đợt thu của một trong các hợp đồng bán của dự án; nghiệm thu → đợt thu đến hạn (module Sales báo kế toán + người phụ trách HĐ).</summary>
@@ -29,16 +31,17 @@ internal static class MilestoneEndpoints
         g.MapPost("/milestones/{mid:guid}/accept", AcceptAsync);
     }
 
-    internal static async Task<List<MilestoneDto>> ListForAsync(Project p, ProjectsDbContext db, ISalesContractsLookup sales, CancellationToken ct)
+    internal static async Task<List<MilestoneDto>> ListForAsync(Project p, ProjectsDbContext db, ISalesContractsLookup sales, IFileStorage files, CancellationToken ct)
     {
         var rows = await db.Milestones.AsNoTracking().Where(m => m.ProjectId == p.Id).OrderBy(m => m.Order).ToListAsync(ct);
+        var atts = await MilestoneFileEndpoints.ListAsync(rows.Select(m => m.Id).ToList(), db, files, ct);
         var inst = (await ProjectEndpoints.InstallmentsOfAsync(db, sales, p.Id, ct)).ToDictionary(i => i.Id);
         var tasks = await db.Tasks.AsNoTracking().Where(t => t.ProjectId == p.Id && t.MilestoneId != null).Select(t => new { t.MilestoneId, Done = t.CompletedAt != null }).ToListAsync(ct);
         return rows.Select(m =>
         {
             var i = m.InstallmentId is { } iid ? inst.GetValueOrDefault(iid) : null;
             return new MilestoneDto(m.Id, m.Order, m.Title, m.DueOn, m.Status, m.InstallmentId, i?.Title, i?.DueOn, m.AcceptedOn, m.AcceptedByName, m.Note,
-                tasks.Count(t => t.MilestoneId == m.Id && !t.Done), tasks.Count(t => t.MilestoneId == m.Id && t.Done));
+                tasks.Count(t => t.MilestoneId == m.Id && !t.Done), tasks.Count(t => t.MilestoneId == m.Id && t.Done), atts.GetValueOrDefault(m.Id) ?? []);
         }).ToList();
     }
 
@@ -99,7 +102,8 @@ internal static class MilestoneEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteAsync(Guid mid, ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access, CancellationToken ct)
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteAsync(Guid mid, ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access,
+        IFileStorage files, CancellationToken ct)
     {
         var v = await access.ViewerAsync(user, ct);
         var (m, p) = await LoadAsync(mid, db, ct);
@@ -107,13 +111,19 @@ internal static class MilestoneEndpoints
         if (!v.CanManage(p.Id)) return ProjectEndpoints.Forbidden("Chỉ quản lý dự án hoặc HR được xoá mốc");
         if (p.Status != ProjectStatus.Active) return Problems.Conflict("Dự án đã đóng"); // TEST-249
         if (m.Status == MilestoneStatus.Accepted) return Problems.Conflict("Mốc đã nghiệm thu, không xoá được");
+        // TEST-277: tệp đã gắn (dòng xoá theo cascade) + vé đang treo của mốc → xoá file S3 sau khi xoá DB (vé: cả key tạm)
+        var keys = await db.MilestoneAttachments.Where(a => a.MilestoneId == mid).Select(a => a.FileKey).ToListAsync(ct);
+        var tickets = await db.MilestoneUploadTickets.Where(x => x.MilestoneId == mid).ToListAsync(ct);
+        db.MilestoneUploadTickets.RemoveRange(tickets);
         db.Milestones.Remove(m); // việc gắn mốc → MilestoneId = null (FK SetNull)
         await db.SaveChangesAsync(ct);
+        await CommentFileEndpoints.DeleteFilesAsync(files,
+            keys.Concat(tickets.SelectMany(x => new[] { x.FileKey, S3FileStorage.StagingPrefix + x.FileKey })), ct);
         return TypedResults.NoContent();
     }
 
     private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> AcceptAsync(Guid mid, AcceptMilestone r, ClaimsPrincipal user,
-        ProjectsDbContext db, ProjectAccess access, ISalesContractsLookup sales, ProjectClock clock, CancellationToken ct)
+        ProjectsDbContext db, ProjectAccess access, ISalesContractsLookup sales, IFileStorage files, ProjectClock clock, CancellationToken ct)
     {
         var v = await access.ViewerAsync(user, ct);
         var (m, p) = await LoadAsync(mid, db, ct);
@@ -133,12 +143,19 @@ internal static class MilestoneEndpoints
                 ["tasks"] = list.Select(t => new MilestoneOpenTaskDto(EffortRules.TaskCode(p.Code, t.Number), t.Title)).ToList(),
             });
         }
+        // TEST-277: gắn biên bản / ảnh trong cùng lần nghiệm thu — tệp lỗi thì chưa nghiệm thu
+        var uploadIds = (r.UploadIds ?? []).Where(u => u != Guid.Empty).Distinct().ToList();
+        var (invalid, notReady) = await MilestoneFileEndpoints.AttachTicketsAsync(m.Id, uploadIds, v, db, files, clock.Now, ct);
+        if (invalid is not null) return invalid;
+        if (notReady is not null) return notReady;
         m.Status = MilestoneStatus.Accepted;
         m.AcceptedOn = r.AcceptedOn;
         m.AcceptedByName = v.Name;
         if (MilestoneRules.AcceptNote(ProjectEndpoints.Clean(r.Note) ?? (openCount > 0 ? m.Note : null), openCount) is { } note) m.Note = note;
         await db.SaveChangesAsync(ct);
-        if (m.InstallmentId is { } iid) await sales.MarkAcceptedAsync(iid, r.AcceptedOn, m.Title, $"{p.Code} · {p.Name}", ct);
+        if (m.InstallmentId is { } iid)
+            await sales.MarkAcceptedAsync(iid, r.AcceptedOn, m.Title, $"{p.Code} · {p.Name}",
+                await db.MilestoneAttachments.CountAsync(a => a.MilestoneId == m.Id, ct), ct);
         return TypedResults.NoContent();
     }
 }

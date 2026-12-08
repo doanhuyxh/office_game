@@ -3,6 +3,8 @@ import type { ICommentUploadTicket } from '../types/project.types';
 // Tệp đính kèm bình luận việc — cùng giới hạn với server (kiểm tra phía client chỉ để báo lỗi sớm, server vẫn kiểm tra lại).
 // Cùng quy tắc với tệp đính kèm chat (features/chat/utils/labels.ts + upload.ts — module khác không import chéo được).
 export const MAX_COMMENT_FILES = 5;
+/** Tệp biên bản / ảnh nghiệm thu tối đa mỗi mốc (TEST-277, cùng giới hạn cỡ với bình luận). */
+export const MAX_MILESTONE_FILES = 10;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
@@ -36,4 +38,18 @@ export function putToS3(ticket: ICommentUploadTicket, file: File): Promise<void>
     xhr.onerror = () => reject(new Error(`Không tải được "${file.name}" lên kho (mạng lỗi hoặc bucket chưa bật CORS)`));
     xhr.send(file);
   });
+}
+
+/**
+ * Tải các tệp nghiệm thu của mốc: xin vé → PUT thẳng S3, trả uploadIds theo thứ tự để gắn (attachMilestoneFiles / acceptMilestone).
+ * `createUpload` truyền vào (projectApi.createMilestoneUpload) để utils không phụ thuộc api.
+ */
+export async function uploadAll(files: File[], createUpload: (file: File) => Promise<ICommentUploadTicket>): Promise<string[]> {
+  const ids: string[] = [];
+  for (const file of files) {
+    const ticket = await createUpload(file);
+    await putToS3(ticket, file);
+    ids.push(ticket.id);
+  }
+  return ids;
 }

@@ -48,6 +48,7 @@ public sealed class ProjectsModule : IModule
         ActivityFeedEndpoints.Map(g); // /activity — bảng việc tự cập nhật + toast
         AgentSettingsEndpoints.Map(g); // /agent-settings — giới hạn bot, chỉ admin
         MilestoneEndpoints.Map(g);
+        MilestoneFileEndpoints.Map(g); // biên bản / ảnh nghiệm thu mốc (TEST-277)
         ChangeRequestEndpoints.Map(g);
         WikiEndpoints.Map(g); // /{id}/wiki — sổ tay dự án (TEST-215)
         WikiShareEndpoints.Map(g); // /{id}/wiki/shares — link chia sẻ công khai trang sổ tay (TEST-228)

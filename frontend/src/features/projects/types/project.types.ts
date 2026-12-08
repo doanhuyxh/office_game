@@ -51,7 +51,11 @@ export interface IProjectProgress {
 export interface IMilestone {
   id: string; order: number; title: string; dueOn: string | null; status: MilestoneStatus; installmentId: string | null; installmentTitle: string | null;
   installmentDueOn: string | null; acceptedOn: string | null; acceptedByName: string | null; note: string | null; tasksOpen: number; tasksDone: number;
+  /** Biên bản / ảnh nghiệm thu (TEST-277), link presigned hạn 60 phút. */
+  attachments: IMilestoneAttachment[];
 }
+/** Tệp nghiệm thu của mốc: ảnh xem trực tiếp, tệp khác tải về. */
+export interface IMilestoneAttachment extends ICommentAttachment { uploadedByName: string; uploadedAt: string }
 /** workGuide: hướng dẫn làm việc (Markdown) do quản lý dự án soạn — người và BOT đọc trước khi làm. */
 /** Khoá quyền trong dự án (back-end sinh từ ProjectViewer). */
 export type ProjectAccess = 'view' | 'work' | 'manage' | 'columns' | 'effort' | 'finance' | 'documents' | 'wiki' | 'wikiEdit' | 'wikiManage';

@@ -26,6 +26,8 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
     public DbSet<TaskComment> Comments => Set<TaskComment>();
     public DbSet<CommentAttachment> CommentAttachments => Set<CommentAttachment>();
     public DbSet<CommentUploadTicket> CommentUploadTickets => Set<CommentUploadTicket>();
+    public DbSet<MilestoneAttachment> MilestoneAttachments => Set<MilestoneAttachment>();
+    public DbSet<MilestoneUploadTicket> MilestoneUploadTickets => Set<MilestoneUploadTicket>();
     public DbSet<CommentUploadLink> CommentUploadLinks => Set<CommentUploadLink>();
     public DbSet<TaskActivity> Activities => Set<TaskActivity>();
     public DbSet<TaskDependency> Dependencies => Set<TaskDependency>();
@@ -158,6 +160,25 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
             e.HasIndex(x => x.ProjectId).HasDatabaseName("ix_milestones_project");
             e.HasIndex(x => x.InstallmentId).IsUnique().HasFilter("\"InstallmentId\" IS NOT NULL").HasDatabaseName("ux_milestones_installment");
             e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<MilestoneAttachment>(e =>
+        {
+            e.ToTable("milestone_attachments");
+            e.Property(x => x.FileKey).HasMaxLength(500);
+            e.Property(x => x.FileName).HasMaxLength(300);
+            e.Property(x => x.ContentType).HasMaxLength(150);
+            e.Property(x => x.UploadedByName).HasMaxLength(200);
+            e.HasIndex(x => x.MilestoneId).HasDatabaseName("ix_milestone_attachments_milestone");
+            e.HasOne<Milestone>().WithMany().HasForeignKey(x => x.MilestoneId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<MilestoneUploadTicket>(e =>
+        {
+            e.ToTable("milestone_upload_tickets");
+            e.Property(x => x.FileKey).HasMaxLength(500);
+            e.Property(x => x.FileName).HasMaxLength(300);
+            e.Property(x => x.ContentType).HasMaxLength(150);
+            e.HasIndex(x => x.CreatedAt).HasDatabaseName("ix_milestone_upload_tickets_created");
+            e.HasIndex(x => x.MilestoneId).HasDatabaseName("ix_milestone_upload_tickets_milestone");
         });
         b.Entity<TaskColumn>(e =>
         {

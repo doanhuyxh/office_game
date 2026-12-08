@@ -18,9 +18,9 @@ public interface ISalesContractsLookup
     Task<IReadOnlySet<Guid>> VisibleToAsync(Guid userId, IReadOnlyCollection<Guid> contractIds, CancellationToken ct = default);
     /// <summary>
     /// Mốc dự án đã nghiệm thu → đợt thu gắn với nó đến hạn: hạn thu sau ngày nghiệm thu thì kéo về ngày nghiệm thu (đặt lại mốc nhắc), báo người phụ trách
-    /// hợp đồng + kế toán. Đợt đã huỷ / không tồn tại → false.
+    /// hợp đồng + kế toán (<paramref name="attachmentCount"/> &gt; 0 → ghi "Kèm N tệp biên bản", TEST-277). Đợt đã huỷ / không tồn tại → false.
     /// </summary>
-    Task<bool> MarkAcceptedAsync(Guid installmentId, DateOnly acceptedOn, string milestoneTitle, string projectName, CancellationToken ct = default);
+    Task<bool> MarkAcceptedAsync(Guid installmentId, DateOnly acceptedOn, string milestoneTitle, string projectName, int attachmentCount = 0, CancellationToken ct = default);
 
     /// <summary>Phụ lục (chưa huỷ) lập từ các yêu cầu thay đổi này — không có số tiền.</summary>
     Task<IReadOnlyList<AppendixRef>> AppendicesOfChangeRequestsAsync(IReadOnlyCollection<Guid> changeRequestIds, CancellationToken ct = default);

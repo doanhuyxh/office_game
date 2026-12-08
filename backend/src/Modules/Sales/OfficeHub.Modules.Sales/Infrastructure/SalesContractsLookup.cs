@@ -47,7 +47,8 @@ internal sealed class SalesContractsLookup(SalesDbContext db, IEmployeeDirectory
         await db.Installments.AsNoTracking().Where(i => i.ContractId == contractId).OrderBy(i => i.Order)
             .Select(i => new InstallmentRef(i.Id, i.ContractId, i.Title, i.DueOn, i.Cancelled)).ToListAsync(ct);
 
-    public async Task<bool> MarkAcceptedAsync(Guid installmentId, DateOnly acceptedOn, string milestoneTitle, string projectName, CancellationToken ct = default)
+    public async Task<bool> MarkAcceptedAsync(Guid installmentId, DateOnly acceptedOn, string milestoneTitle, string projectName, int attachmentCount = 0,
+        CancellationToken ct = default)
     {
         var i = await db.Installments.FirstOrDefaultAsync(x => x.Id == installmentId, ct);
         if (i is null || i.Cancelled) return false;
@@ -61,9 +62,12 @@ internal sealed class SalesContractsLookup(SalesDbContext db, IEmployeeDirectory
         var owner = (await dir.GetAsync(c.OwnerEmployeeId, ct))?.UserId;
         var to = (await finance.ListUserIdsAsync(FinancePermission.Record, ct)).Concat(owner is { } o ? [o] : []).Distinct().ToList();
         await notifier.NotifyAsync(new NotificationRequest(to, NotificationCategories.ReceivableDue, $"Đã nghiệm thu: {milestoneTitle} — đến hạn thu HĐ {c.Code}",
-            $"Dự án {projectName} nghiệm thu ngày {acceptedOn:dd/MM/yyyy}. Đợt thu \"{i.Title}\" đến hạn {i.DueOn:dd/MM/yyyy}.", NotificationTarget.SalesReceivable(i.Id, c.Id)), ct);
+            $"Dự án {projectName} nghiệm thu ngày {acceptedOn:dd/MM/yyyy}. Đợt thu \"{i.Title}\" đến hạn {i.DueOn:dd/MM/yyyy}.{AcceptedFiles(attachmentCount)}", NotificationTarget.SalesReceivable(i.Id, c.Id)), ct);
         return true;
     }
+
+    /// <summary>Đuôi thông báo nghiệm thu khi mốc có biên bản / ảnh đính kèm (TEST-277); 0 tệp → rỗng.</summary>
+    internal static string AcceptedFiles(int count) => count > 0 ? $" Kèm {count} tệp biên bản." : "";
 
     public async Task<IReadOnlyList<AppendixRef>> AppendicesOfChangeRequestsAsync(IReadOnlyCollection<Guid> changeRequestIds, CancellationToken ct = default)
     {

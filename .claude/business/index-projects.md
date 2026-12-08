@@ -16,6 +16,7 @@
 | Tab Công việc chế độ xem Danh sách (nút Cột / Danh sách nhớ theo trình duyệt, nhóm theo thứ tự cột, nhóm Xong thu gọn, lọc / sắp xếp / tìm ở client, đổi trạng thái trên dòng, chỉ xem, trạng thái tải / lỗi / trống — TEST-192) · danh sách việc bản gọn `?summary=true` cho web, hộp thoại lấy mô tả từ chi tiết, giảm truy vấn (TEST-240) | [projects-task-list.md](projects-task-list.md) |
 | Tải trang chi tiết dự án: chi tiết + việc song song (loader route, prefetch rê chuột ở /projects), `staleTime` 30 giây, khung kanban giả, `ProjectLiveUpdates` làm mới khoá hẹp (TEST-241) | [projects-loading.md](projects-loading.md) |
 | Ảnh / tệp đính kèm bình luận việc (vé S3, dán ảnh trên web, MCP create_upload / comment_task / view_attachment) | [projects-comment-files.md](projects-comment-files.md) |
+| Biên bản / ảnh nghiệm thu mốc (vé S3, 10 tệp / mốc, quyền quản lý + HR, dự án đóng 409) | [projects-milestone-files.md](projects-milestone-files.md) |
 | Link tải tệp từ thiết bị khác cho bình luận việc (trang công khai `/u/{token}`, QR, thu hồi, TEST-175) | [projects-comment-upload-links.md](projects-comment-upload-links.md) |
 | Người theo dõi việc (followers: thêm / bỏ, lịch sử Follow / Unfollow, MCP `followers`) + cột "Đánh thức bot theo dõi" (`wakeFollowers`, Telegram `column_entered` + webhook `task.column_entered` cho bot theo dõi; TEST-178 bỏ người review) | [projects-task-followers.md](projects-task-followers.md) |
 | Đánh thức bot theo dõi `column_entered` (`FollowerWakeRules`) | [projects-task-followers-wake.md](projects-task-followers-wake.md) |

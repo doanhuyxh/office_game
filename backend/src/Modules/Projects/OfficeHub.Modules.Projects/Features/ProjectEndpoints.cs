@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using OfficeHub.BuildingBlocks.Auth;
 using OfficeHub.BuildingBlocks.Http;
+using OfficeHub.BuildingBlocks.Storage;
 using OfficeHub.Modules.Attendance.Contracts;
 using OfficeHub.Modules.Identity.Contracts;
 using OfficeHub.Modules.Notification.Contracts;
@@ -211,13 +212,13 @@ internal static class ProjectEndpoints
     }
 
     private static async Task<Results<Ok<ProjectDetail>, NotFound>> GetAsync(Guid id, ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access, IEmployeeDirectory dir,
-        ISalesContractsLookup sales, IAccountService accounts, ProjectClock clock, CancellationToken ct)
+        ISalesContractsLookup sales, IAccountService accounts, ProjectClock clock, IFileStorage files, CancellationToken ct)
     {
         var v = await access.ViewerAsync(user, ct);
         var p = await db.Projects.AsNoTracking().Include(x => x.Members).Include(x => x.Departments).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (p is null || !v.CanSee(id)) return TypedResults.NotFound();
         var dto = (await ToDtosAsync([p], v, db, dir, sales, clock.Today, ct))[0];
-        return TypedResults.Ok(new ProjectDetail(dto, await MembersAsync(p, access, ct, accounts), await MilestoneEndpoints.ListForAsync(p, db, sales, ct), p.WorkGuide,
+        return TypedResults.Ok(new ProjectDetail(dto, await MembersAsync(p, access, ct, accounts), await MilestoneEndpoints.ListForAsync(p, db, sales, files, ct), p.WorkGuide,
             await TaskColumnEndpoints.ListForAsync(db, id, ct), ProjectPermissions.Allowed(v, id)));
     }
 

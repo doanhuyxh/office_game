@@ -753,14 +753,9 @@ internal static class TaskEndpoints
         foreach (var x in tickets.OrderBy(x => uploadIds.IndexOf(x.Id)))
         {
             // Chép key tạm → key chính + kiểm chữ ký đầu file trên bản đã chép (TEST-13)
-            var check = await files.PromoteUploadAsync(x.FileKey, x.FileName, ct);
-            if (check.Error is { } bad) return new Validation().Add("uploadIds", $"Tệp \"{x.FileName}\": {bad}").Problem();
-            if (check.Size is not { } size) return Problems.Conflict($"Tệp \"{x.FileName}\" chưa tải lên xong — thử lại");
-            if (size <= 0 || size > CommentFileRules.MaxSizeOf(x.ContentType))
-            {
-                await files.DeleteAsync(x.FileKey, ct);
-                return new Validation().Add("uploadIds", $"Tệp \"{x.FileName}\" vượt giới hạn dung lượng").Problem();
-            }
+            var (size, invalid, notReady) = await CommentFileEndpoints.PromoteAsync(files, x.FileKey, x.FileName, x.ContentType, ct);
+            if (invalid is not null) return new Validation().Add("uploadIds", invalid).Problem();
+            if (notReady is not null) return Problems.Conflict(notReady);
             c.Attachments.Add(new CommentAttachment
             {
                 CommentId = c.Id, FileKey = x.FileKey, FileName = x.FileName, ContentType = x.ContentType, Size = size, IsImage = CommentFileRules.IsImage(x.ContentType),

@@ -139,6 +139,33 @@ public sealed class Milestone
     public string? Note { get; set; }
 }
 
+/// <summary>Biên bản / ảnh nghiệm thu của mốc (TEST-277): chỉ lưu khoá S3 (<see cref="MilestoneFileRules.FileKey"/>). Xoá mốc → xoá dòng (cascade) + file S3.</summary>
+public sealed class MilestoneAttachment
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid MilestoneId { get; set; }
+    public required string FileKey { get; set; }
+    public required string FileName { get; set; }
+    public required string ContentType { get; set; }
+    public long Size { get; set; }
+    public bool IsImage { get; set; }
+    public string UploadedByName { get; set; } = "";
+    public DateTimeOffset UploadedAt { get; set; }
+}
+
+/// <summary>Vé tải lên tệp của mốc: đã xin presigned PUT nhưng chưa gắn vào mốc (quá 24 giờ → dọn cả file mồ côi, như <see cref="CommentUploadTicket"/>).</summary>
+public sealed class MilestoneUploadTicket
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid MilestoneId { get; set; }
+    public Guid UserId { get; set; }
+    public required string FileKey { get; set; }
+    public required string FileName { get; set; }
+    public required string ContentType { get; set; }
+    public long Size { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
 public sealed class TaskItem
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();

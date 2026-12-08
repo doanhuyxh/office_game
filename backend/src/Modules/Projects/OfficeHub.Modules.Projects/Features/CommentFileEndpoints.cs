@@ -140,6 +140,25 @@ internal static class CommentFileEndpoints
         return list;
     }
 
+    /// <summary>
+    /// Xác nhận một tệp đã PUT theo vé (dùng chung bình luận việc + mốc nghiệm thu TEST-277): chép key tạm → key chính, kiểm chữ ký đầu file trên bản đã chép
+    /// (TEST-13) và cỡ thật theo <see cref="CommentFileRules.MaxSizeOf"/> (quá cỡ → xoá file). Kết quả: <c>Invalid</c> = lỗi 400 (uploadIds),
+    /// <c>Conflict</c> = chưa tải xong (409); cả hai null → <c>Size</c> là cỡ thật.
+    /// </summary>
+    internal static async Task<(long Size, string? Invalid, string? Conflict)> PromoteAsync(IFileStorage files, string fileKey, string fileName, string contentType,
+        CancellationToken ct)
+    {
+        var check = await files.PromoteUploadAsync(fileKey, fileName, ct);
+        if (check.Error is { } bad) return (0, $"Tệp \"{fileName}\": {bad}", null);
+        if (check.Size is not { } size) return (0, null, $"Tệp \"{fileName}\" chưa tải lên xong — thử lại");
+        if (size <= 0 || size > CommentFileRules.MaxSizeOf(contentType))
+        {
+            await files.DeleteAsync(fileKey, ct);
+            return (0, $"Tệp \"{fileName}\" vượt giới hạn dung lượng", null);
+        }
+        return (size, null, null);
+    }
+
     /// <summary>Xoá file trên S3 sau khi đã xoá dòng DB (bình luận / việc). Lỗi S3 không làm hỏng request — file lẻ sót lại không ai trỏ tới, không xem được.</summary>
     internal static async Task DeleteFilesAsync(IFileStorage files, IEnumerable<string> keys, CancellationToken ct)
     {

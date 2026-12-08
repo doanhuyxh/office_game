@@ -13,6 +13,9 @@ import { errorMessage, fieldErrors } from '@/utils/errors';
 import { projectApi } from '../../api/project.api';
 import { useInstallments, useProjectMutation, useTasks } from '../../hooks/useProjects';
 import type { IMilestone, IMilestoneOpenTask, IMilestoneRequest, IProjectDetail, ISalesContractRef } from '../../types/project.types';
+import { MAX_MILESTONE_FILES, uploadAll } from '../../utils/attachments';
+import { MilestoneAttachments } from '../milestone-attachments';
+import { MilestoneFilePicker } from '../milestone-file-picker';
 
 const onErr = (err: unknown) => !Object.keys(fieldErrors(err)).length && toast.error(errorMessage(err));
 
@@ -42,8 +45,10 @@ export function MilestonesPanel({ d }: { d: IProjectDetail }) {
           {canEdit && m.status === 'Open' && <div className="flex gap-1">
             <Button size="sm" onClick={() => setAccepting(m)}><CheckCircle2 /> Nghiệm thu</Button>
             <Button size="icon" variant="ghost" aria-label="Sửa mốc" onClick={() => setEdit(m)}><Pencil /></Button>
-            <Button size="icon" variant="ghost" aria-label="Xoá mốc" onClick={async () => await confirmDialog({ title: `Xoá mốc "${m.title}"?`, confirmText: 'Xoá', destructive: true, onConfirm: () => remove.mutateAsync(m.id) })}><Trash2 /></Button>
+            <Button size="icon" variant="ghost" aria-label="Xoá mốc" onClick={async () => await confirmDialog({ title: `Xoá mốc "${m.title}"?`,
+              description: m.attachments?.length ? `Xoá luôn ${m.attachments.length} tệp đính kèm của mốc.` : undefined, confirmText: 'Xoá', destructive: true, onConfirm: () => remove.mutateAsync(m.id) })}><Trash2 /></Button>
           </div>}
+          <MilestoneAttachments milestone={m} canEdit={canEdit} />
         </div>
       ))}
       <MilestoneDialog projectId={p.id} contracts={p.contracts} milestone={edit} used={d.milestones.filter((m) => m.installmentId).map((m) => m.installmentId!)} onClose={() => setEdit(undefined)} />
@@ -88,8 +93,11 @@ function openTasksConflict(err: unknown): { openTasks: number; tasks: IMilestone
 function AcceptDialog({ projectId, milestone, onClose }: { projectId: string; milestone: IMilestone | null; onClose: () => void }) {
   const [date, setDate] = useState(todayVn());
   const [note, setNote] = useState('');
-  const run = useProjectMutation((a: { id: string; force: boolean }) => projectApi.acceptMilestone(a.id, date, note || null, a.force));
-  useEffect(() => { if (milestone) { run.reset(); setDate(todayVn()); setNote(''); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [milestone?.id]);
+  const [files, setFiles] = useState<File[]>([]);
+  // Tệp biên bản / ảnh (TEST-277): tải lên khi bấm nghiệm thu (vé + PUT S3) rồi gửi uploadIds cùng lệnh nghiệm thu; bấm lại sau 409 thì tải lại (vé cũ tự dọn sau 24 giờ).
+  const run = useProjectMutation(async (a: { id: string; force: boolean }) =>
+    projectApi.acceptMilestone(a.id, date, note || null, a.force, await uploadAll(files, (f) => projectApi.createMilestoneUpload(a.id, f))));
+  useEffect(() => { if (milestone) { run.reset(); setDate(todayVn()); setNote(''); setFiles([]); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [milestone?.id]);
   const errors = fieldErrors(run.error);
   // Cảnh báo việc còn mở: danh sách lấy từ việc của dự án (đã có cache ở trang dự án); server trả 409 (dữ liệu đã đổi) → dùng danh sách của server.
   const tasks = useTasks(projectId, !!milestone && milestone.tasksOpen > 0).data;
@@ -119,6 +127,8 @@ function AcceptDialog({ projectId, milestone, onClose }: { projectId: string; mi
         )}
         <FormField id="ac-date" label="Ngày nghiệm thu *" type="date" max={todayVn()} value={date} onChange={(e) => setDate(e.target.value)} error={errors.acceptedOn} />
         <FormField id="ac-note" label="Ghi chú (biên bản…)" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+        <div className="grid gap-1.5"><span className="text-sm font-medium">Biên bản / ảnh nghiệm thu</span>
+          <MilestoneFilePicker files={files} onChange={setFiles} max={MAX_MILESTONE_FILES - (milestone?.attachments?.length ?? 0)} disabled={run.isPending} /></div>
         <DialogFooter><Button variant="outline" onClick={onClose}>Huỷ</Button>
           {openCount > 0
             ? <Button loading={run.isPending} disabled={!date} onClick={() => submit(true)}>Vẫn nghiệm thu</Button>

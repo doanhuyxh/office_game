@@ -1,6 +1,6 @@
 import { http, httpPost } from '@/services/api-client';
 import type {
-  IBulkTasksRequest, IBulkTasksResult, IComment, ICommentUploadTicket, IUploadLink, IUploadLinkCreated, IEffort, ITaskDetail, IInstallmentRef, IMilestoneRequest, IProject, IProjectDetail, IProjectFinancials, IProjectRequest, ISalesContractRef, ITask, ITaskRequest, MemberRole,
+  IBulkTasksRequest, IBulkTasksResult, IComment, ICommentUploadTicket, IUploadLink, IUploadLinkCreated, IEffort, ITaskDetail, IInstallmentRef, IMilestoneAttachment, IMilestoneRequest, IProject, IProjectDetail, IProjectFinancials, IProjectRequest, ISalesContractRef, ITask, ITaskRequest, MemberRole,
   ProjectStatus, ITaskColumnRequest, ChangeRequestStatus, IChangeRequest, IChangeRequestRequest, IProjectActivityFeed, IAgentSettings, IAgentSettingsRequest, IProjectAppendix,
 } from '../types/project.types';
 
@@ -49,7 +49,14 @@ export const projectApi = {
   addMilestone: (id: string, b: IMilestoneRequest) => httpPost<string>(`${base}/${id}/milestones`, b),
   updateMilestone: (mid: string, b: IMilestoneRequest) => send<void>('PUT', `${base}/milestones/${mid}`, b),
   deleteMilestone: (mid: string) => send<void>('DELETE', `${base}/milestones/${mid}`),
-  acceptMilestone: (mid: string, acceptedOn: string, note: string | null, force = false) => httpPost<void>(`${base}/milestones/${mid}/accept`, { acceptedOn, note, force }),
+  /** uploadIds: vé tệp biên bản / ảnh (createMilestoneUpload, đã PUT) gắn ngay khi nghiệm thu — TEST-277. */
+  acceptMilestone: (mid: string, acceptedOn: string, note: string | null, force = false, uploadIds: string[] = []) =>
+    httpPost<void>(`${base}/milestones/${mid}/accept`, { acceptedOn, note, force, uploadIds }),
+  /** Vé tải lên tệp nghiệm thu: PUT tệp thẳng lên `url` (putToS3) rồi gắn bằng attachMilestoneFiles / acceptMilestone. */
+  createMilestoneUpload: (mid: string, file: File) =>
+    httpPost<ICommentUploadTicket>(`${base}/milestones/${mid}/uploads`, { fileName: file.name, contentType: file.type || null, size: file.size }),
+  attachMilestoneFiles: (mid: string, uploadIds: string[]) => httpPost<IMilestoneAttachment[]>(`${base}/milestones/${mid}/attachments`, { uploadIds }),
+  deleteMilestoneAttachment: (id: string) => send<void>('DELETE', `${base}/milestone-attachments/${id}`),
   /** Bản gọn (TEST-240): description = null, mediaLinks rỗng, chỉ mediaCount — hộp thoại việc lấy chi tiết qua `task(tid)`. */
   tasks: (id: string) => http<ITask[]>(`${base}/${id}/tasks?summary=true`),
   bulkTasks: (projectId: string, b: IBulkTasksRequest) => httpPost<IBulkTasksResult>(`${base}/${projectId}/tasks/bulk`, b),
