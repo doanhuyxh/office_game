@@ -2,7 +2,7 @@
 // Kiểm tra: tools/list không profile = đủ 112 tool; ?profile=chat|meeting|task chỉ trả tool hợp loại phiên (đo kích thước schema từng hồ sơ),
 // profile lạ = đủ; tool ngoài hồ sơ vẫn gọi được (không phải lớp bảo mật); get_task mặc định 20 bình luận mới nhất + commentsTotal, comments=0,
 // không có trường null; read_chat since = chỉ tin mới, không có olderBefore null.
-// CHỈ DB tạm (lệnh dựng: .agent/e2e.md "mcp-profiles-e2e.ts"):
+// CHỈ DB tạm (lệnh dựng: .claude/architecture/e2e.md "mcp-profiles-e2e.ts"):
 //   E2E_LOCAL_DB=1 API_URL=http://localhost:5181 MCP_BASE=http://localhost:5201 ADMIN_LOGIN=… ADMIN_PASSWORD=… bun scripts/dev/mcp-profiles-e2e.ts
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 /**
  * PWA: đăng ký service worker (public/sw.js — chỉ bản build production) và nút "Cài ứng dụng".
  * Không nhắc "có bản mới" (bỏ ở TEST-263): SW mới cài nền, tự kích hoạt khi đóng hết tab; tab mở lâu lên bản mới khi tải lại
- * hoặc khi gặp lỗi tải chunk sau deploy (tự tải lại — .agent/frontend-errors.md).
+ * hoặc khi gặp lỗi tải chunk sau deploy (tự tải lại — .claude/architecture/frontend-errors.md).
  * public/sw.js cũng xử lý push FCM (chuông / Chat / Bảng tin) — xem features/notifications, services/firebase.ts.
  * iOS Safari: push chỉ hoạt động khi đã "Thêm vào màn hình chính" (giới hạn của Apple), không phải trong tab Safari thường.
  */

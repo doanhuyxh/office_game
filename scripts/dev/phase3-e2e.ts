@@ -1,5 +1,5 @@
 // E2E: nhập nhân viên từ Excel, lịch sử sửa (Audit), nhắc quên chấm ra. TẠO DỮ LIỆU THẬT (nhân viên không xoá được) →
-// CHỈ chạy với Api trỏ vào Postgres tạm (xem .agent/progress.md "Test trên DB tạm"), bắt buộc E2E_LOCAL_DB=1.
+// CHỈ chạy với Api trỏ vào Postgres tạm (xem .claude/architecture/progress.md "Test trên DB tạm"), bắt buộc E2E_LOCAL_DB=1.
 //   E2E_LOCAL_DB=1 bun scripts/dev/phase3-e2e.ts <thư-mục-có-import-good.xlsx/import-bad.xlsx> a   (rồi khởi động lại Api, đợi ~50 giây)
 //   E2E_LOCAL_DB=1 bun scripts/dev/phase3-e2e.ts <thư-mục> b
 // Api cần: Attendance__Reminders__FlexibleAt=00:01 (để nhắc ngay khi không có ca). Admin đăng nhập bằng Seed__* trong .env.

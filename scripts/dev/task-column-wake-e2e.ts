@@ -5,7 +5,7 @@
 // + API cột: dự án mới "Chờ review" có wakeFollowers, thêm / sửa cột (bỏ trống = giữ nguyên), GET /tasks/{id} → columns[].wakeFollowers, không còn reviewer.
 // TEST-184 wakeBotIds: (a) cột không chọn bot → mọi bot theo dõi; (b) chọn A → chỉ A; (c) chọn bot không theo dõi việc → không ai; (d) người thật / ngoài dự án → 400;
 // (e) bỏ tick → xoá danh sách; bỏ trống khi sửa = giữ; trùng → một lần.
-// (e) migration kiểm tra riêng bằng `dotnet ef database update` xuống / lên trên cùng DB tạm (xem .agent/business/projects-task-followers.md).
+// (e) migration kiểm tra riêng bằng `dotnet ef database update` xuống / lên trên cùng DB tạm (xem .claude/business/projects-task-followers.md).
 // MÁY CHỦ TELEGRAM GIẢ + MÁY NHẬN WEBHOOK GIẢ trong cùng tiến trình. CHỈ DB tạm. Api (backend/):
 //   env ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:5291
 //   'ConnectionStrings__Default=Host=127.0.0.1;Port=15461;Database=e2e;Username=e2e;Password=e2e' Seed__AdminEmail=… Seed__AdminPassword=…

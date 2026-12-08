@@ -5,7 +5,7 @@ paths:
 
 # Luật bộ điều phối agent (`agent-runner/`, Bun + TypeScript)
 
-Chi tiết: [.agent/business/agent-runner.md](../../.agent/business/agent-runner.md) · cấu trúc mã + chỗ thêm cái mới: [.agent/business/agent-runner-code.md](../../.agent/business/agent-runner-code.md) · adapter CLI mới: [.agent/business/agent-runner-adapters.md](../../.agent/business/agent-runner-adapters.md).
+Chi tiết: [.claude/business/agent-runner.md](../business/agent-runner.md) · cấu trúc mã + chỗ thêm cái mới: [.claude/business/agent-runner-code.md](../business/agent-runner-code.md) · adapter CLI mới: [.claude/business/agent-runner-adapters.md](../business/agent-runner-adapters.md).
 
 ## Lệnh
 

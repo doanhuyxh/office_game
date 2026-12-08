@@ -5,7 +5,7 @@
 // không token 401, người thật 403, body sai / > 50 phiên 400, /api/audit/internal/ai-usage qua nginx → 404; summary day / month / year + costMissing + kind;
 // quyền (người thường chỉ của mình, HR xem người khác + tất cả, token AI không đọc); Excel đọc được (giải nén xlsx: 2 sheet, mã việc, mã phiên, số dòng);
 // Chrome: tab "Mức dùng AI" (thẻ tổng, biểu đồ, bảng model, danh sách phiên + link việc, Năm) và thẻ "AI tháng này" ở Hồ sơ.
-// CHỈ DB tạm (lệnh dựng Api / Mcp / nginx / Vite: .agent/e2e.md mục "ai-usage-flow-e2e.ts"):
+// CHỈ DB tạm (lệnh dựng Api / Mcp / nginx / Vite: .claude/architecture/e2e.md mục "ai-usage-flow-e2e.ts"):
 //   E2E_LOCAL_DB=1 API_URL=http://localhost:5287 MCP_BASE=http://localhost:5207 [WEB_URL=http://127.0.0.1:7137] BASE_URL=http://localhost:5179 \
 //   ADMIN_LOGIN=… ADMIN_PASSWORD=… bun scripts/dev/ai-usage-flow-e2e.ts      (không BASE_URL → bỏ phần Chrome; không WEB_URL → gửi thẳng Mcp, bỏ kiểm tra nginx)
 import { BASE, launch } from './cdp';

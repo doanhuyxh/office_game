@@ -64,7 +64,7 @@ describe('prompt theo dõi (TEST-180 / 187)', () => {
     for (const t of [
       'KHÔNG tin số liệu build / test / e2e người làm báo',
       'scripts/dev/*-e2e.ts',
-      '.agent/e2e.md',
+      '.claude/architecture/e2e.md',
       'docker rm -f',
       'CHƯA TỰ KIỂM ĐƯỢC E2E',
       'KHÔNG kết luận đạt',

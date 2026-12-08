@@ -7,7 +7,7 @@ import { PATHS } from './paths';
  * Các nền tảng mạng xã hội — NGUỒN DUY NHẤT cho tên, đường dẫn trang, trạng thái hỗ trợ (TEST-203, TEST-207).
  * Đọc từ đây: menu nhóm "Mạng xã hội" (`components/layout/navigation.ts`), sub-tab Tài sản → MXH (`?tab=social&platform=<key>`),
  * trang "Chưa hỗ trợ" (`features/social`). Làm Zalo OA / TikTok: đổi `supported` + `note` ở đây rồi thay trang / panel "Chưa hỗ trợ"
- * của nền tảng đó bằng trang thật — xem `.agent/business/assets-social.md` mục "Thêm nền tảng mới".
+ * của nền tảng đó bằng trang thật — xem `.claude/business/assets-social.md` mục "Thêm nền tảng mới".
  */
 export type SocialPlatformKey = 'facebook' | 'zalo-oa' | 'tiktok';
 export interface SocialPlatformInfo {

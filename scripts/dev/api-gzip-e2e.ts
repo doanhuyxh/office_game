@@ -92,7 +92,7 @@ const P = (await json(pm, 'POST', '/api/projects', { code: `GZ${stamp}`.toUpperC
 const desc = (i: number) => [
   `## Vấn đề\nViệc số ${i}: hiện trạng màn hình danh sách việc tải chậm khi dự án có nhiều việc, mô tả Markdown dài, nhiều bình luận và lịch sử.`,
   `## Phương án\n1. Bật nén gzip cho JSON ở nginx của web (\`frontend/nginx.conf\`), áp cho \`location /api/\`.\n2. Không nén WebSocket / SSE.\n3. Không thêm ResponseCompression trong ASP.NET.`,
-  `## File liên quan\n- \`frontend/nginx.conf\`\n- \`.agent/ops.md\`\n- \`backend/src/Modules/Projects/OfficeHub.Modules.Projects/Features/TaskEndpoints.cs\``,
+  `## File liên quan\n- \`frontend/nginx.conf\`\n- \`.claude/architecture/ops.md\`\n- \`backend/src/Modules/Projects/OfficeHub.Modules.Projects/Features/TaskEndpoints.cs\``,
   `## Kiểm tra sau khi làm\n- \`bun run build\`, build image web như khi deploy.\n- curl với Accept-Encoding: gzip → có Content-Encoding: gzip; WebSocket /rt/ vẫn kết nối.`,
   `Ghi chú ${i}: ${'Nội dung lặp lại để mô tả đủ dài giống việc thật trong dự án. '.repeat(18)}`,
 ].join('\n\n');

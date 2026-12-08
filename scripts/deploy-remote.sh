@@ -2,7 +2,7 @@
 # Lệnh ép (forced command) cho khoá SSH của bot DevOps — bot KHÔNG có shell trên VPS, chỉ chạy được:
 #   ssh officehub-deploy status   → commit đang chạy, trạng thái container, health
 #   ssh officehub-deploy deploy   → khoá chống chạy song song → scripts/deploy.sh → commit trước / sau + health
-# Dòng trong ~/.ssh/authorized_keys của user deploy trên VPS (đường dẫn repo clone, xem .agent/commands.md):
+# Dòng trong ~/.ssh/authorized_keys của user deploy trên VPS (đường dẫn repo clone, xem .claude/architecture/commands.md):
 #   command="/opt/officehub/scripts/deploy-remote.sh",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... officehub-devops-bot
 # Mã thoát: 0 ok · 1 deploy / health lỗi · 2 lệnh không hợp lệ · 3 đang có deploy khác.
 # Không in biến môi trường / nội dung .env (chỉ đọc đúng HTTP_PORT để gọi health).

@@ -18,9 +18,9 @@ Chạy tuần tự từ gốc repo, dừng ở bước lỗi đầu tiên, sửa
 
 Kiểm thêm theo loại thay đổi (đọc diff, không chạy lệnh):
 
-- Đổi tool MCP (`backend/src/OfficeHub.Mcp/Tools/*.cs`) → catalog `frontend/src/features/mcp-tools/utils/catalog.ts` + số tool trong `.agent/business/mcp.md` + bảng `mcp-tools.md` đã khớp.
+- Đổi tool MCP (`backend/src/OfficeHub.Mcp/Tools/*.cs`) → catalog `frontend/src/features/mcp-tools/utils/catalog.ts` + số tool trong `.claude/business/mcp.md` + bảng `mcp-tools.md` đã khớp.
 - Đổi DTO BE → interface `I*` ở FE khớp (camelCase, nullable, thời điểm là chuỗi `…Z`).
-- Đổi business rule / endpoint → `.agent/business/*.md` đã cập nhật; nhắc người dùng cập nhật Sổ tay `TEST` (subagent `wiki-docs`).
+- Đổi business rule / endpoint → `.claude/business/*.md` đã cập nhật; nhắc người dùng cập nhật Sổ tay `TEST` (subagent `wiki-docs`).
 - Thêm biến cấu hình → `.env.example` + `commands.md` có dòng mới.
 
 Quy tắc:
@@ -28,6 +28,6 @@ Quy tắc:
 - Không sửa / skip / xoá test để cho pass. Test kiến trúc fail = code vi phạm luật AGENTS.md.
 - Không thêm `#pragma warning disable` / `// @ts-ignore` / `biome-ignore` trừ khi người dùng đồng ý.
 - Người dùng muốn nhanh và chỉ đổi một phía → chạy riêng phía đó, nói rõ phía nào chưa kiểm.
-- `dotnet test` chỉ gồm test kiến trúc + hàm thuần (không cần DB). Kiểm luồng xuyên Api / Realtime / Mcp → script e2e ([.agent/e2e.md](../../../.agent/e2e.md)), chỉ chạy khi task yêu cầu.
+- `dotnet test` chỉ gồm test kiến trúc + hàm thuần (không cần DB). Kiểm luồng xuyên Api / Realtime / Mcp → script e2e ([.claude/architecture/e2e.md](../../architecture/e2e.md)), chỉ chạy khi task yêu cầu.
 
 Kết thúc bằng bảng ngắn: bước — pass / fail / bỏ qua (lý do) — ghi chú (số test pass).

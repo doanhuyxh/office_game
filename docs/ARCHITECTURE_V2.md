@@ -2,7 +2,7 @@
 
 > **Cập nhật theo code: 2026-11-05.** Back-end **ASP.NET Core (.NET 10)**, front-end **React 19 + Vite (bun)**.
 > Ký hiệu: ✅ đã có trong code · ⏳ thiết kế, chưa code.
-> Cách chạy, cách điền key: [.agent/commands.md](../.agent/commands.md).
+> Cách chạy, cách điền key: [.claude/architecture/commands.md](../.claude/architecture/commands.md).
 > [ARCHITECTURE.md](ARCHITECTURE.md) và [PLAN_FE_BE.md](PLAN_FE_BE.md) là tài liệu cũ của hướng "game", chỉ còn để tham khảo phần dựng 3D.
 
 ---
@@ -29,8 +29,8 @@
 | **LaborContracts**: hợp đồng (vô thời hạn / có thời hạn ≤ 36 tháng / thử việc ≤ 180 ngày), phụ lục, lương mã hoá AES-GCM, file S3, nhắc HR + quản lý 30 / 7 ngày; nhân viên xem của mình | ✅ |
 | **Reporting**: Excel bảng công (tổng hợp · lưới công · chi tiết giờ VN), tiền tăng ca (lương HĐ ÷ ngày công chuẩn ÷ 8 × 150/200/300%), tiền phép chưa dùng **khi nghỉ việc** | ✅ |
 | **Mẫu hợp đồng Word**: HR tải .docx có `{{Truong}}`, xuất hợp đồng điền sẵn (lương bằng chữ) | ✅ |
-| **Meetings**: đặt phòng họp, chặn trùng giờ, mời (chuông + email), bảng "Đang họp" trong văn phòng 3D · **họp agent** (TEST-74..76, 82, 83, 85): người thật mở / dừng, bot chủ trì chia lượt nói, đánh thức `meeting_turn` (Telegram + webhook), trần lượt / phút, tool MCP họp, bot đi vào phòng trong 3D — `.agent/business/meetings-agents.md` | ✅ |
-| **Kết nối AI (MCP)**: host `OfficeHub.Mcp` 114 tool cho Claude / Cursor / Codex / GitHub Copilot (hồ sơ `?profile=` + Code Mode `?codemode=1` — `search_tools` / `execute` sandbox JS, TEST-272), token cá nhân + OAuth 2.1, nhật ký AI (Audit), không hợp đồng / lương — `.agent/business/mcp.md` | ✅ |
+| **Meetings**: đặt phòng họp, chặn trùng giờ, mời (chuông + email), bảng "Đang họp" trong văn phòng 3D · **họp agent** (TEST-74..76, 82, 83, 85): người thật mở / dừng, bot chủ trì chia lượt nói, đánh thức `meeting_turn` (Telegram + webhook), trần lượt / phút, tool MCP họp, bot đi vào phòng trong 3D — `.claude/business/meetings-agents.md` | ✅ |
+| **Kết nối AI (MCP)**: host `OfficeHub.Mcp` 114 tool cho Claude / Cursor / Codex / GitHub Copilot (hồ sơ `?profile=` + Code Mode `?codemode=1` — `search_tools` / `execute` sandbox JS, TEST-272), token cá nhân + OAuth 2.1, nhật ký AI (Audit), không hợp đồng / lương — `.claude/business/mcp.md` | ✅ |
 | **Audit**: lịch sử sửa dữ liệu nhân sự (`[Audited]` + interceptor EF, che lương) + nhật ký AI | ✅ |
 | **Nhập nhân viên từ Excel** (mẫu, xem trước lỗi từng dòng, nhập hết hoặc không) | ✅ |
 | Docker image (api, realtime, web), compose production, backup S3, CI GitHub Actions | ✅ (chưa deploy thật) |
@@ -308,7 +308,7 @@ Module khung hiện chỉ có `GET /api/<route>/_status` (cần đăng nhập).
 - Tài khoản chưa gắn hồ sơ nhân viên (ví dụ admin hệ thống) gọi chấm công thì nhận **409** với `title: "no_employee_profile"`.
 - Lần chạy đầu, hệ thống tạo sẵn ca **"Hành chính" 08:30–17:30** (nghỉ trưa 12:00–13:30, cho phép trễ 5 phút), ca **"Linh hoạt 8 tiếng"** (vào 07:00–10:00), và lịch công ty **thứ 2–6 làm ca Hành chính**.
 
-### 4.8 Approval & Leave ✅ (tóm tắt — chi tiết ở `.agent/business/approval.md`, `leave.md`)
+### 4.8 Approval & Leave ✅ (tóm tắt — chi tiết ở `.claude/business/approval.md`, `leave.md`)
 
 - **Approval** nhận đơn qua `IApprovalService.SubmitAsync` với các bước `[Manager, Hr]`. Module sở hữu đơn nhận kết quả qua `IApprovalHandler` (phải idempotent). Thứ tự quyết định: cập nhật bước → gọi handler → lưu (handler lỗi thì đơn vẫn ở bước cũ, duyệt lại được).
 - **Leave** đếm số ngày nghỉ bằng `IWorkCalendar` (chỉ ngày có ca, bỏ ngày lễ). Attendance đọc ngày nghỉ đã duyệt qua `ILeaveCalendar` để hiện "Nghỉ phép". Quỹ phép **tính khi đọc** từ ngày vào làm + đơn đã duyệt + điều chỉnh, không lưu sẵn.
@@ -334,7 +334,7 @@ Module khung hiện chỉ có `GET /api/<route>/_status` (cần đăng nhập).
 - Bản đồ đọc từ `shared/office-map.json` (đường dẫn qua `Realtime__MapPath`). Front-end dùng chung file này để vẽ.
 - Trạng thái chỉ nằm trong RAM (`Presence`), không lưu Postgres.
 
-**Voice:** `POST /rt/voice/token` trả `{ url, token, room, channel, meeting }` — room do server chọn theo vị trí (chi tiết `.agent/business/office.md`).
+**Voice:** `POST /rt/voice/token` trả `{ url, token, room, channel, meeting }` — room do server chọn theo vị trí (chi tiết `.claude/business/office.md`).
 - Cần `LiveKit__*`. Secret ngắn hơn 32 ký tự thì app không khởi động.
 - Không cấu hình thì trả 503.
 
@@ -485,7 +485,7 @@ Trạng thái ngày: `Present` (đủ cặp vào/ra), `Working` (đang làm), `M
 | Về sớm | Ra trước giờ kết thúc | Tổng giờ không đủ (**thiếu giờ**) |
 | Tăng ca ✅ | Ngoài khung giờ ca, **cần đơn được duyệt** | Không kiểm tra khung giờ, **cần đơn được duyệt** |
 
-Tăng ca tính theo giờ trên đơn đã duyệt (không đối chiếu chấm công), hệ số theo loại ngày — chi tiết `.agent/business/attendance-overtime.md`.
+Tăng ca tính theo giờ trên đơn đã duyệt (không đối chiếu chấm công), hệ số theo loại ngày — chi tiết `.claude/business/attendance-overtime.md`.
 
 **Gán ca (`schedules`):** nhân viên (hoặc mặc định cả công ty) × ngày trong tuần × `effective_from/to`.
 - Đổi ca thì thêm dòng mới, không sửa dòng cũ, để bảng công các tháng trước vẫn đúng.

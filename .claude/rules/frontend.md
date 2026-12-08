@@ -5,7 +5,7 @@ paths:
 
 # Luật front-end (React 19 + Vite 8 + TanStack + Tailwind 4, bun)
 
-Chi tiết: [.agent/frontend.md](../../.agent/frontend.md) (cây thư mục, feature mẫu `features/employees`) · giao diện: [.agent/frontend-ui.md](../../.agent/frontend-ui.md) · layout / theme: [.agent/frontend-layout.md](../../.agent/frontend-layout.md) · nút `loading`: [.agent/frontend-buttons.md](../../.agent/frontend-buttons.md).
+Chi tiết: [.claude/architecture/frontend.md](../architecture/frontend.md) (cây thư mục, feature mẫu `features/employees`) · giao diện: [.claude/architecture/frontend-ui.md](../architecture/frontend-ui.md) · layout / theme: [.claude/architecture/frontend-layout.md](../architecture/frontend-layout.md) · nút `loading`: [.claude/architecture/frontend-buttons.md](../architecture/frontend-buttons.md).
 
 Bản mới khác dữ liệu huấn luyện (TypeScript 7 bỏ `baseUrl`, Vite 8 Rolldown, Tailwind 4): không chắc thì đọc `frontend/node_modules/<gói>/`; TanStack Router: `frontend/node_modules/@tanstack/react-router/skills/*/SKILL.md`.
 

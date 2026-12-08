@@ -1,7 +1,7 @@
 // E2E TEST-216: tool MCP Sổ tay dự án (list_wiki_pages, search_wiki, get_wiki_page, create_wiki_page, update_wiki_page, append_wiki_page) qua host Mcp THẬT
 // bằng token của tài khoản bot: mục lục không nội dung, tìm + đoạn trích, đọc + version, tạo / sửa / nối thêm có nhãn BOT, sửa sai baseVersion → lỗi bảo đọc lại,
 // trang khoá → lỗi kèm lý do, bot xem nhờ phòng ban đọc được / ghi bị chặn, dự án không xem được → không tìm thấy, get_project có wikiPages không có nội dung.
-// CHỈ DB tạm — dựng Api + Mcp như mcp-profiles-e2e.ts (.agent/e2e.md):
+// CHỈ DB tạm — dựng Api + Mcp như mcp-profiles-e2e.ts (.claude/architecture/e2e.md):
 //   E2E_LOCAL_DB=1 API_URL=http://localhost:5181 MCP_BASE=http://localhost:5201 ADMIN_LOGIN=… ADMIN_PASSWORD=… bun scripts/dev/project-wiki-mcp-e2e.ts
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

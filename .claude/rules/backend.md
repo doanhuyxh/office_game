@@ -5,7 +5,7 @@ paths:
 
 # Luật back-end (ASP.NET Core .NET 10, EF Core + PostgreSQL, modular monolith)
 
-Chi tiết: [.agent/conventions.md](../../.agent/conventions.md) (mẫu chuẩn: module `Organization`) · DB / migration: [.agent/database.md](../../.agent/database.md) · lệnh: [.agent/commands.md](../../.agent/commands.md).
+Chi tiết: [.claude/architecture/conventions.md](../architecture/conventions.md) (mẫu chuẩn: module `Organization`) · DB / migration: [.claude/architecture/database.md](../architecture/database.md) · lệnh: [.claude/architecture/commands.md](../architecture/commands.md).
 
 ## Lệnh
 
@@ -26,7 +26,7 @@ Chi tiết: [.agent/conventions.md](../../.agent/conventions.md) (mẫu chuẩn:
 - Cấu hình mới: Settings có `ErrorMessage = "Thiếu X__Y trong .env"` + `.env.example` + `commands.md`. Không đọc / sửa `.env` khi chưa được yêu cầu.
 - `attendance.events` chỉ thêm; đổi cách tính công → sửa cả `tests/OfficeHub.Modules.Attendance.Tests`.
 - Thêm / xoá sự kiện thông báo → sửa `NotificationCatalog` cùng commit.
-- Thêm / sửa endpoint → cập nhật trang "API OfficeHub" trong Sổ tay `TEST` ([.agent/docs-rules.md](../../.agent/docs-rules.md)).
+- Thêm / sửa endpoint → cập nhật trang "API OfficeHub" trong Sổ tay `TEST` ([.claude/architecture/docs-rules.md](../architecture/docs-rules.md)).
 
 ## Test kiến trúc (`tests/OfficeHub.Architecture.Tests`) fail nếu
 

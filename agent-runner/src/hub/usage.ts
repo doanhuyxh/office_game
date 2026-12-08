@@ -7,7 +7,7 @@ import type { ModelUse } from '../executor/types';
 /**
  * Gửi mức dùng AI (chi phí / token) của từng phiên agent lên OfficeHub (TEST-135) — xem theo ngày / tháng / năm, theo model ở
  * Kết nối AI → "Mức dùng AI". POST `<mcp_url>/usage` (token AI của bot) `{ sessions: AiUsageSession[] }`; hợp đồng ở
- * `backend/src/BuildingBlocks/OfficeHub.BuildingBlocks/Ai/AiUsage.cs`, mô tả ở `.agent/business/ai-usage.md`.
+ * `backend/src/BuildingBlocks/OfficeHub.BuildingBlocks/Ai/AiUsage.cs`, mô tả ở `.claude/business/ai-usage.md`.
  * - Mọi loại job (việc / chat / họp), cả thành công lẫn lỗi — miễn là đã chạy CLI (`jobs.cli_ran`).
  * - Không biết chi phí / token → null (không gửi 0). Token vào = tổng − cache khi CLI báo cache; không báo → tổng, cache null.
  * - Không bao giờ làm hỏng job: chạy nền, lỗi chỉ ghi log; `jobs.usage_sent_at` đánh dấu đã gửi, phiên chưa gửi được gửi lại theo nhịp.

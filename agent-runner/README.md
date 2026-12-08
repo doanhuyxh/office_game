@@ -19,4 +19,4 @@ bun src/cli.ts usage push --since 2026-11-01 --dry-run --config …   # xem / g�
 bun src/cli.ts cleanup --dry-run --config …   # xem worktree / transcript / log của việc đã Xong sẽ được dọn (bỏ --dry-run để xoá)
 ```
 
-Kiến trúc, cấu hình, triển khai systemd, giới hạn: [`.agent/business/agent-runner.md`](../.agent/business/agent-runner.md).
+Kiến trúc, cấu hình, triển khai systemd, giới hạn: [`.claude/business/agent-runner.md`](../.claude/business/agent-runner.md).

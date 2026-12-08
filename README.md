@@ -36,11 +36,11 @@ cd backend && dotnet run --project src/OfficeHub.Api        # và src/OfficeHub.
 cd frontend && bun install && bun run dev                   # http://localhost:5173
 ```
 
-Hướng dẫn đầy đủ (biến môi trường, test, migration, deploy): [.agent/commands.md](.agent/commands.md).
+Hướng dẫn đầy đủ (biến môi trường, test, migration, deploy): [.claude/architecture/commands.md](.claude/architecture/commands.md).
 
 ## Tài liệu
 
 | Tài liệu | Nội dung |
 |---|---|
-| [AGENTS.md](AGENTS.md) → [.agent/](.agent/) | Mô tả code **đang chạy**: lệnh, quy ước, kiến trúc, database, nghiệp vụ. Dùng cho cả dev và AI agent |
+| [AGENTS.md](AGENTS.md) → [.claude/](.claude/) | Mô tả code **đang chạy**: lệnh, quy ước, kiến trúc, database, nghiệp vụ. Dùng cho cả dev và AI agent |
 | [docs/ARCHITECTURE_V2.md](docs/ARCHITECTURE_V2.md) | Thiết kế tổng thể và lộ trình (gồm cả phần chưa làm) |

@@ -75,7 +75,7 @@ ${images}   Bình luận / tin có ảnh, tệp (attachments) cần xem → view
 export const COMMON_RULES = `- Không đọc / tạo / sửa file .env, khoá, token, file bí mật; không in biến môi trường ra bình luận.
 - Không sửa thư mục agent-runner/ và .claude/settings.json.
 - Không duyệt / từ chối đơn, không chuyển việc vào trạng thái cần người duyệt hay trạng thái hoàn thành.
-- Không chạy lệnh trỏ vào DB / dịch vụ production; test chỉ trên DB tạm theo .agent/e2e.md.`;
+- Không chạy lệnh trỏ vào DB / dịch vụ production; test chỉ trên DB tạm theo .claude/architecture/e2e.md.`;
 
 export function hardRules(lines: string): string {
   return `

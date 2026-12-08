@@ -4,14 +4,14 @@
 
 Văn phòng ảo 3D + quản lý nhân sự nội bộ cho một công ty (giao diện tiếng Việt, múi giờ `Asia/Ho_Chi_Minh`). Back-end ASP.NET Core (.NET 10, PostgreSQL, SignalR), front-end React 19 + Vite + TanStack + Three.js; package manager FE là **bun**.
 
-File này chỉ chứa luật bất biến và con trỏ. Tài liệu thật nằm trong `.agent/` — **chỉ mở file cần cho task**, không đọc cả thư mục.
+File này chỉ chứa luật bất biến và con trỏ. Tài liệu thật nằm trong `.claude/architecture/` (kỹ thuật, vận hành) và `.claude/business/` (nghiệp vụ) — **chỉ mở file cần cho task**, không đọc cả thư mục.
 
 | Khi bạn cần… | Đọc |
 |---|---|
-| **Đầu phiên**: quyết định đã chốt, dữ liệu / tài khoản thử · bẫy đã gặp | [.agent/progress.md](.agent/progress.md) · [.agent/pitfalls.md](.agent/pitfalls.md) |
+| **Đầu phiên**: quyết định đã chốt, dữ liệu / tài khoản thử · bẫy đã gặp | [.claude/architecture/progress.md](.claude/architecture/progress.md) · [.claude/architecture/pitfalls.md](.claude/architecture/pitfalls.md) |
 | Việc còn lại / để sau / chờ chủ dự án | bảng dự án `TEST` trên OfficeHub (không ghi vào file local) |
-| Chạy / build / test / e2e / env / vận hành, kiến trúc, route, DB, front-end | mục lục [.agent/README.md](.agent/README.md) |
-| Nghiệp vụ theo module (auth, nhân sự, chấm công, dự án, tài chính, MCP, agent-runner, văn phòng 3D…) | mục lục [.agent/business/README.md](.agent/business/README.md) → file mảng `index-*.md` → chỉ mở file của module |
+| Chạy / build / test / e2e / env / vận hành, kiến trúc, route, DB, front-end | mục lục [.claude/architecture/README.md](.claude/architecture/README.md) |
+| Nghiệp vụ theo module (auth, nhân sự, chấm công, dự án, tài chính, MCP, agent-runner, văn phòng 3D…) | mục lục [.claude/business/README.md](.claude/business/README.md) → file mảng `index-*.md` → chỉ mở file của module |
 
 ## Luật không được vi phạm
 
@@ -21,18 +21,18 @@ File này chỉ chứa luật bất biến và con trỏ. Tài liệu thật n�
 4. **`attendance.events` chỉ thêm, không sửa/xoá**; bảng công luôn tính từ sự kiện qua `TimesheetCalculator`. Đổi quy tắc tính → sửa cả `tests/OfficeHub.Modules.Attendance.Tests`.
 5. **Thời gian do server quyết định** (`TimeProvider` + `Office__TimeZone`); lưu `DateTimeOffset` UTC.
 6. **Không commit secret**: cấu hình qua `.env` (gitignore). Thêm biến → Settings có `ErrorMessage = "Thiếu X__Y trong .env"`, cập nhật `.env.example` + `commands.md`.
-7. **FE**: ngoài feature chỉ import qua `@/features/<x>` — ngoại lệ: chỉ `routes/router.tsx` được import `@/features/<x>/page`; trang không export qua `index.ts`. Màn hình mới = feature + `page.ts` (export trang) + `page(...)` trong `routes/router.tsx`. Component trong feature: **mỗi component một thư mục kebab-case** `components/<ten-component>/index.tsx` (không file phẳng `components/Ten.tsx`) — chi tiết [.agent/frontend.md](.agent/frontend.md). Dùng helper sẵn có trước khi tạo mới. Chỉ dùng bun.
+7. **FE**: ngoài feature chỉ import qua `@/features/<x>` — ngoại lệ: chỉ `routes/router.tsx` được import `@/features/<x>/page`; trang không export qua `index.ts`. Màn hình mới = feature + `page.ts` (export trang) + `page(...)` trong `routes/router.tsx`. Component trong feature: **mỗi component một thư mục kebab-case** `components/<ten-component>/index.tsx` (không file phẳng `components/Ten.tsx`) — chi tiết [.claude/architecture/frontend.md](.claude/architecture/frontend.md). Dùng helper sẵn có trước khi tạo mới. Chỉ dùng bun.
 8. **Xong việc phải pass**: `backend/`: `dotnet build -warnaserror` và `dotnet test`; `frontend/`: `bun run build`; đổi `agent-runner/`: `bun run typecheck` và `bun test` trong đó. **Agent chạy qua bộ điều phối không được sửa `agent-runner/`** (runner + hook pre-push chặn).
-9. **Đổi tool MCP phải cập nhật màn hình "Công cụ AI (MCP)"**: thêm / sửa / xoá tool trong `backend/src/OfficeHub.Mcp/Tools/*.cs` → cập nhật ngay catalog `frontend/src/features/mcp-tools/utils/catalog.ts` (tên, tiêu đề, mô tả, tham số, loại read/write/destructive, endpoint) cho khớp. Đây là màn hình tham chiếu "Công cụ AI (MCP)" (`/mcp-tools`, mọi nhân viên xem được), không tự suy ra từ code nên không được để lệch. Cập nhật luôn số lượng tool trong [.agent/business/mcp.md](.agent/business/mcp.md) và bảng nhóm tool [.agent/business/mcp-tools.md](.agent/business/mcp-tools.md).
+9. **Đổi tool MCP phải cập nhật màn hình "Công cụ AI (MCP)"**: thêm / sửa / xoá tool trong `backend/src/OfficeHub.Mcp/Tools/*.cs` → cập nhật ngay catalog `frontend/src/features/mcp-tools/utils/catalog.ts` (tên, tiêu đề, mô tả, tham số, loại read/write/destructive, endpoint) cho khớp. Đây là màn hình tham chiếu "Công cụ AI (MCP)" (`/mcp-tools`, mọi nhân viên xem được), không tự suy ra từ code nên không được để lệch. Cập nhật luôn số lượng tool trong [.claude/business/mcp.md](.claude/business/mcp.md) và bảng nhóm tool [.claude/business/mcp-tools.md](.claude/business/mcp-tools.md).
 
 ## Giữ tài liệu đúng
 
-- `.agent/` là nguồn sự thật duy nhất cho agent (`docs/ARCHITECTURE_V2.md` là kế hoạch, có phần chưa làm). Tài liệu khác code → tin code, sửa tài liệu trong cùng commit.
-- Đổi business rule → file trong `.agent/business/`; đổi schema → `database.md` / `database-workflow.md`; thêm lệnh / script / env → `commands.md`; đổi cấu trúc / luồng dữ liệu → `architecture.md`.
-- **Mỗi file tài liệu agent ≤ 8 KB** (hook `.claude/hooks/check-doc-size.mjs` báo khi vượt; file quá cỡ cũ ghi mốc ở `doc-size-baseline.json`, không được to thêm). Vượt → tách theo domain con, thêm dòng vào mục lục (`.agent/README.md` / file mảng `.agent/business/index-*.md`). AGENTS.md chỉ giữ luật + con trỏ, không thêm mô tả tính năng vào đây.
-- Cùng commit với task, ghi kết quả trong bình luận task — cách làm đầy đủ ở [.agent/docs-rules.md](.agent/docs-rules.md):
+- `.claude/architecture/` + `.claude/business/` là nguồn sự thật duy nhất cho agent (`docs/ARCHITECTURE_V2.md` là kế hoạch, có phần chưa làm). Tài liệu khác code → tin code, sửa tài liệu trong cùng commit.
+- Đổi business rule → file trong `.claude/business/`; đổi schema → `database.md` / `database-workflow.md`; thêm lệnh / script / env → `commands.md`; đổi cấu trúc / luồng dữ liệu → `architecture.md`.
+- **Mỗi file tài liệu agent ≤ 8 KB** (hook `.claude/hooks/check-doc-size.mjs` báo khi vượt; file quá cỡ cũ ghi mốc ở `doc-size-baseline.json`, không được to thêm). Vượt → tách theo domain con, thêm dòng vào mục lục (`.claude/architecture/README.md` / file mảng `.claude/business/index-*.md`). AGENTS.md chỉ giữ luật + con trỏ, không thêm mô tả tính năng vào đây.
+- Cùng commit với task, ghi kết quả trong bình luận task — cách làm đầy đủ ở [.claude/architecture/docs-rules.md](.claude/architecture/docs-rules.md):
   - **Đổi business rule** → cập nhật SRS trong Sổ tay dự án `TEST` (cây "SRS OfficeHub").
   - **Thêm / sửa / xoá endpoint** (`/api/*`, `/rt/*`, `/mcp*`) → cập nhật đặc tả trong Sổ tay `TEST` (cây "API OfficeHub"); đổi allowlist token AI → sửa cả 11.3 + 11.4.
   - **Thêm / xoá sự kiện thông báo** → sửa `NotificationCatalog` (`dotnet test` NotificationCatalogTests fail nếu lệch).
   - **Xong task** → đối chiếu kế hoạch ở `docs/` (`BUSINESS_PLAN.md`, `ARCHITECTURE_V2.md`), chỉ đổi trạng thái mục; việc còn lại ghi trên bảng `TEST`.
-- Người dùng sửa lại một lỗi lặp lại của agent → đề xuất thêm 1 dòng luật vào đây (hoặc vào file `.agent/` phù hợp).
+- Người dùng sửa lại một lỗi lặp lại của agent → đề xuất thêm 1 dòng luật vào đây (hoặc vào file `.claude/architecture/` / `.claude/business/` phù hợp).

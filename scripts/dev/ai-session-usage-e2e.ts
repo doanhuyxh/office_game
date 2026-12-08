@@ -3,7 +3,7 @@
 // Kiểm tra: chỉ bot gửi được (người thật 403, không token 401), 2 phiên (1 có chi phí, 1 không), gửi lại cùng sourceId → cập nhật không trùng,
 // cùng sourceId ở bot khác là phiên khác, 400 dữ liệu sai (thiếu sourceId, giờ không múi giờ, > 50 phiên), đường nội bộ Api không khoá → 401,
 // gộp theo ngày giờ VN (23:30 UTC → ngày hôm sau) / tháng, quyền xem (của mình; người khác / all → 403; admin xem tất cả), token AI đọc → 403, Excel.
-// CHỈ DB tạm. Cần Api :5180 + Mcp :5200 (Mcp__ApiBaseUrl=http://localhost:5180), cùng Chat__InternalKey (lệnh: .agent/e2e.md "Test trên DB tạm").
+// CHỈ DB tạm. Cần Api :5180 + Mcp :5200 (Mcp__ApiBaseUrl=http://localhost:5180), cùng Chat__InternalKey (lệnh: .claude/architecture/e2e.md "Test trên DB tạm").
 //   E2E_LOCAL_DB=1 API_URL=http://localhost:5180 MCP_BASE=http://localhost:5200 ADMIN_LOGIN=… ADMIN_PASSWORD=… [INTERNAL_KEY=…] bun scripts/dev/ai-session-usage-e2e.ts
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

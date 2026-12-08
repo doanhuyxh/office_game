@@ -2,7 +2,7 @@
 // Kiểm tra: tools/list có / không codemode theo hồ sơ (tool ghi của hồ sơ vẫn có, tool đọc ẩn) + kích thước schema; search_tools trả chữ ký;
 // execute liệt kê dự án trễ kèm số việc quá hạn (nhiều tool con, song song); execute chặn tool ghi / lỗi cú pháp / return quá 20 KB;
 // tool ghi gọi trực tiếp vẫn chạy; nhật ký AI (/api/audit/ai-requests) ghi đúng tên từng tool con, không ghi "execute" cho request con.
-// CHỈ DB tạm — dựng như mcp-profiles-e2e.ts (.agent/e2e.md) + PG_CONTAINER để đặt hạn đã qua bằng SQL (API không cho):
+// CHỈ DB tạm — dựng như mcp-profiles-e2e.ts (.claude/architecture/e2e.md) + PG_CONTAINER để đặt hạn đã qua bằng SQL (API không cho):
 //   E2E_LOCAL_DB=1 API_URL=http://localhost:5181 MCP_BASE=http://localhost:5201 PG_CONTAINER=… ADMIN_LOGIN=… ADMIN_PASSWORD=… bun scripts/dev/mcp-codemode-e2e.ts
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

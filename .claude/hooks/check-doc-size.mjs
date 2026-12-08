@@ -1,4 +1,4 @@
-// Tài liệu cho agent (AGENTS.md, CLAUDE.md, .agent/**/*.md, .claude/{rules,agents,skills}/**/*.md) tối đa 8 KB.
+// Tài liệu cho agent (AGENTS.md, CLAUDE.md, .claude/{architecture,business,rules,agents,skills}/**/*.md) tối đa 8 KB.
 //  - File mới / đang dưới ngưỡng mà vượt 8 KB → báo để tách theo domain con.
 //  - File đã quá cỡ từ trước (ghi trong doc-size-baseline.json) → chỉ báo khi to hơn mốc đã ghi.
 //    Tách xong một file → xoá dòng của nó khỏi baseline (mốc chỉ được giảm, không được tăng).
@@ -17,7 +17,7 @@ const toRel = (file) => path.relative(root, path.resolve(root, file)).split(path
 const isAgentDoc = (rel) =>
   rel === 'AGENTS.md' ||
   rel === 'CLAUDE.md' ||
-  (rel.endsWith('.md') && /^(\.agent\/|\.claude\/(rules|agents|skills)\/)/.test(rel))
+  (rel.endsWith('.md') && /^\.claude\/(architecture|business|rules|agents|skills)\//.test(rel))
 
 function loadBaseline() {
   try { return JSON.parse(readFileSync(path.join(root, '.claude/hooks/doc-size-baseline.json'), 'utf8')) } catch { return {} }
@@ -35,7 +35,7 @@ function check(rel, size, baseline) {
 
 const HOW =
   'Tách theo domain con: chuyển phần chi tiết sang file mới cùng thư mục (vd. foo.md → foo-<phần>.md), ' +
-  'thêm dòng vào mục lục (.agent/README.md hoặc file mảng .agent/business/index-*.md), sửa liên kết tới phần đã dời. ' +
+  'thêm dòng vào mục lục (.claude/architecture/README.md hoặc file mảng .claude/business/index-*.md), sửa liên kết tới phần đã dời. ' +
   'Tách xong dưới 8 KB thì xoá dòng của file khỏi .claude/hooks/doc-size-baseline.json.'
 
 function walk(dir, out) {
@@ -50,7 +50,7 @@ function walk(dir, out) {
 
 if (process.argv.includes('--all')) {
   const baseline = loadBaseline()
-  const files = ['AGENTS.md', 'CLAUDE.md', ...['.agent', '.claude/rules', '.claude/agents', '.claude/skills'].flatMap((d) => walk(path.join(root, d), []))]
+  const files = ['AGENTS.md', 'CLAUDE.md', ...['architecture', 'business', 'rules', 'agents', 'skills'].map((d) => `.claude/${d}`).flatMap((d) => walk(path.join(root, d), []))]
     .map(toRel)
     .filter((rel) => isAgentDoc(rel) && existsSync(path.join(root, rel)))
   const errors = files.map((rel) => check(rel, statSync(path.join(root, rel)).size, baseline)).filter(Boolean)

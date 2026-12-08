@@ -2,7 +2,7 @@
  * Chặn tái phạm (TEST-132): nút `<Button>` gửi dữ liệu phải dùng `loading={m.isPending}` (vòng xoay + chữ), không chỉ
  * `disabled={m.isPending}` (nút chỉ mờ đi, người dùng tưởng hỏng). Báo lỗi khi gặp thẻ `<Button …>` có `disabled={…isPending…}`
  * mà không có prop `loading`. Chạy trong `bun run build` (CI + Dockerfile) — sửa: chuyển `x.isPending` sang `loading`,
- * điều kiện khác giữ ở `disabled` (xem .agent/frontend-ui.md).
+ * điều kiện khác giữ ở `disabled` (xem .claude/architecture/frontend-ui.md).
  *   bun scripts/check-button-loading.ts            # quét src/
  *   bun scripts/check-button-loading.ts <file…>    # quét file chỉ định
  * Nhiều nút dùng chung một mutation (dòng trong bảng): `loading={m.isPending && m.variables === id} disabled={m.isPending}`.
@@ -75,7 +75,7 @@ if (import.meta.main) {
     }
   }
   if (count > 0) {
-    console.error(`\n✗ ${count} nút <Button> có disabled={…isPending…} nhưng thiếu loading — dùng loading={x.isPending} (TEST-132, .agent/frontend-ui.md).`);
+    console.error(`\n✗ ${count} nút <Button> có disabled={…isPending…} nhưng thiếu loading — dùng loading={x.isPending} (TEST-132, .claude/architecture/frontend-ui.md).`);
     process.exit(1);
   }
   console.log(`✓ check-button-loading: ${files.length} file, không có nút thiếu loading.`);

@@ -6,7 +6,7 @@ paths:
 
 # Luật tool MCP (`OfficeHub.Mcp`)
 
-Chi tiết: [.agent/business/mcp.md](../../.agent/business/mcp.md) · nhóm tool: [.agent/business/mcp-tools.md](../../.agent/business/mcp-tools.md) · Code Mode: [.agent/business/mcp-codemode.md](../../.agent/business/mcp-codemode.md).
+Chi tiết: [.claude/business/mcp.md](../business/mcp.md) · nhóm tool: [.claude/business/mcp-tools.md](../business/mcp-tools.md) · Code Mode: [.claude/business/mcp-codemode.md](../business/mcp-codemode.md).
 
 - Thêm / sửa / xoá tool trong `backend/src/OfficeHub.Mcp/Tools/*.cs` → cùng lượt sửa catalog `frontend/src/features/mcp-tools/utils/catalog.ts`
   (tên, tiêu đề, mô tả, tham số, loại read / write / destructive, endpoint), số lượng tool trong `mcp.md` và bảng nhóm trong `mcp-tools.md`.

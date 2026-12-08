@@ -83,7 +83,7 @@ Schema v2, thuật toán lưới / A* / `CanStand`, luật voice theo vị trí,
 | `design/tools/render-plan.ts` dòng 202 | Nhãn "Khu làm việc chung" đặt cứng tại (10,5; 5,5) | Lấy tâm phòng `open` |
 | `backend/tests/OfficeHub.Realtime.Tests/NavGridTests.cs` | Toạ độ cụ thể của bản 24 × 16 | Viết lại theo bản mới; `office-map.grid.txt` sinh lại |
 | `scripts/dev/office-e2e.ts`, `office-chat-e2e.ts`, `voice-e2e.ts` | `walkTo(2.75, 2.75)`, ghế `KTH-02` (3,5; 6,75)… | Cập nhật toạ độ |
-| `.agent/business/office.md`, `meetings.md`, `office-3d-proposal.md` | "24 × 16 m", "24 chỗ", 2 phòng họp | Cập nhật cùng commit |
+| `.claude/business/office.md`, `meetings.md`, `office-3d-proposal.md` | "24 × 16 m", "24 chỗ", 2 phòng họp | Cập nhật cùng commit |
 
 ## 4. Hiệu năng & voice
 
@@ -97,7 +97,7 @@ Schema v2, thuật toán lưới / A* / `CanStand`, luật voice theo vị trí,
 1. Chỉnh `design/tools/gen-map-1500.ts` theo góp ý → copy `design/drafts/office-map-1500.json` sang `shared/office-map.json` (sửa `name`, `notes`) → `bun design/tools/render-plan.ts` sạch lỗi.
 2. Sửa 4 chỗ FE ở mục 3, viết lại `NavGridTests`, cập nhật e2e.
 3. `dotnet build -warnaserror`, `dotnet test`, `bun run build`, chạy `office-e2e.ts` / `office-chat-e2e.ts` / `voice-e2e.ts` trên dev.
-4. Cập nhật tài liệu `.agent/`.
+4. Cập nhật tài liệu `.claude/`.
 
 ## 6. Cần chủ dự án chốt
 
