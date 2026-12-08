@@ -33,3 +33,14 @@ Bản mới khác dữ liệu huấn luyện (TypeScript 7 bỏ `baseUrl`, Vite 
 - Không hiện tiêu đề / mô tả trang; nút hành động đặt trên hàng tab qua `PageToolbar`.
 - Bảng danh sách phân trang ở BE (`usePageState` + `use…Page` + `TablePagination`); bảng nhiều cột có nút "Cột".
 - Đổi DTO ở BE → sửa interface `I*` tương ứng trong cùng lượt.
+
+## Class Tailwind 4 (viết dạng chuẩn, tránh cảnh báo "can be written as")
+
+- Khoảng cách / kích thước dùng thang spacing (1 bước = 4px, nhận số lẻ `.25`), không `[…px]`: `5px` → `1.25`, `6px` → `1.5`,
+  `18px` → `4.5` (vd `size-4.5`, `gap-1.5`). Chỉ dùng `[…]` khi không đổi được sang thang (px lẻ, `calc()`, `%`, `vh`).
+- Số âm đặt dấu `-` trước tiện ích: `-bottom-1.25`, `-mt-2`, không `bottom-[-5px]` / `mt-[-8px]`. Giữ nguyên tiền tố biến thể:
+  `group-data-[orientation=horizontal]/tabs:after:-bottom-1.25`.
+- Rộng = cao → `size-*`, không `w-4 h-4`. Viết tên v4: `shrink-0` / `grow` (không `flex-shrink-0`), `bg-linear-*` (không `bg-gradient-*`),
+  `outline-hidden`, `shadow-xs`, `rounded-xs`; `!important` đặt cuối (`text-destructive!`, không `!text-destructive`).
+- Thuộc tính data / aria dạng boolean: `data-disabled:` / `aria-invalid:` thay `data-[disabled]:`; có giá trị thì giữ `data-[state=open]:`.
+- Sửa / thêm class → không để cảnh báo `suggestCanonicalClasses` của Tailwind IntelliSense trong file đã đụng.
