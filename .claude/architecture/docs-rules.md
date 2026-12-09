@@ -1,6 +1,6 @@
 # Giữ tài liệu đúng — quy trình chi tiết
 
-> Về [AGENTS.md](../../AGENTS.md) (mục "Giữ tài liệu đúng" là bản tóm tắt; file này là cách làm đầy đủ). Claude Code: SRS + API giao cho subagent `wiki-docs` (`.claude/agents/wiki-docs.md`) sau khi người dùng đồng ý.
+> Về [AGENTS.md](../../AGENTS.md) (mục "Giữ tài liệu đúng" là bản tóm tắt; file này là cách làm đầy đủ). Claude Code: SRS + API giao cho subagent `wiki-docs` (`.claude/agents/wiki-docs.md`) sau khi người dùng đồng ý. Rà soát lệch code ↔ tài liệu agent ↔ Sổ tay (chỉ đọc, báo cáo): subagent `docs-audit` (`.claude/agents/docs-audit.md`).
 
 ## SRS trong Sổ tay dự án `TEST`
 
