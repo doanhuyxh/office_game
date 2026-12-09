@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using OfficeHub.BuildingBlocks.Http;
 using OfficeHub.BuildingBlocks.Imaging;
+using OfficeHub.BuildingBlocks.Security;
 using OfficeHub.BuildingBlocks.Storage;
 using OfficeHub.Modules.Projects.Domain;
 using OfficeHub.Modules.Projects.Infrastructure;
@@ -13,7 +14,9 @@ using OfficeHub.Modules.Projects.Infrastructure;
 namespace OfficeHub.Modules.Projects.Features;
 
 /// <param name="Url">Link presigned (hạn <see cref="CommentFileRules.AttachmentUrlTtl"/>) — ảnh xem trong trình duyệt, tệp khác tải về.</param>
-public sealed record MilestoneAttachmentDto(Guid Id, string FileName, string ContentType, long Size, bool IsImage, string Url, string UploadedByName, DateTimeOffset UploadedAt);
+/// <param name="PreviewKind">Cách xem trước trên web (<see cref="MilestoneFileRules.PreviewKind"/>): image · pdf · docx · html · text · none (chỉ tải về).</param>
+public sealed record MilestoneAttachmentDto(Guid Id, string FileName, string ContentType, long Size, bool IsImage, string PreviewKind, string Url, string UploadedByName,
+    DateTimeOffset UploadedAt);
 public sealed record MilestoneAttachRequest(List<Guid>? UploadIds);
 
 /// <summary>
@@ -29,6 +32,7 @@ internal static class MilestoneFileEndpoints
         g.MapPost("/milestones/{mid:guid}/attachments", AttachAsync);
         g.MapGet("/milestone-attachments/{id:guid}", InfoAsync);
         g.MapGet("/milestone-attachments/{id:guid}/preview", PreviewAsync);
+        g.MapGet("/milestone-attachments/{id:guid}/content", ContentAsync);
         g.MapDelete("/milestone-attachments/{id:guid}", DeleteAsync);
     }
 
@@ -139,7 +143,7 @@ internal static class MilestoneFileEndpoints
         var a = await VisibleAsync(id, user, db, access, ct);
         if (a is null) return TypedResults.NotFound();
         var url = await files.GetDownloadUrlAsync(a.FileKey, a.FileName, inline: a.IsImage, CommentFileRules.AiAttachmentUrlTtl);
-        return TypedResults.Ok(new MilestoneAttachmentDto(a.Id, a.FileName, a.ContentType, a.Size, a.IsImage, url, a.UploadedByName, a.UploadedAt));
+        return TypedResults.Ok(ToDto(a, url));
     }
 
     /// <summary>Ảnh thu nhỏ JPEG cạnh dài ≤ <paramref name="max"/> (mặc định / tối đa 1280). Không phải ảnh → 400; ảnh hỏng → 422.</summary>
@@ -155,6 +159,50 @@ internal static class MilestoneFileEndpoints
         http.Response.Headers.CacheControl = "private, no-store";
         return TypedResults.File(thumb.Data, thumb.ContentType);
     }
+
+    /// <summary>
+    /// Nội dung để xem trước trên web (TEST-284), cùng domain + cookie (iframe PDF / fetch). Quyền như <see cref="VisibleAsync"/> (không xem được dự án → 404).
+    /// pdf → <c>application/pdf</c> inline (trình xem PDF của trình duyệt; nginx cho đúng đường này nhúng SAMEORIGIN) · docx → byte gốc
+    /// <c>application/octet-stream</c> (FE dựng bằng docx-preview) · html → bản đã làm sạch <see cref="HtmlPreview"/> dạng <c>text/plain</c>
+    /// (<c>raw=true</c> = mã gốc) · text → <c>text/plain</c>. Ảnh / loại khác → 400; HTML / chữ &gt; 2 MB → 400. Không bao giờ trả <c>text/html</c>
+    /// (giữ ràng buộc TEST-13); <c>nosniff</c> + <c>no-store</c>; CSP <c>sandbox</c> trừ PDF (Chrome không chạy trình xem PDF trong tài liệu sandbox).
+    /// </summary>
+    private static async Task<Results<FileContentHttpResult, NotFound, ProblemHttpResult>> ContentAsync(Guid id, bool? raw, ClaimsPrincipal user, HttpContext http,
+        ProjectsDbContext db, ProjectAccess access, IFileStorage files, CancellationToken ct)
+    {
+        var a = await VisibleAsync(id, user, db, access, ct);
+        if (a is null) return TypedResults.NotFound();
+        var kind = MilestoneFileRules.PreviewKind(a.FileName);
+        if (MilestoneFileRules.ContentError(kind, a.Size) is { } error) return TypedResults.Problem(error, statusCode: StatusCodes.Status400BadRequest);
+
+        await using var src = await files.OpenReadAsync(a.FileKey, ct);
+        var bytes = src.ToArray();
+        var h = http.Response.Headers;
+        h.XContentTypeOptions = "nosniff";
+        h.CacheControl = "private, no-store";
+        if (kind != MilestoneFileRules.Preview.Pdf) h.ContentSecurityPolicy = "sandbox";
+        const string text = "text/plain; charset=utf-8";
+        switch (kind)
+        {
+            case MilestoneFileRules.Preview.Pdf:
+                var cd = new Microsoft.Net.Http.Headers.ContentDispositionHeaderValue("inline");
+                cd.SetHttpFileName(a.FileName); // filename (ASCII) + filename*=UTF-8'' (tên tiếng Việt) — tab mới / lưu từ trình xem PDF đúng tên
+                h.ContentDisposition = cd.ToString();
+                return TypedResults.File(bytes, "application/pdf");
+            case MilestoneFileRules.Preview.Docx:
+                return TypedResults.File(bytes, FileTypes.OctetStream);
+            case MilestoneFileRules.Preview.Html:
+                if (bytes.LongLength > MilestoneFileRules.MaxTextPreviewSize) return TypedResults.Problem(MilestoneFileRules.TooLargeToPreview, statusCode: StatusCodes.Status400BadRequest);
+                var html = HtmlPreview.Decode(bytes);
+                return TypedResults.File(System.Text.Encoding.UTF8.GetBytes(raw == true ? html : HtmlPreview.Clean(html)), text);
+            default: // text
+                if (bytes.LongLength > MilestoneFileRules.MaxTextPreviewSize) return TypedResults.Problem(MilestoneFileRules.TooLargeToPreview, statusCode: StatusCodes.Status400BadRequest);
+                return TypedResults.File(System.Text.Encoding.UTF8.GetBytes(HtmlPreview.Decode(bytes)), text);
+        }
+    }
+
+    private static MilestoneAttachmentDto ToDto(MilestoneAttachment a, string url) =>
+        new(a.Id, a.FileName, a.ContentType, a.Size, a.IsImage, MilestoneFileRules.PreviewKind(a.FileName), url, a.UploadedByName, a.UploadedAt);
 
     /// <summary>Tệp của mốc thuộc dự án tôi xem được; không → null (404, không lộ tệp tồn tại).</summary>
     private static async Task<MilestoneAttachment?> VisibleAsync(Guid id, ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access, CancellationToken ct)
@@ -179,7 +227,7 @@ internal static class MilestoneFileEndpoints
         {
             var url = await files.GetDownloadUrlAsync(a.FileKey, a.FileName, inline: a.IsImage, CommentFileRules.AttachmentUrlTtl);
             if (!result.TryGetValue(a.MilestoneId, out var list)) result[a.MilestoneId] = list = [];
-            list.Add(new MilestoneAttachmentDto(a.Id, a.FileName, a.ContentType, a.Size, a.IsImage, url, a.UploadedByName, a.UploadedAt));
+            list.Add(ToDto(a, url));
         }
         return result;
     }

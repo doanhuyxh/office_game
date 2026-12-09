@@ -59,6 +59,8 @@ export const projectApi = {
     httpPost<ICommentUploadTicket>(`${base}/milestones/${mid}/uploads`, { fileName: file.name, contentType: file.type || null, size: file.size }),
   attachMilestoneFiles: (mid: string, uploadIds: string[]) => httpPost<IMilestoneAttachment[]>(`${base}/milestones/${mid}/attachments`, { uploadIds }),
   deleteMilestoneAttachment: (id: string) => send<void>('DELETE', `${base}/milestone-attachments/${id}`),
+  /** Nội dung xem trước (cùng domain, cookie): PDF inline, byte .docx, HTML đã làm sạch (raw = mã gốc), chữ thuần — TEST-284. */
+  milestoneAttachmentContentUrl: (id: string, raw?: boolean) => `${base}/milestone-attachments/${id}/content${raw ? '?raw=true' : ''}`,
   /** Bản gọn (TEST-240): description = null, mediaLinks rỗng, chỉ mediaCount — hộp thoại việc lấy chi tiết qua `task(tid)`. */
   tasks: (id: string) => http<ITask[]>(`${base}/${id}/tasks?summary=true`),
   bulkTasks: (projectId: string, b: IBulkTasksRequest) => httpPost<IBulkTasksResult>(`${base}/${projectId}/tasks/bulk`, b),

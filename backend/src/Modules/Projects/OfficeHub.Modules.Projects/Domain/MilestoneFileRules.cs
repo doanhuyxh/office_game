@@ -1,3 +1,5 @@
+using OfficeHub.BuildingBlocks.Storage;
+
 namespace OfficeHub.Modules.Projects.Domain;
 
 /// <summary>
@@ -21,4 +23,41 @@ public static class MilestoneFileRules
     /// <summary>Khoá S3 riêng của mốc: <c>projects/{dự án}/milestones/{mốc}/{vé}/{tên}</c> (tên gốc lưu ở DB).</summary>
     public static string FileKey(Guid projectId, Guid milestoneId, Guid ticketId, string fileName) =>
         $"projects/{projectId:N}/milestones/{milestoneId:N}/{ticketId:N}/{CommentFileRules.SafeKeyName(fileName)}";
+
+    /// <summary>Cách xem trước tệp trên web (TEST-284), trả trong DTO <c>previewKind</c>.</summary>
+    public static class Preview
+    {
+        public const string Image = "image", Pdf = "pdf", Docx = "docx", Html = "html", Text = "text", None = "none";
+    }
+
+    /// <summary>HTML / chữ thuần lớn hơn mức này → không xem trước (400), chỉ tải về.</summary>
+    public const long MaxTextPreviewSize = 2L * 1024 * 1024;
+
+    public const string TooLargeToPreview = "Tệp quá lớn để xem trước — tải về";
+    public const string NoPreview = "Loại tệp này không xem trước được — tải về";
+
+    /// <summary>
+    /// Loại xem trước theo đuôi tệp: ảnh (jpeg / png / webp / gif) · pdf · docx (Word mới; .doc cũ không) · html / htm · txt / csv / md;
+    /// còn lại (xlsx, pptx, zip…) → none = chỉ tải về.
+    /// </summary>
+    public static string PreviewKind(string fileName)
+    {
+        if (CommentFileRules.IsImage(FileTypes.ContentTypeFor(fileName))) return Preview.Image;
+        return Path.GetExtension(fileName).ToLowerInvariant() switch
+        {
+            ".pdf" => Preview.Pdf,
+            ".docx" => Preview.Docx,
+            ".html" or ".htm" => Preview.Html,
+            ".txt" or ".csv" or ".md" => Preview.Text,
+            _ => Preview.None,
+        };
+    }
+
+    /// <summary>Lỗi khi lấy nội dung xem trước (<c>GET /milestone-attachments/{id}/content</c>); null = được. Ảnh dùng <c>/preview</c> → cũng lỗi ở đây.</summary>
+    public static string? ContentError(string kind, long size) => kind switch
+    {
+        Preview.Pdf or Preview.Docx => null,
+        Preview.Html or Preview.Text => size > MaxTextPreviewSize ? TooLargeToPreview : null,
+        _ => NoPreview,
+    };
 }

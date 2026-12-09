@@ -1,3 +1,4 @@
+import type { FilePreviewKind } from '@/components/common/file-viewer';
 /** Khớp DTO module Projects. Số tiền chỉ có ở IProjectFinancials (quyền Xem tài chính) — quản lý dự án chỉ xem ngày công. */
 export type ProjectKind = 'Internal' | 'Client';
 export type ProjectStatus = 'Active' | 'Closed';
@@ -55,7 +56,8 @@ export interface IMilestone {
   attachments: IMilestoneAttachment[];
 }
 /** Tệp nghiệm thu của mốc: ảnh xem trực tiếp, tệp khác tải về. */
-export interface IMilestoneAttachment extends ICommentAttachment { uploadedByName: string; uploadedAt: string }
+/** previewKind: cách xem trước do back-end quyết định theo đuôi tệp (TEST-284) — none = chỉ tải về. */
+export interface IMilestoneAttachment extends ICommentAttachment { previewKind: FilePreviewKind; uploadedByName: string; uploadedAt: string }
 /** workGuide: hướng dẫn làm việc (Markdown) do quản lý dự án soạn — người và BOT đọc trước khi làm. */
 /** Khoá quyền trong dự án (back-end sinh từ ProjectViewer). */
 export type ProjectAccess = 'view' | 'work' | 'manage' | 'columns' | 'effort' | 'finance' | 'documents' | 'wiki' | 'wikiEdit' | 'wikiManage';

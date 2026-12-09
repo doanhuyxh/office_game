@@ -16,3 +16,12 @@
 - Đóng: Esc, bấm nền (không phải ảnh / nút), ✕. Ảnh lỗi (link presigned hết hạn sau 60 phút) → "Không tải được ảnh".
 - `data-testid`: `image-viewer`, `-img` (`data-scale`, `data-fit`), `-stage`, `-caption`, `-filename`, `-counter`, `-prev`, `-next`, `-download`, `-open`, `-close`, `-error`. E2E: `scripts/dev/image-viewer-checks.ts` (gọi từ `chat-ui-e2e.ts`, `office-chat-full-e2e.ts`).
 - Đang dùng: `MessagePane` (chat web + khung chat 3D — danh sách = ảnh của mọi tin đã tải, bỏ tin thu hồi / tin hệ thống, `caption` "Người gửi · ngày giờ", tải về `downloadAttachment` ở `features/chat/utils/attachments.ts`, ảnh tin đang gửi không tải về), `MediaGrid` của Bảng tin (tải về `newsApi.mediaUrl(id, true)`).
+
+## Trình xem tệp (TEST-284)
+
+`components/common/file-viewer` → `<FileViewerDialog files index onIndex />`; `files: { id, fileName, previewKind, contentUrl(raw?), downloadUrl, meta? }[]` (`previewKind` do back-end quyết định theo đuôi: `pdf` · `docx` · `html` · `text` · `none`). Ảnh vẫn dùng `ImageViewer`. Kèm `FileKindIcon` / `fileKindBadge` (ô màu theo loại, token `destructive` / `info` / `warning` / `muted`).
+
+- Lớp phủ chung `modalOverlayClassName` (`data-slot="file-viewer-overlay"`); khung `fixed inset-2 … lg:inset-x-[8vw]`; thanh trên: ô loại, tên + `meta`, ‹ › "Tệp i / n" (phím ← → khi tiêu điểm ngoài thân), Mở tab mới (chỉ PDF), Tải về, Đóng.
+- PDF: `<iframe src=contentUrl()>` (trình xem của trình duyệt; nginx cho đường `/content` nhúng SAMEORIGIN). Word: `httpStream` → `import('docx-preview')` (chunk riêng) `renderAsync` (tắt altChunks / comments; link chỉ http(s) / mailto). HTML: `<iframe sandbox="" srcDoc>` + meta CSP `default-src 'none'` — **không thêm `allow-scripts` / `allow-same-origin`**; Mã nguồn = `?raw=true` trong `<pre>`. Chữ thuần: `<pre>`.
+- Nội dung tải bằng TanStack Query (`['file-viewer', id, kind, raw]`, không retry). `data-testid`: `file-viewer`, `-filename`, `-counter`, `-prev`, `-next`, `-open`, `-download`, `-close`, `-loading`, `-error`, `-notice`, `-pdf`, `-docx`, `-html`, `-html-view`, `-html-source`, `-html-raw`, `-text`, `-unsupported`.
+- Đang dùng: `milestone-attachments` (tệp nghiệm thu mốc). E2E: `scripts/dev/milestone-preview-e2e.ts`.
