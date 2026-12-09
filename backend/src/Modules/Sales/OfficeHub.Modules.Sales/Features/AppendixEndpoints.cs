@@ -19,7 +19,7 @@ public sealed record CancelAppendix(string? Reason);
 
 /// <summary>
 /// Phụ lục hợp đồng bán (giai đoạn 2b-2): tăng / giảm giá trị, kèm đợt thu mới, lập từ yêu cầu thay đổi (CR) đã được khách đồng ý của dự án sở hữu hợp đồng.
-/// Quyền như sửa hợp đồng (người phụ trách / quản lý của họ / HR). Giá trị hợp đồng luôn là giá trị hiện tại → lãi / lỗ dự án tự gồm phụ lục.
+/// Quyền như sửa hợp đồng (người phụ trách / quản lý của họ / Quản trị tài chính — không theo vai trò HR). Giá trị hợp đồng luôn là giá trị hiện tại → lãi / lỗ dự án tự gồm phụ lục.
 /// </summary>
 internal static class AppendixEndpoints
 {
