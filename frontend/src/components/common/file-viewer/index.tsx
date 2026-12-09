@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ChevronLeft, ChevronRight, Code, Download, ExternalLink, Eye, FileQuestion, RotateCw, ShieldCheck, X } from 'lucide-react';
+import { AlertCircle, ChevronLeft, ChevronRight, Code, Download, ExternalLink, Eye, Info, RotateCw, ShieldCheck, X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { Button } from '@/components/common/button';
 import { modalOverlayClassName } from '@/components/common/modal-overlay';
@@ -60,7 +60,9 @@ export function FileViewerDialog({ files, index, onIndex }: { files: FileViewerI
     if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
   };
-  const iconBtn = 'size-9 shrink-0';
+  // HTML: đang xem Mã nguồn của tệp nào (đổi tệp → về Bản xem)
+  const [sourceFor, setSourceFor] = useState<string | null>(null);
+  const source = !!cur && sourceFor === cur.id;
 
   return (
     <DialogPrimitive.Root open={cur !== null} onOpenChange={(o) => !o && onIndex(null)}>
@@ -84,27 +86,38 @@ export function FileViewerDialog({ files, index, onIndex }: { files: FileViewerI
                   <div className="truncate text-sm font-medium" title={cur.fileName} data-testid="file-viewer-filename">{cur.fileName}</div>
                   {cur.meta && <div className="truncate text-xs text-muted-foreground">{cur.meta}</div>}
                 </div>
-                {many && index !== null && (
-                  <div className="flex shrink-0 items-center">
-                    <Button variant="ghost" size="icon" className={iconBtn} onClick={() => go(-1)} aria-label="Tệp trước" title="Tệp trước (←)" data-testid="file-viewer-prev"><ChevronLeft /></Button>
-                    <span className="px-1 text-xs text-muted-foreground tabular-nums" data-testid="file-viewer-counter">Tệp {index + 1} / {files.length}</span>
-                    <Button variant="ghost" size="icon" className={iconBtn} onClick={() => go(1)} aria-label="Tệp sau" title="Tệp sau (→)" data-testid="file-viewer-next"><ChevronRight /></Button>
-                  </div>
-                )}
-                {cur.previewKind === 'pdf' && (
-                  <Button asChild variant="ghost" size="icon" className={iconBtn}>
-                    <a href={cur.contentUrl()} target="_blank" rel="noopener noreferrer" aria-label="Mở tab mới" title="Mở tab mới" data-testid="file-viewer-open"><ExternalLink /></a>
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                  {cur.previewKind === 'html' && (
+                    <div className="flex rounded-md border bg-muted p-0.5" role="group" aria-label="Chế độ xem">
+                      <Button variant={source ? 'ghost' : 'outline'} size="sm" className="h-7 px-2.5 text-xs" aria-pressed={!source} onClick={() => setSourceFor(null)}
+                        data-testid="file-viewer-html-view"><Eye /> Bản xem</Button>
+                      <Button variant={source ? 'outline' : 'ghost'} size="sm" className="h-7 px-2.5 text-xs" aria-pressed={source} onClick={() => setSourceFor(cur.id)}
+                        data-testid="file-viewer-html-source"><Code /> Mã nguồn</Button>
+                    </div>
+                  )}
+                  {many && index !== null && (
+                    <div className="flex items-center gap-1">
+                      <Button variant="outline" size="icon" className="size-8" onClick={() => go(-1)} aria-label="Tệp trước" title="Tệp trước (←)" data-testid="file-viewer-prev"><ChevronLeft /></Button>
+                      <span className="px-1 text-xs text-muted-foreground tabular-nums" data-testid="file-viewer-counter">Tệp {index + 1} / {files.length}</span>
+                      <Button variant="outline" size="icon" className="size-8" onClick={() => go(1)} aria-label="Tệp sau" title="Tệp sau (→)" data-testid="file-viewer-next"><ChevronRight /></Button>
+                    </div>
+                  )}
+                  <span className="hidden h-6 w-px bg-border sm:block" aria-hidden />
+                  {cur.previewKind === 'pdf' && (
+                    <Button asChild variant="outline" size="sm">
+                      <a href={cur.contentUrl()} target="_blank" rel="noopener noreferrer" data-testid="file-viewer-open"><ExternalLink /> Mở tab mới</a>
+                    </Button>
+                  )}
+                  <Button asChild size="sm">
+                    <a href={cur.downloadUrl} download={cur.fileName} target="_blank" rel="noopener noreferrer" data-testid="file-viewer-download"><Download /> Tải về</a>
                   </Button>
-                )}
-                <Button asChild variant="ghost" size="icon" className={iconBtn}>
-                  <a href={cur.downloadUrl} download={cur.fileName} target="_blank" rel="noopener noreferrer" aria-label="Tải về" title="Tải về" data-testid="file-viewer-download"><Download /></a>
-                </Button>
-                <DialogPrimitive.Close asChild>
-                  <Button variant="ghost" size="icon" className={iconBtn} aria-label="Đóng" title="Đóng (Esc)" data-testid="file-viewer-close"><X /></Button>
-                </DialogPrimitive.Close>
+                  <DialogPrimitive.Close asChild>
+                    <Button variant="ghost" size="icon" className="size-8" aria-label="Đóng" title="Đóng (Esc)" data-testid="file-viewer-close"><X /></Button>
+                  </DialogPrimitive.Close>
+                </div>
               </div>
               <div className="relative min-h-0 flex-1 bg-muted/40" data-file-viewer-body>
-                <Body key={cur.id} file={cur} />
+                <Body key={cur.id} file={cur} source={source} />
               </div>
             </>
           )}
@@ -114,11 +127,11 @@ export function FileViewerDialog({ files, index, onIndex }: { files: FileViewerI
   );
 }
 
-function Body({ file }: { file: FileViewerItem }) {
+function Body({ file, source }: { file: FileViewerItem; source: boolean }) {
   switch (file.previewKind) {
     case 'pdf': return <PdfBody file={file} />;
     case 'docx': return <DocxBody file={file} />;
-    case 'html': return <HtmlBody file={file} />;
+    case 'html': return <HtmlBody file={file} source={source} />;
     case 'text': return <TextBody file={file} />;
     default: return <Unsupported file={file} />;
   }
@@ -148,12 +161,19 @@ function PageSkeleton() {
   );
 }
 
+/** Gợi ý theo loại khi xem lỗi (tệp hỏng / có mật khẩu / định dạng cũ — hoặc link hết hạn, mạng lỗi). */
+const ERROR_HINT: Partial<Record<FilePreviewKind, string>> = {
+  docx: 'Tệp có thể bị hỏng, có mật khẩu hoặc dùng định dạng Word cũ. Tải về để mở bằng Word.',
+  pdf: 'Tệp có thể bị hỏng hoặc có mật khẩu. Tải về để mở bằng trình đọc PDF.',
+};
+
 function ErrorState({ file, error, onRetry }: { file: FileViewerItem; error: unknown; onRetry: () => void }) {
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-sm" data-testid="file-viewer-error">
-      <AlertTriangle className="size-10 text-destructive" />
-      <div className="font-medium">Không xem trước được tệp</div>
-      <div className="max-w-md text-muted-foreground">{errorMessage(error)}</div>
+      <AlertCircle className="size-10 text-destructive" />
+      <div className="text-base font-semibold">Không xem trước được tệp</div>
+      <div className="max-w-md text-muted-foreground">{ERROR_HINT[file.previewKind] ?? 'Tải về để mở bằng ứng dụng trên máy.'}</div>
+      <div className="max-w-md text-xs text-muted-foreground">{errorMessage(error)}</div>
       <div className="flex gap-2">
         <Button variant="outline" size="sm" onClick={onRetry}><RotateCw /> Thử lại</Button>
         <Button asChild size="sm"><a href={file.downloadUrl} download={file.fileName} target="_blank" rel="noopener noreferrer"><Download /> Tải về</a></Button>
@@ -165,19 +185,20 @@ function ErrorState({ file, error, onRetry }: { file: FileViewerItem; error: unk
 function Unsupported({ file }: { file: FileViewerItem }) {
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-sm" data-testid="file-viewer-unsupported">
-      <FileQuestion className="size-10 text-muted-foreground" />
-      <div className="font-medium">Loại tệp này chưa xem trước được</div>
+      <FileKindIcon kind="none" fileName={file.fileName} className="h-12 w-14 text-xs" />
+      <div className="text-base font-semibold">Chưa xem trước được loại tệp này</div>
+      <div className="max-w-sm text-muted-foreground">Hiện xem được ảnh, PDF, Word (.docx), HTML và tệp chữ. Tải về để mở bằng ứng dụng trên máy.</div>
       <Button asChild size="sm"><a href={file.downloadUrl} download={file.fileName} target="_blank" rel="noopener noreferrer"><Download /> Tải về</a></Button>
     </div>
   );
 }
 
-function Notice({ icon, children, actions }: { icon: ReactNode; children: ReactNode; actions?: ReactNode }) {
+/** Dải báo dưới header: `info` (Word — bản gần đúng) / `warning` (HTML — chế độ an toàn). */
+function Notice({ tone, icon, children }: { tone: 'info' | 'warning'; icon: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex shrink-0 items-center gap-2 border-b bg-warning/15 px-3 py-1.5 text-xs" data-testid="file-viewer-notice">
-      <span className="shrink-0 text-warning">{icon}</span>
+    <div className={cn('flex shrink-0 items-center gap-2 border-b px-3 py-1.5 text-xs', tone === 'info' ? 'bg-info/15' : 'bg-warning/15')} data-testid="file-viewer-notice">
+      <span className={cn('shrink-0', tone === 'info' ? 'text-info' : 'text-warning')}>{icon}</span>
       <span className="min-w-0 flex-1">{children}</span>
-      {actions}
     </div>
   );
 }
@@ -221,7 +242,9 @@ function DocxBody({ file }: { file: FileViewerItem }) {
   const err = q.error ?? (rendered instanceof Error ? new Error(`Không đọc được tệp Word: ${rendered.message}`) : null);
   return (
     <div className="absolute inset-0 flex flex-col">
-      <Notice icon={<AlertTriangle className="size-3.5" />}>Bản xem gần đúng — phông chữ, ngắt trang có thể khác Word. Bản gốc: Tải về.</Notice>
+      <Notice tone="info" icon={<Info className="size-3.5" />}>
+        Bản xem gần đúng, dựng ngay trên trình duyệt: phông chữ / ngắt trang có thể khác Word. Bấm &ldquo;Tải về&rdquo; để mở bản gốc.
+      </Notice>
       <div className="relative min-h-0 flex-1 overflow-auto" tabIndex={0}>
         {err ? <ErrorState file={file} error={err} onRetry={() => { setRendered('idle'); void q.refetch(); }} />
           : rendered !== 'ok' && <PageSkeleton />}
@@ -234,30 +257,28 @@ function DocxBody({ file }: { file: FileViewerItem }) {
 /** Tài liệu cho iframe srcdoc: CSP chặn mọi tải ngoài + script (lớp hai, sau khi server đã làm sạch). */
 const srcDoc = (body: string) =>
   `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">`
-  + `<style>body{font-family:system-ui,sans-serif;margin:24px;color:#111;background:#fff;line-height:1.5;word-wrap:break-word}img{max-width:100%;height:auto}table{border-collapse:collapse}</style>`
+  + `<style>body{font-family:system-ui,sans-serif;margin:24px;color:#111;background:#fff;line-height:1.5;word-wrap:break-word}img{max-width:100%;height:auto}table{border-collapse:collapse}`
+  + `[data-blocked]{display:block;margin:8px 0;padding:20px 12px;border:1px dashed #a3a3a3;border-radius:6px;color:#525252;font-size:13px;text-align:center}</style>`
   + `</head><body>${body}</body></html>`;
 
-function HtmlBody({ file }: { file: FileViewerItem }) {
-  const [source, setSource] = useState(false);
-  const clean = useContent(file, 'html', (r) => r.text());
+/** Bản đã làm sạch + số mục server đã bỏ (header `X-Preview-Removed`). */
+const readClean = async (r: Response) => ({ html: await r.text(), removed: Number(r.headers.get('X-Preview-Removed') ?? 0) || 0 });
+
+function HtmlBody({ file, source }: { file: FileViewerItem; source: boolean }) {
+  const clean = useContent(file, 'html', readClean);
   const raw = useContent(file, 'html', (r) => r.text(), true, source);
   const q = source ? raw : clean;
+  const removed = clean.data?.removed ?? 0;
   return (
     <div className="absolute inset-0 flex flex-col">
-      <Notice icon={<ShieldCheck className="size-3.5" />}
-        actions={(
-          <div className="flex shrink-0 rounded-md border bg-background p-0.5" role="group" aria-label="Chế độ xem">
-            <Button variant={source ? 'ghost' : 'secondary'} size="sm" className="h-6 px-2 text-xs" aria-pressed={!source} onClick={() => setSource(false)} data-testid="file-viewer-html-view"><Eye /> Bản xem</Button>
-            <Button variant={source ? 'secondary' : 'ghost'} size="sm" className="h-6 px-2 text-xs" aria-pressed={source} onClick={() => setSource(true)} data-testid="file-viewer-html-source"><Code /> Mã nguồn</Button>
-          </div>
-        )}>
-        Chế độ an toàn: đã tắt script, biểu mẫu, link và ảnh / CSS tải từ ngoài.
+      <Notice tone="warning" icon={<ShieldCheck className="size-3.5" />}>
+        Chế độ an toàn: đã bỏ script, form, khung nhúng, link và ảnh / CSS tải từ ngoài{removed > 0 ? ` (${removed} mục)` : ''}. Trang hiển thị trong khung cách ly.
       </Notice>
       <div className="relative min-h-0 flex-1">
         {q.isPending ? <PageSkeleton />
           : q.isError ? <ErrorState file={file} error={q.error} onRetry={() => void q.refetch()} />
-          : source ? <TextPre text={q.data} testId="file-viewer-html-raw" />
-          : <iframe sandbox="" srcDoc={srcDoc(q.data)} title={file.fileName} referrerPolicy="no-referrer" className="absolute inset-0 size-full border-0 bg-white" data-testid="file-viewer-html" />}
+          : source ? <TextPre text={raw.data ?? ''} testId="file-viewer-html-raw" />
+          : <iframe sandbox="" srcDoc={srcDoc(clean.data?.html ?? '')} title={file.fileName} referrerPolicy="no-referrer" className="absolute inset-0 size-full border-0 bg-white" data-testid="file-viewer-html" />}
       </div>
     </div>
   );

@@ -71,6 +71,27 @@ public class HtmlPreviewTests
     public void Relative_image_urls_are_removed(string input) => Assert.DoesNotContain("src=", HtmlPreview.Clean(input));
 
     [Fact]
+    public void External_images_become_blocked_placeholders_with_alt()
+    {
+        var html = HtmlPreview.Clean("<img src=\"https://cdn.khach.vn/logo.png\" alt=\"Logo khách\"><img src=\"x\">");
+        Assert.DoesNotContain("<img", html);
+        Assert.Contains("<span data-blocked=\"img\">Ảnh \"Logo khách\" từ ngoài — đã chặn</span>", html.Replace("&quot;", "\""));
+        Assert.Contains("<span data-blocked=\"img\">Ảnh từ ngoài — đã chặn</span>", html);
+    }
+
+    [Fact]
+    public void Counts_removed_items()
+    {
+        // script (1) + onerror (1) + ảnh ngoài (1) + iframe (1) + link href ngoài (1)
+        var (html, removed) = HtmlPreview.Sanitize("<p>Ok</p><script>alert(1)</script><img src=\"data:image/png;base64,iVBORw0KGgo=\" onerror=\"x()\">"
+            + "<img src=\"https://evil.example/t.gif\"><iframe src=\"https://evil.example\"></iframe><a href=\"https://khach.vn\">Link</a>");
+        Assert.Contains("Ok", html);
+        Assert.Equal(5, removed);
+        Assert.Equal(0, HtmlPreview.Sanitize("<p>Không có gì để bỏ</p>").Removed);
+        Assert.Equal(0, HtmlPreview.Sanitize("<html><head><title>Tab</title></head><body><p>x</p></body></html>").Removed); // tiêu đề tab không tính
+    }
+
+    [Fact]
     public void Document_title_and_head_are_not_shown_as_text()
     {
         var html = HtmlPreview.Clean("<html><head><title>Tiêu đề tab</title></head><body><p>Nội dung</p></body></html>");

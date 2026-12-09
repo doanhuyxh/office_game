@@ -194,12 +194,18 @@ internal static class MilestoneFileEndpoints
             case MilestoneFileRules.Preview.Html:
                 if (bytes.LongLength > MilestoneFileRules.MaxTextPreviewSize) return TypedResults.Problem(MilestoneFileRules.TooLargeToPreview, statusCode: StatusCodes.Status400BadRequest);
                 var html = HtmlPreview.Decode(bytes);
-                return TypedResults.File(System.Text.Encoding.UTF8.GetBytes(raw == true ? html : HtmlPreview.Clean(html)), text);
+                if (raw == true) return TypedResults.File(System.Text.Encoding.UTF8.GetBytes(html), text);
+                var (clean, removed) = HtmlPreview.Sanitize(html);
+                h[RemovedHeader] = removed.ToString(System.Globalization.CultureInfo.InvariantCulture); // dải "Chế độ an toàn … (N mục)"
+                return TypedResults.File(System.Text.Encoding.UTF8.GetBytes(clean), text);
             default: // text
                 if (bytes.LongLength > MilestoneFileRules.MaxTextPreviewSize) return TypedResults.Problem(MilestoneFileRules.TooLargeToPreview, statusCode: StatusCodes.Status400BadRequest);
                 return TypedResults.File(System.Text.Encoding.UTF8.GetBytes(HtmlPreview.Decode(bytes)), text);
         }
     }
+
+    /// <summary>Số mục bản xem HTML đã bỏ (script, thẻ, thuộc tính, CSS, link, ảnh ngoài) — FE hiện "(N mục)".</summary>
+    internal const string RemovedHeader = "X-Preview-Removed";
 
     private static MilestoneAttachmentDto ToDto(MilestoneAttachment a, string url) =>
         new(a.Id, a.FileName, a.ContentType, a.Size, a.IsImage, MilestoneFileRules.PreviewKind(a.FileName), url, a.UploadedByName, a.UploadedAt);

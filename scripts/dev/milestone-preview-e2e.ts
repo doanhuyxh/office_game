@@ -190,6 +190,8 @@ ok('HTML đã làm sạch: không script / onerror / iframe / form / input / lin
   !/<script|onerror|<iframe|<form|<input|<link|<style|evil\.example|javascript:|alert\(/i.test(clean), clean);
 ok('HTML đã làm sạch: giữ chữ, định dạng, bảng; link mất href, giữ địa chỉ ở title',
   clean.includes('đồng ý nghiệm thu') && clean.includes('<table') && clean.includes('Link xác nhận') && !clean.includes('href') && clean.includes('title="https://khach.vn/xac-nhan"'), clean);
+const removedHdr = Number(rHtml.headers.get('x-preview-removed'));
+ok('HTML: header X-Preview-Removed = số mục đã bỏ (> 5), ảnh ngoài thành ô "đã chặn"', removedHdr > 5 && (clean.match(/data-blocked="img"/g) ?? []).length === 2 && clean.includes('từ ngoài — đã chặn'), [removedHdr, clean]);
 const raw = await (await content(byName('Email xác nhận.html'), Mem.cookie, '?raw=true')).text();
 ok('HTML ?raw=true → mã gốc (có <script>) dạng chữ thuần', raw === HTML_SRC);
 const rTxt = await content(byName('ghi-chu.txt'));
@@ -223,7 +225,7 @@ if (process.env.NGINX_URL) {
 if (process.env.BASE_URL) {
   const { launch } = await import('./cdp');
   const shotDir = process.env.SHOT_DIR ?? tmpdir();
-  const b = await launch(9284, `${tmpdir()}/e2e284-chrome-${stamp}`, 1280, 860);
+  const b = await launch(Number(process.env.CDP_PORT ?? 9284), `${tmpdir()}/e2e284-chrome-${stamp}`, 1280, 860);
   const dialogs: string[] = [];
   b.on('Page.javascriptDialogOpening', (p) => { dialogs.push(p.message); void b.send('Page.handleJavaScriptDialog', { accept: true }); });
   try {
@@ -256,7 +258,7 @@ if (process.env.BASE_URL) {
       notice: document.querySelector('[data-testid=file-viewer-notice]')?.textContent ?? '' }; })()`) as any;
     ok('HTML: iframe sandbox="" (không allow-scripts / same-origin), srcdoc có CSP default-src \'none\', không script', html.sandbox === ''
       && html.srcdoc.includes("default-src 'none'") && !/<script|onerror/i.test(html.srcdoc) && html.srcdoc.includes('đồng ý nghiệm thu'), html);
-    ok('HTML: dải "Chế độ an toàn"', html.notice.includes('Chế độ an toàn'), html.notice);
+    ok('HTML: dải "Chế độ an toàn … (N mục)" + ô ảnh đã chặn trong khung', html.notice.includes('Chế độ an toàn') && html.notice.includes(`(${removedHdr} mục)`) && html.srcdoc.includes('đã chặn'), html.notice);
     ok('HTML: không bật alert', dialogs.length === 0, dialogs);
     await b.shot(`${shotDir}/test-284-html.png`);
     await b.evalJs(`document.querySelector('[data-testid=file-viewer-html-source]').click()`);
@@ -277,8 +279,20 @@ if (process.env.BASE_URL) {
     ok('Esc đóng trình xem', (await b.evalJs(`!!document.querySelector('[data-testid=file-viewer]')`)) === false);
     const xl = await b.evalJs(`(() => { const a = document.querySelector('[data-testid=milestone-file][data-preview=none]'); return { download: a?.getAttribute('download'), href: a?.getAttribute('href') ?? '' }; })()`) as any;
     ok('.xlsx bấm vẫn tải về (link có download, trỏ S3)', xl.download === 'Bảng khối lượng.xlsx' && !xl.href.includes('/content'), xl);
+    // Trạng thái lỗi (link hết hạn / mạng lỗi): chặn /content → mở tệp chữ → "Không xem trước được tệp" + Thử lại + Tải về
+    await b.send('Network.enable');
+    await b.send('Network.setBlockedURLs', { urls: ['*/content*'] });
+    await open('text');
+    await b.sleep(2500);
+    const errState = await b.evalJs(`document.querySelector('[data-testid=file-viewer-error]')?.textContent ?? ''`) as string;
+    ok('Lỗi tải: "Không xem trước được tệp" + Thử lại + Tải về', errState.includes('Không xem trước được tệp') && errState.includes('Thử lại') && errState.includes('Tải về'), errState);
+    await b.shot(`${shotDir}/test-284-loi.png`);
+    await b.send('Network.setBlockedURLs', { urls: [] });
+    await b.evalJs(`[...document.querySelectorAll('[data-testid=file-viewer-error] button')].find(x => x.textContent.includes('Thử lại')).click()`);
+    await b.sleep(2000);
+    ok('Thử lại sau khi mạng có lại → hiện chữ', ((await b.evalJs(`document.querySelector('[data-testid=file-viewer-text]')?.textContent ?? ''`)) as string).includes('Đã chạy thử 3 ngày'));
     ok('Không bật alert trong cả phiên', dialogs.length === 0, dialogs);
-    const jsErr = b.errors.filter((e) => !/negotiation|start the connection|502/.test(e));
+    const jsErr = b.errors.filter((e) => !/negotiation|start the connection|502|ERR_BLOCKED_BY_CLIENT|Failed to fetch/.test(e)); // chặn /content cố ý ở bước lỗi
     ok('Không lỗi JS', jsErr.length === 0, jsErr);
   } finally { b.close(); }
 }

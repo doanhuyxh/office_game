@@ -36,7 +36,7 @@ export function MilestoneAttachments({ milestone, canEdit }: { milestone: IMiles
   const viewable: FileViewerItem[] = others.filter((a) => a.previewKind && a.previewKind !== 'none' && a.previewKind !== 'image').map((a) => ({
     id: a.id, fileName: a.fileName, previewKind: a.previewKind, downloadUrl: a.url,
     contentUrl: (raw?: boolean) => projectApi.milestoneAttachmentContentUrl(a.id, raw),
-    meta: `${formatBytes(a.size)} · ${a.uploadedByName} · ${formatDateTime(a.uploadedAt)} · ${milestone.title}`,
+    meta: `${formatBytes(a.size)} · ${a.uploadedByName} · ${formatDateTime(a.uploadedAt)} · Mốc: ${milestone.title}`,
   }));
   const viewIndex = (id: string) => viewable.findIndex((v) => v.id === id);
   const del = (id: string, name: string) => confirmDialog({ title: `Xoá tệp "${name}"?`, confirmText: 'Xoá', destructive: true,
