@@ -15,7 +15,7 @@ export function AiUsageUserSheet({ person, filter, onClose }: { person: AiUsageP
   const { data, isLoading } = useAiUsage(filter, person?.userId ?? null, !!person);
   return (
     <Sheet open={!!person} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-4xl" data-testid="ai-usage-user-sheet">
+      <SheetContent className="w-full overflow-y-auto sm:max-w-4xl lg:w-[80vw] lg:max-w-none" data-testid="ai-usage-user-sheet">
         {person && (
           <>
             <SheetHeader>
