@@ -23,7 +23,7 @@ Bảng `projects.contracts` (PK dự án + hợp đồng, **unique `ContractId`*
 - Tháng **chưa chốt**: thành viên hiện tại + ai có dòng % đặt tay; % mặc định chia đều theo số dự án đang chạy (như [projects.md](projects.md)).
 - `AllocationFreezeJob` (mỗi giờ, sau 70 s): nếu tháng trước chưa chốt → ghi % mặc định thành dòng `allocations` (Percent `numeric(5,2)`, vd 33,33) cho mọi thành viên của dự án chạy trong tháng đó + dòng `allocation_freezes(Month, FrozenAt)`.
 - Tháng **đã chốt** (với dự án tạo trước lúc chốt): **chỉ** dòng % đã lưu được tính → thêm / bỏ thành viên về sau không đổi số liệu; người đã rời vẫn hiện "(đã rời dự án)" ở tháng đó. Dự án tạo sau lúc chốt mà ngày bắt đầu lùi về tháng đó → tính như tháng chưa chốt.
-- `PUT /{id}/allocations` tháng đã chốt: **chỉ HR hoặc Quản trị tài chính** (kể cả khi không quản lý dự án); tháng chưa chốt: quản lý dự án / HR. `percent` nhận số lẻ (≤ 2 chữ số).
+- `PUT /{id}/allocations` tháng đã chốt: **chỉ HR hoặc Quản trị tài chính** (kể cả khi không quản lý dự án); tháng chưa chốt: quản lý dự án / HR. `percent` nhận số lẻ bất kỳ, làm tròn 2 chữ số khi lưu (cột `numeric(5,2)`; kiểm 0–100 và tổng ≤ 100 % trên giá trị gửi lên — chủ dự án chốt 2026-12-09).
 - `GET /{id}/effort` thêm `frozenMonths`, `canEditFrozen`.
 
 ## Chi phí nhân công (`ProjectCostRules.LaborCost`)
