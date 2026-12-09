@@ -30,7 +30,7 @@ public sealed class BearerGate(RequestDelegate next, IHttpClientFactory http, IM
             if (await CheckAsync(header, ctx.Connection.RemoteIpAddress?.ToString(), ctx.RequestAborted) is not { } checkedValid)
             {
                 ctx.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-                await ctx.Response.WriteAsJsonAsync(new { status = 503, detail = "Máy chủ OfficeHub đang không phản hồi, thử lại sau." },
+                await ctx.Response.WriteAsJsonAsync(new { status = 503, detail = ApiRetry.UnavailableMessage },
                     options: null, contentType: "application/problem+json");
                 return;
             }
@@ -48,21 +48,25 @@ public sealed class BearerGate(RequestDelegate next, IHttpClientFactory http, IM
     /// <summary>true / false = Api trả lời; null = Api không phản hồi (không nhớ kết quả).</summary>
     private async Task<bool?> CheckAsync(string header, string? clientIp, CancellationToken ct)
     {
-        using var req = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
-        req.Headers.TryAddWithoutValidation("Authorization", header);
-        // IP client AI → nhật ký AI của Api ghi đúng IP (không phải IP nội bộ của Mcp)
-        if (clientIp is not null) req.Headers.TryAddWithoutValidation("X-Forwarded-For", clientIp);
+        HttpRequestMessage NewRequest()
+        {
+            var req = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
+            req.Headers.TryAddWithoutValidation("Authorization", header);
+            // IP client AI → nhật ký AI của Api ghi đúng IP (không phải IP nội bộ của Mcp)
+            if (clientIp is not null) req.Headers.TryAddWithoutValidation("X-Forwarded-For", clientIp);
+            return req;
+        }
         try
         {
-            using var res = await http.CreateClient(OfficeHubApi.HttpClientName).SendAsync(req, ct);
+            // TEST-281: Api đang khởi động lại (deploy) → thử lại vài giây; lỗi gốc ghi log trong ApiRetry
+            using var res = await ApiRetry.SendAsync(http.CreateClient(OfficeHubApi.HttpClientName), NewRequest, log, ct);
             if (res.IsSuccessStatusCode) return true;
             if ((int)res.StatusCode is 401 or 403) return false;
             log.LogWarning("Kiểm tra token MCP: Api trả {Status}", (int)res.StatusCode);
             return null;
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        catch (ApiUnavailableException)
         {
-            log.LogWarning("Kiểm tra token MCP: không gọi được Api ({Message})", e.Message);
             return null;
         }
     }

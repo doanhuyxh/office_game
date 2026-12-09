@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol;
 using OfficeHub.BuildingBlocks.Auth;
 
@@ -24,9 +25,13 @@ public sealed class McpSettings
 /// Gọi REST /api/* của OfficeHub.Api bằng CHÍNH token của người dùng → mọi kiểm tra quyền, phân cấp quản lý,
 /// danh sách route cho phép (AccessTokenAuth.IsAllowed) do Api quyết định. MCP chỉ là lớp chuyển đổi.
 /// Lỗi từ Api (ProblemDetails / ValidationProblem) → McpException với thông điệp tiếng Việt để AI đọc lại cho người dùng.
+/// Api tạm không phản hồi → thử lại + ghi log lỗi gốc (<see cref="ApiRetry"/>, TEST-281).
 /// </summary>
-public sealed class OfficeHubApi(HttpClient http, IHttpContextAccessor ctx)
+public sealed class OfficeHubApi(HttpClient http, IHttpContextAccessor ctx, ILogger<OfficeHubApi>? log = null)
 {
+    /// <summary>Thời gian chờ giữa các lần thử lại khi Api không phản hồi (test đặt 0).</summary>
+    internal IReadOnlyList<TimeSpan> RetryDelays { get; init; } = ApiRetry.DefaultDelays;
+
     public const string HttpClientName = "officehub-api";
     /// <summary>Tool MCP đang chạy (đặt bởi call-tool filter trong Program.cs) → header X-Mcp-Tool cho audit log của Api.</summary>
     public static readonly AsyncLocal<string?> CurrentTool = new();
@@ -58,16 +63,14 @@ public sealed class OfficeHubApi(HttpClient http, IHttpContextAccessor ctx)
     /// <summary>GET nội dung nhị phân (vd ảnh thu nhỏ — TEST-151): trả byte + Content-Type; lỗi như <see cref="GetAsync"/>.</summary>
     public async Task<(byte[] Data, string ContentType)> GetBytesAsync(string path, CancellationToken ct)
     {
-        using var req = NewRequest(HttpMethod.Get, path, null);
-        using var res = await SendRawAsync(req, ct);
+        using var res = await SendRawAsync(() => NewRequest(HttpMethod.Get, path, null), ct);
         if (!res.IsSuccessStatusCode) throw new ApiException(res.StatusCode, ProblemMessage(res.StatusCode, await res.Content.ReadAsStringAsync(ct)));
         return (await res.Content.ReadAsByteArrayAsync(ct), res.Content.Headers.ContentType?.MediaType ?? "application/octet-stream");
     }
 
     private async Task<JsonNode?> SendAsync(HttpMethod method, string path, object? body, CancellationToken ct)
     {
-        using var req = NewRequest(method, path, body);
-        using var res = await SendRawAsync(req, ct);
+        using var res = await SendRawAsync(() => NewRequest(method, path, body), ct);
         var text = await res.Content.ReadAsStringAsync(ct);
         if (res.IsSuccessStatusCode) return string.IsNullOrWhiteSpace(text) ? null : JsonNode.Parse(text);
         throw new ApiException(res.StatusCode, ProblemMessage(res.StatusCode, text));
@@ -86,12 +89,12 @@ public sealed class OfficeHubApi(HttpClient http, IHttpContextAccessor ctx)
         return req;
     }
 
-    private async Task<HttpResponseMessage> SendRawAsync(HttpRequestMessage req, CancellationToken ct)
+    private async Task<HttpResponseMessage> SendRawAsync(Func<HttpRequestMessage> newRequest, CancellationToken ct)
     {
-        try { return await http.SendAsync(req, ct); }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        try { return await ApiRetry.SendAsync(http, newRequest, log ?? (ILogger)NullLogger.Instance, ct, RetryDelays); }
+        catch (ApiUnavailableException e)
         {
-            throw new McpException("Máy chủ OfficeHub đang không phản hồi, thử lại sau ít phút.");
+            throw new McpException(e.MayHaveApplied ? ApiRetry.WriteMayHaveAppliedMessage : ApiRetry.UnavailableMessage);
         }
     }
 
