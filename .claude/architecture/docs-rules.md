@@ -8,7 +8,7 @@
 
 ## Đặc tả API trong Sổ tay dự án `TEST`
 
-- **Thêm / sửa / xoá endpoint (REST `/api/*`, hub / route `/rt/*`, route `/mcp*`) → cập nhật luôn đặc tả API trong Sổ tay dự án `TEST`** (cây trang "API OfficeHub", mục 1–11 cùng số với SRS, mỗi nhóm endpoint một trang `n.k API …`). Ghi theo code: method, route, quyền / phạm vi dữ liệu, cột Token AI (đối chiếu `AccessTokenAuth.IsAllowed`), tham số, body + ràng buộc, phản hồi, lỗi riêng, tác dụng phụ. Đổi allowlist token AI → sửa cả trang "11.3 Allowlist route cho token AI (phụ lục)" và "11.4 Bảng route API" của SRS. Cách làm như SRS (`search_wiki` → `get_wiki_page` → `update_wiki_page` với `baseVersion`; nhóm mới → `create_wiki_page` dưới mục phù hợp + thêm dòng vào bảng trang con của mục). Làm cùng commit, ghi trong bình luận kết quả: đã cập nhật trang API nào (hoặc "không đổi API").
+- **Thêm / sửa / xoá endpoint (REST `/api/*`, hub / route `/rt/*`, route `/mcp*`) → cập nhật luôn đặc tả API trong Sổ tay dự án `TEST`** (cây trang "API OfficeHub", mục 1–11 cùng số với SRS, mỗi nhóm endpoint một trang `n.k API …`). Ghi theo code: method, route, quyền / phạm vi dữ liệu, cột Token AI (đối chiếu `AccessTokenAuth.IsAllowed`), tham số, body + ràng buộc, phản hồi, lỗi riêng, tác dụng phụ. Đổi allowlist token AI → sửa cả trang "11.3 Allowlist route cho token AI" (cây **API**) và "11.4 Bảng route API" (cây **SRS** — SRS 11.3 là "Biến môi trường", không phải allowlist). Cách làm như SRS (`search_wiki` → `get_wiki_page` → `update_wiki_page` với `baseVersion`; nhóm mới → `create_wiki_page` dưới mục phù hợp + thêm dòng vào bảng trang con của mục). Làm cùng commit, ghi trong bình luận kết quả: đã cập nhật trang API nào (hoặc "không đổi API").
 
 ## Danh mục sự kiện thông báo
 

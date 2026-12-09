@@ -19,7 +19,7 @@ không đoán.
 | --- | --- |
 | Code | `backend/src/Modules/*/OfficeHub.Modules.*/` (`Features/**/*Endpoints.cs`, `Domain/`, `Validation`, DbContext), `backend/src/OfficeHub.Realtime/`, `backend/src/OfficeHub.Mcp/Tools/*.cs`, `backend/src/BuildingBlocks/**` (`Settings.cs`, `AccessTokenAuth.cs`), `frontend/src/routes/router.tsx`, `frontend/src/features/*`, `agent-runner/` |
 | Tài liệu agent | `AGENTS.md`, `CLAUDE.md`, `.claude/architecture/**`, `.claude/business/**` (mục lục `README.md`, `index-*.md`), `.claude/rules/*.md`, `.claude/skills/*/SKILL.md` |
-| Sổ tay `TEST` | cây "SRS OfficeHub" (mục 1–11 nghiệp vụ, 11.3 allowlist token AI, 11.4 bảng route) và "API OfficeHub" (trang `n.k API …`) |
+| Sổ tay `TEST` | cây "SRS OfficeHub" (mục 1–11 nghiệp vụ, SRS 11.4 bảng route) và "API OfficeHub" (trang `n.k API …`, API 11.3 allowlist token AI) |
 
 ## Phạm vi
 
@@ -59,7 +59,7 @@ Không quét cả repo bằng `Read`; dùng `grep` / `git` / script ngắn (`nod
 - **SRS ↔ business**: `search_wiki` / `list_wiki_pages` (dự án `TEST`, theo nhánh `parent` + `maxDepth`) → `get_wiki_page` CHỈ trang
   của module; so quy tắc với file business (đã đối chiếu code ở bước trên).
 - **API ↔ code**: mỗi endpoint của module: có trang / dòng không; method + route, quyền / phạm vi, cột Token AI (đối chiếu
-  `AccessTokenAuth.IsAllowed`), tham số, body + ràng buộc, lỗi riêng. Allowlist token AI ↔ SRS 11.3 + 11.4.
+  `AccessTokenAuth.IsAllowed`), tham số, body + ràng buộc, lỗi riêng. Allowlist token AI ↔ API 11.3 + SRS 11.4.
 - **Kế hoạch**: mục trong `docs/BUSINESS_PLAN.md` / `docs/ARCHITECTURE_V2.md` ghi ⏳ mà code đã có (hoặc ✅ mà không thấy) — chỉ báo.
 
 ## Báo cáo (tiếng Việt, ngắn, không chép lại tài liệu)

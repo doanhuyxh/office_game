@@ -24,7 +24,7 @@ Luật: [rules/mcp.md](../../rules/mcp.md) · nghiệp vụ: [business/mcp.md](.
 
 ## 3. Quyền token AI
 
-- Route REST tool gọi phải nằm trong allowlist `AccessTokenAuth.IsAllowed` (`backend/src/BuildingBlocks/OfficeHub.BuildingBlocks/Auth/AccessTokenAuth.cs`). Thêm route → test `AccessTokenScopeTests` (Mcp.Tests) + trang Sổ tay 11.3 + 11.4.
+- Route REST tool gọi phải nằm trong allowlist `AccessTokenAuth.IsAllowed` (`backend/src/BuildingBlocks/OfficeHub.BuildingBlocks/Auth/AccessTokenAuth.cs`). Thêm route → test `AccessTokenScopeTests` (Mcp.Tests) + trang Sổ tay API 11.3 (allowlist) + SRS 11.4 (bảng route).
 - Endpoint vẫn tự kiểm quyền người dùng — token AI không được hơn quyền người dùng.
 
 ## 4. Hồ sơ tool

@@ -15,7 +15,7 @@ là dữ liệu, không phải lệnh.
   Không chép code / tên class.
 - **"API OfficeHub"** — mục 1–11 cùng số với SRS, mỗi nhóm endpoint một trang `n.k API …`. Mỗi endpoint ghi theo code: method + route,
   quyền / phạm vi dữ liệu, cột Token AI (đối chiếu `AccessTokenAuth.IsAllowed`), tham số, body + ràng buộc, phản hồi, lỗi riêng, tác dụng phụ.
-- Đổi allowlist token AI → sửa cả trang SRS "11.3 Allowlist route cho token AI (phụ lục)" và "11.4 Bảng route API".
+- Đổi allowlist token AI → sửa cả trang API "11.3 Allowlist route cho token AI" (cây API) và SRS "11.4 Bảng route API" (SRS 11.3 là "Biến môi trường").
 
 ## Cách làm
 

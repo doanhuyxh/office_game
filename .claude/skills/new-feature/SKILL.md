@@ -27,7 +27,7 @@ Tính năng: $ARGUMENTS (có mã `TEST-n` → đọc việc bằng `get_task` tr
 - Validation `Validation` (key camelCase, tiếng Việt) → `ValidationProblem`; lỗi nghiệp vụ `Problems.Conflict / NotFound`.
 - Thời gian `TimeProvider`, lưu UTC, trả `…Z`. Danh sách: `?page=&pageSize=` → `ToPagedAsync`. Tìm kiếm `Like.Contains`.
 - Dữ liệu module khác: qua `*.Contracts`, không JOIN chéo schema.
-- Token AI có cần gọi route này không? Có → thêm vào allowlist `AccessTokenAuth.IsAllowed` (và trang 11.3 + 11.4 Sổ tay).
+- Token AI có cần gọi route này không? Có → thêm vào allowlist `AccessTokenAuth.IsAllowed` (và trang Sổ tay API 11.3 allowlist + SRS 11.4 bảng route).
 
 ## 4. Front-end
 

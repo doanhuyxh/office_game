@@ -35,7 +35,7 @@ File này chỉ chứa luật bất biến và con trỏ. Tài liệu thật n�
 - **Mọi file `.md` (tạo / sửa) phải pass markdownlint**: `bunx markdownlint-cli2@0.24.2` ở gốc repo (cấu hình `.markdownlint-cli2.jsonc`; chỉ một file: thêm `":<đường-dẫn>"`). `--fix` xong phải đọc lại diff: trong bảng, `|` nằm trong code span viết `\|`, không để `--fix` tách ô.
 - Cùng commit với task, ghi kết quả trong bình luận task — cách làm đầy đủ ở [.claude/architecture/docs-rules.md](.claude/architecture/docs-rules.md):
   - **Đổi business rule** → cập nhật SRS trong Sổ tay dự án `TEST` (cây "SRS OfficeHub").
-  - **Thêm / sửa / xoá endpoint** (`/api/*`, `/rt/*`, `/mcp*`) → cập nhật đặc tả trong Sổ tay `TEST` (cây "API OfficeHub"); đổi allowlist token AI → sửa cả 11.3 + 11.4.
+  - **Thêm / sửa / xoá endpoint** (`/api/*`, `/rt/*`, `/mcp*`) → cập nhật đặc tả trong Sổ tay `TEST` (cây "API OfficeHub"); đổi allowlist token AI → sửa cả API 11.3 + SRS 11.4.
   - **Thêm / xoá sự kiện thông báo** → sửa `NotificationCatalog` (`dotnet test` NotificationCatalogTests fail nếu lệch).
   - **Xong task** → đối chiếu kế hoạch ở `docs/` (`BUSINESS_PLAN.md`, `ARCHITECTURE_V2.md`), chỉ đổi trạng thái mục; việc còn lại ghi trên bảng `TEST`.
 - Người dùng sửa lại một lỗi lặp lại của agent → đề xuất thêm 1 dòng luật vào đây (hoặc vào file `.claude/architecture/` / `.claude/business/` phù hợp).
