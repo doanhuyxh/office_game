@@ -150,8 +150,10 @@ public static class OfficeTools
     private static async Task<BotActivity> RequireBotAsync(BotPresenceReporter reporter, IHttpContextAccessor ctx, string activity)
     {
         var http = ctx.HttpContext ?? throw new McpException("Thiếu ngữ cảnh yêu cầu");
-        return await reporter.BotActivityAsync(http.Request.Headers.Authorization.ToString(), http.Connection.RemoteIpAddress?.ToString(), activity)
-               ?? throw new McpException("Chỉ tài khoản bot (HR đánh dấu) đi lại được trong văn phòng 3D");
+        BotActivity? bot;
+        try { bot = await reporter.BotActivityAsync(http.Request.Headers.Authorization.ToString(), http.Connection.RemoteIpAddress?.ToString(), activity); }
+        catch (ApiUnavailableException) { throw new McpException(ApiRetry.UnavailableMessage); } // Api tắt ≠ "không phải bot" (TEST-281)
+        return bot ?? throw new McpException("Chỉ tài khoản bot (HR đánh dấu) đi lại được trong văn phòng 3D");
     }
 
     private static string RequireKey(IOptions<ChatSettings> chat) =>

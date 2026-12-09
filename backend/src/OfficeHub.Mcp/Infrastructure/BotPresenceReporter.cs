@@ -241,19 +241,22 @@ public sealed class BotPresenceReporter(IHttpClientFactory http, IMemoryCache ca
     public async Task<BotActivity?> BotActivityAsync(string authorization, string? clientIp, string activity) =>
         await GetCallerAsync(authorization, clientIp) is { } c ? new BotActivity(c.UserId, c.Name, c.Look, c.Zone, activity) : null;
 
-    /// <summary>Tài khoản bot của token (null = không phải bot / Api không trả lời) — <c>/mcp/usage</c> (TEST-134) dùng để gắn userId cho lô.</summary>
+    /// <summary>Tài khoản bot của token (null = không phải bot; Api không phản hồi → <see cref="ApiUnavailableException"/>) — <c>/mcp/usage</c> (TEST-134) dùng để gắn userId cho lô.</summary>
     public async Task<Guid?> BotUserIdAsync(string authorization, string? clientIp) =>
         (await GetCallerAsync(authorization, clientIp))?.UserId;
 
-    /// <summary>null = không phải bot / không xác định được (nhớ cả kết quả "không phải bot" để không hỏi Api mỗi lệnh gọi).</summary>
+    /// <summary>
+    /// null = không phải bot / token bị Api từ chối (nhớ kết quả "không phải bot" để không hỏi Api mỗi lệnh gọi).
+    /// Api không phản hồi / trả lỗi khác → ném <see cref="ApiUnavailableException"/> (không nhớ; endpoint trả 503 + Retry-After, không phải 403 — TEST-281).
+    /// </summary>
     private async Task<Caller?> GetCallerAsync(string authorization, string? clientIp)
     {
         var key = "bot:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(authorization)));
         if (cache.TryGetValue(key, out Caller? cached)) return cached;
 
         var api = http.CreateClient(OfficeHubApi.HttpClientName);
-        var me = await GetJsonAsync(api, "/api/auth/me", authorization, clientIp);
-        if (me is null) return null; // Api lỗi → không nhớ, lần sau hỏi lại
+        var me = await MeAsync(api, authorization, clientIp);
+        if (me is null) return null; // 401 / 403: token không dùng được → coi như không phải bot, không nhớ
         Caller? caller = null;
         if (me["isBot"]?.GetValue<bool>() == true && Guid.TryParse(me["id"]?.GetValue<string>(), out var userId))
         {
@@ -279,6 +282,27 @@ public sealed class BotPresenceReporter(IHttpClientFactory http, IMemoryCache ca
             if (!Guid.TryParse(d["parentId"]?.GetValue<string>(), out deptId)) break;
         }
         return null;
+    }
+
+    /// <summary>Thời gian chờ giữa các lần thử lại khi Api không phản hồi (test đặt 0).</summary>
+    internal IReadOnlyList<TimeSpan> RetryDelays { get; init; } = ApiRetry.DefaultDelays;
+
+    /// <summary><c>/api/auth/me</c>: 2xx → JSON; 401 / 403 → null; không kết nối được / hết giờ / lỗi khác → <see cref="ApiUnavailableException"/>.</summary>
+    private async Task<JsonNode?> MeAsync(HttpClient api, string authorization, string? clientIp)
+    {
+        HttpRequestMessage NewRequest()
+        {
+            var req = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
+            req.Headers.TryAddWithoutValidation("Authorization", authorization);
+            if (clientIp is not null) req.Headers.TryAddWithoutValidation("X-Forwarded-For", clientIp);
+            req.Headers.TryAddWithoutValidation("User-Agent", "OfficeHub.Mcp (bot presence)");
+            return req;
+        }
+        using var res = await ApiRetry.SendAsync(api, NewRequest, log, CancellationToken.None, RetryDelays);
+        if (res.IsSuccessStatusCode) return JsonNode.Parse(await res.Content.ReadAsStringAsync());
+        if ((int)res.StatusCode is 401 or 403) return null;
+        log.LogWarning("Xác định bot: Api trả {Status}", (int)res.StatusCode);
+        throw new ApiUnavailableException(false, null, $"OfficeHub.Api trả {(int)res.StatusCode}");
     }
 
     private static async Task<JsonNode?> GetJsonAsync(HttpClient api, string path, string authorization, string? clientIp)

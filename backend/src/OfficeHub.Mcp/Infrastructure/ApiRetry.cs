@@ -19,7 +19,13 @@ public static class ApiRetry
     /// <summary>Tổng thời gian tối đa cho mọi lần thử + thời gian chờ giữa các lần.</summary>
     public static readonly TimeSpan DefaultBudget = TimeSpan.FromSeconds(60);
 
-    public const string UnavailableMessage = "Máy chủ OfficeHub tạm không phản hồi (có thể đang cập nhật) — đợi khoảng 30 giây rồi gọi lại tool.";
+    /// <summary>
+    /// Header <c>Retry-After</c> (giây) của các 503 "tạm thời" (Api / Realtime không phản hồi) ở BearerGate + đường agent-runner gọi.
+    /// 503 có header này được log request ghi mức Warning, không phải Error (HostingExtensions.UseOfficeHubDefaults).
+    /// </summary>
+    public const int RetryAfterSeconds = 30;
+
+    public const string UnavailableMessage ="Máy chủ OfficeHub tạm không phản hồi (có thể đang cập nhật) — đợi khoảng 30 giây rồi gọi lại tool.";
     public const string WriteMayHaveAppliedMessage = UnavailableMessage
         + " Thao tác ghi có thể đã được thực hiện: đọc lại dữ liệu (get_task, list_…) trước khi gọi lại để tránh tạo trùng.";
 
@@ -87,7 +93,7 @@ public static class ApiRetry
 }
 
 /// <summary>Api không phản hồi sau các lần thử lại. <see cref="MayHaveApplied"/> = request ghi có thể đã tới Api (hết thời gian chờ / đứt giữa chừng).</summary>
-public sealed class ApiUnavailableException(bool mayHaveApplied, Exception inner) : Exception("OfficeHub.Api không phản hồi", inner)
+public sealed class ApiUnavailableException(bool mayHaveApplied, Exception? inner, string message = "OfficeHub.Api không phản hồi") : Exception(message, inner)
 {
     public bool MayHaveApplied { get; } = mayHaveApplied;
 }

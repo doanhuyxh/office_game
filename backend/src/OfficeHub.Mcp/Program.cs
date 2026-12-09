@@ -67,24 +67,8 @@ app.MapGet(OAuthMetadata.AuthorizationServerPath, (IOptions<AppSettings> o) => R
 app.UseWhen(ctx => ctx.Request.Path.StartsWithSegments("/mcp"), b => b.UseMiddleware<BearerGate>());
 app.MapMcp("/mcp");
 // agent-runner báo bot đang làm / rảnh / lỗi (văn phòng 3D: bàn ↔ Khu nghỉ; lỗi — TEST-118). Sau BearerGate (cùng token AI); chỉ tài khoản bot.
-app.MapPost(BotWork.PresencePath, async (BotPresenceReport? body, HttpContext http, BotPresenceReporter reporter) =>
-{
-    if (body is null || !BotPresenceReporter.IsPresenceState(body.State))
-        return Results.Problem($"state phải là \"{BotWork.Working}\", \"{BotWork.Idle}\" hoặc \"{BotWork.Error}\"", statusCode: StatusCodes.Status400BadRequest);
-    try
-    {
-        return await reporter.ReportPresenceAsync(http.Request.Headers.Authorization.ToString(), http.Connection.RemoteIpAddress?.ToString(), body) switch
-        {
-            null => Results.Problem("Chỉ tài khoản bot (HR đánh dấu) mới hiện trong văn phòng 3D", statusCode: StatusCodes.Status403Forbidden),
-            false => Results.Problem("Văn phòng 3D không nhận trạng thái lúc này", statusCode: StatusCodes.Status503ServiceUnavailable),
-            true => Results.NoContent(),
-        };
-    }
-    catch (HttpRequestException)
-    {
-        return Results.Problem("Máy chủ OfficeHub đang không phản hồi, thử lại sau.", statusCode: StatusCodes.Status503ServiceUnavailable);
-    }
-});
+// Api / Realtime tạm không phản hồi → 503 + Retry-After ở mọi đường agent-runner gọi (RunnerResults, TEST-281).
+app.MapPost(BotWork.PresencePath, RunnerResults.PresenceAsync);
 
 // agent-runner gửi lô sự kiện "agent đang làm gì" (lệnh, diff, suy nghĩ — TEST-94) → chuyển sang Realtime phát cho người xem trong 3D.
 // Sau BearerGate (cùng token AI); chỉ tài khoản bot. Mcp không lưu sự kiện và không ghi nội dung vào log / nhật ký AI (chỉ đếm).
@@ -110,13 +94,13 @@ app.MapPost(BotActivityFeedRoute.McpPath, async (HttpContext http, BotPresenceRe
         return await reporter.ReportActivityAsync(authorization, http.Connection.RemoteIpAddress?.ToString(), body!.Events!) switch
         {
             null => Results.Problem("Chỉ tài khoản bot (HR đánh dấu) mới có luồng hoạt động trong văn phòng 3D", statusCode: StatusCodes.Status403Forbidden),
-            false => Results.Problem("Văn phòng 3D không nhận sự kiện lúc này", statusCode: StatusCodes.Status503ServiceUnavailable),
+            false => RunnerResults.Unavailable(http, "Văn phòng 3D không nhận sự kiện lúc này"),
             true => Results.NoContent(),
         };
     }
-    catch (HttpRequestException)
+    catch (Exception e) when (RunnerResults.IsTransient(e, http))
     {
-        return Results.Problem("Máy chủ OfficeHub đang không phản hồi, thử lại sau.", statusCode: StatusCodes.Status503ServiceUnavailable);
+        return RunnerResults.Unavailable(http, cause: e);
     }
 });
 
@@ -140,11 +124,11 @@ app.MapPost(AiUsageRoute.McpPath, async (HttpContext http, AiUsageRelay relay, T
     {
         var r = await relay.RelayAsync(http.Request.Headers.Authorization.ToString(), http.Connection.RemoteIpAddress?.ToString(), body!.Sessions!,
             http.RequestAborted);
-        return r.Accepted is { } ok ? Results.Ok(ok) : Results.Problem(r.Error, statusCode: r.Status);
+        return r.Accepted is { } ok ? Results.Ok(ok) : RunnerResults.Problem(http, r.Status, r.Error);
     }
-    catch (HttpRequestException)
+    catch (Exception e) when (RunnerResults.IsTransient(e, http))
     {
-        return Results.Problem("Máy chủ OfficeHub đang không phản hồi, thử lại sau.", statusCode: StatusCodes.Status503ServiceUnavailable);
+        return RunnerResults.Unavailable(http, cause: e);
     }
 });
 
@@ -165,11 +149,11 @@ app.MapPost(AgentTranscriptRoute.McpPath, async (HttpContext http, AgentTranscri
     try
     {
         var r = await relay.SaveAsync(http.Request.Headers.Authorization.ToString(), http.Connection.RemoteIpAddress?.ToString(), body!, http.RequestAborted);
-        return r.Body is { } ok ? Results.Ok(ok) : Results.Problem(r.Error, statusCode: r.Status);
+        return r.Body is { } ok ? Results.Ok(ok) : RunnerResults.Problem(http, r.Status, r.Error);
     }
-    catch (HttpRequestException)
+    catch (Exception e) when (RunnerResults.IsTransient(e, http))
     {
-        return Results.Problem("Máy chủ OfficeHub đang không phản hồi, thử lại sau.", statusCode: StatusCodes.Status503ServiceUnavailable);
+        return RunnerResults.Unavailable(http, cause: e);
     }
 });
 app.MapGet(AgentTranscriptRoute.McpPath, async (string? key, HttpContext http, AgentTranscriptRelay relay) =>
@@ -179,11 +163,11 @@ app.MapGet(AgentTranscriptRoute.McpPath, async (string? key, HttpContext http, A
     try
     {
         var r = await relay.ReadAsync(http.Request.Headers.Authorization.ToString(), http.Connection.RemoteIpAddress?.ToString(), key.Trim(), http.RequestAborted);
-        return r.Body is { } ok ? Results.Ok(ok) : Results.Problem(r.Error, statusCode: r.Status);
+        return r.Body is { } ok ? Results.Ok(ok) : RunnerResults.Problem(http, r.Status, r.Error);
     }
-    catch (HttpRequestException)
+    catch (Exception e) when (RunnerResults.IsTransient(e, http))
     {
-        return Results.Problem("Máy chủ OfficeHub đang không phản hồi, thử lại sau.", statusCode: StatusCodes.Status503ServiceUnavailable);
+        return RunnerResults.Unavailable(http, cause: e);
     }
 });
 

@@ -30,6 +30,7 @@ public sealed class BearerGate(RequestDelegate next, IHttpClientFactory http, IM
             if (await CheckAsync(header, ctx.Connection.RemoteIpAddress?.ToString(), ctx.RequestAborted) is not { } checkedValid)
             {
                 ctx.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                ctx.Response.Headers.RetryAfter = ApiRetry.RetryAfterSeconds.ToString(); // lỗi tạm thời → log request mức Warning (TEST-281)
                 await ctx.Response.WriteAsJsonAsync(new { status = 503, detail = ApiRetry.UnavailableMessage },
                     options: null, contentType: "application/problem+json");
                 return;

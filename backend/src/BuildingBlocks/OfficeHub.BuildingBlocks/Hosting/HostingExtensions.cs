@@ -2,9 +2,11 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Microsoft.Net.Http.Headers;
 using OfficeHub.BuildingBlocks.Configuration;
 using OfficeHub.BuildingBlocks.Email;
 using OfficeHub.BuildingBlocks.Health;
@@ -119,7 +121,8 @@ public static class HostingExtensions
             o.EnrichDiagnosticContext = DbQueryStatsExtensions.EnrichDbQueryStats;
             if (diag.DbQueryStats) o.MessageTemplate = "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000} ms · {DbQueries} db / {DbMs} ms";
             o.GetLevel = (ctx, _, ex) =>
-                ex is not null || ctx.Response.StatusCode > 499 ? Serilog.Events.LogEventLevel.Error
+                IsTemporaryUnavailable(ctx, ex) ? Serilog.Events.LogEventLevel.Warning
+                : ex is not null || ctx.Response.StatusCode > 499 ? Serilog.Events.LogEventLevel.Error
                 : ctx.Request.Path.StartsWithSegments(Office.AgentMeetingLiveRoute.Path) ? Serilog.Events.LogEventLevel.Verbose
                 : diag.DbQueryWarnAt > 0 && ctx.GetDbQueryStats()?.Count >= diag.DbQueryWarnAt ? Serilog.Events.LogEventLevel.Warning
                 : Serilog.Events.LogEventLevel.Information;
@@ -127,4 +130,11 @@ public static class HostingExtensions
         app.MapOfficeHubHealth();
         return app;
     }
+
+    /// <summary>
+    /// 503 kèm <c>Retry-After</c>, không có exception = service chủ động báo "dịch vụ phía sau tạm không phản hồi, thử lại sau"
+    /// (Mcp khi Api / Realtime đang khởi động lại — TEST-281) → log request mức Warning, không báo động giả. 5xx khác vẫn Error.
+    /// </summary>
+    public static bool IsTemporaryUnavailable(HttpContext ctx, Exception? ex) =>
+        ex is null && ctx.Response.StatusCode == StatusCodes.Status503ServiceUnavailable && ctx.Response.Headers.ContainsKey(HeaderNames.RetryAfter);
 }
