@@ -79,7 +79,7 @@ internal static class CommentFileEndpoints
         if (val.Failed) return val.Problem();
 
         // Vé bỏ dở (xin link nhưng không bình luận): xoá vé + file mồ côi (key chính + key tạm)
-        await UploadCleanup.PurgeAsync(db.CommentUploadTickets, x => x.CreatedAt < now - CommentFileRules.TicketCleanupAfter, x => x.FileKey, files, db, ct);
+        await UploadCleanup.PurgeAsync(db.CommentUploadTickets, x => x.CreatedAt < now - CommentFileRules.TicketCleanupAfter, x => x.CreatedAt, x => x.FileKey, files, db, ct);
 
         var ticket = new CommentUploadTicket
         {

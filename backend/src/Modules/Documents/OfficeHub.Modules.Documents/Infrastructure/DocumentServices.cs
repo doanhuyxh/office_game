@@ -96,7 +96,8 @@ internal sealed class DocumentsMaintenanceJob(IServiceScopeFactory scopes, ILogg
         // (1) Hạn lưu trữ
         var horizon = clock.Today.AddDays(DocumentRules.RetentionNoticeDays);
         var due = await db.Assets.Where(a => a.DeletedAt == null && a.DestroyedAt == null && a.RetentionUntil != null
-                                             && a.RetentionUntil <= horizon && a.RetentionNotifiedAt == null).Take(200).ToListAsync(ct);
+                                             && a.RetentionUntil <= horizon && a.RetentionNotifiedAt == null)
+            .OrderBy(a => a.RetentionUntil).ThenBy(a => a.Id).Take(200).ToListAsync(ct);
         if (due.Count > 0)
         {
             var accounts = sp.GetRequiredService<IAccountService>();
@@ -121,7 +122,8 @@ internal sealed class DocumentsMaintenanceJob(IServiceScopeFactory scopes, ILogg
 
         // (2) Thùng rác quá hạn
         var cutoff = clock.Now.AddDays(-DocumentRules.TrashDays);
-        var trash = await db.Assets.Include(a => a.Versions).Where(a => a.DeletedAt != null && a.DeletedAt < cutoff).Take(100).ToListAsync(ct);
+        var trash = await db.Assets.Include(a => a.Versions).Where(a => a.DeletedAt != null && a.DeletedAt < cutoff)
+            .OrderBy(a => a.DeletedAt).ThenBy(a => a.Id).Take(100).ToListAsync(ct);
         foreach (var a in trash)
         {
             foreach (var v in a.Versions.Where(v => v.FileKey is not null)) await files.DeleteAsync(v.FileKey!, ct);
@@ -131,7 +133,7 @@ internal sealed class DocumentsMaintenanceJob(IServiceScopeFactory scopes, ILogg
 
         // (3) Vé tải lên bỏ dở
         var stale = clock.Now - DocumentRules.TicketCleanupAfter;
-        var tickets = await db.UploadTickets.Where(t => t.CreatedAt < stale).Take(200).ToListAsync(ct);
+        var tickets = await db.UploadTickets.Where(t => t.CreatedAt < stale).OrderBy(t => t.CreatedAt).Take(200).ToListAsync(ct);
         foreach (var t in tickets) // S3 xoá key không tồn tại vẫn thành công
         {
             await files.DeleteAsync(t.FileKey, ct);

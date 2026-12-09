@@ -64,7 +64,7 @@ internal static class MilestoneFileEndpoints
 
         var now = clock.Now;
         // Vé bỏ dở (xin link nhưng không gắn vào mốc): xoá vé + file mồ côi (key chính + key tạm)
-        await UploadCleanup.PurgeAsync(db.MilestoneUploadTickets, x => x.CreatedAt < now - CommentFileRules.TicketCleanupAfter, x => x.FileKey, files, db, ct);
+        await UploadCleanup.PurgeAsync(db.MilestoneUploadTickets, x => x.CreatedAt < now - CommentFileRules.TicketCleanupAfter, x => x.CreatedAt, x => x.FileKey, files, db, ct);
         var v = await access.ViewerAsync(user, ct);
         var ticket = new MilestoneUploadTicket { MilestoneId = mid, UserId = v.UserId, FileName = name, ContentType = contentType, Size = req.Size, CreatedAt = now, FileKey = "" };
         ticket.FileKey = MilestoneFileRules.FileKey(m.ProjectId, m.Id, ticket.Id, name);

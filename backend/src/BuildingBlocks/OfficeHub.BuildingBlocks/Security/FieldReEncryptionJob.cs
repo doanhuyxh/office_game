@@ -61,7 +61,7 @@ public sealed class FieldReEncryptionJob(IServiceScopeFactory scopes, IEnumerabl
         {
             var tokens = await db.Set<TEntity>().AsNoTracking()
                 .Where(e => EF.Property<string?>(e, prop) != null && EF.Property<string?>(e, prop) != "" && !EF.Property<string>(e, prop).StartsWith(prefix))
-                .Select(e => EF.Property<string>(e, prop)).Distinct().Take(Batch + bad.Count).ToListAsync(ct);
+                .Select(e => EF.Property<string>(e, prop)).Distinct().OrderBy(x => x).Take(Batch + bad.Count).ToListAsync(ct);
             var todo = tokens.Where(t => !bad.Contains(t)).ToList();
             if (todo.Count == 0) break;
             foreach (var old in todo)

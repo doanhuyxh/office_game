@@ -37,7 +37,7 @@ public static class MiscEndpoints
 
         var now = clock.GetUtcNow();
         // Dọn vé bỏ dở (đã xin link nhưng không đăng): xoá cả file mồ côi trên S3 (key chính + key tạm) — TEST-54
-        await UploadCleanup.PurgeAsync(db.UploadTickets, t => t.CreatedAt < now - NewsRules.TicketCleanupAfter, t => t.FileKey, files, db, ct);
+        await UploadCleanup.PurgeAsync(db.UploadTickets, t => t.CreatedAt < now - NewsRules.TicketCleanupAfter, t => t.CreatedAt, t => t.FileKey, files, db, ct);
         var ticket = new UploadTicket
         {
             UserId = Me(user), Kind = NewsRules.KindOf(contentType), FileName = name, ContentType = contentType, Size = req.Size, CreatedAt = now, FileKey = "",

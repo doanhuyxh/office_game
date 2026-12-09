@@ -324,7 +324,7 @@ internal sealed class SocialService(AssetsDbContext db, IFacebookGraph graph, IF
         var total = 0;
         for (var round = 0; round < 50; round++)
         {
-            var n = await UploadCleanup.PurgeAsync(db.SocialMedia, stale, m => m.FileKey, files, db, ct);
+            var n = await UploadCleanup.PurgeAsync(db.SocialMedia, stale, m => m.CreatedAt, m => m.FileKey, files, db, ct);
             total += n;
             if (n == 0) break;
         }

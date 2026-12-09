@@ -622,7 +622,7 @@ public static class ChatEndpoints
 
         var now = clock.GetUtcNow();
         // Dọn vé bỏ dở (đã xin link nhưng không bao giờ gửi tin): xoá cả file mồ côi trên S3 (key chính + key tạm) — TEST-54
-        await UploadCleanup.PurgeAsync(db.UploadTickets, t => t.CreatedAt < now - ChatRules.TicketCleanupAfter, t => t.FileKey, files, db, ct);
+        await UploadCleanup.PurgeAsync(db.UploadTickets, t => t.CreatedAt < now - ChatRules.TicketCleanupAfter, t => t.CreatedAt, t => t.FileKey, files, db, ct);
 
         var ticket = new UploadTicket
         {
@@ -668,7 +668,7 @@ public static class ChatEndpoints
     {
         if (await AiGuardAsync(user, accounts, ct) is { } denied) return denied;
         var me = Me(user);
-        var n = await UploadCleanup.PurgeAsync(db.UploadTickets, x => x.Id == id && x.UserId == me, x => x.FileKey, files, db, ct, batch: 1);
+        var n = await UploadCleanup.PurgeAsync(db.UploadTickets, x => x.Id == id && x.UserId == me, x => x.CreatedAt, x => x.FileKey, files, db, ct, batch: 1);
         return n > 0 ? TypedResults.NoContent() : Problems.NotFound("tệp tải lên");
     }
 
