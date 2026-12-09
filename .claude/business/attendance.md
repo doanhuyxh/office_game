@@ -72,7 +72,7 @@ Ca của nhân viên ngày D: bộ lịch **riêng** của nhân viên có `Effe
 | Method | Path | Quyền | Phạm vi |
 | --- | --- | --- | --- |
 | GET | `/my?month=yyyy-MM` | nhân viên | cả tháng; `summary` chỉ tính tới hôm nay |
-| GET | `/employees/{id}?month=` | `AuthPolicies.Manager` + `CanViewAsync` | HR: mọi người; manager: bản thân + cấp dưới; khác → 403 `"Bạn không có quyền xem bảng công của nhân viên này"` |
+| GET | `/employees/{id}?month=` | `AuthPolicies.Manager` + `CanViewAsync` | HR: mọi người; manager: bản thân + cấp dưới; khác → 403 `"Bạn không có quyền xem bảng công của nhân viên này"`; nhân viên không có → 404 |
 | GET | `/board?date=&page=&pageSize=` | Manager | 1 ngày (mặc định hôm nay), nhân viên đang làm trong phạm vi. Có `page` → `BoardPage`: sắp theo trạng thái (đang làm → đã xong → thiếu giờ ra → chưa chấm → phép → vắng → lễ / nghỉ) rồi mã, kèm `counts` theo trạng thái trên toàn bộ |
 | GET | `/report?month=&page=&pageSize=` | Manager | tổng hợp tháng, tới hôm nay. Có `page` → chỉ tính bảng công cho nhân viên của trang |
 

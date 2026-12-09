@@ -2,7 +2,7 @@
 
 > Nguồn sự thật là code: `backend/src/Modules/Reporting/`, `frontend/src/features/reports/`. Về [README.md](README.md).
 
-Module **không có DB**: đọc dữ liệu các module khác qua `*.Contracts` rồi tính theo `Domain/PayRules.cs` (test: `tests/OfficeHub.Modules.Reporting.Tests`).
+Module **không có DB**: đọc dữ liệu các module khác qua `*.Contracts` rồi tính theo `PayRules` (`OfficeHub.Modules.Payroll.Contracts/PayRules.cs`, dùng chung với Payroll; hệ số tăng ca 150 / 200 / 300 % ở `Attendance/Domain/OvertimeRules.cs`) (test: `tests/OfficeHub.Modules.Reporting.Tests`).
 
 | Contract dùng | Từ module | Việc |
 | --- | --- | --- |

@@ -23,7 +23,7 @@ Thu hồi = đặt `RevokedAt` (giữ dòng để còn dấu vết) cho mọi `A
 
 ## Mật khẩu tạm bị chặn ở server
 
-`UsePasswordChangeGate()` (`BuildingBlocks/Auth/TwoFactorGate.cs`, đặt trước `UseTwoFactorEnrollmentGate` trong `OfficeHub.Api/Program.cs`): cookie có claim `must_change_password = "true"` → mọi `/api/*` trừ danh sách miễn của cổng 2FA (`me`, `logout`, `login`, `login/2fa`, `change-password`, `forgot/reset-password`, `2fa/status|setup|enable`) trả **403 `password_change_required`**. FE (`App.tsx`) gặp title này → chuyển `/change-password`. Trước đây chỉ guard FE chặn. Token AI của tài khoản mật khẩu tạm đã bị `AccessTokenHandler` từ chối; hub Realtime đã từ chối từ trước.
+`UsePasswordChangeGate()` (`BuildingBlocks/Auth/TwoFactorGate.cs`, đặt trước `UseTwoFactorEnrollmentGate` trong `OfficeHub.Api/Program.cs`): cookie có claim `must_change_password = "true"` → mọi `/api/*` trừ danh sách miễn của cổng 2FA (`me`, `logout`, `login`, `login/2fa`, `change-password`, `forgot/reset-password`, `password-policy`, `2fa/status|setup|enable`, `/api/branding(/logo)`) trả **403 `password_change_required`**. FE (`App.tsx`) gặp title này → chuyển `/change-password`. Trước đây chỉ guard FE chặn. Token AI của tài khoản mật khẩu tạm đã bị `AccessTokenHandler` từ chối; hub Realtime đã từ chối từ trước.
 
 ## Tạo token AI cần xác nhận lại
 

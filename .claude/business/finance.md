@@ -44,7 +44,7 @@ Ghi / Duyệt / Quản trị **bao hàm Xem**. Mọi người đăng nhập đ�
 
 ## Chưa làm
 
-Chứng từ đính kèm (S3), xuất Excel sổ, đối soát sao kê, sinh đề nghị chi từ kỳ lương, bắt buộc 2FA cho người có quyền tài chính, thông báo khi đổi quyền. Khách hàng + hợp đồng bán + công nợ: [sales.md](sales.md).
+Đối soát sao kê, sinh đề nghị chi từ kỳ lương, bắt buộc 2FA cho người có quyền tài chính, thông báo khi đổi quyền. Chứng từ đính kèm + xuất Excel sổ đã có: [finance-docs.md](finance-docs.md). Khách hàng + hợp đồng bán + công nợ: [sales.md](sales.md).
 
 ## Chi tiết
 

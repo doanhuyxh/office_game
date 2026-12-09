@@ -18,12 +18,14 @@ Validate ca (giờ `"HH:mm"`): `"Ca cố định cần giờ vào"`, `"Ca cố �
 | --- | --- |
 | Xoá ca đang trong bộ lịch hiện hành / tương lai | 409 `"Ca đang được dùng trong lịch làm việc, hãy đổi lịch trước"` |
 | Lịch không đủ 7 ngày | 400 `"Cần đủ 7 ngày trong tuần"` |
+| Lịch chứa ca đã xoá / không có | 400 trường `days` `"Có ca không tồn tại"` |
+| Lịch riêng cho nhân viên không có | 400 trường `employeeId` `"Nhân viên không tồn tại"` |
 | Xoá bộ lịch công ty duy nhất | 409 `"Không thể xoá lịch công ty duy nhất"` |
 | Trùng ngày lễ | 400 `"Ngày này đã là ngày lễ"` |
 
 `GET /schedules` trả bộ đang hiệu lực + bộ tương lai cho công ty và từng nhân viên còn làm (`?page=&pageSize=` → trang). Không có API sửa sự kiện chấm công.
 
-**`IWorkCalendar`** (Attendance.Contracts → `WorkCalendar` trong `AttendanceService.cs`): ngày có ca và không phải ngày lễ — Leave dùng để đếm số ngày nghỉ.
+**`IWorkCalendar`** (Attendance.Contracts → `WorkCalendar` trong `AttendanceService.cs`): `WorkingDaysAsync` = ngày có ca và không phải ngày lễ — Leave dùng để đếm số ngày nghỉ; `StandardDaysAsync` (công chuẩn) và `ScheduledDatesAsync` (ngày có ca, **kể cả ngày lễ**) cho Payroll / Reporting (`PayRules`).
 
 ## UI (`frontend/src/features/attendance/`)
 

@@ -15,7 +15,8 @@
 
 - `userName` trống → dùng `Code`. Email tài khoản lấy từ `employee.Email`.
 - `roles` luôn được thêm `employee` và bỏ trùng (`NormalizeRoles`).
-- **Mật khẩu tạm** (`GenerateTempPassword`): 10 ký tự thường + HOA + số, bỏ ký tự dễ nhầm. Chỉ trả về **một lần**, không lưu ở đâu khác.
+- **Mật khẩu tạm** (`GenerateTempPassword`): chữ thường + HOA + số, bỏ ký tự dễ nhầm; dài max(10, độ dài tối thiểu của chính sách mật khẩu), chính sách bắt ký tự đặc biệt → thêm một ký tự `!@#$%*-_` (TEST-260). Chỉ trả về **một lần**, không lưu ở đâu khác.
+- **Đặt lại mật khẩu** cho người khác → báo chính chủ `account_security` (chuông + email, "Mật khẩu đã được đặt lại", mở `/profile`); tự đặt cho mình thì không báo.
 - Thứ tự (giữ nguyên khi sửa): **1)** tạo tài khoản → **2)** ghi `employee.UserId` → **3)** `SendInviteAsync` (chế độ invite). Email lỗi ở bước 3 thì tài khoản vẫn đã gắn, HR bấm "Gửi lại lời mời".
 
 | Trường hợp | Kết quả |

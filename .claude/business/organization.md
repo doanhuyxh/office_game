@@ -36,7 +36,7 @@ UI `/employees`: tab **Nhân viên** chỉ người đang làm; tab **Đã ngh�
 
 | Thao tác | Tác động |
 | --- | --- |
-| `resign` | `leftAt < joinedAt` → 400 `"Ngày nghỉ việc phải sau ngày vào làm"`. `Status = Resigned`, `LeftAt`; gỡ `ManagerId` của mọi cấp dưới và `HeadEmployeeId` của phòng ban (ExecuteUpdate); `IAccountService.SetActiveAsync(false)` |
+| `resign` | `leftAt < joinedAt` → 400 `"Ngày nghỉ việc phải sau ngày vào làm"`. `Status = Resigned`, `LeftAt`; gỡ `ManagerId` của mọi cấp dưới và `HeadEmployeeId` của phòng ban (tải entity rồi gán null — để `[Audited]` ghi từng người, TEST-250); `IAccountService.SetActiveAsync(false)` |
 | `reactivate` | `Status = Active`, `LeftAt = null`; mở khoá tài khoản. **Không** khôi phục quan hệ quản lý / trưởng phòng đã gỡ |
 
 Không có API xoá nhân viên (giữ dữ liệu chấm công).

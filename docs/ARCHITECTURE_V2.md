@@ -170,7 +170,7 @@ backend/
 │       ├── Identity/              # ✅  + Identity.Contracts (IAccountService)
 │       ├── Organization/          # ✅  + Organization.Contracts (IEmployeeDirectory)
 │       ├── Attendance/            # ✅
-│       └── Leave/ Approval/ Notification/ LaborContracts/ ✅ · Reporting/ Audit/   # khung
+│       └── Leave/ Approval/ Notification/ LaborContracts/ Reporting/ Audit/ … ✅   # danh sách đủ: bảng 4.4
 └── tests/
     ├── OfficeHub.Architecture.Tests/       # module không tham chiếu chéo
     └── OfficeHub.Modules.Attendance.Tests/ # 12 test cho bộ tính công
@@ -236,8 +236,16 @@ Modules/<M>/OfficeHub.Modules.<M>/
 | `Meetings` | `/api/meetings` | `meetings` | ✅ | Đặt phòng họp |
 | `Audit` | `/api/audit` | `audit` | ✅ | Nhật ký AI, lịch sử thay đổi dữ liệu nhân sự |
 | `Payroll` | `/api/payroll` | `payroll` | ✅ | Bảng lương theo luật VN (BH, thuế TNCN, giảm trừ), kỳ lương, phiếu lương mã hoá |
+| `Projects` | `/api/projects` | `projects` | ✅ | Dự án, việc, cột trạng thái, sổ tay, ngày công, mốc nghiệm thu, tài chính dự án, CR, đội agent |
+| `Sales` | `/api/sales` | `sales` | ✅ | Khách hàng, cơ hội, báo giá, hợp đồng bán, đợt thu, công nợ |
+| `Finance` | `/api/finance` | `finance` | ✅ | Quỹ, sổ thu chi, khoá sổ, đề nghị chi, chứng từ, dự báo dòng tiền |
+| `Assets` | `/api/assets` | `assets` | ✅ | Thiết bị, dịch vụ / ghế, rà soát, kiểm kê, biên bản, mạng xã hội (Facebook) |
+| `Documents` | `/api/documents` | `documents` | ✅ | Kho tài liệu, thư mục, phiên bản, ban hành, mức bảo mật, thùng rác |
+| `Chat` | `/api/chat` | `chat` | ✅ | Tin nhắn Office / phòng / 1-1 / nhóm, tệp đính kèm |
+| `News` | `/api/news` | `news` | ✅ | Bảng tin, bình luận, cảm xúc |
+| `Settings` | `/api/system/settings`, `/api/branding` | `settings` | ✅ | Cấu hình hệ thống lưu DB (S3, SMTP, FCM, IP, Telegram, bảo mật), logo công ty |
 
-Module khung hiện chỉ có `GET /api/<route>/_status` (cần đăng nhập).
+Không còn module khung; `GET /api/reports/_status`, `/api/audit/_status` vẫn giữ để kiểm sống (cần đăng nhập).
 
 ### 4.5 Identity ✅
 
@@ -686,13 +694,13 @@ Trước đó (tới 2026-11-05) dùng bucket chung `finsplit` + IAM user `finsp
 | `ForwardedHeaders` sau Traefik, để lấy đúng IP client cho chấm công | ✅ |
 | Container chạy user không phải root | ✅ |
 | Chống open redirect sau đăng nhập | ✅ |
-| Chống CSRF (antiforgery) cho request ghi dữ liệu | ⏳ |
+| Chống CSRF cho request ghi dữ liệu (`CsrfGuard`: kiểm `Sec-Fetch-Site` / `Origin`, không dùng antiforgery token) | ✅ |
 | Rate limit đăng nhập / quên mật khẩu (30/phút theo IP + endpoint) | ✅ |
 | Khoá tài khoản có hiệu lực ngay (Api + văn phòng 3D) | ✅ |
 | Rate limit webhook máy chấm công | ⏳ |
-| Mã hoá cột nhạy cảm bằng Data Protection | ⏳ |
-| Audit log | ⏳ |
-| 2FA cho admin/hr | ⏳ |
+| Mã hoá cột nhạy cảm (`IFieldEncryptor`, `FieldReEncryptionJob`) | ✅ |
+| Audit log (module Audit, `audit.changes` qua `[Audited]`) | ✅ |
+| 2FA cho admin/hr (`TwoFactorPolicy`, admin mở rộng được cho manager / mọi người) | ✅ |
 
 - **Nghị định 13/2023:**
   - điều khoản đồng ý xử lý dữ liệu;

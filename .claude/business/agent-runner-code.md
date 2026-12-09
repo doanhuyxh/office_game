@@ -25,7 +25,7 @@
 
 ## Test (`tests/`)
 
-Mỗi module một file cùng tên: `config`, `validator`, `executor`, `log`, `prompt`, `store`, `presence`, `endpoint`, `activity`, `usage`, `transcript`, `events` (`*.test.ts`); cấu hình mẫu dùng chung ở `tests/fixtures/config.ts`. Tích hợp cả luồng (Telegram giả + MCP giả + CLI giả + repo bare): `flow.test.ts`, `meeting.test.ts`. Thêm module → thêm file test cùng tên, không dồn vào file chung.
+Mỗi module một file cùng tên: `config`, `validator`, `executor`, `log`, `prompt`, `store`, `presence`, `endpoint`, `activity`, `usage`, `transcript`, `events`, `catchup`, `cleanup`, `codemode`, `mcp-bridge`, `multi-repo` (`*.test.ts`); cấu hình mẫu dùng chung ở `tests/fixtures/config.ts`. Tích hợp cả luồng (Telegram giả + MCP giả + CLI giả + repo bare): `flow.test.ts`, `meeting.test.ts`. Thêm module → thêm file test cùng tên, không dồn vào file chung.
 
 ## Quy tắc
 

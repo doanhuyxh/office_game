@@ -20,6 +20,7 @@
 | `bun src/cli.ts usage push [--since yyyy-MM-dd] [--agent NV018] [--dry-run]` | Gửi bù chi phí / token các phiên chưa gửi lên OfficeHub ("Mức dùng AI") — [agent-runner-usage.md](agent-runner-usage.md) |
 | `bun src/cli.ts cleanup [--agent NV018] [--dry-run]` | Dọn worktree / transcript / thư mục chạy của việc đã Xong + log job cũ (`start` tự chạy mỗi 6 giờ) — [agent-runner-cleanup.md](agent-runner-cleanup.md) |
 | `bun src/cli.ts mcp-bridge --url <mcp> [--bearer-env OFFICEHUB_TOKEN]` | Không chạy tay: CLI agent (adapter `antigravity`) tự gọi làm máy chủ MCP stdio → HTTP, token lấy từ biến môi trường |
+| (mọi lệnh) `--config <file>` | Đường dẫn cấu hình; mặc định `$RUNNER_CONFIG`, không có thì `/etc/officehub-runner/agents.yaml` |
 | `bun run build` | Một file chạy `dist/officehub-runner` — build từ commit đã merge `main`, cài `/opt/officehub-runner/` |
 | `bun run typecheck`, `bun test` | Bắt buộc khi đổi `agent-runner/` (CI job `agent-runner`) |
 | `bun run format` | Định dạng `src/` + `tests/` bằng Biome (`biome.json`: rộng 120, nháy đơn); CI chạy `bun run format:check` |

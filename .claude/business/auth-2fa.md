@@ -11,7 +11,7 @@ Chủ dự án chốt 2026-11-07: **ứng dụng TOTP** (Google / Microsoft Auth
 | GET | `/api/auth/2fa/status` | `{ enabled, required, recoveryCodesLeft }` (`required` = bắt buộc theo `TwoFactorPolicy`) |
 | POST | `/api/auth/2fa/setup` | `{ reset=false }` → `{ sharedKey, authenticatorUri }`. Chưa có khoá chờ (hoặc `reset`) → tạo khoá mới (đổi security stamp → cấp lại cookie phiên hiện tại); có rồi → trả lại khoá đó (mở trang 2 lần không đổi mã QR). Đã bật → 409 |
 | POST | `/api/auth/2fa/enable` | `{ code }` → `{ recoveryCodes[10] }` **một lần**; mã sai → 400 key `code`; đã bật → 409; chưa setup → 409 |
-| POST | `/api/auth/2fa/disable` | `{ currentPassword, code }` → 204; xoá khoá + mã dự phòng. **Admin / hr → 409** (bắt buộc). Sai mật khẩu → 400 `currentPassword`, sai mã → 400 `code` |
+| POST | `/api/auth/2fa/disable` | `{ currentPassword, code }` → 204; xoá khoá + mã dự phòng. Tài khoản thuộc phạm vi 2FA bắt buộc (`TwoFactorPolicy.IsRequiredFor` — admin / hr, và manager / mọi người nếu admin mở rộng, [auth-2fa-policy.md](auth-2fa-policy.md)) → **409**. Sai mật khẩu → 400 `currentPassword`, sai mã → 400 `code` |
 | POST | `/api/auth/2fa/recovery-codes` | `{ code }` → 10 mã mới (mã cũ hết hiệu lực) |
 | POST | `/api/auth/login/2fa` | ẩn danh: `{ code, isRecoveryCode=false, rememberMe=true }` → 200 `MeResponse` + cookie |
 

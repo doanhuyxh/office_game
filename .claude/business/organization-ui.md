@@ -6,7 +6,7 @@
 
 `GetByUserIdAsync`, `GetAsync`, `ListActiveAsync` (không Resigned, theo `Code`), `GetSubordinateIdsAsync` (cấp dưới trực tiếp + gián tiếp, duyệt cây trong RAM). Trả `EmployeeRef { Id, Code, FullName, UserId, DepartmentId, DepartmentName, ManagerId, IsActive, JoinedAt, LeftAt }`. **Lọc trên `db.Employees` trước khi chiếu sang record** — EF không dịch được `Where` trên record đã chiếu.
 
-Từ TEST-245 các hàm tra cứu trên (cùng `GetManyAsync`, `ListEmployedAsync`, `GetPositionAsync`, `ListDepartmentsAsync`) và `IFinanceAccess` đọc **ảnh chụp trong RAM** (`OrgCatalog`, tag `org:employees` / `org:departments` / `org:positions`), xoá ngay khi ghi `org.employees` / `departments` / `positions` (mọi đường ghi, kể cả ExecuteUpdate gỡ quản lý khi nghỉ việc, nhập Excel / thao tác hàng loạt trong transaction). `SearchActiveAsync`, `GetProfileAsync` (phần hồ sơ), `GetBankAccountsAsync` vẫn đọc DB. Chi tiết: [catalog-cache.md](catalog-cache.md). Không đổi SRS.
+Từ TEST-245 các hàm tra cứu trên (cùng `GetManyAsync`, `ListEmployedAsync`, `GetPositionAsync`, `ListDepartmentsAsync`) và `IFinanceAccess` đọc **ảnh chụp trong RAM** (`OrgCatalog`, tag `org:employees` / `org:departments` / `org:positions`), xoá ngay khi ghi `org.employees` / `departments` / `positions` (mọi đường ghi, kể cả gỡ quản lý khi nghỉ việc, nhập Excel / thao tác hàng loạt trong transaction). `SearchActiveAsync`, `GetProfileAsync` (phần hồ sơ), `GetBankAccountsAsync` vẫn đọc DB. Chi tiết: [catalog-cache.md](catalog-cache.md). Không đổi SRS.
 
 ## UI (`frontend/src/features/employees/`)
 

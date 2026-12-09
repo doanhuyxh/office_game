@@ -13,7 +13,7 @@
 | POST | `/devices/{id}/assign` `{ employeeId, note? }` · `/return` `{ note? }` · `/status` `{ status, reason? }` | |
 | GET/POST/PUT | `/services`, `/services/{id}` · POST `/services/{id}/cancel` | |
 | GET/POST | `/services/{id}/seats` `{ employeeId, accountLogin, role?, note? }` · POST `/seats/{id}/revoke` | |
-| GET | `/employees/{id}/holdings` | `{ devices, seats }`; HR, quản lý của người đó, chính chủ |
+| GET | `/employees/{id}/holdings` | `{ devices, seats, socials }`; HR, quản lý của người đó, chính chủ |
 | GET | `/my` | tài sản của chính mình |
 | GET | `/overview` | HR: đếm theo trạng thái, tổng giá mua, sắp hết hạn, ghế chưa dùng, người nghỉ còn giữ |
 

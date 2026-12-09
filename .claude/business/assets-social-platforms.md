@@ -17,7 +17,7 @@
 
 Menu: nhóm **Mạng xã hội** (`navigation.ts`, dựng từ `SOCIAL_PLATFORMS`) — 3 mục, chỉ HR / admin và người giữ tài khoản MXH thấy (`useNavigation`: hiện = có ít nhất một Fanpage Facebook; thêm nền tảng có tài khoản thì cộng điều kiện của nó). Menu chỉ là giao diện — quyền ở back-end.
 
-Link thông báo (back-end, `SocialRules`): `FacebookPostsLink` = `/social/facebook` (bàn giao / thu hồi BM, đăng bài lỗi), `FacebookAccountsLink` = `/assets?tab=social&platform=facebook` (token BM hỏng).
+Điều hướng thông báo (back-end, `NotificationTarget` — TEST-238): `SocialAccount(id, "posts")` (bàn giao / thu hồi BM → `/social/facebook`), `SocialPost(id)` (đăng bài lỗi), `SocialAccount(id)` (token BM hỏng → `/assets?tab=social&platform=facebook`); link do `NotificationLinkBuilder` sinh.
 
 ## Cấu trúc code theo nền tảng
 

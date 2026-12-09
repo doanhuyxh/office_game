@@ -14,7 +14,7 @@
 
 **FE**: trang Hệ thống → tab Kênh thông báo, dưới bảng kênh: `components/notification-events-card` — bảng theo nhóm, cột Chuông / Email / Push / Webhook AI / Telegram (✓ + ghi chú). Chỉ hiển thị.
 
-## Danh sách sự kiện (54, theo thứ tự `Groups`)
+## Danh sách sự kiện (55, theo thứ tự `Groups`)
 
 Mã đầy đủ = `nhóm.tên` (vd `projects.task_bot_blocked`). Kênh / email / Telegram từng sự kiện xem trong code hoặc trang Hệ thống → Kênh thông báo. Thêm / xoá sự kiện → sửa cả bảng này.
 

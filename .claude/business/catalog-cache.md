@@ -48,4 +48,4 @@ Trước = HEAD sau B2a (TEST-244), sau = B2b. `scripts/dev/db-query-count-e2e.t
 ## Kiểm tra
 
 - Unit test: `tests/OfficeHub.Modules.Organization.Tests/OrgCatalogCacheTests.cs` (đổi quản lý → cấp dưới của quản lý cũ / mới đúng ngay, nghỉ việc / xoá mềm, đổi phòng ban, chức vụ, quyền tài chính, nhận diện câu SQL ghi), `tests/OfficeHub.Modules.Attendance.Tests/AttendanceCalendarCacheTests.cs` (ngày lễ, lịch riêng, sửa ca, bản sao).
-- e2e (DB tạm): `scripts/dev/catalog-cache-e2e.ts` (HR đổi quản lý → quản lý mới thấy bảng công / đơn nghỉ cấp dưới ngay, quản lý cũ 403; nghỉ việc gỡ quản lý bằng ExecuteUpdate; đổi tên phòng; thêm / xoá ngày lễ bằng ExecuteDelete) + `db-query-count-e2e.ts measure` (kiểm tra 0 câu `org.*` / danh mục chấm công ở request nóng).
+- e2e (DB tạm): `scripts/dev/catalog-cache-e2e.ts` (HR đổi quản lý → quản lý mới thấy bảng công / đơn nghỉ cấp dưới ngay, quản lý cũ 403; nghỉ việc gỡ quản lý; đổi tên phòng; thêm / xoá ngày lễ bằng ExecuteDelete) + `db-query-count-e2e.ts measure` (kiểm tra 0 câu `org.*` / danh mục chấm công ở request nóng).
