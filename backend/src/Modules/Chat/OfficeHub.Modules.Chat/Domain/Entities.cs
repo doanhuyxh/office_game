@@ -6,6 +6,9 @@ namespace OfficeHub.Modules.Chat.Domain;
 [JsonConverter(typeof(JsonStringEnumConverter<ConversationType>))]
 public enum ConversationType { Office, Room, Direct, Group }
 
+/// <summary>Loại kho của hội thoại (TEST-285): ảnh, tệp khác, link trong chữ.</summary>
+public enum LibraryKind { Media, Files, Links }
+
 /// <summary>
 /// Hội thoại. Office = kênh toàn văn phòng (đúng một dòng); Room = kênh nhóm của một phòng có tường (RoomId = id trong shared/office-map.json,
 /// chỉ thành viên mới xem được); Direct = chat 1-1 (UserLowId &lt; UserHighId để mỗi cặp chỉ có một hội thoại).

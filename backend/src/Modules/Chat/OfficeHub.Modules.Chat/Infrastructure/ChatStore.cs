@@ -75,7 +75,10 @@ public sealed class ChatStore(ChatDbContext db, ChatRooms rooms, IFileStorage fi
         return null;
     }
 
-    public async Task<bool> CanAccessAsync(Conversation c, Guid userId, CancellationToken ct) => c.Type switch
+    public Task<bool> CanAccessAsync(Conversation c, Guid userId, CancellationToken ct) => CanAccessAsync(db, c, userId, ct);
+
+    /// <summary>Office: mọi người; Direct: hai người trong cặp; Room / Group: thành viên (room_members).</summary>
+    public static async Task<bool> CanAccessAsync(ChatDbContext db, Conversation c, Guid userId, CancellationToken ct) => c.Type switch
     {
         ConversationType.Office => true,
         ConversationType.Direct => c.UserLowId == userId || c.UserHighId == userId,

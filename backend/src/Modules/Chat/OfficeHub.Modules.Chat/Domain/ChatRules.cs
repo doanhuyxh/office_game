@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace OfficeHub.Modules.Chat.Domain;
 
@@ -106,6 +107,61 @@ public static class ChatRules
     /// <summary>Mẫu ILIKE "chứa chuỗi" — thoát % _ \ để người dùng gõ ký tự đặc biệt không thành ký tự đại diện.</summary>
     public static string LikeContains(string term) =>
         "%" + term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+
+    // ---------------- Kho Ảnh / Tệp / Link của hội thoại (TEST-285) ----------------
+
+    /// <summary>Số tin mặc định / tối đa mỗi trang kho (con trỏ Seq, mới nhất trước).</summary>
+    public const int LibraryDefaultTake = 30;
+    public const int LibraryMaxTake = 50;
+
+    /// <summary>Loại kho: <c>media</c> (ảnh), <c>files</c> (tệp khác), <c>links</c> (URL trong chữ). Sai / thiếu → null.</summary>
+    public static LibraryKind? ParseLibraryKind(string? kind) => kind?.Trim().ToLowerInvariant() switch
+    {
+        "media" => LibraryKind.Media,
+        "files" => LibraryKind.Files,
+        "links" => LibraryKind.Links,
+        _ => null,
+    };
+
+    public static int LibraryTake(int? take) => Math.Clamp(take ?? LibraryDefaultTake, 1, LibraryMaxTake);
+
+    private static readonly Regex UrlPattern = new(@"https?://[^\s<>""'`]+",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled, TimeSpan.FromMilliseconds(200));
+
+    /// <summary>
+    /// URL http(s) trong chữ tin (kho Link): theo thứ tự xuất hiện, bỏ trùng; bỏ dấu câu dính cuối (<c>. , ; : ! ? ' "</c>, ngoặc đóng thừa);
+    /// chỉ giữ URL tuyệt đối có host. Không gọi ra ngoài lấy tiêu đề / ảnh xem trước (rủi ro SSRF — ngoài phạm vi).
+    /// </summary>
+    public static List<(string Url, string Host)> ExtractLinks(string? text)
+    {
+        var list = new List<(string Url, string Host)>();
+        if (string.IsNullOrEmpty(text) || !text.Contains("://", StringComparison.Ordinal)) return list;
+        foreach (Match m in UrlPattern.Matches(text))
+        {
+            var url = TrimUrlTail(m.Value);
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || uri.Host.Length == 0) continue;
+            if (list.Exists(x => x.Url == url)) continue;
+            list.Add((url, uri.Host));
+        }
+        return list;
+    }
+
+    private static string TrimUrlTail(string url)
+    {
+        while (url.Length > 0)
+        {
+            var c = url[^1];
+            if (".,;:!?'\"".Contains(c)) { url = url[..^1]; continue; }
+            // Ngoặc đóng chỉ thuộc URL khi trong URL có ngoặc mở tương ứng (vd wiki/Foo_(bar))
+            if (c is ')' or ']' or '}')
+            {
+                var open = c == ')' ? '(' : c == ']' ? '[' : '{';
+                if (url.Count(x => x == c) > url.Count(x => x == open)) { url = url[..^1]; continue; }
+            }
+            break;
+        }
+        return url;
+    }
 
     /// <summary>Còn hạn mức gửi không (đã gửi <paramref name="sentLastHour"/> tin trong giờ qua).</summary>
     public static bool BotQuotaLeft(int sentLastHour) => sentLastHour < BotMessagesPerHour;

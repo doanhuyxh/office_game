@@ -38,7 +38,7 @@ Thành viên phòng: Realtime báo khi người chơi **bước vào** phòng c�
 
 ## Chi tiết
 
-API `/api/chat` + tệp đính kèm (vé, chuyển tiếp TEST-156): [chat-api.md](chat-api.md).
+API `/api/chat` + tệp đính kèm (vé, chuyển tiếp TEST-156): [chat-api.md](chat-api.md). Ngăn cài đặt (nút ⚙) + kho Ảnh / Tệp / Link (TEST-285): [chat-settings.md](chat-settings.md).
 
 ## Realtime (`/rt/hub/chat`, MessagePack)
 

@@ -19,7 +19,7 @@
 | Kết nối AI (MCP, OAuth), mức dùng AI, transcript, giám sát, Telegram | [e2e/ai.md](e2e/ai.md) | 9 |
 | Kết nối AI (MCP, OAuth), mức dùng AI, transcript, giám sát, Telegram (phần 2) | [e2e/ai-2.md](e2e/ai-2.md) | 6 |
 | Văn phòng 3D, voice, chat, bảng tin, @nhắc | [e2e/office-chat.md](e2e/office-chat.md) | 11 |
-| Văn phòng 3D, voice, chat, bảng tin, @nhắc (phần 2) | [e2e/office-chat-2.md](e2e/office-chat-2.md) | 5 |
+| Văn phòng 3D, voice, chat, bảng tin, @nhắc (phần 2) | [e2e/office-chat-2.md](e2e/office-chat-2.md) | 6 |
 | Tài liệu, tài sản, MXH, kinh doanh, tài chính | [e2e/business.md](e2e/business.md) | 6 |
 | Tài liệu, tài sản, MXH, kinh doanh, tài chính (phần 2) | [e2e/business-2.md](e2e/business-2.md) | 7 |
 | Nhân sự, tài khoản / 2FA, hệ thống, bảo mật, hiệu năng, seed | [e2e/hr-system.md](e2e/hr-system.md) | 15 |

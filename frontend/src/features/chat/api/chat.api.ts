@@ -1,5 +1,7 @@
 import { http, httpPost } from '@/services/api-client';
-import type { IConversation, IGroupMember, IMentionCandidate, IMessage, IMessagePage, IPerson, ISendResult, IUploadTicket } from '../types/chat.types';
+import type {
+  IConversation, IGroupMember, ILibraryPage, IMentionCandidate, IMessage, IMessagePage, IPerson, ISendResult, IUploadTicket, LibraryKind,
+} from '../types/chat.types';
 
 const base = '/api/chat';
 
@@ -12,6 +14,8 @@ export const chatKeys = {
   members: (conversationId: string) => ['chat', 'members', conversationId] as const,
   mentionCandidates: (conversationId: string, search: string) => ['chat', 'mention-candidates', conversationId, search] as const,
   search: (conversationId: string, q: string) => ['chat', 'search', conversationId, q] as const,
+  /** Kho Ảnh / Tệp / Link (TEST-285); `library(id)` = mọi loại của hội thoại (làm mới khi có tin mới / thu hồi). */
+  library: (conversationId: string, kind?: LibraryKind) => ['chat', 'library', conversationId, ...(kind ? [kind] : [])] as const,
 };
 
 export const chatApi = {
@@ -36,6 +40,9 @@ export const chatApi = {
     http<IMentionCandidate[]>(`${base}/conversations/${conversationId}/mention-candidates?search=${encodeURIComponent(search)}`),
   addMembers: (conversationId: string, userIds: string[]) => httpPost<void>(`${base}/conversations/${conversationId}/members`, { userIds }),
   leaveGroup: (conversationId: string) => http<void>(`${base}/conversations/${conversationId}/members/me`, { method: 'DELETE' }),
+  /** Kho của hội thoại: tin mới nhất trước, con trỏ `before` = `nextBefore` của trang trước. */
+  library: (conversationId: string, kind: LibraryKind, before: number | null, take = 30) =>
+    http<ILibraryPage>(`${base}/conversations/${conversationId}/library?kind=${kind}&take=${take}${before !== null ? `&before=${before}` : ''}`),
   markRead: (conversationId: string) => httpPost<void>(`${base}/conversations/${conversationId}/read`),
   upload: (conversationId: string, file: File) =>
     httpPost<IUploadTicket>(`${base}/uploads`, { conversationId, fileName: file.name, contentType: file.type || null, size: file.size }),

@@ -1,0 +1,329 @@
+// E2E TEST-285: ngăn cài đặt hội thoại (nút ⚙ cạnh kính lúp ở đầu MessagePane) + kho Ảnh / Tệp / Link (GET /api/chat/conversations/{id}/library).
+// REST: 3 kind, mới nhất trước, phân trang theo tin (before = nextBefore, không cắt đôi tin nhiều ảnh), bỏ tin thu hồi, tách nhiều link / tin,
+// kind sai 400, người ngoài nhóm / người thứ ba của 1-1 404, token AI bị từ chối. Giao diện (Chrome headless): /chat ≥ 600 px → cột phải; ảnh mở
+// ImageViewer; tab Tệp / Link (rel noopener noreferrer); gửi link mới → hiện ngay trong kho, thu hồi → biến khỏi kho; 1-1 có phòng ban người kia;
+// màn hẹp 390 px → ngăn phủ cả khung + nút quay lại; khung chat văn phòng 3D có cùng nút / ngăn.
+// TẠO DỮ LIỆU THẬT → CHỈ DB tạm + S3 tạm (RustFS). Dựng (Git Bash, từ gốc repo; cổng tuỳ chọn):
+//   docker run -d --name e2e285-pg -e POSTGRES_USER=e2e -e POSTGRES_PASSWORD=e2e -e POSTGRES_DB=e2e -p 127.0.0.1:15485:5432 postgres:17-alpine
+//   docker run -d --name e2e285-s3 -p 127.0.0.1:9485:9000 -e RUSTFS_ACCESS_KEY=e2eaccess -e RUSTFS_SECRET_KEY=e2esecret123 rustfs/rustfs
+//     (+ tạo bucket e2e-files: RustFS không có CLI → PUT /e2e-files ký SigV4 bằng một script Bun nhỏ ngoài repo)
+//   Api :5285 với env như đầu task-comment-files-e2e.ts (S3__ServiceUrl=http://127.0.0.1:9485, S3__KeyPrefix=e2e/, Telegram / FCM / SMTP giả, Seed__*),
+//   Realtime :5286 (Realtime__ApiBaseUrl=http://localhost:5285, cùng Chat__*Key), Vite: VITE_API_TARGET=http://localhost:5285 VITE_RT_TARGET=http://localhost:5286 bunx vite --port 5185
+//   E2E_LOCAL_DB=1 API_URL=http://localhost:5285 BASE_URL=http://localhost:5185 ADMIN_LOGIN=… ADMIN_PASSWORD=… [SHOTS_DIR=…] bun scripts/dev/chat-settings-e2e.ts
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { deflateSync } from 'node:zlib';
+import { BASE, launch } from './cdp';
+import { totp } from './totp';
+
+if (process.env.E2E_LOCAL_DB !== '1') throw new Error('Chỉ chạy với DB tạm: đặt E2E_LOCAL_DB=1');
+const API = process.env.API_URL ?? 'http://localhost:5285';
+const ADMIN_LOGIN = process.env.ADMIN_LOGIN, ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
+if (!ADMIN_LOGIN || !ADMIN_PASSWORD) throw new Error('Thiếu ADMIN_LOGIN / ADMIN_PASSWORD (admin seed của Api tạm)');
+const SHOTS = process.env.SHOTS_DIR;
+let pass = 0, fail = 0;
+const ok = (name: string, cond: boolean, extra?: unknown) => {
+  cond ? pass++ : fail++;
+  console.log(`${cond ? '✔' : '✘'} ${name}${!cond && extra !== undefined ? ' → ' + JSON.stringify(extra).slice(0, 500) : ''}`);
+};
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- REST ----------
+const KEYS_FILE = `${tmpdir()}/officehub-e2e-2fa-keys-${new URL(API).port}.json`;
+const keys: Record<string, string> = existsSync(KEYS_FILE) ? JSON.parse(readFileSync(KEYS_FILE, 'utf8')) : {};
+const cookieOf = (r: Response, name: string) => (r.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]).filter((c) => c.startsWith(name + '=')).at(-1) ?? '';
+const json = async (cookie: string, method: string, path: string, body?: unknown) => {
+  const r = await fetch(API + path, { method, headers: { cookie, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: r.status, body: await r.json().catch(() => null) as any };
+};
+const login = async (user: string, password: string): Promise<string> => {
+  const r = await fetch(`${API}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: user, password }) });
+  const body = await r.json().catch(() => null) as any;
+  if (r.status === 403 && body?.title === '2fa_required') {
+    if (!keys[user]) throw new Error(`${user} đã bật 2FA nhưng không có khoá trong ${KEYS_FILE}`);
+    const r2 = await fetch(`${API}/api/auth/login/2fa`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: cookieOf(r, 'officehub.2fa') },
+      body: JSON.stringify({ code: totp(keys[user]), isRecoveryCode: false, rememberMe: true }) });
+    return cookieOf(r2, 'officehub.auth');
+  }
+  let cookie = cookieOf(r, 'officehub.auth');
+  if (r.ok && body?.mustSetupTwoFactor) { // admin / HR bắt buộc 2FA → bật qua API, lưu khoá cho lần chạy sau
+    const post = async (path: string, b: unknown) => {
+      const x = await fetch(API + path, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(b) });
+      cookie = cookieOf(x, 'officehub.auth') || cookie;
+      return (await x.json().catch(() => null)) as any;
+    };
+    const s = await post('/api/auth/2fa/setup', {});
+    await post('/api/auth/2fa/enable', { code: totp(s?.sharedKey ?? '') });
+    keys[user] = s.sharedKey;
+    writeFileSync(KEYS_FILE, JSON.stringify(keys));
+  }
+  return cookie;
+};
+/** SDK S3 luôn ký link https — S3 tạm chạy http trên máy → đổi giao thức cho link trỏ localhost. */
+const s3url = (u: string) => u.replace(/^https:\/\/(127\.0\.0\.1|localhost)([:/])/, 'http://$1$2');
+
+// PNG RGBA tự sinh (màu theo seed) — không cần thư viện
+const CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const crc32 = (b: Uint8Array) => { let c = 0xffffffff; for (const x of b) c = CRC[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+const chunk = (type: string, data: Uint8Array) => {
+  const out = new Uint8Array(12 + data.length), v = new DataView(out.buffer);
+  v.setUint32(0, data.length); out.set(new TextEncoder().encode(type), 4); out.set(data, 8);
+  v.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
+  return out;
+};
+const png = (w: number, h: number, seed: number) => {
+  const raw = new Uint8Array((w * 4 + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * (w * 4 + 1) + 1 + x * 4;
+    raw[i] = (seed * 70 + (x < w / 2 ? 180 : 40)) % 256; raw[i + 1] = (seed * 40 + 90) % 256; raw[i + 2] = y < h / 2 ? 210 : 60; raw[i + 3] = 255;
+  }
+  const ihdr = new Uint8Array(13), v = new DataView(ihdr.buffer);
+  v.setUint32(0, w); v.setUint32(4, h); ihdr.set([8, 6, 0, 0, 0], 8);
+  const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', new Uint8Array())];
+  return new Uint8Array(parts.flatMap((p) => [...p]));
+};
+const PDF = new TextEncoder().encode('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+
+// ---------- Dữ liệu: phòng ban + 3 nhân viên (A xem giao diện, B gửi tin, C người ngoài) ----------
+const PW = 'E2e-Local-2026', stamp = Date.now().toString(36).slice(-5);
+const admin = await login(ADMIN_LOGIN, ADMIN_PASSWORD);
+if (!admin) throw new Error('Không đăng nhập được admin seed');
+const DEPT = `Phòng Thiết kế ${stamp}`;
+const dep = (await json(admin, 'POST', '/api/org/departments', { name: DEPT, code: `TK${stamp}`.slice(0, 10) })).body;
+const positions = (await json(admin, 'GET', '/api/org/positions')).body;
+const pos = positions.find((p: any) => p.name === 'Nhân viên') ?? positions[0];
+let n = 500 + Math.floor(Math.random() * 90);
+const mkEmp = async (name: string, user: string) => {
+  const e = (await json(admin, 'POST', '/api/org/employees', { code: `NV${n++}${stamp}`.slice(0, 20), fullName: name, email: `${user}@e2e.test`, phone: null,
+    dateOfBirth: null, departmentId: dep, positionId: pos?.id ?? null, managerId: null, status: 'Active', joinedAt: '2026-01-05', note: null, jobTitle: null })).body.employee;
+  const acc = (await json(admin, 'POST', `/api/org/employees/${e.id}/account`, { mode: 'password', roles: ['employee'], userName: user })).body;
+  const c = await login(user, acc.tempPassword);
+  await json(c, 'POST', '/api/auth/change-password', { currentPassword: acc.tempPassword, newPassword: PW });
+  const cookie = await login(user, PW);
+  const me = (await json(cookie, 'GET', '/api/auth/me')).body;
+  return { user, name, cookie, userId: me?.id as string };
+};
+const A = await mkEmp('Nguyễn Văn An', `e2e285.a.${stamp}`);
+const B = await mkEmp('Trần Thị Bình', `e2e285.b.${stamp}`);
+const C = await mkEmp('Lê Văn Cường', `e2e285.c.${stamp}`);
+ok('3 tài khoản', [A, B, C].every((x) => x.userId), [A.userId, B.userId, C.userId]);
+
+const upload = async (conv: string, fileName: string, contentType: string, data: Uint8Array) => {
+  const t = await json(B.cookie, 'POST', '/api/chat/uploads', { conversationId: conv, fileName, contentType, size: data.length });
+  if (t.status !== 200) throw new Error(`xin vé ${fileName}: ${t.status} ${JSON.stringify(t.body)}`);
+  const put = await fetch(s3url(t.body.url), { method: 'PUT', headers: { 'content-type': t.body.contentType }, body: data });
+  if (put.status !== 200) throw new Error(`PUT ${fileName}: ${put.status}`);
+  return t.body.id as string;
+};
+const send = async (conv: string, text: string | null, uploadIds: string[] = []) => {
+  await sleep(1100); // 1 tin / giây / tài khoản
+  const r = await json(B.cookie, 'POST', `/api/chat/conversations/${conv}/messages`, { text, uploadIds });
+  if (r.status !== 200) throw new Error(`gửi tin: ${r.status} ${JSON.stringify(r.body)}`);
+  return r.body.message as { id: string; seq: number };
+};
+
+const GROUP = `Dự án mặt bằng ${stamp}`;
+const group = (await json(B.cookie, 'POST', '/api/chat/conversations/group', { title: GROUP, userIds: [A.userId] })).body;
+ok('B tạo nhóm với A', !!group?.id, group);
+const g1 = await send(group.id, 'Ảnh mặt bằng + biên bản', [await upload(group.id, 'mat-bang.png', 'image/png', png(640, 400, 1)),
+  await upload(group.id, 'bien-ban.pdf', 'application/pdf', PDF)]);
+const g2 = await send(group.id, 'Tài liệu: https://docs.example.com/spec?v=2, bản vẽ (https://figma.example/file/abc). Lặp lại https://docs.example.com/spec?v=2');
+const g3 = await send(group.id, 'Hai ảnh hiện trường', [await upload(group.id, 'hien-truong-1.png', 'image/png', png(400, 600, 2)),
+  await upload(group.id, 'hien-truong-2.png', 'image/png', png(600, 600, 3))]);
+const g4 = await send(group.id, 'Gửi nhầm https://thu-hoi.example/x', [await upload(group.id, 'thu-hoi.png', 'image/png', png(300, 300, 4))]);
+await send(group.id, 'Chỉ chữ, có từ http nhưng không phải link');
+const del = await json(B.cookie, 'DELETE', `/api/chat/messages/${g4.id}`);
+ok('B thu hồi tin có ảnh + link', del.status === 200, del);
+
+const dm = (await json(B.cookie, 'POST', '/api/chat/conversations/direct', { userId: A.userId })).body;
+await send(dm.id, 'Hợp đồng ở https://rieng.example/hop-dong', [await upload(dm.id, 'hop-dong.pdf', 'application/pdf', PDF)]);
+
+// ---------- REST: kho ----------
+const lib = (cookie: string, conv: string, q: string) => json(cookie, 'GET', `/api/chat/conversations/${conv}/library?${q}`);
+const names = (r: any) => (r.body?.items ?? []).map((i: any) => i.attachment?.fileName ?? i.url);
+const media = await lib(B.cookie, group.id, 'kind=media');
+ok('media: 3 ảnh, mới nhất trước, bỏ ảnh tin thu hồi', media.status === 200
+  && JSON.stringify(names(media)) === JSON.stringify(['hien-truong-1.png', 'hien-truong-2.png', 'mat-bang.png']) && media.body.hasMore === false, media.body);
+ok('media: mục có người gửi, thời điểm, link presigned', media.body?.items?.[0]?.senderName === B.name && !!media.body.items[0].createdAt
+  && /^https?:\/\//.test(media.body.items[0].attachment.url) && media.body.items[0].messageId === g3.id);
+const files = await lib(B.cookie, group.id, 'kind=files');
+ok('files: chỉ biên bản PDF', JSON.stringify(names(files)) === JSON.stringify(['bien-ban.pdf']) && files.body.items[0].attachment.isImage === false, files.body);
+const links = await lib(B.cookie, group.id, 'kind=links');
+ok('links: tách 2 link (bỏ trùng, bỏ dấu câu / ngoặc), không có link tin thu hồi', JSON.stringify(names(links))
+  === JSON.stringify(['https://docs.example.com/spec?v=2', 'https://figma.example/file/abc']), links.body);
+ok('links: host + messageId', links.body?.items?.[0]?.host === 'docs.example.com' && links.body.items.every((i: any) => i.messageId === g2.id && !i.attachment));
+const p1 = await lib(B.cookie, group.id, 'kind=media&take=1');
+ok('trang 1 (take=1 tin): đủ 2 ảnh của tin mới nhất, còn nữa', p1.body?.items?.length === 2 && p1.body.hasMore === true && p1.body.nextBefore === g3.seq, p1.body);
+const p2 = await lib(B.cookie, group.id, `kind=media&take=1&before=${p1.body?.nextBefore}`);
+ok('trang 2 (before=nextBefore): ảnh cũ hơn, hết', JSON.stringify(names(p2)) === JSON.stringify(['mat-bang.png']) && p2.body.hasMore === false && p2.body.nextBefore === null, p2.body);
+ok('kind sai → 400', (await lib(B.cookie, group.id, 'kind=photos')).status === 400);
+ok('thiếu kind → 400', (await lib(B.cookie, group.id, '')).status === 400);
+ok('take quá lớn vẫn 200 (kẹp 50)', (await lib(B.cookie, group.id, 'kind=links&take=999')).status === 200);
+ok('C ngoài nhóm → 404', (await lib(C.cookie, group.id, 'kind=media')).status === 404);
+ok('C người thứ ba của 1-1 A–B → 404', (await lib(C.cookie, dm.id, 'kind=files')).status === 404);
+ok('C xem kho Toàn văn phòng → 200', (await lib(C.cookie, 'office', 'kind=links')).status === 200);
+ok('chưa đăng nhập → 401', (await fetch(`${API}/api/chat/conversations/${group.id}/library?kind=media`)).status === 401);
+const tok = (await json(B.cookie, 'POST', '/api/auth/access-tokens', { name: 'Agent e2e285', expiresInDays: 30, confirm: PW })).body?.token;
+const viaToken = await fetch(`${API}/api/chat/conversations/${group.id}/library?kind=media`, { headers: { authorization: `Bearer ${tok}` } });
+ok('token AI gọi kho → bị từ chối (không trong allowlist)', !!tok && viaToken.status >= 400 && viaToken.status < 500, viaToken.status);
+const dmLinks = await lib(B.cookie, dm.id, 'kind=links'), dmFiles = await lib(B.cookie, dm.id, 'kind=files');
+ok('1-1: 1 link + 1 tệp', JSON.stringify(names(dmLinks)) === JSON.stringify(['https://rieng.example/hop-dong'])
+  && JSON.stringify(names(dmFiles)) === JSON.stringify(['hop-dong.pdf']), [dmLinks.body, dmFiles.body]);
+
+// ---------- Giao diện (A) ----------
+const br = await launch(9385, mkdtempSync(join(tmpdir(), 'oh-ui285-')));
+// S3 tạm (RustFS) chạy http + không trả CORS, SDK ký link https → CDP Fetch chặn, Node gửi thay bằng http rồi trả kèm header CORS
+const CORS = [{ name: 'Access-Control-Allow-Origin', value: '*' }, { name: 'Access-Control-Allow-Methods', value: 'GET, PUT' },
+  { name: 'Access-Control-Allow-Headers', value: 'content-type' }];
+br.on('Fetch.requestPaused', async (p: any) => {
+  const req = p.request;
+  if (req.method === 'OPTIONS') return br.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 204, responseHeaders: CORS });
+  const body = req.postDataEntries?.length ? Buffer.concat(req.postDataEntries.map((e: any) => Buffer.from(e.bytes ?? '', 'base64'))) : undefined;
+  const headers: Record<string, string> = {};
+  for (const [k, v] of Object.entries(req.headers as Record<string, string>)) if (/^content-type$/i.test(k)) headers[k] = v;
+  const res = await fetch(s3url(String(req.url)), { method: req.method, headers, body });
+  const data = Buffer.from(await res.arrayBuffer());
+  const out = [...CORS, ...[...res.headers].filter(([k]) => /^content-(type|disposition)$/i.test(k)).map(([name, value]) => ({ name, value }))];
+  return br.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: res.status, responseHeaders: out, body: data.toString('base64') });
+});
+await br.send('Fetch.enable', { patterns: [{ urlPattern: 'https://127.0.0.1*' }, { urlPattern: 'https://localhost*' }] });
+
+const q = (expr: string) => br.evalJs(expr);
+const waitFor = async (expr: string, ms = 10000) => { for (let t = 0; t < ms; t += 250) { if (await q(expr)) return true; await sleep(250); } return false; };
+/** Bấm bằng chuột thật (Radix Tabs / DropdownMenu đổi trên pointerdown — `el.click()` không đủ). */
+const clickAt = async (sel: string) => {
+  const r = await q(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; e.scrollIntoView({ block: 'center' });
+    const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
+  if (!r) return false;
+  for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await br.send('Input.dispatchMouseEvent', { type, x: r.x, y: r.y, button: 'left', clickCount: 1 });
+  return true;
+};
+const openConv = (scope: string, title: string) => q(`(() => { const e = [...document.querySelectorAll('${scope} [data-testid=chat-conversation]')]
+  .find((x) => x.textContent.includes(${JSON.stringify(title)}) || x.getAttribute('title') === ${JSON.stringify(title)}); e?.click(); return !!e; })()`); // khung 3D thu gọn: tên ở title
+const count = (sel: string) => q(`document.querySelectorAll(${JSON.stringify(sel)}).length`) as Promise<number>;
+const texts = (sel: string) => q(`[...document.querySelectorAll(${JSON.stringify(sel)})].map((e) => e.textContent)`) as Promise<string[]>;
+const shot = async (name: string) => { if (SHOTS) await br.shot(join(SHOTS, name)); };
+const S = '[data-testid=chat-settings]';
+
+try {
+  ok('A đăng nhập web', (await br.login(A.user, PW)) === 200);
+  await br.go(`${BASE}/chat`, 3500);
+  ok('mở nhóm', await openConv('', GROUP) && await waitFor(`document.querySelector('[data-testid=chat-title]')?.textContent === ${JSON.stringify(GROUP)}`));
+  ok('nút ⚙ ngay sau kính lúp; không còn nút "Thành viên nhóm" riêng', await q(`(() => { const t = document.querySelector('[data-testid=chat-settings-toggle]');
+    return t?.previousElementSibling?.dataset.testid === 'chat-search-toggle' && !document.querySelector('button[aria-label="Thành viên nhóm"]'); })()`));
+  await q(`document.querySelector('[data-testid=chat-settings-toggle]').click()`);
+  ok('bấm ⚙ → mở ngăn', await waitFor(`!!document.querySelector('${S}')`));
+  const side = await q(`(() => { const s = document.querySelector('${S}'); const r = s.getBoundingClientRect(); const pane = s.parentElement.getBoundingClientRect();
+    return { pos: getComputedStyle(s).position, w: Math.round(r.width), right: Math.round(pane.right - r.right), paneW: Math.round(pane.width),
+      msgsVisible: document.querySelector('[data-testid=chat-messages]').getBoundingClientRect().width > 200 }; })()`) as any;
+  ok('khung ≥ 600 px → cột phải 320 px, đoạn chat vẫn thấy', side.pos === 'static' && side.w === 320 && side.right === 0 && side.msgsVisible, side);
+  ok('tên nhóm + "Nhóm chat"', await q(`document.querySelector('[data-testid=chat-settings-title]').textContent === ${JSON.stringify(GROUP)}
+    && document.querySelector('[data-testid=chat-settings-subtitle]').textContent === 'Nhóm chat'`));
+  ok('thành viên nhóm trong ngăn (A, B; B là người tạo)', await waitFor(`(() => { const t = document.querySelector('${S} [data-testid=chat-group-member-list]')?.textContent ?? '';
+    return t.includes(${JSON.stringify(A.name)}) && t.includes(${JSON.stringify(B.name)}) && t.includes('Người tạo nhóm'); })()`));
+  ok('nút Rời nhóm + Thêm người trong ngăn', await count(`${S} [data-testid=chat-group-leave]`) === 1 && await count(`${S} [data-testid=chat-group-add]`) === 1);
+
+  ok('tab Ảnh: 3 ảnh', await waitFor(`document.querySelectorAll('${S} [data-testid=chat-library-image]').length === 3`));
+  ok('ảnh thumbnail tải được (S3)', await waitFor(`[...document.querySelectorAll('${S} [data-testid=chat-library-image] img')].every((i) => i.complete && i.naturalWidth > 0)`, 15000));
+  await q(`document.querySelectorAll('${S} [data-testid=chat-library-image]')[1].click()`);
+  ok('bấm ảnh → trình xem ảnh dùng chung, ảnh 2 / 3', await waitFor(`[...document.querySelectorAll('[role=dialog]')].some((d) => d.textContent.includes('2 / 3') && d.textContent.includes('hien-truong-2.png'))`));
+  await shot('2-anh-mo-trinh-xem.png');
+  await br.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight' });
+  await br.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight' });
+  ok('→ chuyển sang ảnh tiếp của kho (mat-bang.png, 3 / 3)', await waitFor(`[...document.querySelectorAll('[role=dialog]')].some((d) => d.textContent.includes('3 / 3') && d.textContent.includes('mat-bang.png'))`));
+  await br.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' });
+  await br.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape' });
+  ok('Esc đóng trình xem, ngăn vẫn mở', await waitFor(`!document.querySelector('[role=dialog]') && !!document.querySelector('${S}')`));
+  await shot('1-ngan-cai-dat-nhom.png');
+
+  await clickAt(`${S} [data-testid=chat-library-tab-files]`);
+  ok('tab Tệp: biên bản PDF + cỡ + người gửi + nút tải', await waitFor(`(() => { const r = [...document.querySelectorAll('${S} [data-testid=chat-library-file]')];
+    return r.length === 1 && r[0].textContent.includes('bien-ban.pdf') && r[0].textContent.includes(${JSON.stringify(B.name)}) && /\\d+ B/.test(r[0].textContent) && !!r[0].querySelector('button'); })()`));
+  await clickAt(`${S} [data-testid=chat-library-tab-links]`);
+  ok('tab Link: 2 link mới nhất trước', await waitFor(`document.querySelectorAll('${S} [data-testid=chat-library-link]').length === 2`)
+    && JSON.stringify(await q(`[...document.querySelectorAll('${S} [data-testid=chat-library-link]')].map((a) => a.getAttribute('href'))`))
+      === JSON.stringify(['https://docs.example.com/spec?v=2', 'https://figma.example/file/abc']));
+  ok('link mở tab mới, rel="noopener noreferrer"', await q(`[...document.querySelectorAll('${S} [data-testid=chat-library-link]')].every((a) => a.target === '_blank' && a.rel === 'noopener noreferrer')`));
+
+  // Gửi link mới từ ô soạn → kho tự làm mới (cache tin đổi); thu hồi → biến khỏi kho
+  await q(`(() => { const i = document.querySelector('[data-testid=chat-input]'); const proto = i.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, 'value').set.call(i, 'Link mới https://moi.example/z'); i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(200);
+  await q(`document.querySelector('[data-testid=chat-send]').click()`);
+  ok('A gửi link mới → hiện đầu tab Link', await waitFor(`document.querySelector('${S} [data-testid=chat-library-link]')?.getAttribute('href') === 'https://moi.example/z'`, 12000),
+    await texts(`${S} [data-testid=chat-library-link]`));
+  await shot('3-tab-link.png');
+  const menuSel = await q(`(() => { const m = [...document.querySelectorAll('[data-testid=chat-message]')].find((x) => x.textContent.includes('moi.example/z'));
+    const b = m?.querySelector('[data-testid=chat-message-menu]'); if (!b) return null; b.id = 'e2e285-menu'; return '#e2e285-menu'; })()`) as string | null;
+  ok('mở menu tin vừa gửi', !!menuSel && await clickAt(menuSel!) && await waitFor(`!!document.querySelector('[data-testid=chat-recall]')`));
+  await q(`document.querySelector('[data-testid=chat-recall]').click()`);
+  ok('hộp xác nhận thu hồi', await waitFor(`!!document.querySelector('[data-testid=chat-recall-confirm]')`));
+  await q(`document.querySelector('[data-testid=chat-recall-confirm]').click()`);
+  ok('thu hồi → link biến khỏi kho', await waitFor(`document.querySelectorAll('${S} [data-testid=chat-library-link]').length === 2
+    && ![...document.querySelectorAll('${S} [data-testid=chat-library-link]')].some((a) => a.href.includes('moi.example'))`, 12000),
+    await texts(`${S} [data-testid=chat-library-link]`));
+
+  await q(`document.querySelector('[data-testid=chat-settings-close]').click()`);
+  ok('nút ✕ đóng ngăn', await waitFor(`!document.querySelector('${S}')`));
+
+  // 1-1: phòng ban người kia, không có mục thành viên
+  ok('mở 1-1 với B', await openConv('', B.name) && await waitFor(`document.querySelector('[data-testid=chat-title]')?.textContent === ${JSON.stringify(B.name)}`));
+  await q(`document.querySelector('[data-testid=chat-settings-toggle]').click()`);
+  ok('1-1: phòng ban người kia', await waitFor(`(document.querySelector('[data-testid=chat-settings-subtitle]')?.textContent ?? '').includes(${JSON.stringify(DEPT)})`),
+    await q(`document.querySelector('[data-testid=chat-settings-subtitle]')?.textContent`));
+  ok('1-1: không có thành viên / rời nhóm', await count(`${S} [data-testid=chat-group-members]`) === 0 && await count(`${S} [data-testid=chat-group-leave]`) === 0);
+  ok('1-1: tab Ảnh trống có lời nhắn', await waitFor(`(document.querySelector('${S} [data-testid=chat-library-media]')?.textContent ?? '').includes('Chưa có ảnh nào')`));
+  await clickAt(`${S} [data-testid=chat-library-tab-files]`);
+  ok('1-1: tab Tệp có hop-dong.pdf', await waitFor(`(document.querySelector('${S} [data-testid=chat-library-files]')?.textContent ?? '').includes('hop-dong.pdf')`));
+  await shot('4-ngan-1-1.png');
+
+  // Toàn văn phòng: có ngăn + kho
+  ok('mở Toàn văn phòng', await openConv('', 'Toàn văn phòng') && await waitFor(`document.querySelector('[data-testid=chat-title]')?.textContent === 'Toàn văn phòng'`));
+  await q(`document.querySelector('[data-testid=chat-settings-toggle]').click()`);
+  ok('Toàn văn phòng: ngăn + kho', await waitFor(`!!document.querySelector('${S} [data-testid=chat-library]')`)
+    && await q(`document.querySelector('[data-testid=chat-settings-subtitle]').textContent === 'Kênh chung cho cả văn phòng'`));
+
+  // Màn hẹp (mobile 390 px): ngăn phủ cả khung + nút quay lại
+  await br.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await br.go(`${BASE}/chat`, 3500);
+  ok('mobile: mở nhóm', await openConv('', GROUP) && await waitFor(`!!document.querySelector('[data-testid=chat-settings-toggle]')`));
+  await q(`document.querySelector('[data-testid=chat-settings-toggle]').click()`);
+  const narrow = await waitFor(`!!document.querySelector('${S}')`) && await q(`(() => { const s = document.querySelector('${S}'); const r = s.getBoundingClientRect();
+    const pane = s.parentElement.getBoundingClientRect(); const back = document.querySelector('[data-testid=chat-settings-back]');
+    return { pos: getComputedStyle(s).position, cover: Math.abs(r.width - pane.width) < 1 && Math.abs(r.height - pane.height) < 1,
+      back: !!back && back.getBoundingClientRect().width > 0, close: document.querySelector('[data-testid=chat-settings-close]')?.getBoundingClientRect().width ?? -1 }; })()`) as any;
+  ok('mobile: ngăn phủ cả khung, có nút quay lại (ẩn ✕)', narrow?.pos === 'absolute' && narrow.cover && narrow.back && narrow.close === 0, narrow);
+  ok('mobile: 3 ảnh', await waitFor(`document.querySelectorAll('${S} [data-testid=chat-library-image] img').length === 3
+    && [...document.querySelectorAll('${S} [data-testid=chat-library-image] img')].every((i) => i.complete && i.naturalWidth > 0)`, 15000));
+  await shot('5-mobile-390.png');
+  await q(`document.querySelector('[data-testid=chat-settings-back]').click()`);
+  ok('mobile: quay lại → về đoạn chat', await waitFor(`!document.querySelector('${S}') && !!document.querySelector('[data-testid=chat-messages]')`));
+
+  // Khung chat văn phòng 3D (dùng chung MessagePane)
+  await br.send('Emulation.clearDeviceMetricsOverride', {});
+  await br.go(`${BASE}/office`, 6000);
+  const O = '[data-testid=office-chat]';
+  ok('3D: khung chat mở', await waitFor(`!!document.querySelector('${O} [data-testid=chat-title]')`, 20000));
+  // Khung hẹp mở thẳng đoạn chat Toàn văn phòng (danh sách ẩn) → quay lại danh sách rồi chọn nhóm
+  if (!(await openConv(O, GROUP))) {
+    await q(`document.querySelector('${O} [data-testid=chat-back]')?.click()`);
+    await waitFor(`document.querySelectorAll('${O} [data-testid=chat-conversation]').length > 0`);
+  }
+  ok('3D: chọn nhóm', await openConv(O, GROUP) &&await waitFor(`document.querySelector('${O} [data-testid=chat-title]')?.textContent === ${JSON.stringify(GROUP)}`));
+  ok('3D: có nút ⚙', await count(`${O} [data-testid=chat-settings-toggle]`) === 1);
+  await q(`document.querySelector('${O} [data-testid=chat-settings-toggle]').click()`);
+  const o3d = await waitFor(`!!document.querySelector('${O} ${S}')`) && await q(`(() => { const s = document.querySelector('${O} ${S}');
+    const pane = s.parentElement.getBoundingClientRect(); return { pos: getComputedStyle(s).position, paneW: Math.round(pane.width), w: Math.round(s.getBoundingClientRect().width) }; })()`) as any;
+  ok('3D: ngăn mở — khung < 600 px phủ cả khung, ≥ 600 px cột phải', !!o3d && (o3d.paneW < 600 ? o3d.pos === 'absolute' && o3d.w === o3d.paneW : o3d.pos === 'static' && o3d.w === 320), o3d);
+  ok('3D: 3 ảnh trong kho', await waitFor(`document.querySelectorAll('${O} ${S} [data-testid=chat-library-image] img').length === 3
+    && [...document.querySelectorAll('${O} ${S} [data-testid=chat-library-image] img')].every((i) => i.complete && i.naturalWidth > 0)`, 15000));
+  await shot('6-van-phong-3d.png');
+
+  const errs = br.errors.filter((e) => !/negotiat|WebSocket|livekit|LiveKit|favicon|ERR_CONNECTION_REFUSED|Failed to load resource/i.test(e));
+  ok('không lỗi console', errs.length === 0, errs);
+} finally {
+  br.close();
+}
+console.log(`\n${pass} đạt, ${fail} lỗi`);
+process.exit(fail ? 1 : 0);

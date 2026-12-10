@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Loader2, MessageSquareDashed, Search, Upload, Users, WifiOff } from 'lucide-react';
+import { ArrowLeft, Loader2, MessageSquareDashed, Search, Settings, Upload, WifiOff } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -20,7 +20,7 @@ import { downloadAttachment, isImage } from '../../utils/attachments';
 import { MAX_FILES, dayKey, dayLabel, fileProblem, isSystemMessage } from '../../utils/labels';
 import { Composer } from '../composer';
 import { ConversationIcon } from '../conversation-list';
-import { GroupMembersDialog } from '../group-members-dialog';
+import { ConversationSettings } from '../conversation-settings';
 import { MessageItem } from '../message-item';
 import { MessageSearch } from '../message-search';
 
@@ -60,7 +60,7 @@ export function MessagePane({ conversation, onBack, onLeft, back = 'mobile', sub
   const [recalling, setRecalling] = useState<IMessage | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [searching, setSearching] = useState(false);
-  const [membersOpen, setMembersOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [agentDraft, setAgentDraft] = useState<AgentMeetingDraft | null>(null);
 
   const box = useRef<HTMLDivElement>(null);
@@ -193,77 +193,77 @@ export function MessagePane({ conversation, onBack, onLeft, back = 'mobile', sub
   });
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col" onDragEnter={onDragEnter} onDragOver={(e) => hasFiles(e) && e.preventDefault()} onDragLeave={onDragLeave} onDrop={onDrop}>
-      <div className="flex items-center gap-3 border-b px-3 py-2.5">
-        {back !== 'none' && (
-          <Button variant="ghost" size="icon" className={cn('shrink-0', back === 'mobile' && 'md:hidden')} aria-label="Quay lại danh sách" onClick={onBack} data-testid="chat-back"><ArrowLeft /></Button>
+    // Container `pane`: ngăn cài đặt hội thoại (TEST-285) là cột phải khi khung ≥ 600 px, phủ cả khung khi hẹp (mobile, khung chat 3D)
+    <div className="@container/pane relative flex h-full min-h-0" onDragEnter={onDragEnter} onDragOver={(e) => hasFiles(e) && e.preventDefault()} onDragLeave={onDragLeave} onDrop={onDrop}>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="flex items-center gap-3 border-b px-3 py-2.5">
+          {back !== 'none' && (
+            <Button variant="ghost" size="icon" className={cn('shrink-0', back === 'mobile' && 'md:hidden')} aria-label="Quay lại danh sách" onClick={onBack} data-testid="chat-back"><ArrowLeft /></Button>
+          )}
+          <ConversationIcon c={conversation} className="size-9" />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-semibold" data-testid="chat-title">{conversation.title}</div>
+            <div className="truncate text-[11px] text-muted-foreground" data-testid="chat-subtitle">
+              {subtitle ?? (conversation.type === 'Office' ? 'Kênh chung cho cả văn phòng' : conversation.type === 'Room' ? 'Kênh phòng — người từng vào phòng này'
+                : conversation.type === 'Group' ? 'Nhóm chat'
+                : conversation.peerIsBot ? 'Bot AI — tin nhắn được gửi tới trợ lý AI bên ngoài công ty, đừng gửi thông tin nhạy cảm' : 'Tin nhắn riêng')}
+            </div>
+          </div>
+          {headerActions}
+          <Button variant="ghost" size="icon" aria-label="Tìm trong tin nhắn" aria-pressed={searching} onClick={() => setSearching((v) => !v)} data-testid="chat-search-toggle"><Search /></Button>
+          <Button variant="ghost" size="icon" aria-label="Thông tin hội thoại" aria-pressed={settingsOpen} onClick={() => setSettingsOpen((v) => !v)} data-testid="chat-settings-toggle"><Settings /></Button>
+          {chat.link !== 'online' && (
+            <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground" data-testid="chat-link-state">
+              <WifiOff className="size-3.5" /> {chat.link === 'connecting' ? 'Đang kết nối…' : 'Mất kết nối, đang thử lại…'}
+            </span>
+          )}
+        </div>
+
+        {notice}
+
+        {conversation.type === 'Room' && (
+          // Kênh phòng họp: thanh "Họp với AI" (TEST-83). Mở / kết thúc → tải lại tin để thấy tin hệ thống (chưa phát realtime).
+          <AgentMeetingBar roomId={conversation.roomId} onOpen={() => setAgentDraft({ roomId: conversation.roomId })} onChange={() => void refetch()} />
         )}
-        <ConversationIcon c={conversation} className="size-9" />
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold" data-testid="chat-title">{conversation.title}</div>
-          <div className="truncate text-[11px] text-muted-foreground" data-testid="chat-subtitle">
-            {subtitle ?? (conversation.type === 'Office' ? 'Kênh chung cho cả văn phòng' : conversation.type === 'Room' ? 'Kênh phòng — người từng vào phòng này'
-              : conversation.type === 'Group' ? 'Nhóm chat'
-              : conversation.peerIsBot ? 'Bot AI — tin nhắn được gửi tới trợ lý AI bên ngoài công ty, đừng gửi thông tin nhạy cảm' : 'Tin nhắn riêng')}
+
+        {searching && <MessageSearch conversationId={conversation.id} onClose={() => setSearching(false)} />}
+
+        <div ref={box} onScroll={onScroll} className={cn('min-h-0 flex-1 overflow-y-auto px-3 py-2', searching && 'hidden')} data-testid="chat-messages">
+          {/* Thẻ con để ResizeObserver đo chiều cao nội dung; chỉ flex khi hiện ô trống (giữ gộp lề dọc giữa các tin như cũ). */}
+          <div ref={content} className={cn('min-h-full', !isLoading && !isError && items.length === 0 && 'flex flex-col')}>
+            {isLoading && <Spinner />}
+            {isError && (
+              <div className="flex flex-col items-center gap-2 py-10 text-sm text-muted-foreground">
+                Không tải được tin nhắn.
+                <Button size="sm" variant="outline" onClick={() => void refetch()}>Thử lại</Button>
+              </div>
+            )}
+            {!isLoading && !isError && (
+              <>
+                {hasMore && (
+                  <div className="flex justify-center py-2">
+                    <Button size="sm" variant="ghost" disabled={loadingOlder} onClick={() => void loadOlder()}>
+                      {loadingOlder && <Loader2 className="animate-spin" />} Tải tin cũ
+                    </Button>
+                  </div>
+                )}
+                {items.length === 0 ? (
+                  <div className="flex flex-1 flex-col items-center justify-center gap-2 py-16 text-center text-sm text-muted-foreground">
+                    <MessageSquareDashed className="size-10" />
+                    {conversation.type === 'Direct' ? `Chưa có tin nhắn nào với ${conversation.title}. Hãy gửi lời chào!` : 'Chưa có tin nhắn nào. Hãy là người đầu tiên!'}
+                  </div>
+                ) : rows}
+              </>
+            )}
           </div>
         </div>
-        {headerActions}
-        <Button variant="ghost" size="icon" aria-label="Tìm trong tin nhắn" aria-pressed={searching} onClick={() => setSearching((v) => !v)} data-testid="chat-search-toggle"><Search /></Button>
-        {conversation.type === 'Group' && (
-          <Button variant="ghost" size="icon" aria-label="Thành viên nhóm" onClick={() => setMembersOpen(true)} data-testid="chat-group-members"><Users /></Button>
-        )}
-        {chat.link !== 'online' && (
-          <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground" data-testid="chat-link-state">
-            <WifiOff className="size-3.5" /> {chat.link === 'connecting' ? 'Đang kết nối…' : 'Mất kết nối, đang thử lại…'}
-          </span>
-        )}
+
+        {conversation.type === 'Room' && <AgentMeetingDialog draft={agentDraft} onClose={() => setAgentDraft(null)} />}
+
+        <Composer conversationId={conversation.id} canMention={conversation.type !== 'Direct'} draftKey={`chat-draft:${conversation.id}`} placeholder={placeholder} autoFocus={autoFocus} files={files} onAddFiles={addFiles} onRemoveFile={(i) => setFiles((cur) => cur.filter((_, j) => j !== i))} onSubmit={submit} />
       </div>
 
-      {notice}
-
-      {conversation.type === 'Room' && (
-        // Kênh phòng họp: thanh "Họp với AI" (TEST-83). Mở / kết thúc → tải lại tin để thấy tin hệ thống (chưa phát realtime).
-        <AgentMeetingBar roomId={conversation.roomId} onOpen={() => setAgentDraft({ roomId: conversation.roomId })} onChange={() => void refetch()} />
-      )}
-
-      {searching && <MessageSearch conversationId={conversation.id} onClose={() => setSearching(false)} />}
-
-      <div ref={box} onScroll={onScroll} className={cn('min-h-0 flex-1 overflow-y-auto px-3 py-2', searching && 'hidden')} data-testid="chat-messages">
-        {/* Thẻ con để ResizeObserver đo chiều cao nội dung; chỉ flex khi hiện ô trống (giữ gộp lề dọc giữa các tin như cũ). */}
-        <div ref={content} className={cn('min-h-full', !isLoading && !isError && items.length === 0 && 'flex flex-col')}>
-          {isLoading && <Spinner />}
-          {isError && (
-            <div className="flex flex-col items-center gap-2 py-10 text-sm text-muted-foreground">
-              Không tải được tin nhắn.
-              <Button size="sm" variant="outline" onClick={() => void refetch()}>Thử lại</Button>
-            </div>
-          )}
-          {!isLoading && !isError && (
-            <>
-              {hasMore && (
-                <div className="flex justify-center py-2">
-                  <Button size="sm" variant="ghost" disabled={loadingOlder} onClick={() => void loadOlder()}>
-                    {loadingOlder && <Loader2 className="animate-spin" />} Tải tin cũ
-                  </Button>
-                </div>
-              )}
-              {items.length === 0 ? (
-                <div className="flex flex-1 flex-col items-center justify-center gap-2 py-16 text-center text-sm text-muted-foreground">
-                  <MessageSquareDashed className="size-10" />
-                  {conversation.type === 'Direct' ? `Chưa có tin nhắn nào với ${conversation.title}. Hãy gửi lời chào!` : 'Chưa có tin nhắn nào. Hãy là người đầu tiên!'}
-                </div>
-              ) : rows}
-            </>
-          )}
-        </div>
-      </div>
-
-      {conversation.type === 'Group' && (
-        <GroupMembersDialog conversation={conversation} open={membersOpen} onOpenChange={setMembersOpen} onLeft={onLeft} />
-      )}
-      {conversation.type === 'Room' && <AgentMeetingDialog draft={agentDraft} onClose={() => setAgentDraft(null)} />}
-
-      <Composer conversationId={conversation.id} canMention={conversation.type !== 'Direct'} draftKey={`chat-draft:${conversation.id}`} placeholder={placeholder} autoFocus={autoFocus} files={files} onAddFiles={addFiles} onRemoveFile={(i) => setFiles((cur) => cur.filter((_, j) => j !== i))} onSubmit={submit} />
+      {settingsOpen && <ConversationSettings conversation={conversation} onClose={() => setSettingsOpen(false)} onLeft={onLeft} />}
 
       <div className={cn('pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-[inherit] border-2 border-dashed border-primary bg-background/80 transition-opacity', dragging ? 'opacity-100' : 'opacity-0')}>
         <div className="flex items-center gap-2 text-sm font-medium text-primary"><Upload className="size-5" /> Thả tệp / ảnh để đính kèm</div>

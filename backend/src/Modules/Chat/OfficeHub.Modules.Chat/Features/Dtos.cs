@@ -34,6 +34,16 @@ public sealed record MessageDto(Guid Id, long Seq, Guid ConversationId, Guid Sen
 public sealed record MessagePageDto(IReadOnlyList<MessageDto> Items, bool HasMore);
 
 /// <summary>
+/// Một mục kho hội thoại (TEST-285): <c>media</c> / <c>files</c> → <paramref name="Attachment"/>; <c>links</c> → <paramref name="Url"/> + <paramref name="Host"/>.
+/// Một tin nhiều tệp / link → nhiều mục cùng <paramref name="MessageId"/>.
+/// </summary>
+public sealed record LibraryItemDto(Guid MessageId, long Seq, Guid SenderId, string SenderName, DateTimeOffset CreatedAt,
+    AttachmentDto? Attachment = null, string? Url = null, string? Host = null);
+
+/// <param name="NextBefore">Truyền vào <c>before</c> để lấy trang cũ hơn (null khi hết).</param>
+public sealed record LibraryPageDto(IReadOnlyList<LibraryItemDto> Items, bool HasMore, long? NextBefore);
+
+/// <summary>
 /// Kết quả gửi / sửa / thả cảm xúc (Realtime phát cho người nhận: gửi → <c>Message</c>, sửa / cảm xúc → <c>MessageUpdated</c>).
 /// Recipients = null → mọi người (kênh Office); ngược lại danh sách tài khoản nhận (Direct: hai người; Room: thành viên). Realtime dùng để phát.</summary>
 public sealed record SendResultDto(MessageDto Message, ConversationType ConversationType, string? RoomId, string? RoomName, IReadOnlyList<Guid>? Recipients);

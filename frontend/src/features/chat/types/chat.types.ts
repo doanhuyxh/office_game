@@ -98,6 +98,28 @@ export interface IMessagePage {
   hasMore: boolean;
 }
 
+/** Kho của hội thoại (ngăn cài đặt — TEST-285): ảnh, tệp khác, link trong chữ. */
+export type LibraryKind = 'media' | 'files' | 'links';
+
+/** Một mục kho: media / files → `attachment`; links → `url` + `host`. Một tin nhiều tệp / link → nhiều mục cùng `messageId`. */
+export interface ILibraryItem {
+  messageId: string;
+  seq: number;
+  senderId: string;
+  senderName: string;
+  createdAt: string;
+  attachment: IAttachment | null;
+  url: string | null;
+  host: string | null;
+}
+
+export interface ILibraryPage {
+  items: ILibraryItem[];
+  hasMore: boolean;
+  /** Truyền vào `before` để lấy trang cũ hơn; null = hết. */
+  nextBefore: number | null;
+}
+
 export interface ISendResult {
   message: IMessage;
   conversationType: ConversationType;
