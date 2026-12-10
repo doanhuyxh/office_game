@@ -7,7 +7,14 @@ import { errText, log } from '../log';
 import { type FollowTools, followPrompt } from '../prompt/follow';
 import type { Job } from '../store';
 import { actedOnTask, checkFollow, commitRefs, type WakeData } from '../validator';
-import { commitsMissingInRepos, type Git, installHooks, prepareFollowWorktree, workspaces } from '../workspace';
+import {
+  commitsMissingInRepos,
+  type Git,
+  installHooks,
+  prepareFollowWorktree,
+  prepareReviewDir,
+  workspaces,
+} from '../workspace';
 import {
   agentScopedKey,
   type JobHandler,
@@ -56,6 +63,9 @@ export function followJobs(services: JobServices): JobHandler<WakeOf<'follow'>> 
 
     const git = services.gitFor(s.cfg, place);
     let cwd: string;
+    /** Mode review: ref đã checkout ở thư mục review (prompt ghi cho agent). */
+    let reviewAt: string | undefined;
+    const review = place.workspace.mode === 'review';
     // Dự án nhiều repo (TEST-271): worktree chỉ đọc cho MỌI repo dưới FOLLOW-<việc>/, CLI chạy ở thư mục cha; hook chặn push từng repo.
     const multi = multiRepo(place);
     if (tools === 'repo') {
@@ -71,16 +81,31 @@ export function followJobs(services: JobServices): JobHandler<WakeOf<'follow'>> 
         checked = checkFollow(before, wake, s.employeeId!);
         if (!checked.ok) return skipJob(store, job, checked.reason);
       }
+      // Mode review: một thư mục cho mọi việc → dọn sạch + checkout commit mới nhất trong bình luận. Không chạy chồng: mỗi agent chỉ một job
+      // `running` một lúc (`store.claimNext`) và cấu hình cấm agent / dự án khác dùng chung repo của workspace review.
       try {
-        const prepare = (repo: string, sub?: string) =>
-          prepareFollowWorktree(git, repo, config.worktreesDir, job.agent, job.label, place.baseBranch, sub);
-        if (multi) {
-          const paths: string[] = [];
-          for (const r of place.repos) paths.push(await prepare(r.path, r.name));
-          cwd = dirname(paths[0]!);
-        } else cwd = await prepare(repos[0]!);
+        if (review) {
+          const hashes = commitRefs(before, s.employeeName);
+          const at: string[] = [];
+          for (const r of place.repos) {
+            const d = await prepareReviewDir(git, r.path, place.baseBranch, hashes);
+            const shown = d.fromComment ? d.head : d.ref;
+            at.push(multi ? `${r.name}: ${d.fromComment ? d.head : `${d.head} (${d.ref})`}` : shown);
+          }
+          reviewAt = at.join(', ');
+          cwd = multi ? dirname(repos[0]!) : repos[0]!;
+          log('info', 'thư mục review đã đưa về commit cần xem', { job: job.id, task: job.label, at: reviewAt });
+        } else {
+          const prepare = (repo: string, sub?: string) =>
+            prepareFollowWorktree(git, repo, config.worktreesDir, job.agent, job.label, place.baseBranch, sub);
+          if (multi) {
+            const paths: string[] = [];
+            for (const r of place.repos) paths.push(await prepare(r.path, r.name));
+            cwd = dirname(paths[0]!);
+          } else cwd = await prepare(repos[0]!);
+        }
       } catch (e) {
-        const reason = `không tạo được worktree: ${errText(e)}`;
+        const reason = `${review ? 'không chuẩn bị được thư mục review' : 'không tạo được worktree'}: ${errText(e)}`;
         skipJob(store, job, reason);
         desk.failure = 'Không chạy được';
         await s.hub.comment(wake.task_id, `**🤖 agent-runner** (${job.agent}) — KHÔNG chạy bước theo dõi: ${reason}`);
@@ -96,6 +121,7 @@ export function followJobs(services: JobServices): JobHandler<WakeOf<'follow'>> 
         baseBranch: place.baseBranch,
         resumed: !!resume,
         repos: tools === 'repo' && multi ? place.repos.map((r) => r.name) : undefined,
+        reviewAt,
       }),
       resume,
       // repo: chỉ đọc (hook chặn mọi push); none không shell: chỉ tool MCP
@@ -232,11 +258,12 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 
 /**
  * Công cụ của phiên follow theo `workspace` của agent cho dự án của việc (không theo loại việc — loại việc nằm ở hướng dẫn):
- * worktree → repo chỉ đọc ở worktree tạm (review code…); none + builtin_tools → shell, không repo (deploy…); none → chỉ tool MCP (nghiệp vụ).
+ * worktree → repo chỉ đọc ở worktree tạm (review code…); review → repo chỉ đọc ở thư mục review riêng (dùng lại cho mọi việc);
+ * none + builtin_tools → shell, không repo (deploy…); none → chỉ tool MCP (nghiệp vụ).
  * in_place → undefined: workspace thật của máy, không cho phiên của việc người khác chạy trong đó.
  */
 export function toolsOf(w: Pick<WorkspaceConfig, 'mode' | 'builtinTools'>): FollowTools | undefined {
-  if (w.mode === 'worktree') return 'repo';
+  if (w.mode === 'worktree' || w.mode === 'review') return 'repo';
   if (w.mode === 'none') return w.builtinTools ? 'shell' : 'mcp';
   return undefined;
 }

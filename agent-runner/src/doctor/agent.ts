@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import {
   type AgentConfig,
@@ -221,7 +221,7 @@ async function resolveProjects(c: DoctorContext, report: Report) {
 async function checkProjectWorkspaces(c: DoctorContext, report: Report) {
   for (const p of c.agent.projects) {
     if (p.problem) continue;
-    if (multiRepo(p) && p.workspace.mode === 'in_place')
+    if (multiRepo(p) && (p.workspace.mode === 'in_place' || p.workspace.mode === 'review'))
       try {
         await checkInPlaceParent(c, report, p);
       } catch (e) {
@@ -267,8 +267,10 @@ async function checkRepoWorkspace(
     warn: (text: string) => base.warn(text, scope),
   };
   const inPlace = agent.workspace.mode === 'in_place';
+  const review = agent.workspace.mode === 'review';
   const origin = await git.run(repo, 'remote', 'get-url', 'origin');
   if (origin.code !== 0) throw new CheckFailed(`${repo} không phải git repo có remote origin`);
+  if (review) await checkReviewDir(git, agent, repo, report);
   if (!inPlace) {
     // Mode worktree: nhánh việc tách từ origin/<nhánh gốc của agent>, PR merge vào nó → nhánh đó phải có trên origin.
     // ls-remote --exit-code: 2 = origin không có nhánh; mã khác = không hỏi được origin (mạng / quyền) → chỉ cảnh báo, lúc chạy việc sẽ báo lỗi rõ.
@@ -279,10 +281,18 @@ async function checkRepoWorkspace(
       );
     if (base.code !== 0)
       report.warn(`không hỏi được origin để kiểm nhánh gốc ${agent.baseBranch}: ${base.err.slice(0, 200)}`);
+    else if (review)
+      report.ok(`nhánh gốc ${agent.baseBranch}: không có hash trong bình luận thì review ở origin/${agent.baseBranch}`);
     else
       report.ok(
         `nhánh gốc ${agent.baseBranch}: nhánh việc tách từ origin/${agent.baseBranch}, PR merge vào ${agent.baseBranch}`,
       );
+  }
+  if (review) {
+    // Thư mục review không commit / push: không cần danh tính git; vẫn cài hook (chặn push trong phiên chỉ đọc).
+    for (const warning of await installHooks(git, repo, repoBaseBranches(config, repo))) report.warn(warning);
+    report.ok(`repo ${repo}, hook pre-push (phiên review chặn mọi push) đã cài`);
+    return;
   }
   const who = await git.identity(repo);
   if (!who)
@@ -309,6 +319,35 @@ async function checkRepoWorkspace(
 }
 
 /**
+ * Workspace review: `repo` phải là bản clone RIÊNG (`.git` là thư mục — không phải `git worktree` dùng chung kho git với thư mục code), vì
+ * runner `reset --hard` + `clean -ffdx` nó trước mỗi phiên. `.env*` ở gốc: CLI đọc được → như in_place, cần `allow_env_files`.
+ */
+async function checkReviewDir(git: Git, agent: ProjectWorkspace, repo: string, report: Pick<Report, 'ok' | 'warn'>) {
+  const top = await git.run(repo, 'rev-parse', '--show-toplevel');
+  if (top.code !== 0 || realpathSync(top.out) !== realpathSync(repo))
+    throw new CheckFailed(`${repo} không phải thư mục gốc của repo git — workspace review cần đường dẫn tới gốc bản clone`);
+  let own = false;
+  try {
+    own = statSync(join(repo, '.git')).isDirectory();
+  } catch {
+    /* không có .git */
+  }
+  if (!own)
+    throw new CheckFailed(
+      `${repo} là git worktree (dùng chung kho git với repo khác) — workspace review cần bản clone riêng (git clone <origin> <thư mục>)`,
+    );
+  const envFiles = rootEnvFiles(repo);
+  if (envFiles.length && !agent.workspace.allowEnvFiles)
+    throw new CheckFailed(
+      `workspace review nhưng repo có ${envFiles.join(', ')} — CLI đọc được file này (hoặc workspace.allow_env_files: true)`,
+    );
+  if (envFiles.length) report.warn(`repo có ${envFiles.join(', ')} và CLI đọc được (allow_env_files)`);
+  report.ok(
+    'workspace review — thư mục dùng lại cho mọi việc: trước mỗi phiên theo dõi runner fetch, reset --hard, clean (giữ node_modules / bin / obj / .env*) rồi checkout commit cần xem; KHÔNG làm việc khác trong thư mục này',
+  );
+}
+
+/**
  * in_place nhiều repo (TEST-270): CLI chạy ở thư mục cha chung của các repo → thư mục đó không được là / nằm trong repo git (CLI nạp hướng dẫn,
  * agent commit nhầm repo), và `.env*` ở đó CLI cũng đọc được (`.env` từng repo kiểm ở {@link checkInPlace}).
  */
@@ -322,11 +361,11 @@ async function checkInPlaceParent(c: DoctorContext, base: Report, p: ProjectWork
   const envFiles = rootEnvFiles(parent);
   if (envFiles.length && !p.workspace.allowEnvFiles)
     throw new CheckFailed(
-      `workspace in_place nhưng thư mục cha ${parent} có ${envFiles.join(', ')} — CLI đọc được file này (hoặc workspace.allow_env_files: true)`,
+      `workspace ${p.workspace.mode} nhưng thư mục cha ${parent} có ${envFiles.join(', ')} — CLI đọc được file này (hoặc workspace.allow_env_files: true)`,
     );
   if (envFiles.length)
     base.warn(`thư mục cha có ${envFiles.join(', ')} và CLI đọc được (allow_env_files)`, projectScope(p));
-  base.ok(`workspace in_place nhiều repo — CLI chạy ở thư mục cha ${parent}`, projectScope(p));
+  base.ok(`workspace ${p.workspace.mode} nhiều repo — CLI chạy ở thư mục cha ${parent}`, projectScope(p));
 }
 
 /** File .env ở gốc repo mà CLI chạy trong repo đọc được (bỏ qua .env.example / .sample / .template). */

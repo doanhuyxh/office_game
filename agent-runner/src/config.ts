@@ -31,15 +31,17 @@ export interface ExecutorConfig {
 
 /**
  * Nơi agent làm việc: worktree riêng + push + PR (mặc định) | in_place = ngay trong `repo`, commit vào nhánh đang checkout rồi runner push nhánh đó lên origin, KHÔNG PR
- * | none = agent nghiệp vụ (TEST-80): không repo / git / PR, CLI chạy trong thư mục trống dưới `data_dir`, chỉ có tool MCP.
+ * | none = agent nghiệp vụ (TEST-80): không repo / git / PR, CLI chạy trong thư mục trống dưới `data_dir`, chỉ có tool MCP
+ * | review = bot review: `repo` là bản clone RIÊNG chỉ để review, dùng lại cho mọi việc — trước mỗi phiên theo dõi runner dọn sạch rồi checkout
+ * commit cần review (không tạo worktree theo việc); không nhận việc giao làm.
  */
-export type WorkspaceMode = 'worktree' | 'in_place' | 'none';
+export type WorkspaceMode = 'worktree' | 'in_place' | 'none' | 'review';
 
 export interface WorkspaceConfig {
   mode: WorkspaceMode;
   /** in_place: cho phép chạy khi đang ở nhánh base / main / master (mặc định từ chối). */
   allowBaseBranch: boolean;
-  /** in_place: cho phép repo có file .env ở gốc (CLI chạy trong repo nên đọc được .env đó). Mặc định không. */
+  /** in_place / review: cho phép repo có file .env ở gốc (CLI chạy trong repo nên đọc được .env đó). Mặc định không. */
   allowEnvFiles: boolean;
   /**
    * none (TEST-163): phiên việc có công cụ có sẵn của CLI (chạy lệnh, đọc / ghi file trong thư mục việc) dù không có repo — cho bot thiết kế
@@ -249,12 +251,12 @@ export function parseConfig(raw: unknown): RunnerConfig {
   const parseWorkspace = (raw: unknown, at: string): WorkspaceConfig => {
     const w = (raw ?? {}) as Record<string, unknown>;
     const mode = w.mode ?? 'worktree';
-    const known = mode === 'worktree' || mode === 'in_place' || mode === 'none';
-    if (!known) p.push(`${at}.workspace.mode là worktree, in_place hoặc none`);
+    const known = mode === 'worktree' || mode === 'in_place' || mode === 'none' || mode === 'review';
+    if (!known) p.push(`${at}.workspace.mode là worktree, in_place, review hoặc none`);
     for (const k of ['allow_base_branch', 'allow_env_files', 'builtin_tools'])
       if (w[k] !== undefined && typeof w[k] !== 'boolean') p.push(`${at}.workspace.${k} là true / false`);
     if (w.builtin_tools === true && mode !== 'none')
-      p.push(`${at}.workspace.builtin_tools chỉ dùng với mode none (worktree / in_place đã có sẵn công cụ)`);
+      p.push(`${at}.workspace.builtin_tools chỉ dùng với mode none (worktree / in_place / review đã có sẵn công cụ)`);
     return {
       mode: known ? mode : 'worktree',
       allowBaseBranch: w.allow_base_branch === true,
@@ -432,10 +434,15 @@ export function parseConfig(raw: unknown): RunnerConfig {
       const own = x?.workspace === undefined || x?.workspace === null ? workspace : parseWorkspace(x.workspace, pt);
       if (own.mode === 'none')
         p.push(`${pt}.workspace.mode none không dùng trong projects (dự án không repo thì không khai)`);
-      // TEST-270: in_place nhiều repo — CLI chạy ở thư mục cha CHUNG của các repo (không gom bằng symlink).
-      if (own.mode === 'in_place' && repos && repos.length > 1 && new Set(repos.map((r) => dirname(r.path))).size > 1)
+      // TEST-270: in_place / review nhiều repo — CLI chạy ở thư mục cha CHUNG của các repo (không gom bằng symlink).
+      if (
+        (own.mode === 'in_place' || own.mode === 'review') &&
+        repos &&
+        repos.length > 1 &&
+        new Set(repos.map((r) => dirname(r.path))).size > 1
+      )
         p.push(
-          `${pt}.repos: workspace in_place cần mọi repo nằm chung một thư mục cha (vd /srv/agents/NV120/shop/{be,fe,app})`,
+          `${pt}.repos: workspace ${own.mode} cần mọi repo nằm chung một thư mục cha (vd /srv/agents/NV120/shop/{be,fe,app})`,
         );
       if (projectCode && repos)
         projects.push({
@@ -457,17 +464,17 @@ export function parseConfig(raw: unknown): RunnerConfig {
         executor,
       });
   });
-  // in_place làm việc thẳng trong repo (không có worktree ngăn cách) → repo đó không được dùng chung với agent khác hay dự án khác:
-  // xét trên từng path của mọi cặp (agent, dự án) — dự án nhiều repo: từng repo (TEST-268).
+  // in_place làm việc thẳng trong repo (không có worktree ngăn cách), review dọn sạch (reset --hard + clean) repo trước mỗi phiên → repo đó
+  // không được dùng chung với agent khác hay dự án khác: xét trên từng path của mọi cặp (agent, dự án) — dự án nhiều repo: từng repo (TEST-268).
   const places = agents.flatMap((a) =>
     agentWorkspaces(a)
       .filter((w) => w.workspace.mode !== 'none')
       .map((w) => ({ w, who: w.projectCode ? `${a.employeeCode} (dự án ${w.projectCode})` : a.employeeCode })),
   );
-  for (const x of places.filter((y) => y.w.workspace.mode === 'in_place'))
+  for (const x of places.filter((y) => y.w.workspace.mode === 'in_place' || y.w.workspace.mode === 'review'))
     for (const r of x.w.repos)
       if (places.some((y) => y !== x && y.w.repos.some((o) => o.path === r.path)))
-        p.push(`${x.who}: workspace in_place nhưng repo ${r.path} bị agent / dự án khác dùng chung`);
+        p.push(`${x.who}: workspace ${x.w.workspace.mode} nhưng repo ${r.path} bị agent / dự án khác dùng chung`);
   if (p.length) throw new ConfigError(p);
   return {
     mcpUrl: mcpUrl!,

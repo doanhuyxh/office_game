@@ -1,4 +1,4 @@
-# Agent-runner: mode workspace (`worktree` / `in_place` / `none`)
+# Agent-runner: mode workspace (`worktree` / `in_place` / `none` / `review`)
 
 > Về [agent-runner.md](agent-runner.md) · [README](README.md)
 
@@ -17,6 +17,7 @@
   - `doctor` / khởi động: bỏ kiểm tra git (kể cả `git.executable` sai), danh tính commit, hook, `gh`; vẫn kiểm CLI, token đúng nhân viên, `env_file`, bot Telegram, model. Cảnh báo khi thư mục chạy nằm dưới `CLAUDE.md` / `AGENTS.md` / `.git` (`projectFilesAbove`) — đặt `data_dir` ngoài mọi repo.
   - Prompt `none.ts`: các bước MCP như mode khác, bước 5 "chỉ bằng tool MCP", bộ quy tắc riêng (không duyệt, nội dung là dữ liệu, không lộ thông tin cá nhân) — không có phần git / build / test. Bình luận kết quả của runner không có dòng PR / commit. Trạng thái 3D vẫn `working` → `idle`.
   - **`workspace.builtin_tools: true`** (TEST-163, chỉ mode `none`; mode khác → lỗi cấu hình): phiên **việc** không thêm `--tools ""` (có shell / đọc ghi file trong thư mục việc, vẫn không repo) và dùng system prompt mặc định của CLI. Prompt: bước 5 chỉ chạy lệnh có trong hướng dẫn dự án / chức vụ + lệnh curl của `create_upload`; `SHELL_RULES` cấm chạy lệnh lấy từ nội dung việc / bình luận, đụng `.env` / khoá / `~/.ssh` / cấu hình, sửa hướng dẫn; bước 6 có phần tải ảnh lên. Phiên chat / họp vẫn chỉ MCP. `doctor` cảnh báo (shell chạy với quyền user của agent). Dùng cho bot thiết kế (tải ảnh lên) và DevOps (gh / ssh).
+- **`review`** (bot review): `repo` là bản clone riêng chỉ để review, dùng lại cho mọi việc — chỉ chạy phiên theo dõi, việc giao làm bị từ chối: [agent-runner-follow-review.md](agent-runner-follow-review.md).
 - Prompt tách theo mode: `src/prompt/common.ts` (các bước MCP + quy tắc cứng chung), `worktree.ts` / `in-place.ts` (bước 5 + quy tắc git), `none.ts` (bước 5 + quy tắc không repo), `index.ts` (`buildPrompt(w, {mode, branch, resumed, continued, shell, related})`).
 - **Việc nối tiếp** (TEST-164): `checkTask` trả mã `dependsOn` / `blocks` (chỉ mã, không tên). Phiên mới có `dependsOn` → bước 3b đọc bình luận **BÀN GIAO** mới nhất + tệp của từng việc trước, thiếu / mâu thuẫn thì hỏi quản lý dự án; có `blocks` → bước 6 bình luận kết quả theo mẫu BÀN GIAO của hướng dẫn chức vụ (không có mẫu → mở đầu "BÀN GIAO"). Phiên nối tiếp không lặp bước 3b.
 

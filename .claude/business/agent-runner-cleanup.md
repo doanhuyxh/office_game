@@ -42,6 +42,8 @@ Adapter không khai `sessionPaths` / `cwdPaths` (codex, cursor, antigravity, cus
 
 Sau khi xoá: `task_sessions.session_id = NULL`, `cleaned_at = now` (migration 3 của `runner.db`). Việc mở lại → phiên mới chế độ "ĐÃ TỪNG LÀM" (Bàn giao + nhánh từ origin), `saveSession` xoá `cleaned_at`.
 
+Workspace `review`: thư mục review nằm ngoài `worktrees_dir` → không xoá, chỉ xoá transcript của phiên — [agent-runner-follow-review.md](agent-runner-follow-review.md).
+
 Dự án nhiều repo: xét / gỡ từng worktree con, một repo chưa push → giữ cả việc — [agent-runner-multi-repo.md](agent-runner-multi-repo.md) (TEST-271).
 
 ## Cấu hình (`runner.cleanup`, tuỳ chọn)

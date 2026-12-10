@@ -11,6 +11,11 @@ export interface FollowPromptOptions {
   resumed: boolean;
   /** Dự án nhiều repo (TEST-271, tools = repo): tên các repo = thư mục con của thư mục chạy. Một repo → không đặt. */
   repos?: string[];
+  /**
+   * Workspace review (thư mục review riêng, dùng lại cho mọi việc): ref runner đã checkout — hash ngắn (commit mới nhất trong bình luận) hoặc
+   * `origin/<nhánh gốc>`; nhiều repo: `be: abc1234, fe: origin/main`. Không đặt = worktree tạm theo việc.
+   */
+  reviewAt?: string;
 }
 
 /**
@@ -29,7 +34,7 @@ export function followPrompt(w: WakeData, o: FollowPromptOptions): string {
 (task_id ${w.task_id}, project_id ${w.project_id}), không phải người làm. Việc vừa được chuyển vào một trạng thái có "Đánh thức bot theo dõi":
 bot theo dõi việc được gọi (mọi bot, hoặc các bot trạng thái đó chọn), nhưng chỉ vai trò có bước ở trạng thái này mới làm.
 Công cụ MCP "officehub" dùng token của chính bạn.
-${o.repos?.length ? multiRepoLine(o.repos) : TOOLS_LINE[o.tools]}
+${o.reviewAt ? reviewLine(o.reviewAt, o.repos) : o.repos?.length ? multiRepoLine(o.repos) : TOOLS_LINE[o.tools]}
 ${o.resumed ? '\nĐây là phiên NỐI TIẾP (bạn còn nhớ phiên trước của việc này): việc vừa được chuyển trạng thái lần nữa.\n' : ''}
 Làm theo thứ tự:
 1. get_task ${w.task_code} — ${o.resumed ? 'việc đang ở trạng thái nào (có thể đã khác lần trước), columnGuide của trạng thái ĐÓ, bình luận / lịch sử MỚI kể từ phiên trước' : 'trạng thái hiện tại, columnGuide (hướng dẫn của trạng thái đó cho bot được đánh thức), mô tả, người làm, bình luận (kết quả / BÀN GIAO của người làm, bình luận trước của bạn và người theo dõi khác)'}.
@@ -47,16 +52,18 @@ ${role}
      không bình luận, không gọi tool ghi nào. Đây là kết quả bình thường.
    - Có → làm tiếp bước 5.
 5. Làm đúng các bước hướng dẫn quy định cho vai trò bạn ở trạng thái này, theo thứ tự.
-${WORK_STEP[o.tools](w, o.baseBranch)}
+${WORK_STEP[o.tools](w, o.baseBranch, o.reviewAt)}
    Điều kiện hướng dẫn đặt ra trước khi làm (vd chỉ deploy khi đã có review đạt) chưa đủ, hoặc thiếu thông tin → bình luận nêu rõ thiếu gì,
    mention người cần bổ sung, rồi dừng.
 6. comment_task ${w.task_code} đúng MỘT bình luận kết quả, theo mẫu trong hướng dẫn (không có mẫu → mở đầu bằng tên bước + kết quả, vd
    "REVIEW: ĐẠT", "DEPLOY: LỖI"), CẢ KHI THÀNH CÔNG LẪN THẤT BẠI: đã làm gì, kết quả kiểm tra, lỗi (rút gọn, đã che khoá / token / mật khẩu).
    Cần ai đọc / xử lý → mention họ (tham số mention). Kết thúc bằng mục **Bàn giao** đúng 3 dòng: "Đã làm: …", "Đang dở: …", "Bước tiếp theo: …".
-7. Trạng thái việc: chỉ đổi khi hướng dẫn quy định cho vai trò bạn. Thường gặp: thất bại do kết quả của người làm (vd deploy lỗi do code) →
+7. Trạng thái việc: chỉ đổi khi hướng dẫn quy định cho vai trò bạn. Ngay TRƯỚC update_task_status: get_task ${w.task_code} lại — việc đã rời
+   trạng thái lúc bạn bắt đầu (người làm kéo về sửa, người khác đã chuyển) → KHÔNG chuyển; bình luận ghi rõ kết quả ứng với commit nào và
+   việc đã đổi trạng thái. Thường gặp: thất bại do kết quả của người làm (vd deploy lỗi do code) →
    update_task_status kéo lùi về trạng thái hướng dẫn ghi, kèm lý do (note); thất bại do hạ tầng / không rõ nguyên nhân → mention quản lý dự án,
    giữ nguyên trạng thái.
-${hardRules(`${BASE_RULES}\n${RULES[o.tools]}`)}`;
+${hardRules(`${BASE_RULES}\n${RULES[o.tools]}${o.reviewAt ? `\n${REVIEW_DIR_RULE}` : ''}`)}`;
 }
 
 /** Phiên theo dõi dự án nhiều repo (TEST-271): thư mục cha chứa worktree tạm chỉ đọc của từng repo. */
@@ -66,17 +73,28 @@ ${repos.map((r) => `${r}/`).join(', ')} — đều đang ở origin/<nhánh gố
 của việc, lấy code của người làm trong ĐÚNG thư mục con của repo đó (cd <repo>/ rồi làm như bước 5), xem đủ thay đổi ở mọi repo; đọc
 AGENTS.md / CLAUDE.md của từng repo (thư mục cha không có hướng dẫn) và build / test theo hướng dẫn của từng repo có thay đổi.`;
 
+/** Workspace review: thư mục review riêng (bản clone, dùng lại cho mọi việc), runner đã dọn sạch + checkout commit cần xem. */
+const reviewLine = (at: string, repos?: string[]) =>
+  repos?.length
+    ? `Thư mục hiện tại KHÔNG phải repo: dự án gồm ${repos.length} repo, mỗi repo là bản clone REVIEW riêng của bạn (chỉ đọc, không push được,
+dùng lại cho mọi việc) trong thư mục con — ${repos.map((r) => `${r}/`).join(', ')}. Runner đã dọn sạch và đưa về (detached): ${at} — hash là
+commit mới nhất ghi trong bình luận của việc có ở repo đó. Xem đủ thay đổi ở mọi repo; đọc AGENTS.md / CLAUDE.md của từng repo và build / test
+theo hướng dẫn của từng repo có thay đổi.`
+    : `Thư mục hiện tại là thư mục REVIEW riêng của bạn (bản clone, chỉ đọc, không push được, dùng lại cho mọi việc). Runner đã dọn sạch và đưa
+về ${at} (detached)${at.startsWith('origin/') ? ' — bình luận của việc không có hash commit nào tìm thấy trên origin' : ' — commit mới nhất ghi trong bình luận của việc'}; bạn chạy được lệnh để đọc code, build, test.`;
+
 const TOOLS_LINE: Record<FollowTools, string> = {
   repo: 'Thư mục hiện tại là worktree TẠM của repo (chỉ đọc, không push được); bạn chạy được lệnh để đọc code, build, test.',
   shell: 'Thư mục hiện tại là thư mục trống của việc (KHÔNG có repo); bạn có shell để chạy lệnh mà hướng dẫn ghi.',
   mcp: 'Phiên này CHỈ có tool MCP "officehub" (không shell, không repo, không đọc / ghi file).',
 };
 
-const WORK_STEP: Record<FollowTools, (w: WakeData, base: string) => string> = {
-  repo: (
-    w,
-    base,
-  ) => `   Cần code của người làm: thư mục hiện tại đang ở origin/${base} (detached) — có PR → gh pr checkout <số PR> --detach; chỉ có tên nhánh →
+const WORK_STEP: Record<FollowTools, (w: WakeData, base: string, reviewAt?: string) => string> = {
+  repo: (w, base, reviewAt) => `   Cần code của người làm: ${
+    reviewAt
+      ? `thư mục đã ở ${reviewAt} (xem trên). Cần commit khác (hash trong bình luận) → git checkout --detach <hash>; có PR →`
+      : `thư mục hiện tại đang ở origin/${base} (detached) — có PR →`
+  } gh pr checkout <số PR> --detach; chỉ có tên nhánh →
    git fetch origin <nhánh> rồi git checkout --detach FETCH_HEAD; xem thay đổi bằng git diff origin/${base}...HEAD; build / test theo AGENTS.md
    và hướng dẫn. Không tìm thấy PR / nhánh / commit trong bình luận của việc ${w.task_code} → ghi rõ ở bình luận bước 6.
    Kiểm tra (review): KHÔNG tin số liệu build / test / e2e người làm báo — chỉ ghi kết quả bạn TỰ CHẠY. Thay đổi có script e2e
@@ -101,6 +119,9 @@ const BASE_RULES = `- Không chuyển việc sang trạng thái hoàn thành, kh
 const SECRET_RULES = `- Không đọc / tạo / sửa / in file .env, khoá, token, biến môi trường, ~/.ssh; output có bí mật thì che trước khi bình luận.
 - Không cài phần mềm hệ thống / toàn cục, không sửa cấu hình git / gh / hệ thống. Được cài dependency của repo theo lockfile
   (vd bun install --frozen-lockfile, dotnet restore) khi hướng dẫn cột / dự án / chức vụ ghi.`;
+
+const REVIEW_DIR_RULE = `- Thư mục review dùng lại cho mọi việc: KHÔNG xoá node_modules / bin / obj (cache build, runner giữ lại giữa các lần), không git clean / reset
+  trong đó (runner tự dọn trước mỗi phiên); container docker / tiến trình tạm đã mở phải dọn trước khi kết thúc.`;
 
 const RULES: Record<FollowTools, string> = {
   repo: `- Repo CHỈ ĐỌC: không sửa / tạo file trong repo, không commit, không push (bị chặn).

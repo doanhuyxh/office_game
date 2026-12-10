@@ -22,6 +22,7 @@ Code: `src/jobs/follow.ts`, `src/prompt/follow.ts`, `checkFollow` / `actedOnTask
 | Agent | Nơi chạy | Phiên |
 | --- | --- | --- |
 | `worktree` | `{worktrees_dir}/{mã NV}/FOLLOW-{mã việc}` ở `origin/{base}` detached; đã có thì `checkout --force --detach origin/{base}` (bỏ thay đổi cũ) | `OFFICEHUB_READONLY=1` → hook pre-push chặn mọi push; agent tự lấy code người làm (`gh pr checkout <số> --detach`, hoặc `git fetch origin <nhánh>` + checkout `FETCH_HEAD`). Hợp với review code |
+| `review` | thư mục review riêng (bản clone, dùng lại cho mọi việc): runner fetch, `reset --hard`, `clean` (giữ cache build), checkout commit mới nhất trong bình luận | như `worktree`, không tạo worktree theo việc — [agent-runner-follow-review.md](agent-runner-follow-review.md) |
 | `none` + `builtin_tools` | thư mục trống của việc (`workspaces.none`) | có shell, không repo. Hợp với deploy (ssh / gh theo hướng dẫn) |
 | `none` | như trên | chỉ tool MCP (`--tools ""`). Hợp với bot nghiệp vụ (xem tệp, tài liệu, số liệu) |
 | `in_place` | — | bỏ job + bình luận "KHÔNG chạy bước theo dõi" (workspace thật của máy) |

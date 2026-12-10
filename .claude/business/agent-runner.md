@@ -27,7 +27,7 @@ Log từng giai đoạn lúc khởi động và bắt bù việc đang giao — 
 
 ## Mode workspace
 
-`workspace.mode` mỗi agent (mặc định cho các mục `projects`; từng mục khai riêng được, trừ `none`): `worktree` (mặc định, như trên) | `in_place` (commit thẳng vào nhánh đang checkout, runner push nhánh đó lên origin, không PR) | `none` (agent nghiệp vụ: không repo / git, chỉ tool MCP — TEST-80) — chi tiết, điều kiện từ chối, rủi ro `.env`: [agent-runner-workspace.md](agent-runner-workspace.md).
+`workspace.mode` mỗi agent (mặc định cho các mục `projects`; từng mục khai riêng được, trừ `none`): `worktree` (mặc định, như trên) | `in_place` (commit thẳng vào nhánh đang checkout, runner push nhánh đó lên origin, không PR) | `none` (agent nghiệp vụ: không repo / git, chỉ tool MCP — TEST-80) | `review` (bot review: một thư mục review riêng cho mọi việc) — chi tiết, điều kiện từ chối, rủi ro `.env`: [agent-runner-workspace.md](agent-runner-workspace.md).
 
 ## Git (TEST-46) và Lệnh (`agent-runner/`)
 

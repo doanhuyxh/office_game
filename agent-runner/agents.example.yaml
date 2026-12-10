@@ -189,8 +189,12 @@ agents:
     token: "ohk_eeeeeeeeeeeeeeee"
     projects:
       - project: OFFICE
-        repo: /srv/agents/NV150/office_game # bản clone riêng — phiên theo dõi chạy trong worktree FOLLOW-<mã việc>, CHỈ ĐỌC (hook chặn push)
-    executor: # mode worktree (mặc định) = có repo để đọc code; nên khác model / nhà cung cấp với bot code
+        repo: /srv/agents/NV150/office_game_review # bản clone RIÊNG (git clone, không phải git worktree) chỉ để review
+    workspace:
+      mode: review # một thư mục cho mọi việc: trước mỗi phiên runner fetch, reset --hard, clean (giữ node_modules / bin / obj / .env*)
+      # rồi checkout commit mới nhất ghi trong bình luận; CHỈ ĐỌC (hook chặn push); không nhận việc giao làm.
+      # Bỏ `workspace` = mode worktree: mỗi việc một worktree FOLLOW-<mã việc> (tốn ổ hơn)
+    executor: # nên khác model / nhà cung cấp với bot code
       kind: claude
       bin: /usr/local/bin/claude
       model: claude-opus-5-5

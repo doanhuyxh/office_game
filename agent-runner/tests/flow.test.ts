@@ -986,6 +986,141 @@ test('column_entered (TEST-180) mode in_place → không chạy CLI, bình luậ
   }
 }, 30000);
 
+/** Agent NV120 workspace review: thư mục review là bản clone RIÊNG của origin; CLI giả thoát 9 nếu hai phiên chạy chồng trên thư mục. */
+const reviewSetup = async () => {
+  const repo = join(root, 'review-repo');
+  if (!existsSync(repo)) {
+    await run(['git', 'clone', join(root, 'origin.git'), repo], root);
+    await run(['git', 'config', 'user.name', 'Bot Review'], repo);
+    await run(['git', 'config', 'user.email', 'review@example.vn'], repo);
+  }
+  const bin = join(root, 'fake-review-agent.sh');
+  writeFileSync(
+    bin,
+    `#!/bin/sh
+[ "$1" = "--version" ] && { echo "fake-review 1.0"; exit 0; }
+cwd="$3"; prompt="$5"
+echo "$@" > "$(dirname "$prompt")/args.txt"
+cp "$prompt" "$(dirname "$prompt")/prompt-copy.md"
+cd "$cwd" || exit 3
+lock="$(dirname "$cwd")/review-busy"
+[ -e "$lock" ] && exit 9
+touch "$lock"; sleep 1
+f=note-$(date +%s%N).txt && echo x > "$f" && git add "$f" && git commit -qm "agent commit"
+rm -f "$lock"
+echo '{"session_id":"sess-rv","model":"fake-model-1","cost_usd":0.2,"summary":"ok"}'
+`,
+  );
+  chmodSync(bin, 0o755);
+  const base = runner.config.agents[0]!;
+  const config = parseConfig({
+    git: { executable: gitBin },
+    officehub: { mcp_url: runner.config.mcpUrl },
+    telegram: { api_url: runner.config.telegramApiUrl, group_chat_id: '-1001234567890' },
+    runner: { data_dir: join(root, 'data-review'), worktrees_dir: join(root, 'worktrees-review'), max_parallel: 2 },
+    agents: [
+      {
+        employee_code: 'NV120',
+        telegram_bot: '@agent_dev01_bot',
+        telegram_token: TG,
+        token: TOKEN,
+        workspace: { mode: 'review' },
+        projects: [{ project: 'TEST', repo }],
+        executor: {
+          kind: 'custom',
+          bin,
+          home: base.executor.home,
+          timeout_min: 1,
+          args: ['run', '--cwd', '{cwd}', '--prompt', '{prompt_file}', '--mcp', '{mcp_config}'],
+          output: { format: 'json' },
+        },
+      },
+    ],
+  });
+  require('node:fs').mkdirSync(config.dataDir, { recursive: true });
+  const st = new Store(join(config.dataDir, 'runner.db'));
+  const r = new Runner(config, st);
+  const lines = (await r.checkAgents({ only: 'NV120', telegram: false })).map(formatFinding);
+  return { repo, r, st, lines, dataDir: config.dataDir };
+};
+
+test('workspace review: một thư mục cho mọi việc — dọn sạch (giữ cache), checkout hash trong bình luận, không chạy chồng, không nhận việc làm', async () => {
+  const { repo, r, st, lines, dataDir } = await reviewSetup();
+  expect(lines.filter((l) => l.startsWith('✘'))).toEqual([]);
+  expect(lines.join('\n')).toContain('workspace review');
+  const s = r.agents.get('NV120')!;
+  const seed = join(root, 'seed');
+  const prompt = (id: number) => readFileSync(join(dataDir, 'jobs', String(id), 'prompt-copy.md'), 'utf8');
+  const head = (ref = 'HEAD') => run(['git', 'rev-parse', ref], repo);
+  const withComment = (content: string, id = T1, code = 'TEST-45') => {
+    const d = followTask({ id, code });
+    return { ...d, comments: [...d.comments, { id: 'c-kq', authorName: 'Dev Thử', byBot: true, content }] };
+  };
+  try {
+    // người làm đã push commit H lên nhánh riêng, ghi hash ngắn trong bình luận
+    await run(['git', 'checkout', '-q', '-b', 'viec-review'], seed);
+    writeFileSync(join(seed, 'review.txt'), 'v1\n');
+    await run(['git', 'add', '.'], seed);
+    await run(['git', 'commit', '-q', '-m', 'feat: việc cần review'], seed);
+    const h = await run(['git', 'rev-parse', 'HEAD'], seed);
+    await run(['git', 'push', '-q', 'origin', 'viec-review'], seed);
+    getTaskHook = () => withComment(`Kết quả — commit \`${h.slice(0, 7)}\``);
+    const id = await r.accept(s, followWake);
+    expect(id).not.toBeNull();
+    await r.process(st.claimNext(2, ['NV120'])!);
+    expect(st.getJob(id!)!.status).toBe('done');
+    expect(readFileSync(join(dataDir, 'jobs', String(id), 'args.txt'), 'utf8')).toContain(`--cwd ${repo} `);
+    for (const t of ['thư mục REVIEW riêng', h.slice(0, 7), 'KHÔNG xoá node_modules', 'Ngay TRƯỚC update_task_status'])
+      expect(prompt(id!)).toContain(t);
+    expect(await head('HEAD~1')).toBe(h); // CLI giả commit trên commit cần review
+    expect(existsSync(join(root, 'worktrees-review/NV120/FOLLOW-TEST-45'))).toBe(false); // không tạo worktree theo việc
+
+    // phiên trước để lại rác + cache: lần sau rác mất, cache còn; bình luận không có hash → origin/main
+    writeFileSync(join(repo, 'rac.txt'), 'x\n');
+    writeFileSync(join(repo, 'review.txt'), 'sua tay\n');
+    require('node:fs').mkdirSync(join(repo, 'node_modules/goi'), { recursive: true });
+    writeFileSync(join(repo, 'node_modules/goi/index.js'), '1\n');
+    require('node:fs').mkdirSync(join(repo, 'src/Api/bin'), { recursive: true });
+    writeFileSync(join(repo, 'src/Api/bin/app.dll'), '1\n');
+    getTaskHook = () => withComment('Chưa có commit nào');
+    const again = await r.accept(s, followWake);
+    await r.process(st.claimNext(2, ['NV120'])!);
+    expect(st.getJob(again!)!.status).toBe('done');
+    expect(prompt(again!)).toContain('origin/main');
+    expect(await head('HEAD~1')).toBe(await head('origin/main'));
+    expect(existsSync(join(repo, 'rac.txt'))).toBe(false);
+    expect(existsSync(join(repo, 'review.txt'))).toBe(false);
+    expect(existsSync(join(repo, 'node_modules/goi/index.js'))).toBe(true);
+    expect(existsSync(join(repo, 'src/Api/bin/app.dll'))).toBe(true);
+
+    // hai việc cùng chờ → mỗi agent chỉ một job chạy một lúc (store), nên không phiên nào chạy chồng trên thư mục review
+    getTaskHook = (a: any) => (a.task === T2 ? withComment(h.slice(0, 7), T2, 'TEST-46') : withComment(h.slice(0, 7)));
+    const a1 = await r.accept(s, followWake);
+    const a2 = await r.accept(s, { ...followWake, task_id: T2, task_code: 'TEST-46' });
+    expect(a1).not.toBeNull();
+    expect(a2).not.toBeNull();
+    const j1 = st.claimNext(2, ['NV120'])!;
+    expect(st.claimNext(2, ['NV120'])).toBeNull();
+    await r.process(j1);
+    await r.process(st.claimNext(2, ['NV120'])!);
+    expect(st.getJob(a1!)!.status).toBe('done');
+    expect(st.getJob(a2!)!.status).toBe('done');
+    expect(await head('HEAD~1')).toBe(h);
+
+    // việc giao làm cho agent review → không chạy CLI, bình luận lý do
+    getTaskHook = null;
+    const before = comments.length;
+    const task = await r.accept(s, { kind: 'task', employee_code: 'NV120', project_id: P, task_id: T1, task_code: 'TEST-45' });
+    await r.process(st.claimNext(2, ['NV120'])!);
+    expect(st.getJob(task!)!.status).toBe('skipped');
+    expect(comments.at(-1)!.content).toContain('workspace review');
+    expect(comments.length).toBe(before + 1);
+  } finally {
+    getTaskHook = null;
+    await run(['git', 'checkout', '-q', 'main'], seed);
+  }
+}, 60000);
+
 test('job review / deploy cũ còn trong hàng đợi lúc nâng cấp → chạy bằng handler follow', async () => {
   const { r, st } = await noneSetup({ mode: 'none' });
   getTaskHook = () => followTask();

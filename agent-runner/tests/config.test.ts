@@ -320,6 +320,34 @@ describe('config', () => {
     expect(parseConfig(r).agents[0]!.projects).toHaveLength(2);
   });
 
+  test('workspace review: thư mục review không dùng chung với dự án / agent khác; builtin_tools không dùng; nhiều repo chung thư mục cha', () => {
+    const r: any = baseRaw();
+    r.agents[0].projects = [
+      { project: 'TEST', workspace: { mode: 'review' }, repo: '/srv/agents/NV011/review' },
+      { project: 'WEB', repo: '/srv/agents/NV011/review' },
+    ];
+    expect(() => parseConfig(r)).toThrow(
+      'NV120 (dự án TEST): workspace review nhưng repo /srv/agents/NV011/review bị agent / dự án khác dùng chung',
+    );
+    r.agents[0].projects[1].repo = '/srv/agents/NV011/web';
+    expect(parseConfig(r).agents[0]!.projects[0]!.workspace.mode).toBe('review');
+    r.agents[0].projects[0].workspace = { mode: 'review', builtin_tools: true };
+    expect(() => parseConfig(r)).toThrow('builtin_tools chỉ dùng với mode none');
+    r.agents[0].projects = [
+      {
+        project: 'SHOP',
+        workspace: { mode: 'review' },
+        repos: [
+          { name: 'be', path: '/srv/agents/NV011/review/be' },
+          { name: 'fe', path: '/srv/x/fe' },
+        ],
+      },
+    ];
+    expect(() => parseConfig(r)).toThrow('workspace review cần mọi repo nằm chung một thư mục cha');
+    r.agents[0].workspace = { mode: 'lung_tung' };
+    expect(() => parseConfig(r)).toThrow('workspace.mode là worktree, in_place, review hoặc none');
+  });
+
   test('TEST-270: in_place nhiều repo — các repo phải chung một thư mục cha; worktree thì không cần', () => {
     const r: any = baseRaw();
     r.agents[0].projects = [

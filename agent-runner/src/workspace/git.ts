@@ -256,6 +256,39 @@ export async function prepareFollowWorktree(
 }
 
 /**
+ * File / thư mục không bị `git clean` xoá trong thư mục review: cache build dùng lại giữa các việc (dependency FE, output .NET) và `.env*`
+ * người dùng tự đặt (không phải file của repo). Mẫu kiểu .gitignore không có `/` → khớp ở mọi cấp thư mục.
+ */
+export const REVIEW_KEEP = ['node_modules', 'bin', 'obj', '.env', '.env.*'];
+
+/**
+ * Mode review: đưa thư mục review (bản clone RIÊNG, dùng lại cho mọi việc) về đúng commit cần xem trước phiên theo dõi:
+ * fetch mọi nhánh của origin → `reset --hard` + `clean -ffdx` (bỏ mọi thay đổi / file phiên trước để lại, trừ {@link REVIEW_KEEP}) →
+ * checkout detached commit MỚI NHẤT trong `hashes` (hash ghi trong bình luận của việc) có trong repo; không hash nào dùng được → `origin/{base}`.
+ * Trả thư mục + ref đã checkout + hash ngắn của HEAD. Lệnh git lỗi → ném.
+ */
+export async function prepareReviewDir(git: Git, repo: string, baseBranch: string, hashes: string[]) {
+  await git.out(repo, 'fetch', '--quiet', '--prune', 'origin');
+  await git.out(repo, 'reset', '--quiet', '--hard');
+  await git.out(repo, 'clean', '-ffdxq', ...REVIEW_KEEP.flatMap((k) => ['-e', k]));
+  const commit = await newestCommit(git, repo, hashes);
+  const ref = commit ?? `origin/${baseBranch}`;
+  await git.out(repo, 'checkout', '--quiet', '--force', '--detach', ref);
+  return { path: repo, ref, head: await git.out(repo, 'rev-parse', '--short', 'HEAD'), fromComment: !!commit };
+}
+
+/** Trong các hash (có thể là hash ngắn / chuỗi hex không phải commit), hash là commit có trong repo và mới nhất (theo ngày commit); không có → undefined. */
+export async function newestCommit(git: Git, repo: string, hashes: string[]): Promise<string | undefined> {
+  const found: string[] = [];
+  for (const h of hashes) {
+    const r = await git.run(repo, 'rev-parse', '--verify', '--quiet', `${h}^{commit}`);
+    if (r.code === 0 && r.out && !found.includes(r.out)) found.push(r.out);
+  }
+  if (found.length <= 1) return found[0];
+  return (await git.out(repo, 'rev-list', '--no-walk', '--date-order', ...found)).split('\n')[0] || found[0];
+}
+
+/**
  * Fetch mọi nhánh của origin rồi trả các hash CHƯA nằm trong nhánh nào của origin (TEST-225) — hash lạ / mơ hồ / không phải commit cũng
  * tính là chưa có. `hashes` phải là hex thuần (`commitRefs`). Fetch lỗi → ném.
  */
@@ -385,7 +418,7 @@ export async function inPlaceChanges(git: Git, repo: string, startHead: string, 
  */
 export async function mainBranchWarning(git: Git, place: ProjectWorkspace, repo: string): Promise<string> {
   const { workspace, baseBranch } = place;
-  if (workspace.mode === 'none') return '';
+  if (workspace.mode === 'none' || workspace.mode === 'review') return '';
   const cur = (await git.run(repo, 'symbolic-ref', '--short', '-q', 'HEAD')).out;
   if (cur !== 'main' && cur !== 'master') return '';
   if (workspace.mode === 'in_place')
