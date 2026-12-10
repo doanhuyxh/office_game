@@ -9,7 +9,7 @@ Chi tiết: [.claude/business/agent-runner.md](../business/agent-runner.md) · c
 
 ## Lệnh
 
-- `cd agent-runner && bun run typecheck && bun test` — bắt buộc pass; `bun run format:check` (Biome, CI chạy).
+- `cd agent-runner && bun run typecheck && bun test && bun run format:check` — bắt buộc pass trước khi commit (Biome: CI chặn; báo thiếu `@biomejs/cli-*` → `bun install --frozen-lockfile --force`, không bỏ qua bước này).
 - **Agent chạy qua bộ điều phối không được sửa `agent-runner/`** (runner + hook pre-push chặn) — chỉ người / phiên tương tác sửa.
 - `agents.yaml`, `data/` có token: không commit, không in ra.
 

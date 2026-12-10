@@ -64,7 +64,7 @@ DbContext hiện có: `OfficeIdentityDbContext`, `OrgDbContext`, `AttendanceDbCo
 
 ## Bộ điều phối agent (`agent-runner/`)
 
-`cd agent-runner && bun install && bun run typecheck && bun test` · `bun src/cli.ts doctor --config <agents.yaml>` · build `bun run build`. Chi tiết: [business/agent-runner.md](../business/agent-runner.md).
+`cd agent-runner && bun install && bun run typecheck && bun test && bun run format:check` · `bun src/cli.ts doctor --config <agents.yaml>` · build `bun run build`. Chi tiết: [business/agent-runner.md](../business/agent-runner.md).
 
 ## Biến môi trường
 
