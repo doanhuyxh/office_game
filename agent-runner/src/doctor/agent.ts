@@ -325,7 +325,9 @@ async function checkRepoWorkspace(
 async function checkReviewDir(git: Git, agent: ProjectWorkspace, repo: string, report: Pick<Report, 'ok' | 'warn'>) {
   const top = await git.run(repo, 'rev-parse', '--show-toplevel');
   if (top.code !== 0 || realpathSync(top.out) !== realpathSync(repo))
-    throw new CheckFailed(`${repo} không phải thư mục gốc của repo git — workspace review cần đường dẫn tới gốc bản clone`);
+    throw new CheckFailed(
+      `${repo} không phải thư mục gốc của repo git — workspace review cần đường dẫn tới gốc bản clone`,
+    );
   let own = false;
   try {
     own = statSync(join(repo, '.git')).isDirectory();

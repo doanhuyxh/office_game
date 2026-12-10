@@ -1110,7 +1110,13 @@ test('workspace review: một thư mục cho mọi việc — dọn sạch (gi�
     // việc giao làm cho agent review → không chạy CLI, bình luận lý do
     getTaskHook = null;
     const before = comments.length;
-    const task = await r.accept(s, { kind: 'task', employee_code: 'NV120', project_id: P, task_id: T1, task_code: 'TEST-45' });
+    const task = await r.accept(s, {
+      kind: 'task',
+      employee_code: 'NV120',
+      project_id: P,
+      task_id: T1,
+      task_code: 'TEST-45',
+    });
     await r.process(st.claimNext(2, ['NV120'])!);
     expect(st.getJob(task!)!.status).toBe('skipped');
     expect(comments.at(-1)!.content).toContain('workspace review');
