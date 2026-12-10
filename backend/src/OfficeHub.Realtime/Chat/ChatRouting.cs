@@ -34,6 +34,17 @@ public static class ChatRouting
             (m.Mentions ?? []).Select(x => new ChatMentionDto(x.UserId.ToString(), x.Code, x.Name)).ToArray());
     }
 
+    /// <summary>Hội thoại vừa đổi (TEST-286) → dữ liệu sự kiện <c>ConversationUpdated</c>.</summary>
+    public static ChatConversationDto ToHubConversation(ApiConversationDto c) =>
+        new(c.Id.ToString(), c.Type, c.Title, c.AvatarUrl, c.OwnerId?.ToString());
+
+    /// <summary>
+    /// Tin hệ thống của một lần đổi nhóm → dạng tin hub (ConversationType = "Group"; không vào HUD 3D). Người nhận = thành viên hiện tại
+    /// (<see cref="GroupChangeResultDto.Recipients"/>).
+    /// </summary>
+    public static IReadOnlyList<ChatMessageDto> GroupMessages(GroupChangeResultDto r) =>
+        (r.Messages ?? []).Select(m => ToHubMessage(new SendResultDto(m, r.Conversation.Type, null, null, r.Recipients ?? []))).ToList();
+
     /// <summary>Tin hiện trong HUD chat của văn phòng 3D: chỉ kênh Office / Room, bỏ tin đã thu hồi (null = không gửi vào 3D).</summary>
     public static ChatDto? ToOfficeChat(ChatMessageDto m)
     {

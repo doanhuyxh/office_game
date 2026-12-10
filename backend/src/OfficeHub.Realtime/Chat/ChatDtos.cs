@@ -35,5 +35,17 @@ public interface IChatClient
     Task MessageDeleted(string conversationId, string messageId);
     /// <summary>Tin đã có bị sửa nội dung hoặc đổi cảm xúc — client thay tin cùng id.</summary>
     Task MessageUpdated(ChatMessageDto message);
+    /// <summary>Nhóm đổi tên / ảnh / chủ nhóm (TEST-286) — client cập nhật danh sách hội thoại, đầu khung, ngăn cài đặt.</summary>
+    Task ConversationUpdated(ChatConversationDto conversation);
     Task Kicked(string reason);
 }
+
+// ---- Nhóm chat: đổi ảnh / tên, rời nhóm chuyển chủ (TEST-286) ----
+public sealed record ApiConversationDto(Guid Id, string Type, string Title, string? AvatarUrl = null, Guid? OwnerId = null);
+public sealed record GroupChangeResultDto(ApiConversationDto Conversation, ApiMessageDto[]? Messages, Guid[]? Recipients);
+
+/// <summary>
+/// Thông tin chung của một hội thoại vừa đổi (không có số chưa đọc — mỗi người một khác): client ghép vào danh sách hội thoại đang có.
+/// AvatarUrl = link presigned ảnh nhóm (null = biểu tượng mặc định); OwnerId = chủ nhóm (null = không còn chủ).
+/// </summary>
+public sealed record ChatConversationDto(string Id, string Type, string Title, string? AvatarUrl, string? OwnerId);

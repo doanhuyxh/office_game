@@ -1,13 +1,15 @@
 import { HubConnectionBuilder, HubConnectionState, LogLevel, type HubConnection } from '@microsoft/signalr';
 import { MessagePackHubProtocol } from '@microsoft/signalr-protocol-msgpack';
 import { REALTIME } from '@/config/env';
-import type { ChatLinkState, IChatMessage } from '../types/chat.types';
+import type { ChatLinkState, IChatMessage, IConversationUpdate } from '../types/chat.types';
 
 export interface ChatHandlers {
   message(m: IChatMessage): void;
   deleted(conversationId: string, messageId: string): void;
   /** Tin bị sửa / đổi cảm xúc. */
   updated(m: IChatMessage): void;
+  /** Nhóm đổi tên / ảnh / chủ nhóm (TEST-286). */
+  conversationUpdated(c: IConversationUpdate): void;
   kicked(reason: string): void;
   state(s: ChatLinkState): void;
   /** Kết nối lại thành công sau khi mất → bù tin bị lỡ. */
@@ -38,7 +40,10 @@ function normalize(m: IChatMessage): IChatMessage {
   };
 }
 
-const RETRY_MS = [2000, 5000, 10000, 30000];
+const normalizeConversation = (c: IConversationUpdate): IConversationUpdate =>
+  ({ id: c.id, type: c.type, title: c.title, avatarUrl: c.avatarUrl ?? null, ownerId: c.ownerId ?? null });
+
+const RETRY_MS =[2000, 5000, 10000, 30000];
 
 /** Kết nối hub chat (/rt/hub/chat). Nhiều kết nối/tài khoản được phép (nhiều tab, nhiều thiết bị). */
 export class ChatConnection {
@@ -56,6 +61,7 @@ export class ChatConnection {
 
     this.conn.on('Message', (m) => h.message(normalize(camel(m))));
     this.conn.on('MessageUpdated', (m) => h.updated(normalize(camel(m))));
+    this.conn.on('ConversationUpdated', (c) => h.conversationUpdated(normalizeConversation(camel(c))));
     this.conn.on('MessageDeleted', (conversationId: string, messageId: string) => h.deleted(conversationId, messageId));
     this.conn.on('Kicked', (reason: string) => {
       this.kickedOut = true;
@@ -118,6 +124,24 @@ export class ChatConnection {
   async react(messageId: string, emoji: string): Promise<IChatMessage> {
     try {
       return normalize(camel<IChatMessage>(await this.conn.invoke('React', messageId, emoji)));
+    } catch (err) {
+      throw new Error(hubErrorMessage(err));
+    }
+  }
+
+  /** Đổi tên / ảnh nhóm (TEST-286) — thành viên nhận tin hệ thống + `ConversationUpdated`. */
+  async updateGroup(conversationId: string, title: string | null, avatarUploadId: string | null, removeAvatar: boolean): Promise<IConversationUpdate> {
+    try {
+      return normalizeConversation(camel(await this.conn.invoke('UpdateGroup', conversationId, title, avatarUploadId, removeAvatar)));
+    } catch (err) {
+      throw new Error(hubErrorMessage(err));
+    }
+  }
+
+  /** Rời nhóm; chủ nhóm truyền người nhận quyền (null = server chọn người vào sớm nhất). */
+  async leaveGroup(conversationId: string, newOwnerId: string | null) {
+    try {
+      await this.conn.invoke('LeaveGroup', conversationId, newOwnerId);
     } catch (err) {
       throw new Error(hubErrorMessage(err));
     }

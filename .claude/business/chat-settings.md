@@ -44,3 +44,31 @@ trong đoạn chat từ kho (ngoài phạm vi). Đây là việc nền cho avata
 
 `OfficeHub.Modules.Chat.Tests/ChatLibraryTests.cs` (EF InMemory: 3 kind, `before`, take ≤ 50, bỏ tin thu hồi, nhiều link / tin, người ngoài,
 người thứ ba 1-1, tách link). e2e DB + S3 tạm: `scripts/dev/chat-settings-e2e.ts` (REST + giao diện `/chat`, mobile 390 px, khung 3D).
+
+## Nhóm: ảnh, tên, chủ nhóm (TEST-286)
+
+Chủ dự án chốt 2026-12-10: **mọi thành viên** đổi được ảnh + tên nhóm; nhóm có **chủ nhóm** (`conversations.OwnerId`, `CreatedBy` chỉ còn là lịch sử);
+**không** có nút "Chuyển quyền chủ nhóm" khi không rời. Code: `Infrastructure/ChatGroups.cs`, `Domain/ChatGroupRules.cs`,
+`ImageThumbnail.ToSquareJpeg`; FE `group-profile/`, `group-avatar-dialog/`, `transfer-owner-dialog/`.
+
+- `PATCH /api/chat/conversations/{id}` `{title?, avatarUploadId?, removeAvatar?}`: chỉ `Group` (khác → 400), người ngoài → 404, token AI → 403.
+  Tên trim 1–100 ký tự. Ảnh qua vé `POST /uploads` của chính mình cho nhóm này, chỉ JPEG / PNG / WebP ≤ 10 MB (sai → 400), server cắt giữa
+  thành ô vuông **256 px JPEG**, lưu `chat/avatars/{conversationId}/{guid}.jpg`, xoá ảnh cũ + file gốc của vé; ảnh hỏng → **422**.
+  Gửi cả `avatarUploadId` và `removeAvatar` → 400. Kết quả `{conversation, messages, recipients}`.
+- Mỗi thay đổi thật ghi một **tin hệ thống** (`SenderId` rỗng, như kênh phòng): "X đã đổi ảnh nhóm" / "X đã gỡ ảnh nhóm" /
+  "X đã đổi tên nhóm thành "…""; tên không đổi → không ghi. Người thao tác được đánh dấu đã đọc tới tin đó.
+- `ConversationDto` thêm `avatarUrl` (presigned 60 phút, null = biểu tượng cũ) + `ownerId`; `GET /members` thêm `isOwner` (FE nhãn **Chủ nhóm**).
+- `DELETE /conversations/{id}/members/me?newOwnerId=`: không phải chủ → rời như cũ. Chủ rời, nhóm còn người → chủ mới = `newOwnerId`
+  (không phải thành viên còn lại → 400) hoặc, không gửi, thành viên `JoinedAt` sớm nhất (cùng lúc → `UserId` nhỏ hơn) — client cũ không bị chặn;
+  tin hệ thống "X đã rời nhóm · Y là chủ nhóm mới". Chủ là người cuối → `OwnerId = null`. Đổi chủ + xoá thành viên trong **một transaction**,
+  khoá dòng hội thoại `FOR UPDATE` (hai người rời đồng thời không làm nhóm mất chủ). Đã rời → 404.
+- Migration `ChatGroupOwnerAvatar`: thêm `OwnerId`, `AvatarFileKey`, `AvatarUpdatedAt`; điền `OwnerId` nhóm cũ = `CreatedBy` nếu còn là thành viên,
+  không thì người vào sớm nhất, nhóm rỗng → null (cùng quy tắc `ChatGroupRules.InitialOwner`).
+- Realtime: hub `UpdateGroup(conversationId, title?, avatarUploadId?, removeAvatar?)` và `LeaveGroup(conversationId, newOwnerId?)` gọi Api bằng cookie
+  kết nối, phát tin hệ thống (`Message`) + `ConversationUpdated({id, type, title, avatarUrl, ownerId})` tới thành viên hiện tại (đổi nhóm: cả các tab
+  khác của người thao tác; rời: không gửi người rời). Hub chưa nối → REST rồi FE tự áp kết quả.
+- FE: ngăn nhóm — bấm ảnh mở hộp "Ảnh nhóm" (chọn → xem trước tròn → Lưu; Gỡ ảnh khi đang có), bút chì sửa tên tại chỗ; `ConversationIcon`
+  hiện ảnh nhóm ở danh sách, đầu khung, cột thu gọn 3D. Chủ bấm "Rời nhóm" khi còn người → hộp chọn người nhận (chọn sẵn người vào sớm nhất);
+  chỉ còn mình → hỏi xác nhận như cũ.
+- Test: `ChatGroupsTests.cs`, `ImageThumbnailTests` (ô vuông), `ChatRoutingTests` (`ToHubConversation` / `GroupMessages`); e2e phần "TEST-286"
+  của `scripts/dev/chat-settings-e2e.ts` (REST + 2 trình duyệt, rời đồng thời trên Postgres thật).

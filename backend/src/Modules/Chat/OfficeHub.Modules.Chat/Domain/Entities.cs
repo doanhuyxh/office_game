@@ -24,8 +24,16 @@ public sealed class Conversation
     public Guid? UserHighId { get; set; }
     /// <summary>Tên nhóm (chỉ Group).</summary>
     public string? Title { get; set; }
-    /// <summary>Người tạo nhóm (chỉ Group).</summary>
+    /// <summary>Người tạo nhóm (chỉ Group) — chỉ giữ làm lịch sử; quyền chủ nhóm dùng <see cref="OwnerId"/>.</summary>
     public Guid? CreatedBy { get; set; }
+    /// <summary>
+    /// Chủ nhóm (chỉ Group, TEST-286): lúc tạo = người tạo; chủ rời → chuyển cho người chủ chọn hoặc thành viên vào sớm nhất;
+    /// chủ là người cuối rời → null.
+    /// </summary>
+    public Guid? OwnerId { get; set; }
+    /// <summary>Ảnh nhóm (chỉ Group): JPEG vuông <see cref="ChatRules.GroupAvatarSide"/> px ở <c>chat/avatars/{id}/{guid}.jpg</c>; null = biểu tượng mặc định.</summary>
+    public string? AvatarFileKey { get; set; }
+    public DateTimeOffset? AvatarUpdatedAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public long LastSeq { get; set; }
     public DateTimeOffset? LastMessageAt { get; set; }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
+import { Badge } from '@/components/common/badge';
 import { Button } from '@/components/common/button';
 import { PersonAvatar } from '@/components/common/PersonAvatar';
 import { Spinner } from '@/components/feedback/Spinner';
@@ -46,12 +47,15 @@ export function GroupMembers({ conversationId }: { conversationId: string }) {
           {members.isLoading && <Spinner />}
           {members.isError && <p className="py-2 text-sm text-muted-foreground">Không tải được danh sách thành viên.</p>}
           {members.data?.map((m) => (
-            <div key={m.userId} className="flex items-center gap-3 rounded-lg p-1.5">
+            <div key={m.userId} className="flex items-center gap-3 rounded-lg p-1.5" data-testid="chat-group-member">
               <PersonAvatar name={m.fullName} className="size-8" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{m.fullName}</span>
-                <span className="block truncate text-xs text-muted-foreground">{[m.code, m.isCreator ? 'Người tạo nhóm' : null].filter(Boolean).join(' · ')}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {[m.code, m.isCreator && !m.isOwner ? 'Người tạo nhóm' : null].filter(Boolean).join(' · ')}
+                </span>
               </span>
+              {m.isOwner && <Badge variant="secondary" className="shrink-0" data-testid="chat-group-owner-badge">Chủ nhóm</Badge>}
             </div>
           ))}
         </div>

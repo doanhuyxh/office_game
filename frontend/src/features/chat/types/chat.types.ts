@@ -13,6 +13,33 @@ export interface IConversation {
   peerIsBot?: boolean;
   /** Số tin chưa đọc có @nhắc tới tôi → hiện "@" cạnh số chưa đọc. */
   mentionedUnread?: number;
+  /** Ảnh nhóm (chỉ Group, TEST-286): link presigned; null = biểu tượng mặc định. */
+  avatarUrl?: string | null;
+  /** Chủ nhóm (chỉ Group); null = nhóm không còn chủ. */
+  ownerId?: string | null;
+}
+
+/** Hub `ConversationUpdated` (TEST-286): phần chung của hội thoại vừa đổi — ghép vào dòng có sẵn trong danh sách. */
+export interface IConversationUpdate {
+  id: string;
+  type: ConversationType;
+  title: string;
+  avatarUrl: string | null;
+  ownerId: string | null;
+}
+
+/** Kết quả REST đổi nhóm / rời nhóm: hội thoại sau khi đổi + tin hệ thống + thành viên hiện tại. */
+export interface IGroupChangeResult {
+  conversation: IConversation;
+  messages: IMessage[];
+  recipients: string[];
+}
+
+/** Đổi nhóm: tên mới, ảnh mới (tải lên trước khi gọi) hoặc gỡ ảnh. */
+export interface IGroupUpdate {
+  title?: string;
+  avatar?: File;
+  removeAvatar?: boolean;
 }
 
 /** Người được @nhắc trong tin: "@code" trong chữ hiện thành tên (tô nổi). */
@@ -143,6 +170,8 @@ export interface IGroupMember {
   fullName: string;
   code: string | null;
   isCreator: boolean;
+  /** Chủ nhóm hiện tại (TEST-286). */
+  isOwner: boolean;
 }
 
 export interface IUploadTicket {

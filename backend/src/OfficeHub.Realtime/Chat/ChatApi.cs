@@ -47,6 +47,19 @@ public sealed class ChatApi(IHttpClientFactory http, IOptions<ChatSettings> sett
     public Task<DeleteResultDto> DeleteAsync(string? cookie, Guid messageId, CancellationToken ct) =>
         CallAsync<DeleteResultDto>(new HttpRequestMessage(HttpMethod.Delete, $"/api/chat/messages/{messageId}"), cookie, ct);
 
+    /// <summary>Đổi tên / ảnh nhóm (TEST-286) — <c>PATCH /api/chat/conversations/{id}</c>, mọi thành viên nhóm.</summary>
+    public Task<GroupChangeResultDto> UpdateGroupAsync(string? cookie, string conversationId, string? title, Guid? avatarUploadId, bool removeAvatar,
+        CancellationToken ct) =>
+        CallAsync<GroupChangeResultDto>(new HttpRequestMessage(HttpMethod.Patch, $"/api/chat/conversations/{Uri.EscapeDataString(conversationId)}")
+        {
+            Content = JsonContent.Create(new { title, avatarUploadId, removeAvatar }, options: Json),
+        }, cookie, ct);
+
+    /// <summary>Rời nhóm; chủ nhóm rời → chuyển quyền cho <paramref name="newOwnerId"/> (null = server chọn người vào sớm nhất).</summary>
+    public Task<GroupChangeResultDto> LeaveGroupAsync(string? cookie, string conversationId, Guid? newOwnerId, CancellationToken ct) =>
+        CallAsync<GroupChangeResultDto>(new HttpRequestMessage(HttpMethod.Delete,
+            $"/api/chat/conversations/{Uri.EscapeDataString(conversationId)}/members/me{(newOwnerId is { } o ? $"?newOwnerId={o}" : "")}"), cookie, ct);
+
     /// <summary>Báo Api: người dùng đã ở trong phòng này (cấp quyền xem kênh phòng). Idempotent; không gửi cookie.</summary>
     public async Task JoinRoomAsync(string userId, string mapRoomId, CancellationToken ct = default)
     {

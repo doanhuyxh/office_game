@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { chatKeys } from '../api/chat.api';
-import type { IConversation, ILocalState, IMessage, IMessageThread } from '../types/chat.types';
+import type { IConversation, IConversationUpdate, ILocalState, IMessage, IMessageThread } from '../types/chat.types';
 import { previewOf } from './labels';
 
 /** Gộp tin mới vào danh sách: khử trùng theo id, tin đang gửi (local) khớp clientId bị thay bằng bản server; local còn lại nằm cuối. */
@@ -84,3 +84,13 @@ export const sumUnread = (list: IConversation[]) => list.reduce((s, c) => s + c.
 let unreadEpoch = 0;
 export const bumpUnreadEpoch = () => { unreadEpoch++; };
 export const currentUnreadEpoch = () => unreadEpoch;
+
+/** Hub `ConversationUpdated` / kết quả đổi nhóm (TEST-286): ghép tên, ảnh, chủ nhóm vào dòng hội thoại đã có; trả false nếu danh sách chưa có dòng này. */
+export function applyConversationUpdate(qc: QueryClient, u: IConversationUpdate): boolean {
+  const list = qc.getQueryData<IConversation[]>(chatKeys.conversations);
+  if (!list) return true;
+  if (!list.some((c) => c.id === u.id)) return false;
+  qc.setQueryData<IConversation[]>(chatKeys.conversations, list.map((c) =>
+    (c.id === u.id ? { ...c, title: u.title, avatarUrl: u.avatarUrl, ownerId: u.ownerId } : c)));
+  return true;
+}

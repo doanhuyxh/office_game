@@ -38,6 +38,24 @@ public sealed class ChatFanout(IHubContext<ChatHub, IChatClient> chat, IHubConte
         return dto;
     }
 
+    /// <summary>
+    /// Đổi nhóm / rời nhóm (TEST-286): tin hệ thống (<c>Message</c>) rồi <c>ConversationUpdated</c> tới thành viên hiện tại.
+    /// <paramref name="actorUserId"/> khác null → các tab khác của người thao tác cũng nhận (đổi ảnh / tên); rời nhóm truyền null (người rời không còn trong nhóm).
+    /// </summary>
+    public async Task<ChatConversationDto> PublishGroupChangeAsync(GroupChangeResultDto result, string? actorUserId)
+    {
+        var conv = ChatRouting.ToHubConversation(result.Conversation);
+        var recipients = result.Recipients ?? [];
+        var groups = actorUserId is null
+            ? recipients.Select(r => ChatRouting.UserGroup(r.ToString())).Distinct().ToList()
+            : ChatRouting.Groups(recipients, actorUserId)!;
+        if (groups.Count == 0) return conv;
+        var clients = chat.Clients.Groups(groups);
+        foreach (var m in ChatRouting.GroupMessages(result)) await clients.Message(m);
+        await clients.ConversationUpdated(conv);
+        return conv;
+    }
+
     /// <summary>Thu hồi tin: chỉ báo client chat (HUD 3D không có tin cũ để gỡ).</summary>
     public Task PublishDeletedAsync(DeleteResultDto result, string actorUserId)
     {

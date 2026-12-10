@@ -25,11 +25,11 @@ Chủ dự án chốt 2026-11-12 (đừng hỏi lại): sửa tin **không quá 
 | Method | Path | Kết quả |
 | --- | --- | --- |
 | POST | `/conversations/group` `{title, userIds}` | tạo nhóm (tên ≤ 100, ≥ 1 người khác, tài khoản phải đang hoạt động → 400) — người tạo + người được mời thành thành viên |
-| GET | `/conversations/{id}/members` | `[{userId, fullName, code, isCreator}]` |
+| GET | `/conversations/{id}/members` | `[{userId, fullName, code, isCreator, isOwner}]` (theo thứ tự vào nhóm) |
 | POST | `/conversations/{id}/members` `{userIds}` | **thành viên nào cũng thêm được** người; người mới có `read_states` = tin mới nhất (lịch sử cũ không tính chưa đọc); thêm lại người đã có → 204 |
-| DELETE | `/conversations/{id}/members/me` | rời nhóm (xoá thành viên + đã đọc); không có xoá nhóm / đuổi người |
+| DELETE | `/conversations/{id}/members/me?newOwnerId=` | rời nhóm; chủ rời → chuyển quyền ([chat-settings.md](chat-settings.md#nhóm-ảnh-tên-chủ-nhóm-test-286)); không có xoá nhóm / đuổi người |
 
-Lưu ở `conversations` (`Title`, `CreatedBy`) + thành viên ở `room_members` (dùng chung với kênh phòng → `CanAccessAsync` / `RecipientsAsync` / `VisibleAsync` không cần nhánh riêng). Người ngoài nhóm → 404 mọi route. Như Direct: push FCM cho người nhận, không vào HUD 3D, không webhook. **Bot (token AI) không dùng nhóm** (`ChatRules.BotCanUse`), các route mới đều không có trong danh sách route token (`AccessTokenAuth`) → 403.
+Lưu ở `conversations` (`Title`, `CreatedBy`, `OwnerId`, `AvatarFileKey`) + thành viên ở `room_members` (dùng chung với kênh phòng → `CanAccessAsync` / `RecipientsAsync` / `VisibleAsync` không cần nhánh riêng). Người ngoài nhóm → 404 mọi route. Như Direct: push FCM cho người nhận, không vào HUD 3D, không webhook. **Bot (token AI) không dùng nhóm** (`ChatRules.BotCanUse`), các route mới đều không có trong danh sách route token (`AccessTokenAuth`) → 403.
 
 ## Realtime
 

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { chatApi, chatKeys } from '../api/chat.api';
-import type { IConversation, IMessageThread, IPerson } from '../types/chat.types';
+import type { IConversation, IGroupUpdate, IMessageThread, IPerson } from '../types/chat.types';
+import { useChat } from './useChat';
 import { currentUnreadEpoch, mergeItems, sumUnread } from '../utils/cache';
 
 /**
@@ -130,14 +131,14 @@ export function useAddMembers(conversationId: string) {
   });
 }
 
+/** Rời nhóm qua hub (chưa nối → REST); chủ nhóm truyền người nhận quyền (null = server chọn người vào sớm nhất — TEST-286). */
 export function useLeaveGroup(conversationId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: () => chatApi.leaveGroup(conversationId),
-    onSuccess: () => {
-      qc.removeQueries({ queryKey: chatKeys.messages(conversationId) });
-      void qc.invalidateQueries({ queryKey: chatKeys.conversations });
-      void qc.invalidateQueries({ queryKey: chatKeys.unread });
-    },
-  });
+  const chat = useChat();
+  return useMutation({ mutationFn: (newOwnerId: string | null) => chat.leaveGroup(conversationId, newOwnerId) });
+}
+
+/** Đổi tên / ảnh nhóm (mọi thành viên — TEST-286): người khác thấy ngay qua hub `ConversationUpdated`. */
+export function useUpdateGroup(conversationId: string) {
+  const chat = useChat();
+  return useMutation({ mutationFn: (update: IGroupUpdate) => chat.updateGroup(conversationId, update) });
 }

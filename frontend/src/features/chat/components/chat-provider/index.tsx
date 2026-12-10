@@ -9,8 +9,8 @@ import { chatApi, chatKeys } from '../../api/chat.api';
 import { ChatConnection } from '../../api/chatHub';
 import { ChatContext, type IChatContext, type IncomingListener } from '../../context/chat-context';
 import { useChatUnread } from '../../hooks/useChatData';
-import type { ChatLinkState, IChatMessage, IConversation, IMessage } from '../../types/chat.types';
-import { addLocal, adjustUnread, bumpUnreadEpoch, markDeleted, mentionsUser, patchLocal, removeLocal, touchConversation, upsertMessage } from '../../utils/cache';
+import type { ChatLinkState, IChatMessage, IConversation, IConversationUpdate, IGroupChangeResult, IGroupUpdate, IMessage } from '../../types/chat.types';
+import { addLocal, adjustUnread, applyConversationUpdate, bumpUnreadEpoch, markDeleted, mentionsUser, patchLocal, removeLocal, touchConversation, upsertMessage } from '../../utils/cache';
 import { isImageFile } from '../../utils/labels';
 import { putToS3 } from '../../utils/upload';
 
@@ -152,6 +152,45 @@ function ChatProviderRoot({ children }: { children: ReactNode }) {
     void qc.invalidateQueries({ queryKey: chatKeys.unread });
   }, [qc]);
 
+  /** Nhóm đổi tên / ảnh / chủ nhóm (TEST-286): cập nhật dòng danh sách + đầu khung + ngăn cài đặt; danh sách thành viên tải lại (nhãn Chủ nhóm). */
+  const onConversationUpdated = useCallback((u: IConversationUpdate) => {
+    if (!applyConversationUpdate(qc, u)) void qc.invalidateQueries({ queryKey: chatKeys.conversations });
+    void qc.invalidateQueries({ queryKey: chatKeys.members(u.id) });
+  }, [qc]);
+
+  /** Kết quả REST (hub chưa nối): áp như khi hub đẩy — tin hệ thống vào khung, hội thoại vào danh sách. */
+  const applyGroupResult = useCallback((r: IGroupChangeResult) => {
+    for (const m of r.messages) {
+      seen.current.add(m.id);
+      upsertMessage(qc, m);
+      touchConversation(qc, m, false);
+    }
+    onConversationUpdated({ id: r.conversation.id, type: r.conversation.type, title: r.conversation.title,
+      avatarUrl: r.conversation.avatarUrl ?? null, ownerId: r.conversation.ownerId ?? null });
+  }, [qc, onConversationUpdated]);
+
+  const updateGroup = useCallback(async (conversationId: string, u: IGroupUpdate) => {
+    let avatarUploadId: string | null = null;
+    if (u.avatar) {
+      const ticket = await chatApi.upload(conversationId, u.avatar);
+      await putToS3(ticket, u.avatar, () => undefined);
+      avatarUploadId = ticket.id;
+    }
+    const title = u.title ?? null;
+    const removeAvatar = !!u.removeAvatar;
+    // Hub: server lưu rồi phát cho mọi thành viên (kể cả tab này); chưa nối → REST rồi tự áp vào cache.
+    if (conn.current?.connected) onConversationUpdated(await conn.current.updateGroup(conversationId, title, avatarUploadId, removeAvatar));
+    else applyGroupResult(await chatApi.updateGroup(conversationId, { title, avatarUploadId, removeAvatar }));
+  }, [applyGroupResult, onConversationUpdated]);
+
+  const leaveGroup = useCallback(async (conversationId: string, newOwnerId: string | null) => {
+    if (conn.current?.connected) await conn.current.leaveGroup(conversationId, newOwnerId);
+    else await chatApi.leaveGroup(conversationId, newOwnerId);
+    qc.removeQueries({ queryKey: chatKeys.messages(conversationId) });
+    void qc.invalidateQueries({ queryKey: chatKeys.conversations });
+    void qc.invalidateQueries({ queryKey: chatKeys.unread });
+  }, [qc]);
+
   const onReconnected = useCallback(() => {
     // Có thể đã lỡ tin lúc mất kết nối: làm mới danh sách, số chưa đọc và mọi hội thoại đã tải (queryFn gộp vào cache cũ).
     void qc.invalidateQueries({ queryKey: chatKeys.conversations });
@@ -166,6 +205,7 @@ function ChatProviderRoot({ children }: { children: ReactNode }) {
       message: onIncoming,
       deleted: onDeleted,
       updated: onUpdated,
+      conversationUpdated: onConversationUpdated,
       kicked: () => setLink('offline'),
       state: setLink,
       reconnected: onReconnected,
@@ -178,7 +218,7 @@ function ChatProviderRoot({ children }: { children: ReactNode }) {
       conn.current = null;
       void c.stop();
     };
-  }, [meId, onIncoming, onDeleted, onUpdated, onReconnected]);
+  }, [meId, onIncoming, onDeleted, onUpdated, onConversationUpdated, onReconnected]);
 
   const finishPending = useCallback((clientId: string) => {
     const p = pending.current.get(clientId);
@@ -283,7 +323,7 @@ function ChatProviderRoot({ children }: { children: ReactNode }) {
     })();
   }, [onUpdated]);
 
-  const value = useMemo<IChatContext>(() => ({ link, setActive, send, retry, discard, recall, edit, react, markRead, subscribe }),
-    [link, setActive, send, retry, discard, recall, edit, react, markRead, subscribe]);
+  const value = useMemo<IChatContext>(() => ({ link, setActive, send, retry, discard, recall, edit, react, markRead, subscribe, updateGroup, leaveGroup }),
+    [link, setActive, send, retry, discard, recall, edit, react, markRead, subscribe, updateGroup, leaveGroup]);
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
 }

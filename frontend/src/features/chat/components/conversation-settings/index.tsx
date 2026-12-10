@@ -1,41 +1,61 @@
+import { useState } from 'react';
 import { ArrowLeft, LogOut, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { confirmDialog } from '@/components/common/confirm-dialog';
-import { useChatPeer, useLeaveGroup } from '../../hooks/useChatData';
+import { useMe } from '@/features/auth';
+import { errorMessage } from '@/utils/errors';
+import { useChatPeer, useGroupMembers, useLeaveGroup } from '../../hooks/useChatData';
 import { useLibraryAutoRefresh } from '../../hooks/useConversationLibrary';
-import type { IConversation } from '../../types/chat.types';
+import type { IConversation, IGroupMember } from '../../types/chat.types';
 import { ConversationIcon } from '../conversation-list';
 import { ConversationLibrary } from '../conversation-library';
 import { GroupMembers } from '../group-members';
+import { GroupProfile } from '../group-profile';
+import { TransferOwnerDialog } from '../transfer-owner-dialog';
 
 /**
  * Ngăn cài đặt / thông tin hội thoại (nút ⚙ ở đầu `MessagePane` — TEST-285). Khung đủ rộng (≥ 600 px, container `pane`) → cột bên phải;
- * hẹp (mobile, khung chat 3D thu nhỏ) → phủ cả khung, có nút quay lại. Nội dung theo loại: nhóm (thành viên, rời nhóm),
- * 1-1 (phòng ban người kia), kênh phòng / toàn văn phòng; mọi loại có kho Ảnh · Tệp · Link.
+ * hẹp (mobile, khung chat 3D thu nhỏ) → phủ cả khung, có nút quay lại. Nội dung theo loại: nhóm (ảnh + tên sửa được, thành viên, rời nhóm —
+ * TEST-286), 1-1 (phòng ban người kia), kênh phòng / toàn văn phòng; mọi loại có kho Ảnh · Tệp · Link.
  */
 export function ConversationSettings({ conversation, onClose, onLeft }: { conversation: IConversation; onClose: () => void; onLeft: () => void }) {
   useLibraryAutoRefresh(conversation.id);
   const peer = useChatPeer(conversation);
+  const { data: me } = useMe();
+  const isGroup = conversation.type === 'Group';
+  const members = useGroupMembers(conversation.id, isGroup);
   const leave = useLeaveGroup(conversation.id);
+  const [transferOpen, setTransferOpen] = useState(false);
 
   const subtitle = conversation.type === 'Direct'
     ? [peer?.departmentName, peer?.title, peer?.code].filter(Boolean).join(' · ') || (conversation.peerIsBot ? 'Bot AI' : 'Tin nhắn riêng')
-    : conversation.type === 'Group' ? 'Nhóm chat'
     : conversation.type === 'Room' ? 'Kênh phòng — người từng vào phòng này'
     : 'Kênh chung cho cả văn phòng';
 
+  const left = () => { setTransferOpen(false); onClose(); onLeft(); toast.success('Đã rời nhóm'); };
+
+  // Người nhận quyền: thành viên còn lại theo thứ tự vào nhóm (server trả sẵn) — chọn sẵn người đầu = người vào sớm nhất
+  const othersOf = (list: IGroupMember[] | undefined) => list?.filter((m) => m.userId !== me?.id) ?? [];
+  const others = othersOf(members.data);
+  const iAmOwner = !!me?.id && conversation.ownerId === me.id;
+
   const doLeave = async () => {
+    // Chủ nhóm bấm khi danh sách thành viên chưa tải xong → tải trước rồi mới quyết định hộp chọn người nhận / hỏi xác nhận
+    const rest = iAmOwner ? othersOf(members.data ?? (await members.refetch()).data) : [];
+    if (rest.length > 0) return setTransferOpen(true);
     const ok = await confirmDialog({
       title: 'Rời nhóm?',
       description: 'Bạn sẽ không xem / nhận tin của nhóm này nữa. Muốn quay lại phải nhờ một thành viên thêm vào.',
       confirmText: 'Rời nhóm',
       destructive: true,
-      onConfirm: () => leave.mutateAsync(undefined),
+      onConfirm: () => leave.mutateAsync(null),
     });
-    if (!ok) return;
-    onClose(); onLeft(); toast.success('Đã rời nhóm');
+    if (ok) left();
   };
+
+  const transfer = (newOwnerId: string) =>
+    leave.mutate(newOwnerId, { onSuccess: left, onError: (e) => toast.error(errorMessage(e, 'Không rời nhóm được')) });
 
   return (
     <aside className="absolute inset-0 z-20 flex min-h-0 flex-col bg-background @min-[600px]/pane:static @min-[600px]/pane:z-auto @min-[600px]/pane:w-80 @min-[600px]/pane:shrink-0 @min-[600px]/pane:border-l"
@@ -47,15 +67,17 @@ export function ConversationSettings({ conversation, onClose, onLeft }: { conver
       </div>
 
       <div className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto p-3">
-        <div className="flex flex-col items-center gap-2 pt-2 text-center">
-          <ConversationIcon c={conversation} className="size-16" />
-          <div className="max-w-full">
-            <div className="truncate font-semibold" data-testid="chat-settings-title">{conversation.title}</div>
-            <div className="text-xs text-muted-foreground" data-testid="chat-settings-subtitle">{subtitle}</div>
+        {isGroup ? <GroupProfile conversation={conversation} /> : (
+          <div className="flex flex-col items-center gap-2 pt-2 text-center">
+            <ConversationIcon c={conversation} className="size-16" />
+            <div className="max-w-full">
+              <div className="truncate font-semibold" data-testid="chat-settings-title">{conversation.title}</div>
+              <div className="text-xs text-muted-foreground" data-testid="chat-settings-subtitle">{subtitle}</div>
+            </div>
           </div>
-        </div>
+        )}
 
-        {conversation.type === 'Group' && <GroupMembers conversationId={conversation.id} />}
+        {isGroup && <GroupMembers conversationId={conversation.id} />}
 
         <section className="grid gap-2">
           <h3 className="text-xs font-semibold text-muted-foreground uppercase">Ảnh, tệp, link</h3>
@@ -63,12 +85,15 @@ export function ConversationSettings({ conversation, onClose, onLeft }: { conver
         </section>
 
         {/* Chỗ cho mục "Xoá lịch sử trò chuyện" (việc xoá lịch sử chờ việc này) — đặt trong khối thao tác dưới đây. */}
-        {conversation.type === 'Group' && (
+        {isGroup && (
           <section className="grid gap-1 border-t pt-3" data-testid="chat-settings-actions">
             <Button variant="ghost" className="justify-start text-destructive" onClick={() => void doLeave()} data-testid="chat-group-leave"><LogOut /> Rời nhóm</Button>
           </section>
         )}
       </div>
+      {isGroup && (
+        <TransferOwnerDialog open={transferOpen} onOpenChange={setTransferOpen} candidates={others} loading={leave.isPending} onConfirm={transfer} />
+      )}
     </aside>
   );
 }

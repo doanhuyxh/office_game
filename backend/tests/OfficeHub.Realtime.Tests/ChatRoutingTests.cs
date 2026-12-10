@@ -111,4 +111,32 @@ public class ChatRoutingTests
         Assert.Single(ChatRouting.ToOfficeChat(dto)!.Mentions!);
         Assert.Null(ChatRouting.ToOfficeChat(Msg())!.Mentions);
     }
+
+    [Fact]
+    public void Group_change_maps_conversation_and_system_messages_for_hub()
+    {
+        var conv = new ApiConversationDto(Guid.Parse("55555555-5555-5555-5555-555555555555"), "Group", "Dự án B", "https://s3/a.jpg", Bob);
+        var sys = new ApiMessageDto(Guid.NewGuid(), 9, conv.Id, Guid.Empty, "OfficeHub", "An đã đổi tên nhóm thành \"Dự án B\"", "2026-12-10T03:00:00Z", false, [], null);
+        var result = new GroupChangeResultDto(conv, [sys], [Alice, Bob]);
+
+        var hubConv = ChatRouting.ToHubConversation(result.Conversation);
+        Assert.Equal(("55555555-5555-5555-5555-555555555555", "Group", "Dự án B", "https://s3/a.jpg", Bob.ToString()),
+            (hubConv.Id, hubConv.Type, hubConv.Title, hubConv.AvatarUrl, hubConv.OwnerId));
+
+        var m = Assert.Single(ChatRouting.GroupMessages(result));
+        Assert.Equal("Group", m.ConversationType);
+        Assert.Equal(Guid.Empty.ToString(), m.SenderId);
+        Assert.Equal(sys.Text, m.Text);
+        Assert.Null(ChatRouting.ToOfficeChat(m)); // tin hệ thống của nhóm không vào HUD 3D
+    }
+
+    [Fact]
+    public void Group_without_owner_or_messages_maps_to_nulls()
+    {
+        var result = new GroupChangeResultDto(new ApiConversationDto(Guid.NewGuid(), "Group", "Nhóm"), null, null);
+        var hubConv = ChatRouting.ToHubConversation(result.Conversation);
+        Assert.Null(hubConv.OwnerId);
+        Assert.Null(hubConv.AvatarUrl);
+        Assert.Empty(ChatRouting.GroupMessages(result));
+    }
 }

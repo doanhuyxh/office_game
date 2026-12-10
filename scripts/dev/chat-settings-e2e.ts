@@ -1,8 +1,10 @@
-// E2E TEST-285: ngăn cài đặt hội thoại (nút ⚙ cạnh kính lúp ở đầu MessagePane) + kho Ảnh / Tệp / Link (GET /api/chat/conversations/{id}/library).
+// E2E TEST-285 + TEST-286: ngăn cài đặt hội thoại (nút ⚙ cạnh kính lúp ở đầu MessagePane) + kho Ảnh / Tệp / Link (GET /api/chat/conversations/{id}/library).
 // REST: 3 kind, mới nhất trước, phân trang theo tin (before = nextBefore, không cắt đôi tin nhiều ảnh), bỏ tin thu hồi, tách nhiều link / tin,
 // kind sai 400, người ngoài nhóm / người thứ ba của 1-1 404, token AI bị từ chối. Giao diện (Chrome headless): /chat ≥ 600 px → cột phải; ảnh mở
 // ImageViewer; tab Tệp / Link (rel noopener noreferrer); gửi link mới → hiện ngay trong kho, thu hồi → biến khỏi kho; 1-1 có phòng ban người kia;
 // màn hẹp 390 px → ngăn phủ cả khung + nút quay lại; khung chat văn phòng 3D có cùng nút / ngăn.
+// TEST-286: PATCH đổi tên / ảnh nhóm (mọi thành viên; 400 / 404 / 422; ảnh JPEG vuông 256), tin hệ thống, isOwner, rời nhóm chuyển chủ (newOwnerId, tự chọn,
+// người cuối, hai người rời đồng thời); 2 trình duyệt: A đổi tên + ảnh → B thấy ngay; B (chủ) rời chọn A → A có nhãn Chủ nhóm.
 // TẠO DỮ LIỆU THẬT → CHỈ DB tạm + S3 tạm (RustFS). Dựng (Git Bash, từ gốc repo; cổng tuỳ chọn):
 //   docker run -d --name e2e285-pg -e POSTGRES_USER=e2e -e POSTGRES_PASSWORD=e2e -e POSTGRES_DB=e2e -p 127.0.0.1:15485:5432 postgres:17-alpine
 //   docker run -d --name e2e285-s3 -p 127.0.0.1:9485:9000 -e RUSTFS_ACCESS_KEY=e2eaccess -e RUSTFS_SECRET_KEY=e2esecret123 rustfs/rustfs
@@ -220,8 +222,8 @@ try {
   ok('khung ≥ 600 px → cột phải 320 px, đoạn chat vẫn thấy', side.pos === 'static' && side.w === 320 && side.right === 0 && side.msgsVisible, side);
   ok('tên nhóm + "Nhóm chat"', await q(`document.querySelector('[data-testid=chat-settings-title]').textContent === ${JSON.stringify(GROUP)}
     && document.querySelector('[data-testid=chat-settings-subtitle]').textContent === 'Nhóm chat'`));
-  ok('thành viên nhóm trong ngăn (A, B; B là người tạo)', await waitFor(`(() => { const t = document.querySelector('${S} [data-testid=chat-group-member-list]')?.textContent ?? '';
-    return t.includes(${JSON.stringify(A.name)}) && t.includes(${JSON.stringify(B.name)}) && t.includes('Người tạo nhóm'); })()`));
+  ok('thành viên nhóm trong ngăn (A, B; B là chủ nhóm — TEST-286)', await waitFor(`(() => { const t = document.querySelector('${S} [data-testid=chat-group-member-list]')?.textContent ?? '';
+    return t.includes(${JSON.stringify(A.name)}) && t.includes(${JSON.stringify(B.name)}) && t.includes('Chủ nhóm'); })()`));
   ok('nút Rời nhóm + Thêm người trong ngăn', await count(`${S} [data-testid=chat-group-leave]`) === 1 && await count(`${S} [data-testid=chat-group-add]`) === 1);
 
   ok('tab Ảnh: 3 ảnh', await waitFor(`document.querySelectorAll('${S} [data-testid=chat-library-image]').length === 3`));
@@ -324,6 +326,174 @@ try {
   ok('không lỗi console', errs.length === 0, errs);
 } finally {
   br.close();
+}
+// ================= TEST-286: ảnh + tên nhóm (mọi thành viên), chủ nhóm, chuyển quyền khi rời =================
+{
+  A.cookie = await login(A.user, PW); // phần giao diện TEST-285 đăng nhập A trên trình duyệt → cookie API cũ của A hết hiệu lực
+  const shot286 = async (b: { shot: (p: string) => Promise<void> }, name: string) => { if (SHOTS) await b.shot(join(SHOTS, name)); };
+  const patch = (cookie: string, conv: string, body: unknown) => json(cookie, 'PATCH', `/api/chat/conversations/${conv}`, body);
+  const members = async (cookie: string, conv: string) => (await json(cookie, 'GET', `/api/chat/conversations/${conv}/members`)).body as any[];
+  const ownerOf = async (cookie: string, conv: string) => (await members(cookie, conv)).find((m) => m.isOwner)?.userId ?? null;
+  const uploadAs = async (who: { cookie: string }, conv: string, fileName: string, contentType: string, data: Uint8Array) => {
+    const t = await json(who.cookie, 'POST', '/api/chat/uploads', { conversationId: conv, fileName, contentType, size: data.length });
+    if (t.status !== 200) throw new Error(`xin vé ${fileName}: ${t.status} ${JSON.stringify(t.body)}`);
+    const put = await fetch(s3url(t.body.url), { method: 'PUT', headers: { 'content-type': t.body.contentType }, body: data });
+    if (put.status !== 200) throw new Error(`PUT ${fileName}: ${put.status}`);
+    return t.body.id as string;
+  };
+  const jpegSize = (b: Uint8Array) => { // đọc kích thước từ khung SOF của JPEG
+    for (let i = 2; i < b.length - 9;) {
+      if (b[i] !== 0xff) return null;
+      const m = b[i + 1], len = (b[i + 2] << 8) | b[i + 3];
+      if (m >= 0xc0 && m <= 0xc3) return { h: (b[i + 5] << 8) | b[i + 6], w: (b[i + 7] << 8) | b[i + 8] };
+      i += 2 + len;
+    }
+    return null;
+  };
+
+  // ---- REST: đổi tên / ảnh (nhóm `group` = A + B, chủ B) ----
+  ok('286: nhóm mới có ownerId = người tạo', group.ownerId === B.userId, group);
+  const ren = await patch(A.cookie, group.id, { title: `  ${GROUP} (mới)  ` });
+  ok('286: thành viên thường (A) đổi tên → 200 + tin hệ thống', ren.status === 200 && ren.body.conversation.title === `${GROUP} (mới)`
+    && ren.body.messages?.[0]?.text === `${A.name} đã đổi tên nhóm thành "${GROUP} (mới)"` && ren.body.messages[0].senderId === '00000000-0000-0000-0000-000000000000'
+    && ren.body.recipients.includes(B.userId), ren.body);
+  ok('286: tên trống → 400', (await patch(A.cookie, group.id, { title: '   ' })).status === 400);
+  ok('286: tên 101 ký tự → 400', (await patch(A.cookie, group.id, { title: 'x'.repeat(101) })).status === 400);
+  ok('286: 1-1 → 400', (await patch(B.cookie, dm.id, { title: 'Không được' })).status === 400);
+  ok('286: Toàn văn phòng → 400', (await patch(C.cookie, 'office', { title: 'Không được' })).status === 400);
+  ok('286: C ngoài nhóm → 404', (await patch(C.cookie, group.id, { title: 'Chen ngang' })).status === 404);
+  const viaTok = await fetch(`${API}/api/chat/conversations/${group.id}`, { method: 'PATCH', headers: { authorization: `Bearer ${tok}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ title: 'bot' }) });
+  ok('286: token AI → bị từ chối', viaTok.status >= 400 && viaTok.status < 500, viaTok.status);
+
+  const av = await patch(A.cookie, group.id, { avatarUploadId: await uploadAs(A, group.id, 'nhom.png', 'image/png', png(900, 500, 7)) });
+  ok('286: A đổi ảnh nhóm → avatarUrl + tin hệ thống', av.status === 200 && !!av.body.conversation.avatarUrl
+    && av.body.messages?.[0]?.text === `${A.name} đã đổi ảnh nhóm`, av.body);
+  const img = new Uint8Array(await (await fetch(s3url(av.body.conversation.avatarUrl ?? ''))).arrayBuffer());
+  ok('286: ảnh nhóm là JPEG vuông 256 px', img[0] === 0xff && img[1] === 0xd8 && JSON.stringify(jpegSize(img)) === JSON.stringify({ h: 256, w: 256 }), jpegSize(img));
+  const listB = (await json(B.cookie, 'GET', '/api/chat/conversations')).body.find((c: any) => c.id === group.id);
+  ok('286: B thấy tên + ảnh mới trong danh sách', listB?.title === `${GROUP} (mới)` && !!listB.avatarUrl && listB.ownerId === B.userId, listB);
+  ok('286: ảnh sai loại (PDF) → 400', (await patch(A.cookie, group.id, { avatarUploadId: await uploadAs(A, group.id, 'x.pdf', 'application/pdf', PDF) })).status === 400);
+  const broken = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4, 5, 6, 7, 8]);
+  ok('286: ảnh hỏng → 422', (await patch(A.cookie, group.id, { avatarUploadId: await uploadAs(A, group.id, 'hong.png', 'image/png', broken) })).status === 422);
+  // Tin hệ thống do A gây ra: B có 2 tin chưa đọc (đổi tên, đổi ảnh), A thì không (server đánh dấu A đã đọc tới tin đó)
+  const unreadOf = async (cookie: string) => (await json(cookie, 'GET', '/api/chat/conversations')).body.find((c: any) => c.id === group.id)?.unread;
+  const [unreadA, unreadB] = [await unreadOf(A.cookie), await unreadOf(B.cookie)];
+  ok('286: tin hệ thống không tính chưa đọc với người gây ra, có với người khác', unreadA === 0 && unreadB === 2, { unreadA, unreadB });
+  const rm = await patch(B.cookie, group.id, { removeAvatar: true });
+  ok('286: B gỡ ảnh → avatarUrl null + tin hệ thống', rm.status === 200 && rm.body.conversation.avatarUrl === null && rm.body.messages?.[0]?.text === `${B.name} đã gỡ ảnh nhóm`, rm.body);
+  ok('286: GET members có isOwner (B)', await ownerOf(A.cookie, group.id) === B.userId);
+
+  // ---- REST: rời nhóm + chuyển quyền ----
+  const mk = async (title: string, ids: string[]) => (await json(B.cookie, 'POST', '/api/chat/conversations/group', { title, userIds: ids })).body.id as string;
+  const leave = (cookie: string, conv: string, newOwnerId?: string) =>
+    json(cookie, 'DELETE', `/api/chat/conversations/${conv}/members/me${newOwnerId ? `?newOwnerId=${newOwnerId}` : ''}`);
+  const g5 = await mk(`Rời nhóm ${stamp}`, [A.userId]);
+  ok('286: newOwnerId ngoài nhóm → 400, B vẫn là chủ', (await leave(B.cookie, g5, C.userId)).status === 400 && await ownerOf(B.cookie, g5) === B.userId);
+  const lv = await leave(B.cookie, g5, A.userId);
+  ok('286: chủ rời có newOwnerId → A là chủ + tin hệ thống', lv.status === 200 && lv.body.conversation.ownerId === A.userId
+    && lv.body.messages?.[0]?.text === `${B.name} đã rời nhóm · ${A.name} là chủ nhóm mới` && await ownerOf(A.cookie, g5) === A.userId, lv.body);
+  ok('286: B đã rời → 404', (await leave(B.cookie, g5)).status === 404);
+  const last = await leave(A.cookie, g5);
+  ok('286: chủ là người cuối rời → ownerId null, không tin hệ thống', last.status === 200 && last.body.conversation.ownerId === null && last.body.messages.length === 0, last.body);
+
+  const g6 = await mk(`Tự chọn ${stamp}`, [A.userId, C.userId]);
+  const auto = await leave(B.cookie, g6);
+  const expected = [A.userId, C.userId].sort()[0]; // cùng lúc vào nhóm → UserId nhỏ hơn
+  ok('286: chủ rời không gửi newOwnerId → server tự chọn người vào sớm nhất', auto.status === 200 && auto.body.conversation.ownerId === expected, auto.body);
+  const g7 = await mk(`Rời đồng thời ${stamp}`, [A.userId, C.userId]);
+  const [r1, r2] = await Promise.all([leave(B.cookie, g7), leave(A.cookie, g7)]);
+  const own7 = await members(C.cookie, g7);
+  ok('286: chủ + thành viên rời đồng thời → còn C và C là chủ', r1.status === 200 && r2.status === 200 && own7.length === 1 && own7[0].userId === C.userId && own7[0].isOwner,
+    { r1: r1.status, r2: r2.status, own7 });
+
+  // ---- Giao diện: 2 trình duyệt (A đổi, B thấy ngay; B chủ rời chọn A) ----
+  const UI = `Nhóm UI ${stamp}`;
+  const gu = await mk(UI, [A.userId]);
+  const ba = await launch(9387, mkdtempSync(join(tmpdir(), 'oh-ui286a-')));
+  const bb = await launch(9388, mkdtempSync(join(tmpdir(), 'oh-ui286b-')));
+  for (const b of [ba, bb]) {
+    b.on('Fetch.requestPaused', async (p: any) => {
+      const req = p.request;
+      if (req.method === 'OPTIONS') return b.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 204, responseHeaders: CORS });
+      const body = req.postDataEntries?.length ? Buffer.concat(req.postDataEntries.map((e: any) => Buffer.from(e.bytes ?? '', 'base64'))) : undefined;
+      const headers: Record<string, string> = {};
+      for (const [k, v] of Object.entries(req.headers as Record<string, string>)) if (/^content-type$/i.test(k)) headers[k] = v;
+      const res = await fetch(s3url(String(req.url)), { method: req.method, headers, body });
+      const data = Buffer.from(await res.arrayBuffer());
+      const out = [...CORS, ...[...res.headers].filter(([k]) => /^content-(type|disposition)$/i.test(k)).map(([name, value]) => ({ name, value }))];
+      return b.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: res.status, responseHeaders: out, body: data.toString('base64') });
+    });
+    await b.send('Fetch.enable', { patterns: [{ urlPattern: 'https://127.0.0.1*' }, { urlPattern: 'https://localhost*' }] });
+  }
+  const qa = (e: string) => ba.evalJs(e), qb = (e: string) => bb.evalJs(e);
+  const until = async (fn: (e: string) => Promise<any>, expr: string, ms = 10000) => { for (let t = 0; t < ms; t += 250) { if (await fn(expr)) return true; await sleep(250); } return false; };
+  const open = (fn: (e: string) => Promise<any>, title: string) => fn(`(() => { const e = [...document.querySelectorAll('[data-testid=chat-conversation]')]
+    .find((x) => x.textContent.includes(${JSON.stringify(title)})); e?.click(); return !!e; })()`);
+  try {
+    ok('286 UI: A + B đăng nhập', (await ba.login(A.user, PW)) === 200 && (await bb.login(B.user, PW)) === 200);
+    await ba.go(`${BASE}/chat`, 3500);
+    await bb.go(`${BASE}/chat`, 3500);
+    ok('286 UI: A, B mở nhóm', await open(qa, UI) && await open(qb, UI) && await until(qb, `document.querySelector('[data-testid=chat-title]')?.textContent === ${JSON.stringify(UI)}`));
+    await qa(`document.querySelector('[data-testid=chat-settings-toggle]').click()`);
+    ok('286 UI: ngăn nhóm có nút đổi ảnh + đổi tên', await until(qa, `!!document.querySelector('[data-testid=chat-group-avatar-open]') && !!document.querySelector('[data-testid=chat-group-title-edit]')`));
+    ok('286 UI: nhãn Chủ nhóm ở B', await until(qa, `[...document.querySelectorAll('[data-testid=chat-group-member]')].some((r) => r.textContent.includes(${JSON.stringify(B.name)})
+      && !!r.querySelector('[data-testid=chat-group-owner-badge]'))`));
+
+    // A đổi tên
+    const NEW = `${UI} — đã đổi`;
+    await qa(`document.querySelector('[data-testid=chat-group-title-edit]').click()`);
+    await until(qa, `!!document.querySelector('[data-testid=chat-group-title-input]')`);
+    await qa(`(() => { const i = document.querySelector('[data-testid=chat-group-title-input]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ${JSON.stringify(NEW)});
+      i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(200);
+    await qa(`document.querySelector('[data-testid=chat-group-title-save]').click()`);
+    ok('286 UI: A thấy tên mới ở ngăn + đầu khung', await until(qa, `document.querySelector('[data-testid=chat-settings-title]')?.textContent === ${JSON.stringify(NEW)}
+      && document.querySelector('[data-testid=chat-title]')?.textContent === ${JSON.stringify(NEW)}`));
+    ok('286 UI: B thấy ngay tên mới (danh sách + đầu khung) + tin hệ thống, không tải lại', await until(qb, `document.querySelector('[data-testid=chat-title]')?.textContent === ${JSON.stringify(NEW)}
+      && [...document.querySelectorAll('[data-testid=chat-conversation]')].some((x) => x.textContent.includes(${JSON.stringify(NEW)}))
+      && document.body.textContent.includes(${JSON.stringify(`${A.name} đã đổi tên nhóm thành "${NEW}"`)})`, 12000));
+
+    // A đổi ảnh: chọn → xem trước → Lưu
+    await qa(`document.querySelector('[data-testid=chat-group-avatar-open]').click()`);
+    ok('286 UI: hộp ảnh nhóm mở', await until(qa, `!!document.querySelector('[data-testid=chat-group-avatar-dialog]')`));
+    // File trong bộ nhớ (như task-comment-files-ui-e2e): file từ ổ đĩa (setFileInputFiles) không có thân trong Fetch.requestPaused → PUT rỗng
+    await qa(`(() => { const bin = atob(${JSON.stringify(Buffer.from(png(700, 420, 9)).toString('base64'))}); const u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      const inp = document.querySelector('[data-testid=chat-group-avatar-input]'); const dt = new DataTransfer();
+      dt.items.add(new File([u], 'anh-nhom.png', { type: 'image/png' })); inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    ok('286 UI: xem trước ảnh đã chọn', await until(qa, `!!document.querySelector('[data-testid=chat-group-avatar-preview]')`));
+    await shot286(ba, '7-doi-anh-xem-truoc.png');
+    await qa(`document.querySelector('[data-testid=chat-group-avatar-save]').click()`);
+    ok('286 UI: lưu ảnh → hộp đóng, ngăn hiện ảnh nhóm', await until(qa, `!document.querySelector('[data-testid=chat-group-avatar-dialog]')
+      && [...document.querySelectorAll('[data-testid=chat-settings] [data-testid=chat-group-avatar] img')].some((i) => i.complete && i.naturalWidth > 0)`, 15000));
+    ok('286 UI: B thấy ảnh nhóm ở danh sách + đầu khung + tin hệ thống', await until(qb, `(() => {
+      const row = [...document.querySelectorAll('[data-testid=chat-conversation]')].find((x) => x.textContent.includes(${JSON.stringify(NEW)}));
+      const head = document.querySelector('[data-testid=chat-title]')?.parentElement?.parentElement;
+      const loaded = (el) => [...(el?.querySelectorAll('[data-testid=chat-group-avatar] img') ?? [])].some((i) => i.complete && i.naturalWidth > 0);
+      return loaded(row) && loaded(head) && document.body.textContent.includes(${JSON.stringify(`${A.name} đã đổi ảnh nhóm`)}); })()`, 15000));
+    await shot286(ba, '8-ngan-nhom-anh-ten-moi.png');
+    await shot286(bb, '9-b-thay-ngay.png');
+
+    // B (chủ) rời → hộp chọn người nhận (chọn sẵn A) → A có nhãn Chủ nhóm
+    await qb(`document.querySelector('[data-testid=chat-settings-toggle]').click()`);
+    await until(qb, `!!document.querySelector('[data-testid=chat-group-leave]')`);
+    await qb(`document.querySelector('[data-testid=chat-group-leave]').click()`);
+    ok('286 UI: chủ bấm Rời nhóm → hộp chọn người nhận, chọn sẵn A', await until(qb, `(() => { const d = document.querySelector('[data-testid=chat-transfer-owner]');
+      const o = [...(d?.querySelectorAll('[data-testid=chat-transfer-owner-option]') ?? [])];
+      return o.length === 1 && o[0].textContent.includes(${JSON.stringify(A.name)}) && o[0].querySelector('[role=radio]')?.getAttribute('aria-checked') === 'true'; })()`));
+    await shot286(bb, '10-chon-chu-moi.png');
+    await qb(`document.querySelector('[data-testid=chat-transfer-owner-confirm]').click()`);
+    ok('286 UI: B rời → nhóm biến khỏi danh sách của B', await until(qb, `![...document.querySelectorAll('[data-testid=chat-conversation]')].some((x) => x.textContent.includes(${JSON.stringify(NEW)}))`, 12000));
+    ok('286 UI: A thấy ngay mình có nhãn Chủ nhóm + tin "… là chủ nhóm mới"', await until(qa, `[...document.querySelectorAll('[data-testid=chat-group-member]')].some((r) => r.textContent.includes(${JSON.stringify(A.name)})
+      && !!r.querySelector('[data-testid=chat-group-owner-badge]')) && document.body.textContent.includes(${JSON.stringify(`${B.name} đã rời nhóm · ${A.name} là chủ nhóm mới`)})`, 12000));
+    await shot286(ba, '11-a-la-chu-nhom.png');
+    const errs = [...ba.errors, ...bb.errors].filter((e) => !/negotiat|WebSocket|livekit|LiveKit|favicon|ERR_CONNECTION_REFUSED|Failed to load resource/i.test(e));
+    ok('286 UI: không lỗi console', errs.length === 0, errs);
+  } finally {
+    ba.close();
+    bb.close();
+  }
 }
 console.log(`\n${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);

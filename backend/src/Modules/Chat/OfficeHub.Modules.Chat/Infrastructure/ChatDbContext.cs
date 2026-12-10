@@ -30,6 +30,7 @@ public sealed class ChatDbContext(DbContextOptions<ChatDbContext> options) : DbC
             e.Property(x => x.RoomId).HasMaxLength(50);
             e.Property(x => x.LastPreview).HasMaxLength(200);
             e.Property(x => x.Title).HasMaxLength(ChatRules.MaxGroupTitleLength);
+            e.Property(x => x.AvatarFileKey).HasMaxLength(500);
             e.HasIndex(x => x.Type).IsUnique().HasFilter("\"Type\" = 'Office'").HasDatabaseName("ux_conversations_office");
             e.HasIndex(x => x.RoomId).IsUnique().HasFilter("\"RoomId\" IS NOT NULL").HasDatabaseName("ux_conversations_room");
             e.HasIndex(x => new { x.UserLowId, x.UserHighId }).IsUnique().HasFilter("\"UserLowId\" IS NOT NULL").HasDatabaseName("ux_conversations_direct");

@@ -18,7 +18,7 @@ Api là nguồn sự thật (lưu, quyền, giới hạn 1 tin / giây / tài kh
 
 | Bảng (migration `InitialChat`) | Nội dung |
 | --- | --- |
-| `conversations` | `Type` (Office / Room / Direct), `RoomId`, `UserLowId` < `UserHighId`, `LastSeq`, `LastMessageAt`, `LastPreview` (bản sao để liệt kê). Unique: một Office, một dòng / `RoomId`, một dòng / cặp |
+| `conversations` | `Type` (Office / Room / Direct / Group), `RoomId`, nhóm: `Title`, `CreatedBy`, `OwnerId`, `AvatarFileKey`, `AvatarUpdatedAt` (`ChatGroupOwnerAvatar`), `UserLowId` < `UserHighId`, `LastSeq`, `LastMessageAt`, `LastPreview` (bản sao để liệt kê). Unique: một Office, một dòng / `RoomId`, một dòng / cặp |
 | `room_members` | `(ConversationId, UserId)`, `JoinedAt` — người từng ở trong phòng / thành viên nhóm |
 | `messages` | `Id` (v7), `Seq` (identity, con trỏ cuộn), `ConversationId`, `SenderId`, `SenderName` (snapshot), `Text` ≤ 1000, `CreatedAt`, `DeletedAt` (xoá mềm), `ClientId` (unique cùng hội thoại + người gửi), `ByBot` (token bot — migration `ChatByBot`), `MentionedUserIds uuid[]` (@nhắc — `ChatMentions`, [chat-extras.md](chat-extras.md#nhắc-trong-tin-test-70)) |
 | `attachments` | `MessageId`, `FileKey`, `FileName`, `ContentType`, `Size`, `IsImage` |
@@ -42,7 +42,7 @@ API `/api/chat` + tệp đính kèm (vé, chuyển tiếp TEST-156): [chat-api.m
 
 ## Realtime (`/rt/hub/chat`, MessagePack)
 
-`Send(conversationId, text?, uploadIds?, clientId?)` → `ChatMessageDto` và `Delete(messageId)`; server → client `Message`, `MessageDeleted(conversationId, messageId)`, `Kicked`. Lỗi Api → `HubException(detail)`. Tin tới cả kết nối của người gửi → client khử trùng theo `id` / `clientId`. Kết nối bị `Abort` nếu phải đổi mật khẩu / chưa bật 2FA; `ChatSessionWatch` kiểm tra cookie mỗi `Realtime__SessionCheckSeconds`. Vào HUD 3D (`ChatFanout`): Office → nhóm `office`; Room → người đang đứng trong phòng; Direct + tin thu hồi không vào 3D; tin chỉ có tệp hiện `[Ảnh] tên` / `[Tệp] tên`. HUD vẫn cắt 200 ký tự.
+`Send(conversationId, text?, uploadIds?, clientId?)` → `ChatMessageDto` và `Delete(messageId)`; server → client `Message`, `MessageDeleted(conversationId, messageId)`, `Kicked`; nhóm: `UpdateGroup` / `LeaveGroup` → `ConversationUpdated` ([chat-settings.md](chat-settings.md)). Lỗi Api → `HubException(detail)`. Tin tới cả kết nối của người gửi → client khử trùng theo `id` / `clientId`. Kết nối bị `Abort` nếu phải đổi mật khẩu / chưa bật 2FA; `ChatSessionWatch` kiểm tra cookie mỗi `Realtime__SessionCheckSeconds`. Vào HUD 3D (`ChatFanout`): Office → nhóm `office`; Room → người đang đứng trong phòng; Direct + tin thu hồi không vào 3D; tin chỉ có tệp hiện `[Ảnh] tên` / `[Tệp] tên`. HUD vẫn cắt 200 ký tự.
 
 ## Front-end (`features/chat/`)
 

@@ -58,6 +58,37 @@ public class ImageThumbnailTests
     }
 
     [Fact]
+    public void Square_avatar_crops_center_of_wide_image()
+    {
+        // Ảnh ngang 800 × 400: nửa trái đỏ, nửa phải xanh → ô vuông 256 lấy phần giữa, hai mép là đỏ / xanh
+        using var bmp = new SKBitmap(new SKImageInfo(800, 400, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using (var canvas = new SKCanvas(bmp))
+        {
+            canvas.Clear(SKColors.Red);
+            using var paint = new SKPaint { Color = SKColors.Blue };
+            canvas.DrawRect(400, 0, 400, 400, paint);
+        }
+        using var png = bmp.Encode(SKEncodedImageFormat.Png, 90);
+        var r = ImageThumbnail.ToSquareJpeg(new MemoryStream(png.ToArray()), 256);
+        Assert.NotNull(r);
+        Assert.Equal((256, 256), (r.Width, r.Height));
+        using var back = Decode(r.Data);
+        Assert.Equal((256, 256), (back.Width, back.Height));
+        Assert.True(back.GetPixel(5, 128).Red > 200, "mép trái phải là đỏ");
+        Assert.True(back.GetPixel(250, 128).Blue > 200, "mép phải phải là xanh");
+    }
+
+    [Fact]
+    public void Square_avatar_of_small_or_rotated_image()
+    {
+        var small = ImageThumbnail.ToSquareJpeg(new MemoryStream(Encode(100, 60, SKEncodedImageFormat.Png, SKColors.Red)), 256);
+        Assert.Equal((60, 60), (small!.Width, small.Height)); // không phóng to
+        var rotated = ImageThumbnail.ToSquareJpeg(new MemoryStream(WithExifOrientation(Encode(400, 200, SKEncodedImageFormat.Jpeg, SKColors.Green), 6)), 128);
+        Assert.Equal((128, 128), (rotated!.Width, rotated.Height));
+        Assert.Null(ImageThumbnail.ToSquareJpeg(new MemoryStream("không phải ảnh"u8.ToArray()), 256));
+    }
+
+    [Fact]
     public void Not_an_image_returns_null()
     {
         Assert.Null(ImageThumbnail.ToJpeg(new MemoryStream("%PDF-1.7 không phải ảnh"u8.ToArray())));

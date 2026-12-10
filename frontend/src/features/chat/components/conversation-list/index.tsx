@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Building2, DoorOpen, PanelLeftClose, PanelLeftOpen, Plus, Search, Users } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/common/avatar';
 import { BotBadge } from '@/components/common/bot-badge';
 import { Button } from '@/components/common/button';
 import { Input } from '@/components/common/input';
@@ -13,6 +14,13 @@ import { fold } from '../../utils/labels';
 export function ConversationIcon({ c, className }: { c: IConversation; className?: string }) {
   if (c.type === 'Direct') return <PersonAvatar name={c.title} className={cn('size-10', className)} />;
   const Icon = c.type === 'Office' ? Building2 : c.type === 'Group' ? Users : DoorOpen;
+  // Nhóm có ảnh (TEST-286) → ảnh tròn; tải lỗi / chưa có ảnh → biểu tượng cũ
+  if (c.type === 'Group' && c.avatarUrl) return (
+    <Avatar className={cn('size-10', className)} data-testid="chat-group-avatar">
+      <AvatarImage src={c.avatarUrl} alt={c.title} className="object-cover" />
+      <AvatarFallback className="bg-primary/10 text-primary"><Icon className="size-5" /></AvatarFallback>
+    </Avatar>
+  );
   return (
     <div className={cn('flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary', className)}>
       <Icon className="size-5" />

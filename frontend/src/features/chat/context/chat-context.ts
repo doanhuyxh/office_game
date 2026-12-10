@@ -1,5 +1,5 @@
 import { createContext } from 'react';
-import type { ChatLinkState, IChatMessage, IMessage } from '../types/chat.types';
+import type { ChatLinkState, IChatMessage, IGroupUpdate, IMessage } from '../types/chat.types';
 
 /** Nghe tin mới của NGƯỜI KHÁC do hub đẩy; `viewing` = hội thoại đó đang mở trên màn hình (tab đang hiện). */
 export type IncomingListener = (message: IChatMessage, viewing: boolean) => void;
@@ -24,6 +24,10 @@ export interface IChatContext {
   markRead(conversationId: string): void;
   /** Đăng ký nghe tin mới của người khác (vd toast "X nhắn bạn" trong văn phòng 3D — TEST-126); trả hàm huỷ. Âm báo vẫn do provider phát. */
   subscribe(listener: IncomingListener): () => void;
+  /** Đổi tên / ảnh nhóm (TEST-286): tải ảnh lên (nếu có) rồi gửi qua hub (chưa nối → REST). Lỗi → Error có thông điệp tiếng Việt / ApiError. */
+  updateGroup(conversationId: string, update: IGroupUpdate): Promise<void>;
+  /** Rời nhóm; chủ nhóm chọn người nhận quyền (null = server chọn người vào sớm nhất). Xong → gỡ cache tin, tải lại danh sách. */
+  leaveGroup(conversationId: string, newOwnerId: string | null): Promise<void>;
 }
 
 export const ChatContext = createContext<IChatContext | null>(null);

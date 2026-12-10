@@ -70,18 +70,21 @@ public static class ChatEndpoints
         var peerIds = convs.Where(c => c.Type == ConversationType.Direct).Select(c => PeerOf(c, me)).Distinct().ToList();
         var peers = peerIds.Count > 0 ? await accounts.GetManyAsync(peerIds, ct) : new Dictionary<Guid, AccountInfo>();
 
-        var list = convs
+        var ordered = convs
             .OrderBy(c => c.Type == ConversationType.Office ? 0 : 1)
             .ThenByDescending(c => c.LastMessageAt ?? DateTimeOffset.MinValue)
             .ThenBy(c => c.CreatedAt)
-            .Select(c => ToDto(c, me, store, peers, unread.GetValueOrDefault(c.Id)) with { MentionedUnread = mentioned.GetValueOrDefault(c.Id) })
             .ToList();
+        var list = new List<ConversationDto>(ordered.Count);
+        foreach (var c in ordered)
+            list.Add(await ToDtoAsync(c, me, store, peers, unread.GetValueOrDefault(c.Id)) with { MentionedUnread = mentioned.GetValueOrDefault(c.Id) });
         return TypedResults.Ok(list);
     }
 
     private static Guid PeerOf(Conversation c, Guid me) => c.UserLowId == me ? c.UserHighId!.Value : c.UserLowId!.Value;
 
-    private static ConversationDto ToDto(Conversation c, Guid me, ChatStore store, IReadOnlyDictionary<Guid, AccountInfo> peers, int unread)
+    /// <summary>DTO hội thoại theo góc nhìn của <paramref name="me"/> (1-1: tên người kia); nhóm có ảnh → link presigned + chủ nhóm (TEST-286).</summary>
+    internal static async Task<ConversationDto> ToDtoAsync(Conversation c, Guid me, ChatStore store, IReadOnlyDictionary<Guid, AccountInfo> peers, int unread)
     {
         Guid? peer = c.Type == ConversationType.Direct ? PeerOf(c, me) : null;
         var title = c.Type switch
@@ -92,7 +95,8 @@ public static class ChatEndpoints
             _ => peers.TryGetValue(peer!.Value, out var p) ? (string.IsNullOrWhiteSpace(p.FullName) ? p.UserName : p.FullName) : "Người dùng",
         };
         var peerIsBot = peer is { } pid && peers.TryGetValue(pid, out var pa) && pa.IsBot;
-        return new ConversationDto(c.Id, c.Type, title, c.RoomId, peer, c.LastMessageAt, c.LastPreview, unread, peerIsBot);
+        return new ConversationDto(c.Id, c.Type, title, c.RoomId, peer, c.LastMessageAt, c.LastPreview, unread, peerIsBot,
+            AvatarUrl: await store.GroupAvatarUrlAsync(c), OwnerId: c.Type == ConversationType.Group ? c.OwnerId : null);
     }
 
     /// <summary>
@@ -158,7 +162,7 @@ public static class ChatEndpoints
             }
         }
         var unread = await store.UnreadAsync(me, [conv.Id], ct);
-        return TypedResults.Ok(ToDto(conv, me, store, new Dictionary<Guid, AccountInfo> { [req.UserId] = peer }, unread.GetValueOrDefault(conv.Id)));
+        return TypedResults.Ok(await ToDtoAsync(conv, me, store, new Dictionary<Guid, AccountInfo> { [req.UserId] = peer }, unread.GetValueOrDefault(conv.Id)));
     }
 
     // ---------------- Tin nhắn ----------------
@@ -512,11 +516,11 @@ public static class ChatEndpoints
         if (await InactiveAsync(ids, accounts, ct)) return new Validation().Add("userIds", "Có người được chọn không còn hoạt động").Problem();
 
         var now = clock.GetUtcNow();
-        var conv = new Conversation { Type = ConversationType.Group, Title = req.Title!.Trim(), CreatedBy = me, CreatedAt = now };
+        var conv = new Conversation { Type = ConversationType.Group, Title = req.Title!.Trim(), CreatedBy = me, OwnerId = me, CreatedAt = now };
         db.Conversations.Add(conv);
         foreach (var u in ids.Append(me)) db.RoomMembers.Add(new RoomMember { ConversationId = conv.Id, UserId = u, JoinedAt = now });
         await db.SaveChangesAsync(ct);
-        return TypedResults.Ok(ToDto(conv, me, store, new Dictionary<Guid, AccountInfo>(), 0));
+        return TypedResults.Ok(await ToDtoAsync(conv, me, store, new Dictionary<Guid, AccountInfo>(), 0));
     }
 
     private static async Task<bool> InactiveAsync(List<Guid> ids, IAccountService accounts, CancellationToken ct)
@@ -541,8 +545,9 @@ public static class ChatEndpoints
         var people = (await dir.ListActiveAsync(ct)).Where(e => e.UserId is not null).ToDictionary(e => e.UserId!.Value);
         var accs = await accounts.GetManyAsync(userIds, ct);
         var list = userIds.Select(u => people.TryGetValue(u, out var e)
-                ? new GroupMemberDto(u, e.FullName, e.Code, u == conv.CreatedBy)
-                : new GroupMemberDto(u, accs.TryGetValue(u, out var a) ? (string.IsNullOrWhiteSpace(a.FullName) ? a.UserName : a.FullName) : "Người dùng", null, u == conv.CreatedBy))
+                ? new GroupMemberDto(u, e.FullName, e.Code, u == conv.CreatedBy, u == conv.OwnerId)
+                : new GroupMemberDto(u, accs.TryGetValue(u, out var a) ? (string.IsNullOrWhiteSpace(a.FullName) ? a.UserName : a.FullName) : "Người dùng", null,
+                    u == conv.CreatedBy, u == conv.OwnerId))
             .ToList();
         return TypedResults.Ok(list);
     }
@@ -572,15 +577,46 @@ public static class ChatEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Rời nhóm: mất quyền xem nhóm (tin cũ của mình vẫn còn). Người cuối cùng rời → nhóm không còn ai thấy.</summary>
-    private static async Task<Results<NoContent, ProblemHttpResult>> LeaveGroupAsync(string id, ClaimsPrincipal user, ChatDbContext db,
-        ChatStore store, CancellationToken ct)
+    /// <summary>
+    /// Rời nhóm: mất quyền xem nhóm (tin cũ của mình vẫn còn). Chủ nhóm rời → chuyển quyền cho <paramref name="newOwnerId"/> hoặc thành viên vào
+    /// sớm nhất (TEST-286, <see cref="ChatGroups.LeaveAsync"/>); người cuối cùng rời → nhóm không còn ai thấy, không còn chủ.
+    /// Trả hội thoại sau khi đổi + tin hệ thống + thành viên còn lại để Realtime phát <c>ConversationUpdated</c>.
+    /// </summary>
+    private static async Task<Results<Ok<GroupChangeResultDto>, ProblemHttpResult, ValidationProblem>> LeaveGroupAsync(string id, Guid? newOwnerId,
+        ClaimsPrincipal user, ChatStore store, ChatGroups groups, IAccountService accounts, CancellationToken ct)
     {
         var me = Me(user);
         if (await MyGroupAsync(id, me, store, ct) is not { } conv) return Unknown();
-        await db.RoomMembers.Where(m => m.ConversationId == conv.Id && m.UserId == me).ExecuteDeleteAsync(ct);
-        await db.ReadStates.Where(r => r.ConversationId == conv.Id && r.UserId == me).ExecuteDeleteAsync(ct);
-        return TypedResults.NoContent();
+        var (change, error) = await groups.LeaveAsync(conv, me, ActorName(user), newOwnerId, (u, c) => NameOfAsync(u, store, accounts, c), ct);
+        if (error is not null) return error.Field is { } f ? new Validation().Add(f, error.Message).Problem() : GroupProblem(error);
+        if (change is null) return Unknown();
+        return TypedResults.Ok(await GroupResultAsync(change, me, store, ct));
+    }
+
+    internal static string ActorName(ClaimsPrincipal user) => user.FindFirstValue(ClaimNames.FullName) ?? user.Identity?.Name ?? "?";
+
+    /// <summary>Tên hiện của một tài khoản: nhân viên đang làm → họ tên; không thì tên tài khoản.</summary>
+    private static async Task<string> NameOfAsync(Guid userId, ChatStore store, IAccountService accounts, CancellationToken ct)
+    {
+        if ((await store.PeopleAsync(ct)).TryGetValue(userId, out var e)) return e.FullName;
+        var a = await accounts.GetAsync(userId, ct);
+        return a is null ? "Người dùng" : string.IsNullOrWhiteSpace(a.FullName) ? a.UserName : a.FullName;
+    }
+
+    /// <summary>Lỗi không gắn field (409 chưa tải xong, 422 ảnh hỏng).</summary>
+    internal static ProblemHttpResult GroupProblem(GroupError e) => e.Status switch
+    {
+        StatusCodes.Status409Conflict => Problems.Conflict(e.Message),
+        _ => TypedResults.Problem(e.Message, statusCode: e.Status),
+    };
+
+    /// <summary>Hội thoại (góc nhìn người thao tác, không kèm số chưa đọc) + tin hệ thống + thành viên hiện tại (người nhận realtime).</summary>
+    internal static async Task<GroupChangeResultDto> GroupResultAsync(GroupChange change, Guid me, ChatStore store, CancellationToken ct)
+    {
+        var dto = await ToDtoAsync(change.Conversation, me, store, new Dictionary<Guid, AccountInfo>(), 0);
+        var msgs = new List<MessageDto>();
+        foreach (var m in change.SystemMessages) msgs.Add(await store.ToDtoAsync(m));
+        return new GroupChangeResultDto(dto, msgs, await store.RecipientsAsync(change.Conversation, ct) ?? []);
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> ReadAsync(string id, ClaimsPrincipal user, ChatStore store,

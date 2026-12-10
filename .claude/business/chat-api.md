@@ -6,7 +6,7 @@
 
 | Method | Path | Kết quả |
 | --- | --- | --- |
-| GET | `/conversations` | Office đầu, còn lại theo tin mới nhất: `id, type, title, roomId, peerUserId, lastMessageAt, lastPreview, unread` |
+| GET | `/conversations` | Office đầu, còn lại theo tin mới nhất: `id, type, title, roomId, peerUserId, lastMessageAt, lastPreview, unread`, nhóm: `avatarUrl` (presigned 60 phút), `ownerId` |
 | GET | `/unread-count` · `/people?search=` | `{count}` · ≤ 20 người để nhắn 1-1 (tìm không dấu theo tên / mã) |
 | POST | `/conversations/direct` `{userId}` | lấy hoặc tạo 1-1 (chính mình 400, tài khoản khoá 404) |
 | GET | `/conversations/{id}/messages?before=&take=` | `{items (tăng dần seq), hasMore}` — con trỏ `seq` thay `page/pageSize` (tin mới chen vào làm lệch trang) |
@@ -15,6 +15,8 @@
 | POST | `/uploads` · GET `/attachments/{id}/url?download=` | vé + presigned PUT 30 phút · link tải mới (404 nếu tin thu hồi / không phải thành viên) |
 | GET | `/attachments/{id}` · `/attachments/{id}/preview?max=` | TEST-151 (cho MCP `view_attachment`, token AI chỉ tài khoản bot): `AttachmentDto` + link 10 phút · ảnh → JPEG cạnh dài ≤ 1280 (`BuildingBlocks/Imaging/ImageThumbnail`, SkiaSharp; không lưu bản thu nhỏ), không phải ảnh 400, hỏng / > 40 MP 422. Quyền như `/url` |
 | GET | `/conversations/{id}/library?kind=media\|files\|links&before=&take=` | TEST-285 kho Ảnh / Tệp / Link của ngăn cài đặt: `{items, hasMore, nextBefore}`, phân trang theo tin (≤ 50), bỏ tin thu hồi, người ngoài 404, không cho token AI — [chat-settings.md](chat-settings.md) |
+| PATCH | `/conversations/{id}` `{title?, avatarUploadId?, removeAvatar?}` | TEST-286 đổi tên / ảnh nhóm (mọi thành viên): `{conversation, messages, recipients}`; không phải nhóm 400, người ngoài 404, ảnh sai loại 400 / hỏng 422, không cho token AI — [chat-settings.md](chat-settings.md#nhóm-ảnh-tên-chủ-nhóm-test-286) |
+| DELETE | `/conversations/{id}/members/me?newOwnerId=` | rời nhóm → `{conversation, messages, recipients}`; chủ rời chuyển quyền, `newOwnerId` ngoài nhóm 400 |
 | POST | `/internal/rooms/{roomId}/members` | `AllowAnonymous` + `X-Chat-Key`, 204 idempotent, sai khoá 401 |
 
 `id` hội thoại: Guid, `office` hoặc `room:<id>`. Quy tắc (`Domain/ChatRules.cs`): trim, ≤ **1000** ký tự, cần chữ hoặc ≥ 1 tệp, ≤ **5** tệp; < 1 giây → **429**; gửi lại cùng `clientId` → trả tin cũ. **Chưa đọc** = tin người khác, chưa thu hồi, `Seq` > `LastReadSeq`; Office khởi tạo ở tin mới nhất khi xem lần đầu, Room khi vào phòng, Direct bắt đầu từ 0. **Thu hồi**: API ẩn chữ + tệp (`deleted: true`) nhưng dòng và file S3 vẫn giữ. Sửa tin (24 giờ), cảm xúc, tìm: [chat-extras.md](chat-extras.md).

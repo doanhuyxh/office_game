@@ -53,6 +53,43 @@ public static class ImageThumbnail
         return data is null ? null : new Result(data.ToArray(), outW, outH);
     }
 
+    /// <summary>
+    /// Ảnh vuông JPEG cạnh = <paramref name="side"/> (ảnh có cạnh ngắn nhỏ hơn → cạnh ngắn đó, không phóng to): thu cạnh ngắn về cạnh vuông rồi
+    /// cắt giữa — ảnh đại diện nhóm chat (TEST-286). Cùng an toàn như <see cref="ToJpeg"/>; null = không phải ảnh / hỏng / quá lớn.
+    /// </summary>
+    public static Result? ToSquareJpeg(Stream input, int side, int quality = DefaultQuality)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(side, 1);
+        using var codec = SKCodec.Create(input);
+        if (codec is null) return null;
+        var src = codec.Info;
+        if (src.Width <= 0 || src.Height <= 0 || (long)src.Width * src.Height > MaxPixels) return null;
+
+        var shortest = Math.Min(src.Width, src.Height);
+        var outSide = Math.Min(side, shortest);
+        var k = (double)outSide / shortest;
+        var dims = k < 1 ? codec.GetScaledDimensions((float)k) : new SKSizeI(src.Width, src.Height);
+        using var decoded = new SKBitmap(new SKImageInfo(dims.Width, dims.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
+        var r = codec.GetPixels(decoded.Info, decoded.GetPixels());
+        if (r is not (SKCodecResult.Success or SKCodecResult.IncompleteInput)) return null;
+
+        // Kích thước ảnh mã hoá sau thu nhỏ (cạnh ngắn = outSide), rồi xoay theo EXIF và đặt tâm vào giữa ô vuông
+        int w = Math.Max(outSide, (int)Math.Round(src.Width * k)), h = Math.Max(outSide, (int)Math.Round(src.Height * k));
+        var origin = codec.EncodedOrigin;
+        var (dispW, dispH) = SwapsAxes(origin) ? (h, w) : (w, h);
+        using var output = new SKBitmap(new SKImageInfo(outSide, outSide, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using (var canvas = new SKCanvas(output))
+        {
+            canvas.Clear(SKColors.White);
+            canvas.SetMatrix(SKMatrix.CreateTranslation((outSide - dispW) / 2f, (outSide - dispH) / 2f).PreConcat(OriginMatrix(origin, w, h)));
+            using var image = SKImage.FromBitmap(decoded);
+            using var paint = new SKPaint();
+            canvas.DrawImage(image, new SKRect(0, 0, w, h), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), paint);
+        }
+        using var data = output.Encode(SKEncodedImageFormat.Jpeg, Math.Clamp(quality, 1, 100));
+        return data is null ? null : new Result(data.ToArray(), outSide, outSide);
+    }
+
     /// <summary>Kích thước sau khi thu cạnh dài về ≤ <paramref name="maxSide"/>, giữ tỉ lệ, tối thiểu 1px.</summary>
     public static (int Width, int Height) Fit(int width, int height, int maxSide)
     {

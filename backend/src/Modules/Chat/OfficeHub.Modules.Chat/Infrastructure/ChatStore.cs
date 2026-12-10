@@ -95,6 +95,12 @@ public sealed class ChatStore(ChatDbContext db, ChatRooms rooms, IFileStorage fi
 
     public string? RoomNameOf(Conversation c) => c.RoomId is null ? null : rooms.Find(c.RoomId)?.Name;
 
+    /// <summary>Ảnh nhóm (TEST-286): link presigned hạn <see cref="ChatRules.AttachmentUrlTtl"/>; không phải nhóm / chưa có ảnh → null.</summary>
+    public async Task<string?> GroupAvatarUrlAsync(Conversation c) =>
+        c.Type == ConversationType.Group && c.AvatarFileKey is { } key
+            ? await files.GetDownloadUrlAsync(key, "group-avatar.jpg", inline: true, ChatRules.AttachmentUrlTtl)
+            : null;
+
     /// <summary>Tin kèm tệp + cảm xúc (đủ để quy đổi DTO).</summary>
     public IQueryable<Message> MessagesWithDetails() => db.Messages.Include(m => m.Attachments).Include(m => m.Reactions).AsSplitQuery();
 

@@ -80,6 +80,29 @@ public sealed class ChatHub(ChatConnections connections, SessionValidator sessio
         return await fanout.PublishUpdatedAsync(result, UserId);
     }
 
+    /// <summary>
+    /// Đổi tên / ảnh nhóm (TEST-286, mọi thành viên): <paramref name="avatarUploadId"/> = vé tải lên đã PUT xong; <paramref name="removeAvatar"/> = gỡ ảnh.
+    /// Thành viên nhận tin hệ thống + <c>ConversationUpdated</c>; trả hội thoại sau khi đổi.
+    /// </summary>
+    public async Task<ChatConversationDto> UpdateGroup(string conversationId, string? title, string? avatarUploadId, bool? removeAvatar)
+    {
+        Guid? upload = null;
+        if (!string.IsNullOrEmpty(avatarUploadId))
+            upload = Guid.TryParse(avatarUploadId, out var g) ? g : throw new HubException("Ảnh tải lên không hợp lệ");
+        var result = await api.UpdateGroupAsync(Cookie(), conversationId, title, upload, removeAvatar == true, Context.ConnectionAborted);
+        return await fanout.PublishGroupChangeAsync(result, UserId);
+    }
+
+    /// <summary>Rời nhóm; chủ nhóm rời → chuyển quyền cho <paramref name="newOwnerId"/> (trống = người vào sớm nhất). Thành viên còn lại nhận <c>ConversationUpdated</c>.</summary>
+    public async Task LeaveGroup(string conversationId, string? newOwnerId)
+    {
+        Guid? owner = null;
+        if (!string.IsNullOrEmpty(newOwnerId))
+            owner = Guid.TryParse(newOwnerId, out var g) ? g : throw new HubException("Người nhận quyền không hợp lệ");
+        var result = await api.LeaveGroupAsync(Cookie(), conversationId, owner, Context.ConnectionAborted);
+        await fanout.PublishGroupChangeAsync(result, null);
+    }
+
     private string Cookie() =>
         connections.TryGet(Context.ConnectionId, out var c) && c.AuthCookie is { } cookie ? cookie : throw new HubException(SessionWatch.ExpiredReason);
 }

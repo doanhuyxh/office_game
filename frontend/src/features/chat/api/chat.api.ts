@@ -1,6 +1,6 @@
 import { http, httpPost } from '@/services/api-client';
 import type {
-  IConversation, IGroupMember, ILibraryPage, IMentionCandidate, IMessage, IMessagePage, IPerson, ISendResult, IUploadTicket, LibraryKind,
+  IConversation, IGroupChangeResult, IGroupMember, ILibraryPage, IMentionCandidate, IMessage, IMessagePage, IPerson, ISendResult, IUploadTicket, LibraryKind,
 } from '../types/chat.types';
 
 const base = '/api/chat';
@@ -39,7 +39,12 @@ export const chatApi = {
   mentionCandidates: (conversationId: string, search: string) =>
     http<IMentionCandidate[]>(`${base}/conversations/${conversationId}/mention-candidates?search=${encodeURIComponent(search)}`),
   addMembers: (conversationId: string, userIds: string[]) => httpPost<void>(`${base}/conversations/${conversationId}/members`, { userIds }),
-  leaveGroup: (conversationId: string) => http<void>(`${base}/conversations/${conversationId}/members/me`, { method: 'DELETE' }),
+  /** Rời nhóm; chủ nhóm rời → `newOwnerId` nhận quyền (bỏ trống = server chọn người vào sớm nhất). Dự phòng cho hub `LeaveGroup`. */
+  leaveGroup: (conversationId: string, newOwnerId?: string | null) =>
+    http<IGroupChangeResult>(`${base}/conversations/${conversationId}/members/me${newOwnerId ? `?newOwnerId=${newOwnerId}` : ''}`, { method: 'DELETE' }),
+  /** Đổi tên / ảnh nhóm (mọi thành viên — TEST-286). Dự phòng cho hub `UpdateGroup` khi hub chưa kết nối. */
+  updateGroup: (conversationId: string, body: { title?: string | null; avatarUploadId?: string | null; removeAvatar?: boolean }) =>
+    http<IGroupChangeResult>(`${base}/conversations/${conversationId}`, { method: 'PATCH', body: JSON.stringify(body) }),
   /** Kho của hội thoại: tin mới nhất trước, con trỏ `before` = `nextBefore` của trang trước. */
   library: (conversationId: string, kind: LibraryKind, before: number | null, take = 30) =>
     http<ILibraryPage>(`${base}/conversations/${conversationId}/library?kind=${kind}&take=${take}${before !== null ? `&before=${before}` : ''}`),
