@@ -27,6 +27,7 @@ public sealed class ChatModule : IModule
         services.AddSingleton<ChatThrottle>();
         services.AddScoped<ChatStore>();
         services.AddScoped<ChatGroups>();
+        services.AddScoped<ChatHistory>();
         services.AddScoped<OfficeHub.Modules.Meetings.Contracts.IMeetingRoomChannel, MeetingRoomChannel>(); // họp agent (TEST-75): kênh phòng cho Meetings
         services.AddHostedService<ChatMigrator>();
     }

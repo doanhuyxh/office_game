@@ -1,6 +1,6 @@
 import { http, httpPost } from '@/services/api-client';
 import type {
-  IConversation, IGroupChangeResult, IGroupMember, ILibraryPage, IMentionCandidate, IMessage, IMessagePage, IPerson, ISendResult, IUploadTicket, LibraryKind,
+  IClearHistoryResult, IConversation, IGroupChangeResult, IGroupMember, ILibraryPage, IMentionCandidate, IMessage, IMessagePage, IPerson, ISendResult, IUploadTicket, LibraryKind,
 } from '../types/chat.types';
 
 const base = '/api/chat';
@@ -45,6 +45,12 @@ export const chatApi = {
   /** Đổi tên / ảnh nhóm (mọi thành viên — TEST-286). Dự phòng cho hub `UpdateGroup` khi hub chưa kết nối. */
   updateGroup: (conversationId: string, body: { title?: string | null; avatarUploadId?: string | null; removeAvatar?: boolean }) =>
     http<IGroupChangeResult>(`${base}/conversations/${conversationId}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  /**
+   * Xoá lịch sử với mọi thành viên (TEST-287) — dự phòng cho hub `ClearConversation`. `undefined` = 204, sau mốc chưa có tin mới để xoá.
+   * Không có quyền → 403; không xem được hội thoại → 404.
+   */
+  clearHistory: (conversationId: string) =>
+    http<IClearHistoryResult | undefined>(`${base}/conversations/${conversationId}/messages`, { method: 'DELETE' }),
   /** Kho của hội thoại: tin mới nhất trước, con trỏ `before` = `nextBefore` của trang trước. */
   library: (conversationId: string, kind: LibraryKind, before: number | null, take = 30) =>
     http<ILibraryPage>(`${base}/conversations/${conversationId}/library?kind=${kind}&take=${take}${before !== null ? `&before=${before}` : ''}`),

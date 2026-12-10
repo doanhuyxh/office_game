@@ -10,6 +10,8 @@ export interface ChatHandlers {
   updated(m: IChatMessage): void;
   /** Nhóm đổi tên / ảnh / chủ nhóm (TEST-286). */
   conversationUpdated(c: IConversationUpdate): void;
+  /** Lịch sử hội thoại bị xoá với mọi thành viên (TEST-287): bỏ tin `seq ≤ clearedSeq` khỏi cache. */
+  conversationCleared(conversationId: string, clearedSeq: number): void;
   kicked(reason: string): void;
   state(s: ChatLinkState): void;
   /** Kết nối lại thành công sau khi mất → bù tin bị lỡ. */
@@ -62,6 +64,7 @@ export class ChatConnection {
     this.conn.on('Message', (m) => h.message(normalize(camel(m))));
     this.conn.on('MessageUpdated', (m) => h.updated(normalize(camel(m))));
     this.conn.on('ConversationUpdated', (c) => h.conversationUpdated(normalizeConversation(camel(c))));
+    this.conn.on('ConversationCleared', (conversationId: string, clearedSeq: number | bigint) => h.conversationCleared(conversationId, Number(clearedSeq)));
     this.conn.on('MessageDeleted', (conversationId: string, messageId: string) => h.deleted(conversationId, messageId));
     this.conn.on('Kicked', (reason: string) => {
       this.kickedOut = true;
@@ -142,6 +145,16 @@ export class ChatConnection {
   async leaveGroup(conversationId: string, newOwnerId: string | null) {
     try {
       await this.conn.invoke('LeaveGroup', conversationId, newOwnerId);
+    } catch (err) {
+      throw new Error(hubErrorMessage(err));
+    }
+  }
+
+  /** Xoá lịch sử với mọi thành viên (TEST-287; server kiểm quyền). Trả mốc mới; null = không có gì để xoá. Mọi tab nhận `ConversationCleared`. */
+  async clearConversation(conversationId: string): Promise<number | null> {
+    try {
+      const seq: number | bigint | null = await this.conn.invoke('ClearConversation', conversationId);
+      return seq === null || seq === undefined ? null : Number(seq);
     } catch (err) {
       throw new Error(hubErrorMessage(err));
     }

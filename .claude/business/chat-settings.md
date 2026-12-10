@@ -14,7 +14,7 @@ trong đoạn chat từ kho (ngoài phạm vi). Đây là việc nền cho avata
 - Đầu ngăn: biểu tượng, tên hội thoại, dòng phụ theo loại — **1-1**: phòng ban · chức danh · mã người kia (`useChatPeer`); **Nhóm**: "Nhóm chat";
   **Kênh phòng** / **Toàn văn phòng**: mô tả kênh.
 - **Nhóm**: mục Thành viên (danh sách, người tạo nhóm, "Thêm người" — trước là hộp thoại `GroupMembersDialog`, đã bỏ cùng nút 👥 ở đầu khung)
-  và nút **Rời nhóm** ở khối thao tác cuối ngăn. Ảnh / tên nhóm sửa được → việc avatar nhóm; mục "Xoá lịch sử trò chuyện" → việc xoá lịch sử (đặt vào khối thao tác).
+  và nút **Rời nhóm** ở khối thao tác cuối ngăn. Ảnh / tên nhóm sửa được → việc avatar nhóm; "Xoá lịch sử trò chuyện" ở khối thao tác: [chat-clear-history.md](chat-clear-history.md).
 - Kho: tab chưa mở thì chưa tải. **Ảnh** = lưới 3 cột, bấm mở `ImageViewer` dùng chung (chuyển qua các ảnh đã tải của kho, tải về);
   **Tệp** = tên, cỡ, người gửi, ngày, nút tải (`downloadAttachment` — xin link mới); **Link** = host, URL (tab mới, `rel="noopener noreferrer"`),
   người gửi, ngày. Cuộn tới cuối → tải trang cũ hơn (IntersectionObserver).

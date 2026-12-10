@@ -19,7 +19,7 @@ const updateThread = (qc: QueryClient, conversationId: string, fn: (t: IMessageT
 /** Chèn tin server vào cache của hội thoại (nếu đã tải); trả true nếu hội thoại đã có cache. */
 export function upsertMessage(qc: QueryClient, m: IMessage): boolean {
   const had = !!qc.getQueryData(chatKeys.messages(m.conversationId));
-  if (had) updateThread(qc, m.conversationId, (t) => ({ ...t, items: mergeItems(t.items, [m]) }));
+  if (had) updateThread(qc, m.conversationId, (t) => ({ ...t, items: dropCleared(m.conversationId, mergeItems(t.items, [m])) }));
   return had;
 }
 
@@ -93,4 +93,30 @@ export function applyConversationUpdate(qc: QueryClient, u: IConversationUpdate)
   qc.setQueryData<IConversation[]>(chatKeys.conversations, list.map((c) =>
     (c.id === u.id ? { ...c, title: u.title, avatarUrl: u.avatarUrl, ownerId: u.ownerId } : c)));
   return true;
+}
+
+/**
+ * Mốc xoá lịch sử đã biết trong phiên (TEST-287), theo id hội thoại — lượt tải tin bắt đầu TRƯỚC khi nhận `ConversationCleared` mà về sau
+ * vẫn không được đưa tin cũ trở lại cache (server đã lọc cho các lượt tải mới).
+ */
+const clearedMarks = new Map<string, number>();
+
+/** Bỏ tin server `seq ≤ mốc xoá` đã biết của hội thoại (tin đang gửi giữ nguyên). */
+export function dropCleared(conversationId: string, items: IMessage[]): IMessage[] {
+  const mark = clearedMarks.get(conversationId);
+  return mark === undefined ? items : items.filter((m) => m.local || m.seq > mark);
+}
+
+/**
+ * Lịch sử hội thoại bị xoá (hub `ConversationCleared` / kết quả REST): ghi mốc, cắt cache tin của hội thoại (cả cache theo bí danh
+ * "office" / "room:<id>" của khung chat 3D) — không còn tin cũ hơn để tải. Kho media + danh sách + số chưa đọc do người gọi làm mới.
+ */
+export function applyClear(qc: QueryClient, conversationId: string, clearedSeq: number) {
+  clearedMarks.set(conversationId, Math.max(clearedSeq, clearedMarks.get(conversationId) ?? 0));
+  const c = qc.getQueryData<IConversation[]>(chatKeys.conversations)?.find((x) => x.id === conversationId);
+  const keys = [conversationId, ...(c?.type === 'Office' ? ['office'] : c?.type === 'Room' && c.roomId ? [`room:${c.roomId}`] : [])];
+  for (const key of keys) {
+    if (key !== conversationId) clearedMarks.set(key, clearedMarks.get(conversationId)!);
+    updateThread(qc, key, (t) => ({ items: dropCleared(key, t.items), hasMore: false }));
+  }
 }

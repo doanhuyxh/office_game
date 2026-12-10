@@ -103,6 +103,16 @@ public sealed class ChatHub(ChatConnections connections, SessionValidator sessio
         await fanout.PublishGroupChangeAsync(result, null);
     }
 
+    /// <summary>
+    /// Xoá lịch sử hội thoại với mọi thành viên (TEST-287; Api kiểm quyền: 1-1 / chủ nhóm / HR). Thành viên nhận <c>ConversationCleared</c>
+    /// + tin hệ thống. Trả mốc mới; null = không có gì để xoá.
+    /// </summary>
+    public async Task<long?> ClearConversation(string conversationId)
+    {
+        var result = await api.ClearHistoryAsync(Cookie(), conversationId, Context.ConnectionAborted);
+        return result is null ? null : await fanout.PublishClearedAsync(result, UserId);
+    }
+
     private string Cookie() =>
         connections.TryGet(Context.ConnectionId, out var c) && c.AuthCookie is { } cookie ? cookie : throw new HubException(SessionWatch.ExpiredReason);
 }

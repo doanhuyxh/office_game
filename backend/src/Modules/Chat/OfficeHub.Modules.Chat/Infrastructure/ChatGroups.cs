@@ -79,7 +79,7 @@ public sealed class ChatGroups(ChatDbContext db, IFileStorage files, TimeProvide
         var msgs = texts.Select(t => SystemMessage(conv.Id, t, now)).ToList();
         db.Messages.AddRange(msgs);
         await db.SaveChangesAsync(ct);
-        await BumpLastAsync(conv, msgs, now, ct);
+        await BumpLastAsync(db, conv, msgs, now, ct);
 
         // Sau khi đã lưu: dọn file gốc của vé và ảnh cũ (lỗi S3 ở đây không làm hỏng thay đổi đã ghi)
         if (ticket is not null) await TryDeleteAsync(ticket.FileKey, ct);
@@ -121,19 +121,19 @@ public sealed class ChatGroups(ChatDbContext db, IFileStorage files, TimeProvide
         db.ReadStates.RemoveRange(await db.ReadStates.Where(r => r.ConversationId == conv.Id && r.UserId == me).ToListAsync(ct));
         db.Messages.AddRange(msgs);
         await db.SaveChangesAsync(ct);
-        await BumpLastAsync(conv, msgs, now, ct);
+        await BumpLastAsync(db, conv, msgs, now, ct);
         if (tx is not null) await tx.CommitAsync(ct);
         return (new GroupChange(conv, msgs), null);
     }
 
-    private static Message SystemMessage(Guid conversationId, string text, DateTimeOffset now) => new()
+    internal static Message SystemMessage(Guid conversationId, string text, DateTimeOffset now) => new()
     {
         ConversationId = conversationId, SenderId = Guid.Empty, SenderName = ChatRules.SystemSenderName,
         Text = text.Length > ChatRules.MaxTextLength ? text[..ChatRules.MaxTextLength] : text, CreatedAt = now,
     };
 
     /// <summary>Tin hệ thống mới nhất thành dòng xem trước của hội thoại (Postgres: chỉ tiến <c>LastSeq</c> như khi gửi tin).</summary>
-    private async Task BumpLastAsync(Conversation conv, IReadOnlyList<Message> msgs, DateTimeOffset now, CancellationToken ct)
+    internal static async Task BumpLastAsync(ChatDbContext db, Conversation conv, IReadOnlyList<Message> msgs, DateTimeOffset now, CancellationToken ct)
     {
         if (msgs.Count == 0) return;
         var last = msgs[^1];

@@ -60,6 +60,28 @@ public sealed class ChatApi(IHttpClientFactory http, IOptions<ChatSettings> sett
         CallAsync<GroupChangeResultDto>(new HttpRequestMessage(HttpMethod.Delete,
             $"/api/chat/conversations/{Uri.EscapeDataString(conversationId)}/members/me{(newOwnerId is { } o ? $"?newOwnerId={o}" : "")}"), cookie, ct);
 
+    /// <summary>
+    /// Xoá lịch sử hội thoại (TEST-287) — <c>DELETE /api/chat/conversations/{id}/messages</c>; Api kiểm quyền (1-1 / chủ nhóm / HR).
+    /// null = 204, không có gì để xoá (không phát gì).
+    /// </summary>
+    public async Task<ClearHistoryResultDto?> ClearHistoryAsync(string? cookie, string conversationId, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Delete, $"/api/chat/conversations/{Uri.EscapeDataString(conversationId)}/messages");
+        if (cookie is null) throw new HubException(SessionWatch.ExpiredReason);
+        req.Headers.Add("Cookie", cookie);
+        using var res = await DoAsync(req, ct);
+        if (!res.IsSuccessStatusCode) throw await ErrorAsync(res, ct);
+        if (res.StatusCode == HttpStatusCode.NoContent) return null;
+        try
+        {
+            return await res.Content.ReadFromJsonAsync<ClearHistoryResultDto>(Json, ct) ?? throw new HubException("Máy chủ tin nhắn trả dữ liệu không hợp lệ");
+        }
+        catch (JsonException)
+        {
+            throw new HubException("Máy chủ tin nhắn trả dữ liệu không hợp lệ");
+        }
+    }
+
     /// <summary>Báo Api: người dùng đã ở trong phòng này (cấp quyền xem kênh phòng). Idempotent; không gửi cookie.</summary>
     public async Task JoinRoomAsync(string userId, string mapRoomId, CancellationToken ct = default)
     {

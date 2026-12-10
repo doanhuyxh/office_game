@@ -10,6 +10,7 @@
 | Tin nhắn: kênh Office / phòng / 1-1, ảnh + tệp, thu hồi, chưa đọc, `ChatHub` · sửa tin, cảm xúc, tìm, nhóm tuỳ chọn · khung chat trong văn phòng 3D | [chat.md](chat.md) · [chat-extras.md](chat-extras.md) · [chat-office.md](chat-office.md) |
 | API `/api/chat`, tệp đính kèm (vé tải lên, chuyển tiếp) | [chat-api.md](chat-api.md) |
 | Ngăn cài đặt hội thoại (nút ⚙), kho Ảnh / Tệp / Link (`/library`), thành viên nhóm trong ngăn | [chat-settings.md](chat-settings.md) |
+| Xoá lịch sử trò chuyện (xoá mềm theo mốc `ClearedSeq`, mọi thành viên), quyền theo loại hội thoại, hub `ClearConversation` | [chat-clear-history.md](chat-clear-history.md) |
 | Bảng tin: bài viết kiểu Facebook (ai cũng đăng, chọn phạm vi người xem), bình luận, cảm xúc, @nhắc, email tuỳ chọn, kiểm duyệt HR · hẹn giờ, ai đã xem, chia sẻ lại | [news.md](news.md) · [news-extras.md](news-extras.md) |
 | API `/api/news`, front-end bảng tin, MCP bảng tin | [news-api.md](news-api.md) |
 | Engine 3D (Three.js): camera, đi / tìm đường, ngồi, minimap, đồ đạc, avatar | [office-engine.md](office-engine.md) |

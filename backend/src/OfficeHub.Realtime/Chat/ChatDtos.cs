@@ -37,6 +37,8 @@ public interface IChatClient
     Task MessageUpdated(ChatMessageDto message);
     /// <summary>Nhóm đổi tên / ảnh / chủ nhóm (TEST-286) — client cập nhật danh sách hội thoại, đầu khung, ngăn cài đặt.</summary>
     Task ConversationUpdated(ChatConversationDto conversation);
+    /// <summary>Lịch sử hội thoại bị xoá (TEST-287): client bỏ khỏi cache mọi tin <c>Seq ≤ clearedSeq</c>, làm mới kho media + dòng xem trước.</summary>
+    Task ConversationCleared(string conversationId, long clearedSeq);
     Task Kicked(string reason);
 }
 
@@ -49,3 +51,8 @@ public sealed record GroupChangeResultDto(ApiConversationDto Conversation, ApiMe
 /// AvatarUrl = link presigned ảnh nhóm (null = biểu tượng mặc định); OwnerId = chủ nhóm (null = không còn chủ).
 /// </summary>
 public sealed record ChatConversationDto(string Id, string Type, string Title, string? AvatarUrl, string? OwnerId);
+
+// ---- Xoá lịch sử trò chuyện (TEST-287) ----
+/// <summary>Recipients null = Toàn văn phòng (mọi kết nối chat).</summary>
+public sealed record ClearHistoryResultDto(Guid ConversationId, string ConversationType, string? RoomId, string? RoomName, long ClearedSeq,
+    ApiMessageDto Message, Guid[]? Recipients);

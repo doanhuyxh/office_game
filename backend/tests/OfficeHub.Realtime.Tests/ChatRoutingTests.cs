@@ -139,4 +139,20 @@ public class ChatRoutingTests
         Assert.Null(hubConv.AvatarUrl);
         Assert.Empty(ChatRouting.GroupMessages(result));
     }
+
+    [Fact]
+    public void Clear_history_maps_system_message_for_hub_recipients()
+    {
+        var convId = Guid.Parse("66666666-6666-6666-6666-666666666666");
+        var sys = new ApiMessageDto(Guid.NewGuid(), 42, convId, Guid.Empty, "OfficeHub", "An đã xoá lịch sử trò chuyện", "2026-12-10T03:00:00Z", false, [], null);
+        var result = new ClearHistoryResultDto(convId, "Room", "meeting-1", "Phòng họp 1", 41, sys, [Alice, Bob]);
+
+        var m = ChatRouting.ClearedMessage(result);
+        Assert.Equal((convId.ToString(), "Room", "meeting-1", "Phòng họp 1", 42L), (m.ConversationId, m.ConversationType, m.RoomId, m.RoomName, m.Seq));
+        Assert.True(m.Seq > result.ClearedSeq); // tin hệ thống nằm sau mốc → client không bỏ nó khi cắt cache
+        Assert.Equal(Guid.Empty.ToString(), m.SenderId);
+        // Office: người nhận null → mọi kết nối chat; người thao tác luôn có trong danh sách (các tab khác của họ)
+        Assert.Null(ChatRouting.Groups(null, Alice.ToString()));
+        Assert.Contains(ChatRouting.UserGroup(convId.ToString()), ChatRouting.Groups([Alice, Bob], convId.ToString())!);
+    }
 }

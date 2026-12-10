@@ -1,10 +1,12 @@
-// E2E TEST-285 + TEST-286: ngăn cài đặt hội thoại (nút ⚙ cạnh kính lúp ở đầu MessagePane) + kho Ảnh / Tệp / Link (GET /api/chat/conversations/{id}/library).
+// E2E TEST-285 + TEST-286 + TEST-287: ngăn cài đặt hội thoại (nút ⚙ cạnh kính lúp ở đầu MessagePane) + kho Ảnh / Tệp / Link (GET /api/chat/conversations/{id}/library).
 // REST: 3 kind, mới nhất trước, phân trang theo tin (before = nextBefore, không cắt đôi tin nhiều ảnh), bỏ tin thu hồi, tách nhiều link / tin,
 // kind sai 400, người ngoài nhóm / người thứ ba của 1-1 404, token AI bị từ chối. Giao diện (Chrome headless): /chat ≥ 600 px → cột phải; ảnh mở
 // ImageViewer; tab Tệp / Link (rel noopener noreferrer); gửi link mới → hiện ngay trong kho, thu hồi → biến khỏi kho; 1-1 có phòng ban người kia;
 // màn hẹp 390 px → ngăn phủ cả khung + nút quay lại; khung chat văn phòng 3D có cùng nút / ngăn.
 // TEST-286: PATCH đổi tên / ảnh nhóm (mọi thành viên; 400 / 404 / 422; ảnh JPEG vuông 256), tin hệ thống, isOwner, rời nhóm chuyển chủ (newOwnerId, tự chọn,
 // người cuối, hai người rời đồng thời); 2 trình duyệt: A đổi tên + ảnh → B thấy ngay; B (chủ) rời chọn A → A có nhãn Chủ nhóm.
+// TEST-287: xoá lịch sử (DELETE conversations/{id}/messages): quyền 1-1 / chủ nhóm / HR (403 / 404), 204 idempotent, mọi đường đọc lọc theo mốc
+// (tin, kho, tìm, tệp /url /preview, chuyển tiếp, sửa / cảm xúc / thu hồi, chưa đọc); 2 trình duyệt: A xoá 1-1 → B đang mở thấy mất tin ngay.
 // TẠO DỮ LIỆU THẬT → CHỈ DB tạm + S3 tạm (RustFS). Dựng (Git Bash, từ gốc repo; cổng tuỳ chọn):
 //   docker run -d --name e2e285-pg -e POSTGRES_USER=e2e -e POSTGRES_PASSWORD=e2e -e POSTGRES_DB=e2e -p 127.0.0.1:15485:5432 postgres:17-alpine
 //   docker run -d --name e2e285-s3 -p 127.0.0.1:9485:9000 -e RUSTFS_ACCESS_KEY=e2eaccess -e RUSTFS_SECRET_KEY=e2esecret123 rustfs/rustfs
@@ -490,6 +492,144 @@ try {
     await shot286(ba, '11-a-la-chu-nhom.png');
     const errs = [...ba.errors, ...bb.errors].filter((e) => !/negotiat|WebSocket|livekit|LiveKit|favicon|ERR_CONNECTION_REFUSED|Failed to load resource/i.test(e));
     ok('286 UI: không lỗi console', errs.length === 0, errs);
+  } finally {
+    ba.close();
+    bb.close();
+  }
+}
+// ================= TEST-287: xoá lịch sử trò chuyện (xoá mềm theo mốc, mọi thành viên) =================
+{
+  A.cookie = await login(A.user, PW); // phần giao diện TEST-286 đăng nhập A / B trên trình duyệt → cookie API cũ hết hiệu lực
+  B.cookie = await login(B.user, PW);
+  const adminC = await login(ADMIN_LOGIN, ADMIN_PASSWORD);
+  const shot287 = async (b: { shot: (p: string) => Promise<void> }, name: string) => { if (SHOTS) await b.shot(join(SHOTS, name)); };
+  const clear = (cookie: string, conv: string) => json(cookie, 'DELETE', `/api/chat/conversations/${conv}/messages`);
+  const convOf = async (cookie: string, conv: string) =>
+    (await json(cookie, 'GET', '/api/chat/conversations')).body.find((c: any) => c.id === conv || (conv === 'office' && c.type === 'Office'));
+  const msgs = async (cookie: string, conv: string) => (await json(cookie, 'GET', `/api/chat/conversations/${conv}/messages?take=100`)).body.items as any[];
+  const sendAs = async (cookie: string, conv: string, text: string | null, uploadIds: string[] = []) => {
+    await sleep(1100);
+    const r = await json(cookie, 'POST', `/api/chat/conversations/${conv}/messages`, { text, uploadIds });
+    if (r.status !== 200) throw new Error(`gửi tin: ${r.status} ${JSON.stringify(r.body)}`);
+    return r.body.message as { id: string; seq: number; attachments: { id: string }[] };
+  };
+  const uploadBy = async (cookie: string, conv: string, fileName: string, contentType: string, data: Uint8Array) => {
+    const t = await json(cookie, 'POST', '/api/chat/uploads', { conversationId: conv, fileName, contentType, size: data.length });
+    if (t.status !== 200) throw new Error(`xin vé ${fileName}: ${t.status} ${JSON.stringify(t.body)}`);
+    const put = await fetch(s3url(t.body.url), { method: 'PUT', headers: { 'content-type': t.body.contentType }, body: data });
+    if (put.status !== 200) throw new Error(`PUT ${fileName}: ${put.status}`);
+    return t.body.id as string;
+  };
+
+  // ---- REST: 1-1 (dm = A + B, đã có tin hợp đồng + tệp của B) ----
+  const before = await sendAs(B.cookie, dm.id, 'Xem ảnh https://truoc-khi-xoa.example/a',
+    [await uploadBy(B.cookie, dm.id, 'truoc.png', 'image/png', png(320, 200, 11))]);
+  const oldAtt = before.attachments[0].id;
+  ok('287: canClear — A (1-1) true, C ở Toàn văn phòng false, HR ở Toàn văn phòng true',
+    (await convOf(A.cookie, dm.id))?.canClear === true && (await convOf(C.cookie, 'office'))?.canClear === false && (await convOf(adminC, 'office'))?.canClear === true);
+  ok('287: người thứ ba (C) xoá 1-1 → 404', (await clear(C.cookie, dm.id)).status === 404);
+  ok('287: HR không ở trong 1-1 → 404', (await clear(adminC, dm.id)).status === 404);
+  const viaTok = await fetch(`${API}/api/chat/conversations/${dm.id}/messages`, { method: 'DELETE', headers: { authorization: `Bearer ${tok}` } });
+  ok('287: token AI → bị từ chối', viaTok.status >= 400 && viaTok.status < 500, viaTok.status);
+  const cl = await clear(A.cookie, dm.id);
+  ok('287: A xoá lịch sử 1-1 → 200, mốc = tin mới nhất, tin hệ thống sau mốc', cl.status === 200 && cl.body.clearedSeq === before.seq
+    && cl.body.message?.text === `${A.name} đã xoá lịch sử trò chuyện` && cl.body.message.seq > cl.body.clearedSeq
+    && cl.body.message.senderId === '00000000-0000-0000-0000-000000000000' && cl.body.recipients.includes(B.userId), cl.body);
+  ok('287: xoá lại khi chưa có tin mới → 204', (await clear(B.cookie, dm.id)).status === 204);
+  const afterB = await msgs(B.cookie, dm.id);
+  ok('287: B chỉ còn thấy tin hệ thống', afterB.length === 1 && afterB[0].id === cl.body.message.id, afterB.map((m) => m.text));
+  const libs = await Promise.all(['media', 'files', 'links'].map((k) => lib(B.cookie, dm.id, `kind=${k}`)));
+  ok('287: kho media / tệp / link rỗng', libs.every((r) => r.status === 200 && r.body.items.length === 0), libs.map((r) => r.body?.items?.length));
+  ok('287: tệp cũ (/url, /attachments, /preview) → 404', (await json(B.cookie, 'GET', `/api/chat/attachments/${oldAtt}/url`)).status === 404
+    && (await json(B.cookie, 'GET', `/api/chat/attachments/${oldAtt}`)).status === 404
+    && (await fetch(`${API}/api/chat/attachments/${oldAtt}/preview`, { headers: { cookie: B.cookie } })).status === 404);
+  ok('287: tìm tin cũ → rỗng', (await json(B.cookie, 'GET', `/api/chat/conversations/${dm.id}/search?q=truoc-khi-xoa`)).body?.length === 0);
+  await sleep(1100);
+  ok('287: chuyển tiếp tệp trước mốc → 400',
+    (await json(B.cookie, 'POST', `/api/chat/conversations/${group.id}/messages`, { text: 'fw', forwardAttachmentIds: [oldAtt] })).status === 400);
+  ok('287: sửa / thả cảm xúc / thu hồi tin trước mốc → 404', (await json(B.cookie, 'PATCH', `/api/chat/messages/${before.id}`, { text: 'sửa' })).status === 404
+    && (await json(A.cookie, 'POST', `/api/chat/messages/${before.id}/reactions`, { emoji: '👍' })).status === 404
+    && (await json(B.cookie, 'DELETE', `/api/chat/messages/${before.id}`)).status === 404);
+  const convB = await convOf(B.cookie, dm.id), convA = await convOf(A.cookie, dm.id);
+  ok('287: chưa đọc tính lại (B: 1 = tin hệ thống; A: 0) + dòng xem trước là tin hệ thống', convB?.unread === 1 && convA?.unread === 0
+    && convB?.lastPreview === `${A.name} đã xoá lịch sử trò chuyện`, { b: convB?.unread, a: convA?.unread, p: convB?.lastPreview });
+  const fresh = await sendAs(B.cookie, dm.id, 'Tin mới sau khi xoá https://sau-khi-xoa.example');
+  ok('287: tin mới sau mốc hiện bình thường (tin + kho link)', (await msgs(A.cookie, dm.id)).some((m) => m.id === fresh.id)
+    && (await lib(A.cookie, dm.id, 'kind=links')).body.items.some((i: any) => i.url === 'https://sau-khi-xoa.example'));
+
+  // ---- REST: nhóm (chỉ chủ nhóm) + Toàn văn phòng (HR) ----
+  const G8 = `Xoá lịch sử ${stamp}`;
+  const g8 = (await json(B.cookie, 'POST', '/api/chat/conversations/group', { title: G8, userIds: [A.userId] })).body.id as string;
+  await sendAs(A.cookie, g8, 'tin trong nhóm');
+  ok('287: nhóm — canClear chủ (B) true, thành viên (A) false', (await convOf(B.cookie, g8))?.canClear === true && (await convOf(A.cookie, g8))?.canClear === false);
+  ok('287: thành viên thường xoá nhóm → 403', (await clear(A.cookie, g8)).status === 403);
+  ok('287: người ngoài nhóm (C) → 404', (await clear(C.cookie, g8)).status === 404);
+  ok('287: chủ nhóm xoá → 200', (await clear(B.cookie, g8)).status === 200);
+  await sendAs(C.cookie, 'office', 'Tin toàn văn phòng trước khi HR xoá');
+  ok('287: nhân viên thường xoá Toàn văn phòng → 403', (await clear(C.cookie, 'office')).status === 403);
+  const off = await clear(adminC, 'office');
+  ok('287: HR xoá Toàn văn phòng → 200, recipients null (mọi người)', off.status === 200 && off.body.recipients === null, off.body);
+
+  // ---- Giao diện: 2 trình duyệt — A xoá 1-1, B đang mở thấy mất tin ngay ----
+  await sendAs(B.cookie, dm.id, 'Ảnh trước khi xoá trên giao diện', [await uploadBy(B.cookie, dm.id, 'ui-truoc.png', 'image/png', png(300, 300, 12))]);
+  const ba = await launch(9389, mkdtempSync(join(tmpdir(), 'oh-ui287a-')));
+  const bb = await launch(9390, mkdtempSync(join(tmpdir(), 'oh-ui287b-')));
+  for (const b of [ba, bb]) {
+    b.on('Fetch.requestPaused', async (p: any) => {
+      const req = p.request;
+      if (req.method === 'OPTIONS') return b.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 204, responseHeaders: CORS });
+      const res = await fetch(s3url(String(req.url)), { method: req.method });
+      const data = Buffer.from(await res.arrayBuffer());
+      const out = [...CORS, ...[...res.headers].filter(([k]) => /^content-(type|disposition)$/i.test(k)).map(([name, value]) => ({ name, value }))];
+      return b.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: res.status, responseHeaders: out, body: data.toString('base64') });
+    });
+    await b.send('Fetch.enable', { patterns: [{ urlPattern: 'https://127.0.0.1*' }, { urlPattern: 'https://localhost*' }] });
+  }
+  const qa = (e: string) => ba.evalJs(e), qb = (e: string) => bb.evalJs(e);
+  const until = async (fn: (e: string) => Promise<any>, expr: string, ms = 10000) => {
+    for (let t = 0; t < ms; t += 250) { if (await fn(expr)) return true; await sleep(250); }
+    return false;
+  };
+  const open = (fn: (e: string) => Promise<any>, title: string) => fn(`(() => { const e = [...document.querySelectorAll('[data-testid=chat-conversation]')]
+    .find((x) => x.textContent.includes(${JSON.stringify(title)})); e?.click(); return !!e; })()`);
+  const SYS = `${A.name} đã xoá lịch sử trò chuyện`;
+  const userMsgs = `document.querySelectorAll('[data-testid=chat-message]').length`;
+  try {
+    ok('287 UI: A + B đăng nhập', (await ba.login(A.user, PW)) === 200 && (await bb.login(B.user, PW)) === 200);
+    await ba.go(`${BASE}/chat`, 3500);
+    await bb.go(`${BASE}/chat`, 3500);
+    ok('287 UI: A mở 1-1 với B, B mở 1-1 với A (thấy tin cũ)', await open(qa, B.name) && await open(qb, A.name)
+      && await until(qb, `${userMsgs} >= 2 && document.body.textContent.includes('Ảnh trước khi xoá trên giao diện')`));
+    await qa(`document.querySelector('[data-testid=chat-settings-toggle]').click()`);
+    ok('287 UI: ngăn 1-1 có nút Xoá lịch sử', await until(qa, `!!document.querySelector('[data-testid=chat-clear-history]')`));
+    await qa(`document.querySelector('[data-testid=chat-clear-history]').click()`);
+    ok('287 UI: hộp xác nhận ghi rõ xoá với mọi thành viên',
+      await until(qa, `(document.querySelector('[data-testid=confirm-dialog]')?.textContent ?? '').includes('Xoá với mọi thành viên, không hoàn tác được trên giao diện')`));
+    await shot287(ba, '12-xac-nhan-xoa-lich-su.png');
+    await qa(`document.querySelector('[data-testid=confirm-dialog-ok]').click()`);
+    ok('287 UI: A — đoạn chat chỉ còn tin hệ thống', await until(qa, `${userMsgs} === 0 && document.body.textContent.includes(${JSON.stringify(SYS)})`, 12000));
+    ok('287 UI: A — kho ảnh rỗng', await until(qa, `!document.querySelector('[data-testid=chat-settings] [data-testid=chat-library-image]')`, 8000));
+    await shot287(ba, '13-a-sau-khi-xoa.png');
+    ok('287 UI: B (đang mở) thấy mất tin ngay + tin hệ thống, không tải lại', await until(qb, `${userMsgs} === 0
+      && [...document.querySelectorAll('[data-testid=chat-system-message]')].some((x) => x.textContent.includes(${JSON.stringify(SYS)}))`, 12000));
+    await shot287(bb, '14-b-thay-ngay.png');
+    await bb.go(`${BASE}/chat`, 3500);
+    await open(qb, A.name);
+    ok('287 UI: B tải lại vẫn mất tin cũ', await until(qb, `document.body.textContent.includes(${JSON.stringify(SYS)})`) && await qb(`${userMsgs} === 0`));
+    await qb(`document.querySelector('[data-testid=chat-settings-toggle]').click()`);
+    await until(qb, `!!document.querySelector('[data-testid=chat-settings]')`);
+    await sleep(1500);
+    ok('287 UI: B — kho ảnh rỗng', !(await qb(`!!document.querySelector('[data-testid=chat-library-image]')`)));
+    // Nhóm g8: A là thành viên thường → không thấy nút
+    await ba.go(`${BASE}/chat`, 3500);
+    await open(qa, G8);
+    await until(qa, `document.querySelector('[data-testid=chat-title]')?.textContent === ${JSON.stringify(G8)}`);
+    await qa(`document.querySelector('[data-testid=chat-settings-toggle]').click()`);
+    ok('287 UI: nhóm — thành viên thường không thấy nút Xoá lịch sử (vẫn có Rời nhóm)', await until(qa, `!!document.querySelector('[data-testid=chat-group-leave]')`)
+      && !(await qa(`!!document.querySelector('[data-testid=chat-clear-history]')`)));
+    await shot287(ba, '15-nhom-thanh-vien-khong-co-nut.png');
+    const errs = [...ba.errors, ...bb.errors].filter((e) => !/negotiat|WebSocket|livekit|LiveKit|favicon|ERR_CONNECTION_REFUSED|Failed to load resource/i.test(e));
+    ok('287 UI: không lỗi console', errs.length === 0, errs);
   } finally {
     ba.close();
     bb.close();

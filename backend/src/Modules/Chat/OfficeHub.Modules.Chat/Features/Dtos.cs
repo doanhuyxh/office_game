@@ -7,9 +7,10 @@ namespace OfficeHub.Modules.Chat.Features;
 /// <param name="PeerIsBot">Direct với tài khoản bot (AI) — FE nhắc "tin nhắn được gửi tới trợ lý AI bên ngoài".</param>
 /// <param name="AvatarUrl">Ảnh nhóm (chỉ Group, TEST-286): link presigned 60 phút; null = biểu tượng mặc định.</param>
 /// <param name="OwnerId">Chủ nhóm (chỉ Group); null = nhóm không còn chủ (người cuối đã rời) hoặc loại khác.</param>
+/// <param name="CanClear">Tôi được xoá lịch sử hội thoại (TEST-287): 1-1 → hai người; nhóm → chủ nhóm; kênh phòng / Toàn văn phòng → HR. Token AI luôn false.</param>
 public sealed record ConversationDto(Guid Id, ConversationType Type, string Title, string? RoomId, Guid? PeerUserId,
     DateTimeOffset? LastMessageAt, string? LastPreview, int Unread, bool PeerIsBot = false, int MentionedUnread = 0,
-    string? AvatarUrl = null, Guid? OwnerId = null);
+    string? AvatarUrl = null, Guid? OwnerId = null, bool CanClear = false);
 
 /// <summary>Thành viên nhóm (Group). IsCreator = người tạo nhóm (lịch sử); IsOwner = chủ nhóm hiện tại (TEST-286).</summary>
 public sealed record GroupMemberDto(Guid UserId, string FullName, string? Code, bool IsCreator, bool IsOwner = false);
@@ -90,3 +91,11 @@ public sealed record UnreadDto(int Count);
 public sealed record UrlDto(string Url);
 
 public sealed record JoinRoomRequest(Guid UserId);
+
+/// <summary>
+/// Xoá lịch sử (<c>DELETE conversations/{id}/messages</c>, TEST-287): mốc mới <paramref name="ClearedSeq"/> (tin <c>Seq ≤ mốc</c> không còn hiện với ai)
+/// + tin hệ thống "X đã xoá lịch sử trò chuyện". Realtime phát <c>ConversationCleared</c> + tin hệ thống tới <paramref name="Recipients"/>
+/// (null = mọi người — Toàn văn phòng).
+/// </summary>
+public sealed record ClearHistoryResultDto(Guid ConversationId, ConversationType ConversationType, string? RoomId, string? RoomName, long ClearedSeq,
+    MessageDto Message, IReadOnlyList<Guid>? Recipients);

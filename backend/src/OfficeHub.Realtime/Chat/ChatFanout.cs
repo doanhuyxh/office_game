@@ -56,6 +56,19 @@ public sealed class ChatFanout(IHubContext<ChatHub, IChatClient> chat, IHubConte
         return conv;
     }
 
+    /// <summary>
+    /// Xoá lịch sử (TEST-287): <c>ConversationCleared</c> rồi tin hệ thống tới thành viên (Office: mọi kết nối chat; người thao tác luôn nhận —
+    /// các tab khác của họ). HUD chat 3D không đổi (không có lịch sử để gỡ).
+    /// </summary>
+    public async Task<long> PublishClearedAsync(ClearHistoryResultDto result, string actorUserId)
+    {
+        var groups = ChatRouting.Groups(result.Recipients, actorUserId);
+        var clients = groups is null ? chat.Clients.Group(ChatRouting.AllGroup) : chat.Clients.Groups(groups);
+        await clients.ConversationCleared(result.ConversationId.ToString(), result.ClearedSeq);
+        await clients.Message(ChatRouting.ClearedMessage(result));
+        return result.ClearedSeq;
+    }
+
     /// <summary>Thu hồi tin: chỉ báo client chat (HUD 3D không có tin cũ để gỡ).</summary>
     public Task PublishDeletedAsync(DeleteResultDto result, string actorUserId)
     {

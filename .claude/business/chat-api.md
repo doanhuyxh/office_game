@@ -17,9 +17,10 @@
 | GET | `/conversations/{id}/library?kind=media\|files\|links&before=&take=` | TEST-285 kho Ảnh / Tệp / Link của ngăn cài đặt: `{items, hasMore, nextBefore}`, phân trang theo tin (≤ 50), bỏ tin thu hồi, người ngoài 404, không cho token AI — [chat-settings.md](chat-settings.md) |
 | PATCH | `/conversations/{id}` `{title?, avatarUploadId?, removeAvatar?}` | TEST-286 đổi tên / ảnh nhóm (mọi thành viên): `{conversation, messages, recipients}`; không phải nhóm 400, người ngoài 404, ảnh sai loại 400 / hỏng 422, không cho token AI — [chat-settings.md](chat-settings.md#nhóm-ảnh-tên-chủ-nhóm-test-286) |
 | DELETE | `/conversations/{id}/members/me?newOwnerId=` | rời nhóm → `{conversation, messages, recipients}`; chủ rời chuyển quyền, `newOwnerId` ngoài nhóm 400 |
+| DELETE | `/conversations/{id}/messages` | TEST-287 xoá lịch sử (xoá mềm theo mốc, mọi thành viên): `{conversationId, conversationType, roomId, roomName, clearedSeq, message, recipients}`; sau mốc chưa có tin mới → 204; 1-1 hai người / nhóm chủ nhóm / phòng + Office HR, không quyền 403, không xem được 404, không cho token AI — [chat-clear-history.md](chat-clear-history.md) |
 | POST | `/internal/rooms/{roomId}/members` | `AllowAnonymous` + `X-Chat-Key`, 204 idempotent, sai khoá 401 |
 
-`id` hội thoại: Guid, `office` hoặc `room:<id>`. Quy tắc (`Domain/ChatRules.cs`): trim, ≤ **1000** ký tự, cần chữ hoặc ≥ 1 tệp, ≤ **5** tệp; < 1 giây → **429**; gửi lại cùng `clientId` → trả tin cũ. **Chưa đọc** = tin người khác, chưa thu hồi, `Seq` > `LastReadSeq`; Office khởi tạo ở tin mới nhất khi xem lần đầu, Room khi vào phòng, Direct bắt đầu từ 0. **Thu hồi**: API ẩn chữ + tệp (`deleted: true`) nhưng dòng và file S3 vẫn giữ. Sửa tin (24 giờ), cảm xúc, tìm: [chat-extras.md](chat-extras.md).
+`id` hội thoại: Guid, `office` hoặc `room:<id>`. Quy tắc (`Domain/ChatRules.cs`): trim, ≤ **1000** ký tự, cần chữ hoặc ≥ 1 tệp, ≤ **5** tệp; < 1 giây → **429**; gửi lại cùng `clientId` → trả tin cũ. **Chưa đọc** = tin người khác, chưa thu hồi, `Seq` > `LastReadSeq` và > mốc xoá lịch sử; Office khởi tạo ở tin mới nhất khi xem lần đầu, Room khi vào phòng, Direct bắt đầu từ 0. **Thu hồi**: API ẩn chữ + tệp (`deleted: true`) nhưng dòng và file S3 vẫn giữ. Sửa tin (24 giờ), cảm xúc, tìm: [chat-extras.md](chat-extras.md).
 
 ## Tệp đính kèm
 

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { chatApi, chatKeys } from '../api/chat.api';
 import type { IConversation, IGroupUpdate, IMessageThread, IPerson } from '../types/chat.types';
 import { useChat } from './useChat';
-import { currentUnreadEpoch, mergeItems, sumUnread } from '../utils/cache';
+import { currentUnreadEpoch, dropCleared, mergeItems, sumUnread } from '../utils/cache';
 
 /**
  * Danh sách hội thoại (Office đầu, còn lại theo tin mới nhất). Hub cập nhật trực tiếp vào cache; refetch khi vào lại trang.
@@ -53,11 +53,12 @@ export function useMessages(conversationId: string | null) {
     queryFn: async (): Promise<IMessageThread> => {
       const page = await chatApi.messages(conversationId!);
       const prev = qc.getQueryData<IMessageThread>(chatKeys.messages(conversationId!));
-      if (!prev) return { items: page.items, hasMore: page.hasMore };
+      // Lượt tải bắt đầu trước khi nhận "đã xoá lịch sử" (TEST-287) không đưa tin cũ trở lại
+      if (!prev) return { items: dropCleared(conversationId!, page.items), hasMore: page.hasMore };
       const prevServer = prev.items.filter((m) => !m.local);
       const gap = page.hasMore && prevServer.length > 0 && page.items.length > 0 && page.items[0].seq > prevServer[prevServer.length - 1].seq;
-      if (gap) return { items: mergeItems(prev.items.filter((m) => m.local), page.items), hasMore: true };
-      return { items: mergeItems(prev.items, page.items), hasMore: prev.hasMore };
+      if (gap) return { items: dropCleared(conversationId!, mergeItems(prev.items.filter((m) => m.local), page.items)), hasMore: true };
+      return { items: dropCleared(conversationId!, mergeItems(prev.items, page.items)), hasMore: prev.hasMore };
     },
   });
 }
@@ -69,7 +70,7 @@ export async function loadOlderMessages(qc: QueryClient, conversationId: string)
   const first = t?.items.find((m) => !m.local);
   if (!t?.hasMore || !first) return;
   const page = await chatApi.messages(conversationId, first.seq);
-  qc.setQueryData<IMessageThread>(key, (cur) => (cur ? { items: mergeItems(cur.items, page.items), hasMore: page.hasMore } : cur));
+  qc.setQueryData<IMessageThread>(key, (cur) => (cur ? { items: dropCleared(conversationId, mergeItems(cur.items, page.items)), hasMore: page.hasMore } : cur));
 }
 
 export const usePeople = (search: string, enabled: boolean) =>
@@ -141,4 +142,13 @@ export function useLeaveGroup(conversationId: string) {
 export function useUpdateGroup(conversationId: string) {
   const chat = useChat();
   return useMutation({ mutationFn: (update: IGroupUpdate) => chat.updateGroup(conversationId, update) });
+}
+
+/**
+ * Xoá lịch sử với mọi thành viên (TEST-287) qua hub (chưa nối → REST). Kết quả: true = đã xoá, false = không có gì để xoá (204).
+ * Người khác (và tab khác của tôi) thấy mất tin ngay qua hub `ConversationCleared`.
+ */
+export function useClearHistory(conversationId: string) {
+  const chat = useChat();
+  return useMutation({ mutationFn: () => chat.clearHistory(conversationId) });
 }

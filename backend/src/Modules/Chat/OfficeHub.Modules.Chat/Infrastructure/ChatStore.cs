@@ -50,7 +50,7 @@ public sealed class ChatStore(ChatDbContext db, ChatRooms rooms, IFileStorage fi
     /// <summary>Số tin chưa đọc có @nhắc tới <paramref name="userId"/> theo hội thoại (cùng điều kiện "chưa đọc" như <see cref="UnreadAsync"/>).</summary>
     public async Task<Dictionary<Guid, int>> UnreadMentionsAsync(Guid userId, IReadOnlyCollection<Guid> conversationIds, CancellationToken ct)
     {
-        var rows = await (from m in db.Messages.AsNoTracking()
+        var rows = await (from m in AfterClear(db, db.Messages.AsNoTracking())
                           where conversationIds.Contains(m.ConversationId) && m.SenderId != userId && m.DeletedAt == null && m.MentionedUserIds.Contains(userId)
                           join r in db.ReadStates.Where(r => r.UserId == userId) on m.ConversationId equals r.ConversationId into rs
                           from r in rs.DefaultIfEmpty()
@@ -101,8 +101,18 @@ public sealed class ChatStore(ChatDbContext db, ChatRooms rooms, IFileStorage fi
             ? await files.GetDownloadUrlAsync(key, "group-avatar.jpg", inline: true, ChatRules.AttachmentUrlTtl)
             : null;
 
-    /// <summary>Tin kèm tệp + cảm xúc (đủ để quy đổi DTO).</summary>
-    public IQueryable<Message> MessagesWithDetails() => db.Messages.Include(m => m.Attachments).Include(m => m.Reactions).AsSplitQuery();
+    /// <summary>
+    /// Mốc xoá lịch sử (TEST-287) — CHỖ DUY NHẤT lọc tin trước mốc: chỉ giữ tin <c>Seq &gt; ClearedSeq</c> của hội thoại chứa nó.
+    /// Mọi đường đọc tin / tệp (danh sách, tìm, kho, chưa đọc, @nhắc, tải tệp, chuyển tiếp, sửa, cảm xúc, thu hồi) phải đi qua đây.
+    /// </summary>
+    public static IQueryable<Message> AfterClear(ChatDbContext db, IQueryable<Message> q) =>
+        q.Where(m => db.Conversations.Any(c => c.Id == m.ConversationId && (c.ClearedSeq == null || m.Seq > c.ClearedSeq)));
+
+    /// <summary>Tin còn hiện (sau mốc xoá lịch sử).</summary>
+    public IQueryable<Message> Visible() => AfterClear(db, db.Messages);
+
+    /// <summary>Tin còn hiện kèm tệp + cảm xúc (đủ để quy đổi DTO).</summary>
+    public IQueryable<Message> MessagesWithDetails() => Visible().Include(m => m.Attachments).Include(m => m.Reactions).AsSplitQuery();
 
     public async Task<MessageDto> ToDtoAsync(Message m)
     {
@@ -146,10 +156,10 @@ public sealed class ChatStore(ChatDbContext db, ChatRooms rooms, IFileStorage fi
             .ToListAsync(ct);
     }
 
-    /// <summary>Số tin chưa đọc (của người khác, chưa thu hồi) theo hội thoại.</summary>
+    /// <summary>Số tin chưa đọc (của người khác, chưa thu hồi, sau mốc xoá lịch sử) theo hội thoại.</summary>
     public async Task<Dictionary<Guid, int>> UnreadAsync(Guid userId, IReadOnlyCollection<Guid> conversationIds, CancellationToken ct)
     {
-        var rows = await (from m in db.Messages.AsNoTracking()
+        var rows = await (from m in AfterClear(db, db.Messages.AsNoTracking())
                           where conversationIds.Contains(m.ConversationId) && m.SenderId != userId && m.DeletedAt == null
                           join r in db.ReadStates.Where(r => r.UserId == userId) on m.ConversationId equals r.ConversationId into rs
                           from r in rs.DefaultIfEmpty()

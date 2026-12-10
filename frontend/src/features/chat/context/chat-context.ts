@@ -28,6 +28,8 @@ export interface IChatContext {
   updateGroup(conversationId: string, update: IGroupUpdate): Promise<void>;
   /** Rời nhóm; chủ nhóm chọn người nhận quyền (null = server chọn người vào sớm nhất). Xong → gỡ cache tin, tải lại danh sách. */
   leaveGroup(conversationId: string, newOwnerId: string | null): Promise<void>;
+  /** Xoá lịch sử với mọi thành viên (TEST-287): hub (chưa nối → REST), cắt cache theo mốc. true = đã xoá; false = không có gì để xoá. */
+  clearHistory(conversationId: string): Promise<boolean>;
 }
 
 export const ChatContext = createContext<IChatContext | null>(null);

@@ -17,6 +17,8 @@ export interface IConversation {
   avatarUrl?: string | null;
   /** Chủ nhóm (chỉ Group); null = nhóm không còn chủ. */
   ownerId?: string | null;
+  /** Tôi được xoá lịch sử (TEST-287, server tính): 1-1 → hai người; nhóm → chủ nhóm; kênh phòng / Toàn văn phòng → HR. */
+  canClear?: boolean;
 }
 
 /** Hub `ConversationUpdated` (TEST-286): phần chung của hội thoại vừa đổi — ghép vào dòng có sẵn trong danh sách. */
@@ -182,3 +184,15 @@ export interface IUploadTicket {
 }
 
 export type ChatLinkState = 'connecting' | 'online' | 'reconnecting' | 'offline';
+
+/** Kết quả REST xoá lịch sử (TEST-287) — dự phòng cho hub `ClearConversation`: mốc mới + tin hệ thống "X đã xoá lịch sử trò chuyện". */
+export interface IClearHistoryResult {
+  conversationId: string;
+  conversationType: ConversationType;
+  roomId: string | null;
+  roomName: string | null;
+  /** Tin `seq ≤ clearedSeq` không còn hiện với ai. */
+  clearedSeq: number;
+  message: IMessage;
+  recipients: string[] | null;
+}

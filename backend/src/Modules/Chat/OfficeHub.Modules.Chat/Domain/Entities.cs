@@ -34,6 +34,13 @@ public sealed class Conversation
     /// <summary>Ảnh nhóm (chỉ Group): JPEG vuông <see cref="ChatRules.GroupAvatarSide"/> px ở <c>chat/avatars/{id}/{guid}.jpg</c>; null = biểu tượng mặc định.</summary>
     public string? AvatarFileKey { get; set; }
     public DateTimeOffset? AvatarUpdatedAt { get; set; }
+    /// <summary>
+    /// Mốc xoá lịch sử (TEST-287, xoá mềm cho MỌI thành viên): chỉ tin <c>Seq &gt; ClearedSeq</c> còn hiện; null = chưa xoá lần nào.
+    /// Dòng tin / tệp / file S3 vẫn giữ (khôi phục bằng DB). Lọc gom một chỗ ở <c>ChatStore.AfterClear</c>.
+    /// </summary>
+    public long? ClearedSeq { get; set; }
+    public DateTimeOffset? ClearedAt { get; set; }
+    public Guid? ClearedBy { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public long LastSeq { get; set; }
     public DateTimeOffset? LastMessageAt { get; set; }

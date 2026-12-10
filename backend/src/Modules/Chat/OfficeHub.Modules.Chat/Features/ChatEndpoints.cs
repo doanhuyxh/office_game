@@ -77,14 +77,18 @@ public static class ChatEndpoints
             .ToList();
         var list = new List<ConversationDto>(ordered.Count);
         foreach (var c in ordered)
-            list.Add(await ToDtoAsync(c, me, store, peers, unread.GetValueOrDefault(c.Id)) with { MentionedUnread = mentioned.GetValueOrDefault(c.Id) });
+            list.Add(await ToDtoAsync(c, me, store, peers, unread.GetValueOrDefault(c.Id), user) with { MentionedUnread = mentioned.GetValueOrDefault(c.Id) });
         return TypedResults.Ok(list);
     }
 
     private static Guid PeerOf(Conversation c, Guid me) => c.UserLowId == me ? c.UserHighId!.Value : c.UserLowId!.Value;
 
-    /// <summary>DTO hội thoại theo góc nhìn của <paramref name="me"/> (1-1: tên người kia); nhóm có ảnh → link presigned + chủ nhóm (TEST-286).</summary>
-    internal static async Task<ConversationDto> ToDtoAsync(Conversation c, Guid me, ChatStore store, IReadOnlyDictionary<Guid, AccountInfo> peers, int unread)
+    /// <summary>
+    /// DTO hội thoại theo góc nhìn của <paramref name="me"/> (1-1: tên người kia); nhóm có ảnh → link presigned + chủ nhóm (TEST-286);
+    /// <c>CanClear</c> (TEST-287) theo <see cref="ChatHistoryRules.CanClear"/> — chỉ khi biết <paramref name="user"/> và không phải token AI.
+    /// </summary>
+    internal static async Task<ConversationDto> ToDtoAsync(Conversation c, Guid me, ChatStore store, IReadOnlyDictionary<Guid, AccountInfo> peers, int unread,
+        ClaimsPrincipal? user = null)
     {
         Guid? peer = c.Type == ConversationType.Direct ? PeerOf(c, me) : null;
         var title = c.Type switch
@@ -96,7 +100,8 @@ public static class ChatEndpoints
         };
         var peerIsBot = peer is { } pid && peers.TryGetValue(pid, out var pa) && pa.IsBot;
         return new ConversationDto(c.Id, c.Type, title, c.RoomId, peer, c.LastMessageAt, c.LastPreview, unread, peerIsBot,
-            AvatarUrl: await store.GroupAvatarUrlAsync(c), OwnerId: c.Type == ConversationType.Group ? c.OwnerId : null);
+            AvatarUrl: await store.GroupAvatarUrlAsync(c), OwnerId: c.Type == ConversationType.Group ? c.OwnerId : null,
+            CanClear: user is not null && !user.IsAccessToken() && ChatHistoryRules.CanClear(c.Type, me, c.OwnerId, user.IsHr()));
     }
 
     /// <summary>
@@ -162,7 +167,7 @@ public static class ChatEndpoints
             }
         }
         var unread = await store.UnreadAsync(me, [conv.Id], ct);
-        return TypedResults.Ok(await ToDtoAsync(conv, me, store, new Dictionary<Guid, AccountInfo> { [req.UserId] = peer }, unread.GetValueOrDefault(conv.Id)));
+        return TypedResults.Ok(await ToDtoAsync(conv, me, store, new Dictionary<Guid, AccountInfo> { [req.UserId] = peer }, unread.GetValueOrDefault(conv.Id), user));
     }
 
     // ---------------- Tin nhắn ----------------
@@ -201,7 +206,8 @@ public static class ChatEndpoints
         // Gửi lại cùng ClientId (mạng chập chờn) → trả tin cũ, không tạo bản sao
         if (clientId is not null)
         {
-            var dup = await store.MessagesWithDetails().AsNoTracking()
+            // Không lọc mốc xoá lịch sử: ClientId là khoá duy nhất — gửi lại tin đã bị xoá không được tạo bản sao (lỗi unique)
+            var dup = await db.Messages.Include(m => m.Attachments).Include(m => m.Reactions).AsSplitQuery().AsNoTracking()
                 .FirstOrDefaultAsync(m => m.ConversationId == conv.Id && m.SenderId == me && m.ClientId == clientId, ct);
             if (dup is not null) return TypedResults.Ok(await ResultAsync(conv, dup, store, ct));
         }
@@ -334,7 +340,7 @@ public static class ChatEndpoints
         ChatStore store, TimeProvider clock, CancellationToken ct)
     {
         var me = Me(user);
-        var msg = await db.Messages.FirstOrDefaultAsync(m => m.Id == id && m.SenderId == me, ct);
+        var msg = await store.Visible().FirstOrDefaultAsync(m => m.Id == id && m.SenderId == me, ct);
         if (msg is null) return Problems.NotFound("tin nhắn");
         var conv = await db.Conversations.FirstAsync(c => c.Id == msg.ConversationId, ct);
         if (!await store.CanAccessAsync(conv, me, ct)) return Problems.NotFound("tin nhắn");
@@ -393,7 +399,7 @@ public static class ChatEndpoints
         ClaimsPrincipal user, ChatDbContext db, ChatStore store, TimeProvider clock, CancellationToken ct)
     {
         var me = Me(user);
-        var msg = await db.Messages.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id, ct);
+        var msg = await store.Visible().AsNoTracking().FirstOrDefaultAsync(m => m.Id == id, ct);
         var conv = msg is null ? null : await db.Conversations.AsNoTracking().FirstOrDefaultAsync(c => c.Id == msg.ConversationId, ct);
         if (msg is null || msg.DeletedAt is not null || conv is null || !await store.CanAccessAsync(conv, me, ct)) return Problems.NotFound("tin nhắn");
         if (ChatRules.NormalizeEmoji(req.Emoji) is not { } emoji) return new Validation().Add("emoji", "Chọn một emoji").Problem();
@@ -520,7 +526,7 @@ public static class ChatEndpoints
         db.Conversations.Add(conv);
         foreach (var u in ids.Append(me)) db.RoomMembers.Add(new RoomMember { ConversationId = conv.Id, UserId = u, JoinedAt = now });
         await db.SaveChangesAsync(ct);
-        return TypedResults.Ok(await ToDtoAsync(conv, me, store, new Dictionary<Guid, AccountInfo>(), 0));
+        return TypedResults.Ok(await ToDtoAsync(conv, me, store, new Dictionary<Guid, AccountInfo>(), 0, user));
     }
 
     private static async Task<bool> InactiveAsync(List<Guid> ids, IAccountService accounts, CancellationToken ct)
@@ -590,7 +596,7 @@ public static class ChatEndpoints
         var (change, error) = await groups.LeaveAsync(conv, me, ActorName(user), newOwnerId, (u, c) => NameOfAsync(u, store, accounts, c), ct);
         if (error is not null) return error.Field is { } f ? new Validation().Add(f, error.Message).Problem() : GroupProblem(error);
         if (change is null) return Unknown();
-        return TypedResults.Ok(await GroupResultAsync(change, me, store, ct));
+        return TypedResults.Ok(await GroupResultAsync(change, me, store, ct, user));
     }
 
     internal static string ActorName(ClaimsPrincipal user) => user.FindFirstValue(ClaimNames.FullName) ?? user.Identity?.Name ?? "?";
@@ -611,9 +617,10 @@ public static class ChatEndpoints
     };
 
     /// <summary>Hội thoại (góc nhìn người thao tác, không kèm số chưa đọc) + tin hệ thống + thành viên hiện tại (người nhận realtime).</summary>
-    internal static async Task<GroupChangeResultDto> GroupResultAsync(GroupChange change, Guid me, ChatStore store, CancellationToken ct)
+    internal static async Task<GroupChangeResultDto> GroupResultAsync(GroupChange change, Guid me, ChatStore store, CancellationToken ct,
+        ClaimsPrincipal? user = null)
     {
-        var dto = await ToDtoAsync(change.Conversation, me, store, new Dictionary<Guid, AccountInfo>(), 0);
+        var dto = await ToDtoAsync(change.Conversation, me, store, new Dictionary<Guid, AccountInfo>(), 0, user);
         var msgs = new List<MessageDto>();
         foreach (var m in change.SystemMessages) msgs.Add(await store.ToDtoAsync(m));
         return new GroupChangeResultDto(dto, msgs, await store.RecipientsAsync(change.Conversation, ct) ?? []);
@@ -756,7 +763,7 @@ public static class ChatEndpoints
     private static async Task<MessageAttachment?> VisibleAttachmentAsync(Guid id, ClaimsPrincipal user, ChatDbContext db, ChatStore store, CancellationToken ct)
     {
         var att = await db.Attachments.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, ct);
-        var msg = att is null ? null : await db.Messages.AsNoTracking().FirstOrDefaultAsync(m => m.Id == att.MessageId && m.DeletedAt == null, ct);
+        var msg = att is null ? null : await store.Visible().AsNoTracking().FirstOrDefaultAsync(m => m.Id == att.MessageId && m.DeletedAt == null, ct);
         var conv = msg is null ? null : await db.Conversations.AsNoTracking().FirstOrDefaultAsync(c => c.Id == msg.ConversationId, ct);
         if (conv is null || HiddenForAi(user, conv) || !await store.CanAccessAsync(conv, Me(user), ct)) return null;
         return att;

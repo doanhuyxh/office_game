@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { ArrowLeft, LogOut, X } from 'lucide-react';
+import { ArrowLeft, LogOut, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { confirmDialog } from '@/components/common/confirm-dialog';
 import { useMe } from '@/features/auth';
 import { errorMessage } from '@/utils/errors';
-import { useChatPeer, useGroupMembers, useLeaveGroup } from '../../hooks/useChatData';
+import { useChatPeer, useClearHistory, useGroupMembers, useLeaveGroup } from '../../hooks/useChatData';
 import { useLibraryAutoRefresh } from '../../hooks/useConversationLibrary';
 import type { IConversation, IGroupMember } from '../../types/chat.types';
 import { ConversationIcon } from '../conversation-list';
@@ -17,7 +17,8 @@ import { TransferOwnerDialog } from '../transfer-owner-dialog';
 /**
  * Ngăn cài đặt / thông tin hội thoại (nút ⚙ ở đầu `MessagePane` — TEST-285). Khung đủ rộng (≥ 600 px, container `pane`) → cột bên phải;
  * hẹp (mobile, khung chat 3D thu nhỏ) → phủ cả khung, có nút quay lại. Nội dung theo loại: nhóm (ảnh + tên sửa được, thành viên, rời nhóm —
- * TEST-286), 1-1 (phòng ban người kia), kênh phòng / toàn văn phòng; mọi loại có kho Ảnh · Tệp · Link.
+ * TEST-286), 1-1 (phòng ban người kia), kênh phòng / toàn văn phòng; mọi loại có kho Ảnh · Tệp · Link và "Xoá lịch sử trò chuyện" khi
+ * server báo `canClear` (TEST-287).
  */
 export function ConversationSettings({ conversation, onClose, onLeft }: { conversation: IConversation; onClose: () => void; onLeft: () => void }) {
   useLibraryAutoRefresh(conversation.id);
@@ -26,6 +27,8 @@ export function ConversationSettings({ conversation, onClose, onLeft }: { conver
   const isGroup = conversation.type === 'Group';
   const members = useGroupMembers(conversation.id, isGroup);
   const leave = useLeaveGroup(conversation.id);
+  const clear = useClearHistory(conversation.id);
+  const canClear = !!conversation.canClear;
   const [transferOpen, setTransferOpen] = useState(false);
 
   const subtitle = conversation.type === 'Direct'
@@ -52,6 +55,19 @@ export function ConversationSettings({ conversation, onClose, onLeft }: { conver
       onConfirm: () => leave.mutateAsync(null),
     });
     if (ok) left();
+  };
+
+  // Xoá lịch sử (TEST-287): nút chỉ hiện khi server báo `canClear`; server vẫn kiểm quyền (403 / 404).
+  const doClear = async () => {
+    let cleared = false;
+    const ok = await confirmDialog({
+      title: 'Xoá lịch sử trò chuyện?',
+      description: 'Xoá với mọi thành viên, không hoàn tác được trên giao diện.\nTin nhắn, ảnh, tệp và link hiện có sẽ không còn hiện với ai; tin gửi sau lúc này vẫn hiện bình thường.',
+      confirmText: 'Xoá lịch sử',
+      destructive: true,
+      onConfirm: async () => { cleared = await clear.mutateAsync(); },
+    });
+    if (ok) toast.success(cleared ? 'Đã xoá lịch sử trò chuyện' : 'Không có tin nhắn mới để xoá');
   };
 
   const transfer = (newOwnerId: string) =>
@@ -84,10 +100,17 @@ export function ConversationSettings({ conversation, onClose, onLeft }: { conver
           <ConversationLibrary conversationId={conversation.id} />
         </section>
 
-        {/* Chỗ cho mục "Xoá lịch sử trò chuyện" (việc xoá lịch sử chờ việc này) — đặt trong khối thao tác dưới đây. */}
-        {isGroup && (
+        {/* Khối thao tác: Xoá lịch sử (mọi loại, khi có quyền — TEST-287) trên Rời nhóm (chỉ nhóm). */}
+        {(isGroup || canClear) && (
           <section className="grid gap-1 border-t pt-3" data-testid="chat-settings-actions">
-            <Button variant="ghost" className="justify-start text-destructive" onClick={() => void doLeave()} data-testid="chat-group-leave"><LogOut /> Rời nhóm</Button>
+            {canClear && (
+              <Button variant="ghost" className="justify-start text-destructive" loading={clear.isPending} onClick={() => void doClear()} data-testid="chat-clear-history">
+                <Trash2 /> Xoá lịch sử trò chuyện
+              </Button>
+            )}
+            {isGroup && (
+              <Button variant="ghost" className="justify-start text-destructive" onClick={() => void doLeave()} data-testid="chat-group-leave"><LogOut /> Rời nhóm</Button>
+            )}
           </section>
         )}
       </div>

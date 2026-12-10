@@ -45,6 +45,10 @@ public static class ChatRouting
     public static IReadOnlyList<ChatMessageDto> GroupMessages(GroupChangeResultDto r) =>
         (r.Messages ?? []).Select(m => ToHubMessage(new SendResultDto(m, r.Conversation.Type, null, null, r.Recipients ?? []))).ToList();
 
+    /// <summary>Tin hệ thống "X đã xoá lịch sử trò chuyện" (TEST-287) → dạng tin hub; chỉ client chat (HUD 3D không đổi).</summary>
+    public static ChatMessageDto ClearedMessage(ClearHistoryResultDto r) =>
+        ToHubMessage(new SendResultDto(r.Message, r.ConversationType, r.RoomId, r.RoomName, r.Recipients));
+
     /// <summary>Tin hiện trong HUD chat của văn phòng 3D: chỉ kênh Office / Room, bỏ tin đã thu hồi (null = không gửi vào 3D).</summary>
     public static ChatDto? ToOfficeChat(ChatMessageDto m)
     {
