@@ -74,6 +74,12 @@ test('presence: lỗi job → error gửi ngay, giữ qua idle() và nhịp còn
   });
   const beat = PresenceReporter.heartbeatMs;
   PresenceReporter.heartbeatMs = 150;
+  /** Chờ tới khi điều kiện đúng (request tới máy chủ giả có độ trễ, CI chậm) — trần 3 giây; trả kết quả cuối. */
+  const until = async (cond: () => boolean) => {
+    for (let i = 0; i < 300 && !cond(); i++) await Bun.sleep(10);
+    return cond();
+  };
+  const last = (want: unknown) => until(() => Bun.deepEquals(got.at(-1), want));
   const logs: string[] = [];
   const orig = console.log,
     origErr = console.error;
@@ -83,10 +89,10 @@ test('presence: lỗi job → error gửi ngay, giữ qua idle() và nhịp còn
   try {
     const p = new PresenceReporter(`http://localhost:${srv.port}/mcp`, 'ohk_x', 'NV018');
     p.working('WEB-12', 'Sửa form');
-    await Bun.sleep(30);
+    await until(() => got.length > 0);
     p.error('Hết giờ  ', { task: 'WEB-12 · Sửa form', taskId: 't1', projectId: 'p1' });
-    await Bun.sleep(30);
     const err = { state: 'error' as const, task: 'WEB-12 · Sửa form', error: 'Hết giờ', taskId: 't1', projectId: 'p1' };
+    await last(err);
     expect(got.at(-1)).toEqual(err);
     p.idle(); // finally của job
     p.activity('Đọc a.ts');
@@ -94,33 +100,35 @@ test('presence: lỗi job → error gửi ngay, giữ qua idle() và nhịp còn
     expect(got.at(-1)).toEqual(err);
     expect(p.state).toEqual(err);
     p.start(); // khởi động: báo rảnh + nhịp
-    await Bun.sleep(30);
+    await last({ state: 'idle' });
     expect(got.at(-1)).toEqual({ state: 'idle' });
     p.error('x'.repeat(100)); // chỉ loại lỗi ngắn
-    await Bun.sleep(30);
+    await last({ state: 'error', error: 'x'.repeat(40) });
     expect(got.at(-1)).toEqual({ state: 'error', error: 'x'.repeat(40) });
     const n = got.length;
-    await Bun.sleep(200); // nhịp còn sống gửi lại lỗi
+    await until(() => got.length > n); // nhịp còn sống gửi lại lỗi
     expect(got.length).toBeGreaterThan(n);
     expect(got.at(-1)).toEqual({ state: 'error', error: 'x'.repeat(40) });
     p.working('WEB-13'); // job kế → hết lỗi
-    await Bun.sleep(30);
+    await last({ state: 'working', task: 'WEB-13' });
     expect(got.at(-1)).toEqual({ state: 'working', task: 'WEB-13' });
     p.error('Lỗi');
-    await Bun.sleep(30);
+    await last({ state: 'error', error: 'Lỗi' });
     p.clearError();
-    await Bun.sleep(30);
+    await last({ state: 'idle' });
     expect(got.at(-1)).toEqual({ state: 'idle' });
 
     rejectError = true; // máy chủ bản cũ
     p.error('Hết giờ');
-    await Bun.sleep(50);
+    await until(() => Bun.deepEquals(got.slice(-2), [{ state: 'error', error: 'Hết giờ' }, { state: 'idle' }]));
     expect(got.slice(-2)).toEqual([{ state: 'error', error: 'Hết giờ' }, { state: 'idle' }]);
     expect(p.state).toEqual({ state: 'idle' });
     p.working('WEB-14');
-    await Bun.sleep(30);
+    await last({ state: 'working', task: 'WEB-14' });
     p.error('Mã thoát 1');
-    await Bun.sleep(50);
+    const warned = () => logs.some((l) => l.includes('chưa nhận trạng thái lỗi'));
+    await until(() => warned() && Bun.deepEquals(got.at(-1), { state: 'idle' }));
+    await Bun.sleep(50); // không gửi thêm gì sau khi đã báo rảnh
     expect(got.at(-1)).toEqual({ state: 'idle' }); // vẫn báo trạng thái
     expect(logs.filter((l) => l.includes('chưa nhận trạng thái lỗi')).length).toBe(1);
     p.stop();

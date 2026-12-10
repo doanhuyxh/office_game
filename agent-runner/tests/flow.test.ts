@@ -75,6 +75,18 @@ const run = async (cmd: string[], cwd: string) => {
   return r.out;
 };
 
+/**
+ * HEAD của `dir`, hash ngắn (7 ký tự) có cả chữ số lẫn chữ cái: `commitRefs` bỏ chuỗi hex toàn số / toàn chữ
+ * (tránh nhầm số thường) → hash ngẫu nhiên như "1234567" (~4%) làm test chập chờn. Không đạt → đổi message, commit lại.
+ */
+const refHead = async (dir: string) => {
+  for (let i = 0; ; i++) {
+    const h = await run(['git', 'rev-parse', 'HEAD'], dir);
+    if (/\d/.test(h.slice(0, 7)) && /[a-f]/.test(h.slice(0, 7))) return h;
+    await run(['git', 'commit', '-q', '--amend', '-m', `retry ${i}`], dir);
+  }
+};
+
 beforeAll(async () => {
   // repo: origin bare + bản clone của agent
   const origin = join(root, 'origin.git'),
@@ -753,7 +765,7 @@ test('column_entered (TEST-225): commit trong bình luận chưa có trên origi
     writeFileSync(join(seed, 'ket-qua.txt'), 'xong\n');
     await run(['git', 'add', '.'], seed);
     await run(['git', 'commit', '-q', '-m', 'feat: việc của người làm'], seed);
-    const hash = await run(['git', 'rev-parse', 'HEAD'], seed);
+    const hash = await refHead(seed);
     getTaskHook = () =>
       withComment(
         `Commit \`${hash.slice(0, 7)}\` trên nhánh viec-nguoi-lam. Phiên 01a207dd-27e8-729b, 19025523 token.`,
@@ -1062,7 +1074,7 @@ test('workspace review: một thư mục cho mọi việc — dọn sạch (gi�
     writeFileSync(join(seed, 'review.txt'), 'v1\n');
     await run(['git', 'add', '.'], seed);
     await run(['git', 'commit', '-q', '-m', 'feat: việc cần review'], seed);
-    const h = await run(['git', 'rev-parse', 'HEAD'], seed);
+    const h = await refHead(seed);
     await run(['git', 'push', '-q', 'origin', 'viec-review'], seed);
     getTaskHook = () => withComment(`Kết quả — commit \`${h.slice(0, 7)}\``);
     const id = await r.accept(s, followWake);

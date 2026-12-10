@@ -158,6 +158,18 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+/**
+ * HEAD của `dir`, hash ngắn (7 ký tự) có cả chữ số lẫn chữ cái: `commitRefs` bỏ chuỗi hex toàn số / toàn chữ
+ * (tránh nhầm số thường) → hash ngẫu nhiên như "1234567" (~4%) làm test chập chờn. Không đạt → đổi message, commit lại.
+ */
+const refHead = async (dir: string) => {
+  for (let i = 0; ; i++) {
+    const h = await run(['git', 'rev-parse', 'HEAD'], dir);
+    if (/\d/.test(h.slice(0, 7)) && /[a-f]/.test(h.slice(0, 7))) return h;
+    await run(['git', 'commit', '-q', '--amend', '-m', `retry ${i}`], dir);
+  }
+};
+
 test('TEST-268: doctor kiểm tra TỪNG repo của dự án — một repo lỗi thì cả dự án tắt, dự án khác vẫn chạy', async () => {
   const shop = join(root, 'doctor/shop'),
     broken = join(root, 'doctor/broken');
@@ -404,7 +416,7 @@ test('TEST-271: theo dõi nhiều repo — worktree chỉ đọc của mọi rep
       writeFileSync(join(dev, 'ket-qua.txt'), 'xong\n');
       await run(['git', 'add', '.'], dev);
       await run(['git', 'commit', '-q', '-m', `feat: ${name}`], dev);
-      return { dev, hash: await run(['git', 'rev-parse', 'HEAD'], dev) };
+      return { dev, hash: await refHead(dev) };
     };
     const be = await commitAs('be');
     const fe = await commitAs('fe');
