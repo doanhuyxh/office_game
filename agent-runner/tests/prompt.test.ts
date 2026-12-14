@@ -74,6 +74,23 @@ describe('prompt theo dõi (TEST-180 / 187)', () => {
     for (const tools of ['shell', 'mcp'] as const)
       expect(followPrompt(w, { tools, baseBranch: 'main', resumed: false })).not.toContain('CHƯA TỰ KIỂM ĐƯỢC E2E');
   });
+  test('review: pha giao diện bắt buộc (SHOTS_DIR, ảnh tự chụp, xem ảnh người làm), CI của commit phải xanh', () => {
+    const repo = followPrompt(w, { tools: 'repo', baseBranch: 'main', resumed: false });
+    for (const t of [
+      'SHOTS_DIR',
+      'CHROME_PATH',
+      'view_attachment(id, source = task-comment)',
+      'create_upload(target = task-comment)',
+      'kể cả chỉ pha giao diện',
+      'gh run list --commit <hash>',
+      'gh run watch <id> --exit-status',
+      'CI chưa xong',
+      'lệnh gh run list / view / watch (đọc CI)',
+    ])
+      expect(repo).toContain(t);
+    for (const tools of ['shell', 'mcp'] as const)
+      expect(followPrompt(w, { tools, baseBranch: 'main', resumed: false })).not.toContain('gh run list --commit');
+  });
   test('phiên nối tiếp: bỏ đọc lại vai trò, xem lại trạng thái hiện tại', () => {
     const p = followPrompt(w, { tools: 'mcp', baseBranch: 'main', resumed: true });
     expect(p).toContain('NỐI TIẾP');
