@@ -36,6 +36,52 @@ jobs:
       - run: bun run typecheck
       - run: bun test
 
+  # Build image Docker mỗi commit (TEST-292) — KHÔNG push: bắt lỗi Dockerfile (digest sai, runtime cũ, bước build hỏng) trước lúc deploy.
+  # Một image backend cho Api / Realtime / Mcp + image web. Không dùng secret; cache buildx type=gha theo matrix.
+  docker:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: backend, file: backend/Dockerfile }
+          - { name: web, file: frontend/Dockerfile }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          push: false
+          load: true
+          tags: officehub-${{ matrix.name }}:ci
+          build-args: GIT_SHA=${{ github.sha }}
+          cache-from: type=gha,scope=docker-${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=docker-${{ matrix.name }}
+      # In runtime trong image + so với bản gói ASP.NET Core trong csproj (Microsoft.AspNetCore.OpenApi của Api) — lệch thì fail
+      - name: Runtime .NET trong image khớp csproj
+        if: matrix.name == 'backend'
+        run: |
+          runtimes=$(docker run --rm --entrypoint dotnet officehub-backend:ci --list-runtimes)
+          echo "$runtimes"
+          expected=$(sed -n 's/.*Include="Microsoft\.AspNetCore\.OpenApi" Version="\([^"]*\)".*/\1/p' backend/src/OfficeHub.Api/OfficeHub.Api.csproj)
+          if [ -z "$expected" ]; then echo "::error::Không đọc được bản Microsoft.AspNetCore.OpenApi trong OfficeHub.Api.csproj"; exit 1; fi
+          if ! grep -q "^Microsoft.AspNetCore.App $expected " <<<"$runtimes"; then
+            echo "::error file=backend/Dockerfile::Image backend không có Microsoft.AspNetCore.App $expected (bản gói trong csproj) — cập nhật tag + digest image aspnet"
+            exit 1
+          fi
+          echo "OK: Microsoft.AspNetCore.App $expected"
+      # Quét lỗ hổng image vừa build (TEST-22) — hiện chỉ báo cáo (exit-code 0); ổn định rồi đổi exit-code thành "1" để chặn khi có CRITICAL
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: officehub-${{ matrix.name }}:ci
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+
   # Build & push image lên GHCR khi merge vào main. Bước deploy (SSH vào VPS) thêm sau khi có VPS.
   # images:
   #   if: github.ref == 'refs/heads/main'
@@ -58,10 +104,4 @@ jobs:
   #         build-args: ${{ matrix.args }}
   #         push: true
   #         tags: ghcr.io/${{ github.repository }}/${{ matrix.name }}:${{ github.sha }},ghcr.io/${{ github.repository }}/${{ matrix.name }}:latest
-      # Quét lỗ hổng image vừa đẩy (TEST-22) — hiện chỉ báo cáo (exit-code 0); ổn định rồi đổi exit-code thành "1" để chặn deploy khi có CRITICAL
-      # - uses: aquasecurity/trivy-action@0.28.0
-      #   with:
-      #     image-ref: ghcr.io/${{ github.repository }}/${{ matrix.name }}:${{ github.sha }}
-      #     severity: CRITICAL,HIGH
-      #     ignore-unfixed: true
-      #     exit-code: "0"
+  # Quét trivy đã chuyển sang job docker ở trên (TEST-292) — không lặp lại ở đây.
