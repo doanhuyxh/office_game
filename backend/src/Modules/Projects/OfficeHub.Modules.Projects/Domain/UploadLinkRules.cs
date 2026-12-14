@@ -27,7 +27,6 @@ public static class UploadLinkRules
     public const int TokenBytes = 32;
     /// <summary>Endpoint công khai: số request / phút / IP (mỗi đường dẫn).</summary>
     public const int PublicRequestsPerMinute = 60;
-    public const int MaxUserAgent = 300;
 
     /// <summary>Hạn hợp lệ (null = mặc định 1 giờ); khác danh sách → null (400).</summary>
     public static TimeSpan? Lifetime(int? minutes) =>
@@ -48,14 +47,6 @@ public static class UploadLinkRules
 
     /// <summary>Còn xin thêm được tệp: đã gửi + vé đang treo của link &lt; trần.</summary>
     public static bool FilesLeft(int sent, int pending) => sent + pending < MaxFilesPerLink;
-
-    /// <summary>User-Agent lưu tra soát: bỏ ký tự điều khiển, cắt ≤ <see cref="MaxUserAgent"/>.</summary>
-    public static string? CleanUserAgent(string? ua)
-    {
-        if (string.IsNullOrWhiteSpace(ua)) return null;
-        var s = new string(ua.Where(c => !char.IsControl(c)).ToArray()).Trim();
-        return s.Length > MaxUserAgent ? s[..MaxUserAgent] : s;
-    }
 
     private static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 }

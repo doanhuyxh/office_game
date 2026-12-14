@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using OfficeHub.BuildingBlocks.Http;
 using OfficeHub.Modules.Identity.Domain;
 
 namespace OfficeHub.Modules.Identity.Infrastructure;
@@ -51,6 +52,8 @@ public sealed class OfficeIdentityDbContext(DbContextOptions<OfficeIdentityDbCon
             c.Property(x => x.CodeChallenge).HasMaxLength(128).IsRequired();
             c.Property(x => x.Scope).HasMaxLength(200);
             c.Property(x => x.Resource).HasMaxLength(500);
+            c.Property(x => x.Ip).HasMaxLength(64);
+            c.Property(x => x.UserAgent).HasMaxLength(UserAgents.MaxLength);
             c.HasIndex(x => x.CodeHash).IsUnique().HasDatabaseName("ux_oauth_codes_hash");
             c.HasOne<OAuthClient>().WithMany().HasForeignKey(x => x.ClientId).OnDelete(DeleteBehavior.Cascade);
             c.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
@@ -62,6 +65,10 @@ public sealed class OfficeIdentityDbContext(DbContextOptions<OfficeIdentityDbCon
             g.Property(x => x.Scope).HasMaxLength(200);
             g.Property(x => x.RefreshHash).HasMaxLength(64).IsRequired();
             g.Property(x => x.PreviousRefreshHash).HasMaxLength(64);
+            g.Property(x => x.CreatedIp).HasMaxLength(64);
+            g.Property(x => x.CreatedUserAgent).HasMaxLength(UserAgents.MaxLength);
+            g.Property(x => x.LastIp).HasMaxLength(64);
+            g.Property(x => x.LastUserAgent).HasMaxLength(UserAgents.MaxLength);
             g.HasIndex(x => x.RefreshHash).IsUnique().HasDatabaseName("ux_oauth_grants_refresh");
             g.HasIndex(x => x.PreviousRefreshHash).HasDatabaseName("ix_oauth_grants_prev_refresh");
             g.HasIndex(x => x.UserId).HasDatabaseName("ix_oauth_grants_user");

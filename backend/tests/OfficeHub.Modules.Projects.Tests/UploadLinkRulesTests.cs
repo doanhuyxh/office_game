@@ -65,13 +65,4 @@ public class UploadLinkRulesTests
     [InlineData(45, 5, false)]
     [InlineData(50, 0, false)]
     public void Files_per_link(int sent, int pending, bool ok) => Assert.Equal(ok, UploadLinkRules.FilesLeft(sent, pending));
-
-    [Fact]
-    public void User_agent_is_cleaned_and_cut()
-    {
-        Assert.Null(UploadLinkRules.CleanUserAgent(null));
-        Assert.Null(UploadLinkRules.CleanUserAgent("  "));
-        Assert.Equal("Mozilla/5.0 x", UploadLinkRules.CleanUserAgent("Mozilla/5.0\n x"));
-        Assert.Equal(UploadLinkRules.MaxUserAgent, UploadLinkRules.CleanUserAgent(new string('a', 1000))!.Length);
-    }
 }

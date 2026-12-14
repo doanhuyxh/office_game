@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using OfficeHub.BuildingBlocks.Auth;
+using OfficeHub.BuildingBlocks.Http;
 using OfficeHub.Modules.Audit.Domain;
 
 namespace OfficeHub.Modules.Audit.Infrastructure;
@@ -55,6 +56,7 @@ internal sealed class AiAuditStartupFilter(AiAuditQueue queue, TimeProvider cloc
                         Status = ctx.Response.StatusCode,
                         DurationMs = (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds,
                         Ip = ctx.Connection.RemoteIpAddress?.ToString(),
+                        UserAgent = UserAgents.Original(ctx.Request.Headers.UserAgent),
                     });
             }
         });

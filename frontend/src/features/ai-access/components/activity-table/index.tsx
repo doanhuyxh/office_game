@@ -8,6 +8,7 @@ import { formatDateTime } from '@/utils/date';
 import { cn } from '@/utils/cn';
 import { useAiActivityPage } from '../../hooks/useAccessTokens';
 import { requestTone, TOOL_LABEL, WRITE_TOOLS } from '../../utils/labels';
+import { DeviceCell } from '../device-cell';
 import { RequestSummary } from '../request-summary';
 
 /** Cùng định nghĩa "lệnh ghi" với BE (AuditRules.IsWrite). */
@@ -28,7 +29,7 @@ export function ActivityTable({ all, userId, showUser }: { all?: boolean; userId
             <TableHead>Thời gian</TableHead>
             {showUser && <TableHead>Nhân viên</TableHead>}
             <TableHead>Ứng dụng</TableHead>
-            <TableHead>IP</TableHead>
+            <TableHead>Thiết bị · IP</TableHead>
             <TableHead>Thao tác</TableHead>
             <TableHead>Kết quả</TableHead>
           </TableRow>
@@ -54,7 +55,7 @@ export function ActivityTable({ all, userId, showUser }: { all?: boolean; userId
               </TableCell>
               {showUser && <TableCell>{r.fullName ?? r.userName ?? '—'}</TableCell>}
               <TableCell>{r.clientName}</TableCell>
-              <TableCell className="whitespace-nowrap font-mono text-xs">{r.ip ?? '—'}</TableCell>
+              <TableCell className="max-w-56"><DeviceCell info={r} /></TableCell>
               <TableCell>
                 <div className={cn(r.tool && WRITE_TOOLS.has(r.tool) && 'font-medium')}>
                   {r.tool ? TOOL_LABEL[r.tool] ?? r.tool : 'Gọi API trực tiếp'}

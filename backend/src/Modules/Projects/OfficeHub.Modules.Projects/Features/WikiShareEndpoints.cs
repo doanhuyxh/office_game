@@ -342,7 +342,7 @@ internal static class WikiShareEndpoints
         var l = ok.Link;
         var now = clock.Now;
         var ip = Ip(http);
-        var ua = UploadLinkRules.CleanUserAgent(http.Request.Headers.UserAgent);
+        var ua = UserAgents.Clean(http.Request.Headers.UserAgent);
         var firstView = l.ViewCount == 0;
         var newDevice = !firstView && !await db.WikiShareViews.AnyAsync(x => x.LinkId == l.Id && x.Ip == ip && x.UserAgent == ua, ct);
         db.WikiShareViews.Add(new WikiShareView { LinkId = l.Id, At = now, Ip = ip, UserAgent = ua });

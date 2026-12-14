@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using OfficeHub.BuildingBlocks.Http;
 using OfficeHub.Modules.Documents.Contracts;
 using OfficeHub.Modules.Projects.Contracts;
 using OfficeHub.Modules.Projects.Domain;
@@ -342,7 +343,7 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
         {
             e.ToTable("wiki_share_views");
             e.Property(x => x.Ip).HasMaxLength(64);
-            e.Property(x => x.UserAgent).HasMaxLength(UploadLinkRules.MaxUserAgent);
+            e.Property(x => x.UserAgent).HasMaxLength(UserAgents.MaxLength);
             e.HasIndex(x => new { x.LinkId, x.At }).HasDatabaseName("ix_wiki_share_views_link_at");
             e.HasOne<WikiShareLink>().WithMany().HasForeignKey(x => x.LinkId).OnDelete(DeleteBehavior.Cascade);
         });

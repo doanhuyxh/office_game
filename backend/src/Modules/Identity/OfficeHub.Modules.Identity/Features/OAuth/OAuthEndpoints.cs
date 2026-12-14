@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OfficeHub.BuildingBlocks.Auth;
 using OfficeHub.BuildingBlocks.Configuration;
+using OfficeHub.BuildingBlocks.Http;
 using OfficeHub.Modules.Identity.Domain;
 using OfficeHub.Modules.Identity.Infrastructure;
 
@@ -63,7 +64,10 @@ public sealed record AuthorizeErrorDto(string Error, string Message, string? Red
 public sealed record AuthorizeInfoDto(string ClientId, string ClientName, string RedirectUri, string RedirectHost, DateTimeOffset ClientCreatedAt);
 public sealed record AuthorizeResultDto(string RedirectTo);
 public sealed record GrantDto(Guid Id, string ClientName, DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt, DateTimeOffset ExpiresAt,
-    DateTimeOffset? RevokedAt, string Status);
+    DateTimeOffset? RevokedAt, string Status,
+    // Thiết bị (TEST-290): nhãn suy từ User-Agent (UserAgents.Label) + IP + UA đầy đủ, lúc tạo và lần dùng cuối; grant cũ → null.
+    string? CreatedDevice = null, string? CreatedIp = null, string? CreatedUserAgent = null,
+    string? LastDevice = null, string? LastIp = null, string? LastUserAgent = null);
 
 /// <summary>
 /// OAuth 2.1 tối thiểu cho trợ lý AI (MCP Authorization): DCR (RFC 7591) → trang đồng ý (FE /oauth/authorize, cần đăng nhập web)
@@ -170,7 +174,7 @@ internal static class OAuthEndpoints
     }
 
     private static async Task<Results<Ok<AuthorizeResultDto>, BadRequest<AuthorizeErrorDto>, ProblemHttpResult>> AuthorizeAsync(
-        AuthorizeDecision req, ClaimsPrincipal user, OfficeIdentityDbContext db, IOptions<AppSettings> app, TimeProvider clock,
+        AuthorizeDecision req, ClaimsPrincipal user, OfficeIdentityDbContext db, HttpContext http, IOptions<AppSettings> app, TimeProvider clock,
         ILogger<OAuthClient> log, CancellationToken ct)
     {
         if (user.IsAccessToken()) return CookieOnly();
@@ -195,6 +199,8 @@ internal static class OAuthEndpoints
             Scope = OAuthMetadata.Scope,
             Resource = p.Resource,
             ExpiresAt = clock.GetUtcNow() + OAuthRules.CodeLifetime,
+            Ip = http.Connection.RemoteIpAddress?.ToString(),
+            UserAgent = UserAgents.Original(http.Request.Headers.UserAgent),
         });
         await db.SaveChangesAsync(ct);
         log.LogInformation("OAuth: {User} cho phép ứng dụng {Client} ({ClientId})", user.Identity?.Name, ok.Client.Name, ok.Client.ClientId);
@@ -250,6 +256,9 @@ internal static class OAuthEndpoints
                     LastUsedAt = now,
                     RefreshHash = AccessTokens.Hash(refresh),
                     RefreshExpiresAt = OAuthRules.NextRefreshExpiry(now, now),
+                    // Thiết bị bấm "Cho phép"; mã cũ (trước TEST-290) không có → IP + UA của chính lần gọi /token.
+                    CreatedIp = code.Ip ?? http.Connection.RemoteIpAddress?.ToString(),
+                    CreatedUserAgent = code.Ip is null && code.UserAgent is null ? UserAgents.Original(http.Request.Headers.UserAgent) : code.UserAgent,
                 };
                 db.OAuthGrants.Add(grant);
                 code.GrantId = grant.Id;
@@ -381,7 +390,8 @@ internal static class OAuthEndpoints
 
     internal static GrantDto ToDto(OAuthGrant g, DateTimeOffset now) =>
         new(g.Id, g.ClientName, g.CreatedAt, g.LastUsedAt, g.RefreshExpiresAt, g.RevokedAt,
-            g.RevokedAt is not null ? "Revoked" : g.RefreshExpiresAt <= now ? "Expired" : "Active");
+            g.RevokedAt is not null ? "Revoked" : g.RefreshExpiresAt <= now ? "Expired" : "Active",
+            UserAgents.Label(g.CreatedUserAgent), g.CreatedIp, g.CreatedUserAgent, UserAgents.Label(g.LastUserAgent), g.LastIp, g.LastUserAgent);
 
     private static ProblemHttpResult CookieOnly() =>
         TypedResults.Problem("Chỉ thao tác khi đăng nhập trên web", statusCode: StatusCodes.Status403Forbidden);

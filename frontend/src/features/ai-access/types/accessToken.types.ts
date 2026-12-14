@@ -34,6 +34,14 @@ export interface IGrant {
   expiresAt: string;
   revokedAt: string | null;
   status: AccessTokenStatus;
+  /** Thiết bị lúc bấm "Cho phép" (TEST-290): nhãn BE suy từ User-Agent + IP + UA đầy đủ; null = kết nối cũ. */
+  createdDevice?: string | null;
+  createdIp?: string | null;
+  createdUserAgent?: string | null;
+  /** Thiết bị lần dùng cuối (cập nhật tối đa mỗi 5 phút). */
+  lastDevice?: string | null;
+  lastIp?: string | null;
+  lastUserAgent?: string | null;
 }
 
 /** HR: kết nối AI đang hoạt động của cả công ty (AiConnectionDto). */
@@ -65,6 +73,9 @@ export interface IAiRequest {
   durationMs: number;
   /** IP của client AI (Mcp chuyển tiếp qua X-Forwarded-For); null = bản ghi cũ / không xác định. */
   ip?: string | null;
+  /** Nhãn thiết bị BE suy từ User-Agent (TEST-290) + UA đầy đủ (đã bóc phần bọc OfficeHub.Mcp); null = bản ghi cũ. */
+  device?: string | null;
+  userAgent?: string | null;
   /** JSON tóm tắt nội dung lệnh ghi (đã cắt + che trường nhạy cảm); chỉ có trong 7 ngày gần nhất. */
   requestSummary?: string | null;
 }

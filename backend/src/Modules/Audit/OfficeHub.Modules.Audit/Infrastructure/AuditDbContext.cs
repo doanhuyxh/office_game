@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using OfficeHub.BuildingBlocks.Http;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,6 +31,7 @@ public sealed class AuditDbContext(DbContextOptions<AuditDbContext> options) : D
             e.Property(x => x.Method).HasMaxLength(10).IsRequired();
             e.Property(x => x.Path).HasMaxLength(300).IsRequired();
             e.Property(x => x.Ip).HasMaxLength(64);
+            e.Property(x => x.UserAgent).HasMaxLength(UserAgents.MaxLength);
             e.Property(x => x.RequestSummary).HasColumnType("jsonb");
             e.HasIndex(x => x.OccurredAt).HasDatabaseName("ix_ai_requests_time");
             e.HasIndex(x => new { x.UserId, x.OccurredAt }).HasDatabaseName("ix_ai_requests_user_time");

@@ -20,6 +20,8 @@ public sealed class AiRequestLog
     public int Status { get; set; }
     public int DurationMs { get; set; }
     public string? Ip { get; set; }
+    /// <summary>User-Agent gốc của client (đã làm sạch, bóc phần bọc "OfficeHub.Mcp (…)"), TEST-290; dòng cũ null.</summary>
+    public string? UserAgent { get; set; }
     /// <summary>JSON tóm tắt body của lệnh GHI (đã cắt + che trường nhạy cảm, <see cref="AiRequestSummary"/>). Chỉ giữ
     /// <see cref="AuditRules.AiSummaryRetentionDays"/> ngày rồi đặt null; null với lệnh đọc / bị chặn.</summary>
     public string? RequestSummary { get; set; }

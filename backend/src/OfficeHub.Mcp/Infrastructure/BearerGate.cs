@@ -27,7 +27,7 @@ public sealed class BearerGate(RequestDelegate next, IHttpClientFactory http, IM
         var key = "tok:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(header)));
         if (!cache.TryGetValue(key, out bool valid))
         {
-            if (await CheckAsync(header, ctx.Connection.RemoteIpAddress?.ToString(), ctx.RequestAborted) is not { } checkedValid)
+            if (await CheckAsync(header, ctx.Connection.RemoteIpAddress?.ToString(), ctx.Request.Headers.UserAgent.ToString(), ctx.RequestAborted) is not { } checkedValid)
             {
                 ctx.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
                 ctx.Response.Headers.RetryAfter = ApiRetry.RetryAfterSeconds.ToString(); // lỗi tạm thời → log request mức Warning (TEST-281)
@@ -47,7 +47,7 @@ public sealed class BearerGate(RequestDelegate next, IHttpClientFactory http, IM
     }
 
     /// <summary>true / false = Api trả lời; null = Api không phản hồi (không nhớ kết quả).</summary>
-    private async Task<bool?> CheckAsync(string header, string? clientIp, CancellationToken ct)
+    private async Task<bool?> CheckAsync(string header, string? clientIp, string clientUserAgent, CancellationToken ct)
     {
         HttpRequestMessage NewRequest()
         {
@@ -55,6 +55,8 @@ public sealed class BearerGate(RequestDelegate next, IHttpClientFactory http, IM
             req.Headers.TryAddWithoutValidation("Authorization", header);
             // IP client AI → nhật ký AI của Api ghi đúng IP (không phải IP nội bộ của Mcp)
             if (clientIp is not null) req.Headers.TryAddWithoutValidation("X-Forwarded-For", clientIp);
+            // UA gốc (bọc như OfficeHubApi) → thiết bị lần dùng cuối của grant / nhật ký AI đúng ngay từ lệnh đầu (TEST-290)
+            req.Headers.TryAddWithoutValidation("User-Agent", OfficeHubApi.WrapUserAgent(clientUserAgent));
             return req;
         }
         try

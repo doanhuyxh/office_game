@@ -30,6 +30,9 @@ public sealed class OAuthCode
     public DateTimeOffset? ConsumedAt { get; set; }
     /// <summary>Grant sinh ra từ mã này — dùng lại mã → thu hồi grant (RFC 6749 §4.1.2).</summary>
     public Guid? GrantId { get; set; }
+    /// <summary>IP + User-Agent (đã làm sạch) của trình duyệt lúc người dùng bấm "Cho phép" — chép sang grant ở /token (TEST-290).</summary>
+    public string? Ip { get; set; }
+    public string? UserAgent { get; set; }
 }
 
 /// <summary>
@@ -50,6 +53,15 @@ public sealed class OAuthGrant
     /// <summary>Refresh token vừa bị thay — nếu ai dùng lại nó (bị đánh cắp) → thu hồi cả grant.</summary>
     public string? PreviousRefreshHash { get; set; }
     public DateTimeOffset RefreshExpiresAt { get; set; }
+    /// <summary>
+    /// Thiết bị tạo kết nối (TEST-290): IP + UA lúc bấm "Cho phép" (thiếu thì của lần gọi /token). Với Claude web, /token gọi từ máy chủ
+    /// Anthropic nên lúc bấm "Cho phép" mới đúng là "ai tạo kết nối".
+    /// </summary>
+    public string? CreatedIp { get; set; }
+    public string? CreatedUserAgent { get; set; }
+    /// <summary>IP + UA lần dùng cuối — cập nhật cùng <see cref="LastUsedAt"/> (tối đa mỗi 5 phút, AccessTokenHandler); UA đã bóc phần bọc OfficeHub.Mcp.</summary>
+    public string? LastIp { get; set; }
+    public string? LastUserAgent { get; set; }
 
     public bool IsActive(DateTimeOffset now) => RevokedAt is null && RefreshExpiresAt > now;
 }

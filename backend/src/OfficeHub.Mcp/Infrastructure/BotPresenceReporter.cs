@@ -8,6 +8,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Server;
 using OfficeHub.BuildingBlocks.Configuration;
+using OfficeHub.BuildingBlocks.Http;
 using OfficeHub.BuildingBlocks.Office;
 
 namespace OfficeHub.Mcp.Infrastructure;
@@ -295,7 +296,7 @@ public sealed class BotPresenceReporter(IHttpClientFactory http, IMemoryCache ca
             var req = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
             req.Headers.TryAddWithoutValidation("Authorization", authorization);
             if (clientIp is not null) req.Headers.TryAddWithoutValidation("X-Forwarded-For", clientIp);
-            req.Headers.TryAddWithoutValidation("User-Agent", "OfficeHub.Mcp (bot presence)");
+            req.Headers.TryAddWithoutValidation("User-Agent", UserAgents.McpInternal);
             return req;
         }
         using var res = await ApiRetry.SendAsync(api, NewRequest, log, CancellationToken.None, RetryDelays);
@@ -310,7 +311,7 @@ public sealed class BotPresenceReporter(IHttpClientFactory http, IMemoryCache ca
         using var req = new HttpRequestMessage(HttpMethod.Get, path);
         req.Headers.TryAddWithoutValidation("Authorization", authorization);
         if (clientIp is not null) req.Headers.TryAddWithoutValidation("X-Forwarded-For", clientIp);
-        req.Headers.TryAddWithoutValidation("User-Agent", "OfficeHub.Mcp (bot presence)");
+        req.Headers.TryAddWithoutValidation("User-Agent", UserAgents.McpInternal);
         using var res = await api.SendAsync(req);
         return res.IsSuccessStatusCode ? JsonNode.Parse(await res.Content.ReadAsStringAsync()) : null;
     }

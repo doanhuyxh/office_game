@@ -14,11 +14,11 @@
 
 Reporting **không có schema** (chỉ đọc qua `*.Contracts`).
 
-## Schema `audit` — `AuditDbContext` (migration `InitialAudit`, `ChangeLog`, `AiRequestSummary`, `AiAlerts`, `AiUsage`, `AgentTranscripts`, `AiAlertSettings`)
+## Schema `audit` — `AuditDbContext` (migration `InitialAudit`, `ChangeLog`, `AiRequestSummary`, `AiAlerts`, `AiUsage`, `AgentTranscripts`, `AiAlertSettings`, `AiRequestUserAgent`)
 
 | Bảng | Cột chính | Ghi chú |
 | --- | --- | --- |
-| `ai_requests` | request bằng token AI | index (`UserId`,`OccurredAt`), `OccurredAt`; tự xoá > 180 ngày ([business/mcp-oauth.md](../business/mcp-oauth.md)); `RequestSummary` (jsonb, nội dung lệnh ghi đã che) đặt null sau 7 ngày ([business/ai-monitoring.md](../business/ai-monitoring.md)) |
+| `ai_requests` | request bằng token AI | index (`UserId`,`OccurredAt`), `OccurredAt`; tự xoá > 180 ngày ([business/mcp-oauth.md](../business/mcp-oauth.md)); `RequestSummary` (jsonb, nội dung lệnh ghi đã che) đặt null sau 7 ngày ([business/ai-monitoring.md](../business/ai-monitoring.md)); `UserAgent?` ≤ 300 ([business/ai-device.md](../business/ai-device.md)) |
 | `ai_alerts` | `CreatedAt`, `UserId`, `Rule`, `WindowStart`, `WindowEnd`, `Count`, `Total` | index `CreatedAt`, (`UserId`,`Rule`,`CreatedAt`); xoá > 180 ngày ([business/ai-monitoring.md](../business/ai-monitoring.md)) |
 | `ai_alert_settings` (TEST-232) | một dòng `Id` = 1: `BlockedThreshold`, `ErrorsThreshold`, `ErrorsPercent`, `BurstWritesThreshold`, `ChatSpamThreshold`, `WindowMinutes`, `CooldownMinutes`, `UpdatedAt`, `UpdatedByName` (≤ 200) | `[Audited]`; chưa có dòng = mặc định 10 / 20 / 50 % / 60 / 20 / 15 / 60; `DELETE` API xoá dòng = khôi phục mặc định ([business/ai-monitoring.md](../business/ai-monitoring.md#b1-ngưỡng-cảnh-báo-chỉnh-trên-web-auditai_alert_settings-test-232)) |
 | `ai_usage_sessions` (TEST-134) | `UserId` (bot), `SourceId` (≤ 100, runner đặt), `Kind`, `TaskId?`, `ProjectId?`, `TaskCode?`, `Executor`, `Status`, `StartedAt`, `FinishedAt`, `Turns?`, `CostUsd numeric(12,6)?`, `ReceivedAt` | **unique (`UserId`,`SourceId`)** (gửi lại = cập nhật), index (`UserId`,`FinishedAt`), (`FinishedAt`); chỉ thêm / cập nhật, không xoá ([business/ai-usage.md](../business/ai-usage.md)) |

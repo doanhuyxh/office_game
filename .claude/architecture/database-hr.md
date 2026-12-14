@@ -2,7 +2,7 @@
 
 > Phần của [database.md](database.md) — schema `identity`, `org`, `attendance`.
 
-## Schema `identity` — `OfficeIdentityDbContext` (migration `InitialIdentity`, `AccessTokens`, `OAuth`, `UserAvatars`, `UserIsBot`, `AttemptCounters`, `PasswordResetRequests`, `UserTelegramBot`, `DropUserTelegramBot`)
+## Schema `identity` — `OfficeIdentityDbContext` (migration `InitialIdentity`, `AccessTokens`, `OAuth`, `UserAvatars`, `UserIsBot`, `AttemptCounters`, `PasswordResetRequests`, `UserTelegramBot`, `DropUserTelegramBot`, `OAuthGrantDevice`)
 
 `UserTelegramBot` (TEST-42) thêm `users.TelegramBot`; `DropUserTelegramBot` (TEST-48) xoá cột + index `ux_users_telegram_bot` (agent nhận việc theo `employee_code`) — [business/notifications-telegram.md](../business/notifications-telegram.md).
 
@@ -10,7 +10,7 @@ Bảng ASP.NET Identity đổi tên: `users`, `roles`, `user_roles`, `user_claim
 
 `access_tokens` (token AI, [business/mcp.md](../business/mcp.md)): `UserId` (FK `users`, cascade, `ix_access_tokens_user`), `Name` ≤100, `TokenHash` SHA-256 hex (unique `ux_access_tokens_hash`), `Prefix` ≤20, `CreatedAt`, `ExpiresAt`, `LastUsedAt?`, `RevokedAt?` (thu hồi = đặt giá trị, không xoá dòng), `GrantId?` (FK `oauth_grants`, cascade — access token OAuth 1 giờ, xoá khi hết hạn lúc refresh).
 
-OAuth: `oauth_clients`, `oauth_codes`, `oauth_grants` (FK `users` / client, cascade; secret chỉ lưu SHA-256) — cột + quy tắc: [business/mcp-oauth.md](../business/mcp-oauth.md).
+OAuth: `oauth_clients`, `oauth_codes`, `oauth_grants` (FK `users`/client, cascade; secret chỉ SHA-256) — [mcp-oauth.md](../business/mcp-oauth.md); IP + UA thiết bị: [ai-device.md](../business/ai-device.md).
 
 `users` (`AppUser : IdentityUser<Guid>`) thêm: `FullName` (≤200), `MustChangePassword`, `IsActive` (default true), `CreatedAt`, `LastLoginAt`, `IsBot` (default false — tài khoản bot, HR đặt; [business/office-bots.md](../business/office-bots.md)).
 

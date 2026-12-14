@@ -28,6 +28,7 @@ import { agentTranscriptKeys } from '../../api/agentTranscript.api';
 import { TOKEN_STATUS } from '../../utils/labels';
 import { ActivityTable } from '../activity-table';
 import { ConnectGuide } from '../connect-guide';
+import { DeviceCell } from '../device-cell';
 import { CreateTokenDialog } from '../create-token-dialog';
 import { WebhookCard } from '../webhook-card';
 import { useTabParam } from '@/hooks/useTabParam';
@@ -142,6 +143,7 @@ function MyTab({ onCreate, newToken }: { onCreate: () => void; newToken: string 
                 <TableHeader>
                   <TableRow>
                     <TableHead>Ứng dụng</TableHead>
+                    <TableHead>Thiết bị · IP</TableHead>
                     <TableHead>Kết nối ngày</TableHead>
                     <TableHead>Dùng lần cuối</TableHead>
                     <TableHead>Trạng thái</TableHead>
@@ -152,6 +154,10 @@ function MyTab({ onCreate, newToken }: { onCreate: () => void; newToken: string 
                   {grants.data.map((g) => (
                     <TableRow key={g.id} className={g.status !== 'Active' ? 'text-muted-foreground' : undefined}>
                       <TableCell className="font-medium">{g.clientName}</TableCell>
+                      <TableCell className="max-w-56">
+                        <DeviceCell info={{ device: g.createdDevice, ip: g.createdIp, userAgent: g.createdUserAgent }}
+                          last={{ device: g.lastDevice, ip: g.lastIp, userAgent: g.lastUserAgent }} />
+                      </TableCell>
                       <TableCell>{formatDate(g.createdAt)}</TableCell>
                       <TableCell>{g.lastUsedAt ? formatDateTime(g.lastUsedAt) : '—'}</TableCell>
                       <TableCell><StatusBadge tone={TOKEN_STATUS[g.status].tone}>{TOKEN_STATUS[g.status].label}</StatusBadge></TableCell>

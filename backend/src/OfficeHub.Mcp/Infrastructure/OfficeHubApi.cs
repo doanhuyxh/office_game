@@ -84,7 +84,7 @@ public sealed class OfficeHubApi(HttpClient http, IHttpContextAccessor ctx, ILog
         // IP của client AI (để Api ghi vào sự kiện chấm công). Chấm công qua MCP luôn tính "từ xa", IP chỉ để tra cứu.
         if (http0.Connection.RemoteIpAddress is { } ip) req.Headers.TryAddWithoutValidation("X-Forwarded-For", ip.ToString());
         if (CurrentTool.Value is { } tool) req.Headers.TryAddWithoutValidation(AccessTokenAuth.ToolHeader, tool);
-        req.Headers.TryAddWithoutValidation("User-Agent", $"OfficeHub.Mcp ({Truncate(http0.Request.Headers.UserAgent.ToString(), 200)})");
+        req.Headers.TryAddWithoutValidation("User-Agent", WrapUserAgent(http0.Request.Headers.UserAgent.ToString()));
         if (body is not null) req.Content = JsonContent.Create(body, options: Json);
         return req;
     }
@@ -128,6 +128,9 @@ public sealed class OfficeHubApi(HttpClient http, IHttpContextAccessor ctx, ILog
     }
 
     private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max];
+
+    /// <summary>UA gửi Api: <c>OfficeHub.Mcp (&lt;UA gốc của client AI&gt;)</c> — Api bóc lại bằng <c>UserAgents.Original</c> (nhật ký AI, thiết bị của grant, TEST-290).</summary>
+    internal static string WrapUserAgent(string clientUserAgent) => $"OfficeHub.Mcp ({Truncate(clientUserAgent, 200)})";
 }
 
 public sealed class ApiException(HttpStatusCode status, string message) : McpException(message)

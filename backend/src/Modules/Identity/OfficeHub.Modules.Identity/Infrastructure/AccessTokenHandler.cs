@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OfficeHub.BuildingBlocks.Auth;
 using OfficeHub.BuildingBlocks.Configuration;
+using OfficeHub.BuildingBlocks.Http;
 using OfficeHub.Modules.Identity.Domain;
 
 namespace OfficeHub.Modules.Identity.Infrastructure;
@@ -81,7 +82,20 @@ public sealed class AccessTokenHandler(
         {
             await db.AccessTokens.Where(t => t.Id == token.TokenId).ExecuteUpdateAsync(s => s.SetProperty(t => t.LastUsedAt, now), ct);
             if (token.GrantId is { } gid)
-                await db.OAuthGrants.Where(g => g.Id == gid).ExecuteUpdateAsync(s => s.SetProperty(g => g.LastUsedAt, now), ct);
+            {
+                // Thiết bị lần dùng cuối (TEST-290) — cùng lệnh UPDATE, không thêm lần ghi. Gọi qua Mcp: IP thật đã nằm trong
+                // X-Forwarded-For (UseForwardedHeaders), UA bóc phần bọc "OfficeHub.Mcp (…)". Lệnh Mcp tự gọi (báo hiện diện bot)
+                // không mang UA của client → giữ UA cũ.
+                var ip = Context.Connection.RemoteIpAddress?.ToString();
+                var rawUa = Request.Headers.UserAgent.ToString();
+                var ua = UserAgents.Original(rawUa);
+                var q = db.OAuthGrants.Where(g => g.Id == gid);
+                if (UserAgents.IsMcpInternal(rawUa))
+                    await q.ExecuteUpdateAsync(s => s.SetProperty(g => g.LastUsedAt, now).SetProperty(g => g.LastIp, ip), ct);
+                else
+                    await q.ExecuteUpdateAsync(s => s
+                        .SetProperty(g => g.LastUsedAt, now).SetProperty(g => g.LastIp, ip).SetProperty(g => g.LastUserAgent, ua), ct);
+            }
             // Đọc lại ảnh chụp ở request sau để có LastUsedAt mới (không tự ghi đè: có thể vừa bị thu hồi song song).
             await invalidator.RemoveKeyAsync(AuthCacheTags.TokenKey(hash));
         }
