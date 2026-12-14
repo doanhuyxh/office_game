@@ -6,7 +6,7 @@
 
   <ItemGroup>
     <PackageReference Include="Livekit.Server.Sdk.Dotnet" Version="1.2.5" />
-    <PackageReference Include="Microsoft.AspNetCore.SignalR.Protocols.MessagePack" Version="10.0.14" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Protocols.MessagePack" Version="10.0.16" />
   </ItemGroup>
 
   <PropertyGroup>

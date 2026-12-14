@@ -2,7 +2,8 @@
 #   docker build -f backend/Dockerfile -t officehub/backend .
 # Chọn service khi chạy: biến SERVICE=OfficeHub.Api | OfficeHub.Realtime | OfficeHub.Mcp (docker-compose đặt sẵn).
 # Image pin theo digest (TEST-22): đổi phiên bản = cập nhật cả tag lẫn digest (docker buildx imagetools inspect <image:tag>)
-FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine@sha256:0294f285d062afacc8b5f6d7febb0cd4ee879320e5585fa15f2f4ebf1feb9ba7 AS build
+# sdk 10.0.405 · runtime 10.0.16 (TEST-291, vá GHSA-47j5-f64q-w7xc / GHSA-fq9x-gv3c-8fxr)
+FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine@sha256:044eb0d119adb0b9f8a2a9ad039742d61aa70ff17a8e9d67648464250da0193e AS build
 WORKDIR /src
 COPY backend/ ./
 # Identity nhúng shared/avatar-catalog.json lúc build (đường dẫn ../../../../../shared tính từ project → /shared)
@@ -11,7 +12,8 @@ RUN dotnet publish src/OfficeHub.Api/OfficeHub.Api.csproj -c Release -o /out/Off
  && dotnet publish src/OfficeHub.Realtime/OfficeHub.Realtime.csproj -c Release -o /out/OfficeHub.Realtime \
  && dotnet publish src/OfficeHub.Mcp/OfficeHub.Mcp.csproj -c Release -o /out/OfficeHub.Mcp
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine@sha256:21c3f9798416cba4c0576a947c286231cb71ea2884896cb968253f5c9668f930
+# ASP.NET Core runtime 10.0.16 (TEST-291)
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine@sha256:9dd98219c969bce690111b002347724bbcb903c4604ec3bd09b452ed640b816a
 # icu: định dạng / văn hoá vi-VN · tzdata: múi giờ Asia/Ho_Chi_Minh · krb5-libs: Npgsql (libgssapi)
 RUN apk add --no-cache icu-libs tzdata krb5-libs
 ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false \
