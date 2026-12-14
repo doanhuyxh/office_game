@@ -1,7 +1,7 @@
 # Mẫu cấu hình runner — file THẬT đặt NGOÀI repo (vd /etc/officehub-runner/agents.yaml, chmod 600, chủ = user chạy runner).
 # Có token → KHÔNG commit (agent-runner/agents.yaml đã nằm trong .gitignore).
 officehub:
-  mcp_url: https://office.lokid.me/mcp # MCP của OfficeHub (token AI của từng agent)
+  mcp_url: https://officehub.io.vn/mcp # MCP của OfficeHub (token AI của từng agent)
 
 telegram:
   # api_url: https://api.telegram.org            # chỉ đổi khi test với máy chủ giả
