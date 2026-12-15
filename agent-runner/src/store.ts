@@ -263,11 +263,18 @@ function migrate(db: Database) {
  */
 export class Store {
   readonly db: Database;
+  /** Đã {@link close}: tiến trình khác có thể đang giữ runner.db, không ghi nữa. */
+  closed = false;
 
   constructor(path: string) {
     this.db = new Database(path, { create: true });
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
     migrate(this.db);
+  }
+
+  close() {
+    this.closed = true;
+    this.db.close();
   }
 
   /**

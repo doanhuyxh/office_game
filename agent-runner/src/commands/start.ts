@@ -39,7 +39,7 @@ export const start: Command = async ({ runner, store, config, flags, configPath 
           restarting = true;
           void restart(runner, when, () => {
             server.stop();
-            store.db.close();
+            store.close();
             process.off('SIGTERM', stop);
             process.off('SIGINT', stop);
           });

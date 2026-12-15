@@ -397,6 +397,11 @@ export class Runner {
       log('info', 'bắt đầu job', fields);
       await handler.run(s, job, ctl.signal);
     } catch (e) {
+      // Khởi động lại đã đóng DB trước khi phiên kịp dừng: tiến trình mới tự đưa job về hàng đợi (`recoverRunning`)
+      if (this.store.closed) {
+        log('warn', 'phiên dừng sau khi runner đã đóng DB — tiến trình mới chạy lại job', fields);
+        return;
+      }
       if (e instanceof RunnerStopped && this.stopRequested.has(job.id)) {
         this.store.finish(job.id, 'skipped', { reason: 'dừng từ giao diện web' });
         log('warn', 'job bị dừng từ giao diện web', fields);
@@ -413,14 +418,20 @@ export class Runner {
     } finally {
       this.running.delete(job.id);
       this.stopRequested.delete(job.id);
-      // prompt + cấu hình MCP + plugin skill dự án (TEST-288) chỉ sống trong lúc chạy; giữ output.log / activity.log để tra lỗi
-      const dir = jobDir(this.config.dataDir, job.id);
-      for (const f of ['prompt.md', 'mcp.json', 'plugins']) rmSync(join(dir, f), { recursive: true, force: true });
-      // Việc đã sang Xong trong lúc job chạy (TEST-247) → dọn ngay sau job (ở nền)
-      const taskId = taskIdOf(job);
-      if (taskId && this.cleanupAfterJob.delete(`${job.agent}\n${taskId}`))
-        void this.cleanupClosedTask(s, { task_id: taskId, task_code: job.label });
+      // DB đã đóng → thư mục job giờ là của tiến trình mới, không dọn
+      if (!this.store.closed) this.cleanAfterJob(s, job);
     }
+  }
+
+  /** Dọn file tạm của job vừa chạy xong + dữ liệu việc đã sang Xong trong lúc chạy. */
+  private cleanAfterJob(s: AgentState, job: Job) {
+    // prompt + cấu hình MCP + plugin skill dự án (TEST-288) chỉ sống trong lúc chạy; giữ output.log / activity.log để tra lỗi
+    const dir = jobDir(this.config.dataDir, job.id);
+    for (const f of ['prompt.md', 'mcp.json', 'plugins']) rmSync(join(dir, f), { recursive: true, force: true });
+    // Việc đã sang Xong trong lúc job chạy (TEST-247) → dọn ngay sau job (ở nền)
+    const taskId = taskIdOf(job);
+    if (taskId && this.cleanupAfterJob.delete(`${job.agent}\n${taskId}`))
+      void this.cleanupClosedTask(s, { task_id: taskId, task_code: job.label });
   }
 
   /**

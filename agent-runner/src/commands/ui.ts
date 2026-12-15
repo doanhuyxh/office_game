@@ -35,7 +35,7 @@ export const ui: Command = async ({ config, store, runner, flags, configPath }) 
   let current = { config, store, runner };
   const reload = () => {
     const next = loadConfig(configPath).config;
-    current.store.db.close();
+    current.store.close();
     const nextStore = new Store(join(next.dataDir, 'runner.db'));
     current = { config: next, store: nextStore, runner: new Runner(next, nextStore) };
     log('info', 'đã đọc lại cấu hình', { config: configPath });

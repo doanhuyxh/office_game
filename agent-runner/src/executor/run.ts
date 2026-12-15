@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { redact } from '../log';
 import { adapters } from './adapters';
+import { killTree } from './kill';
 import type { Adapter, ExecContext, ExecResult } from './types';
 
 export { adapters, type ExecutorKind, isExecutorKind } from './adapters';
@@ -16,7 +17,7 @@ export interface RunOutcome extends ExecResult {
 
 /**
  * Chạy CLI của agent trong worktree. Tiến trình tách nhóm (detached) → hết giờ / huỷ thì SIGTERM cả process group, 10 giây sau SIGKILL
- * (CLI agent hay sinh tiến trình con: dotnet, bun, git…). stdout / stderr ghi ra {jobDir}/output.log (đã che bí mật).
+ * (Windows: `taskkill` cả cây, xem {@link killTree}; CLI agent hay sinh tiến trình con: dotnet, bun, git…). stdout / stderr ghi ra {jobDir}/output.log (đã che bí mật).
  */
 export function runExecutor(ctx: ExecContext, env: Record<string, string>, signal?: AbortSignal): Promise<RunOutcome> {
   const adapter: Adapter = adapters[ctx.exec.kind];
@@ -31,25 +32,18 @@ export function runExecutor(ctx: ExecContext, env: Record<string, string>, signa
     let timedOut = false;
     let killTimer: ReturnType<typeof setTimeout> | undefined;
     const killGroup = () => {
-      if (!child.pid) return;
-      try {
-        process.kill(-child.pid, 'SIGTERM');
-      } catch {
-        /* đã thoát */
-      }
-      killTimer = setTimeout(() => {
-        try {
-          process.kill(-child.pid!, 'SIGKILL');
-        } catch {
-          /* đã thoát */
-        }
-      }, 10_000);
+      const pid = child.pid;
+      if (!pid) return;
+      killTree(pid, 'SIGTERM');
+      killTimer = setTimeout(() => killTree(pid, 'SIGKILL'), 10_000);
     };
     const timer = setTimeout(() => {
       timedOut = true;
       killGroup();
     }, ctx.exec.timeoutMin * 60_000);
-    signal?.addEventListener('abort', killGroup, { once: true });
+    // Đã huỷ từ lúc chuẩn bị (trước khi CLI chạy) → sự kiện `abort` không bắn lại
+    if (signal?.aborted) killGroup();
+    else signal?.addEventListener('abort', killGroup, { once: true });
     createInterface({ input: child.stdout! }).on('line', (line) => {
       logFile.write(redact(line) + '\n');
       tail = (tail + line + '\n').slice(-4000);
