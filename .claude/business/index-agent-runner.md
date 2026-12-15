@@ -6,6 +6,7 @@
 | --- | --- |
 | Tổng quan: Telegram → kiểm tra lại qua MCP → CLI trong worktree riêng → PR + bình luận chi phí; mode `none` cho agent nghiệp vụ (không repo / git, chỉ tool MCP; `builtin_tools: true` = có shell); việc nối tiếp đọc BÀN GIAO của việc `dependsOn` | [agent-runner.md](agent-runner.md) |
 | Executor: adapter CLI (claude / codex / antigravity / cursor / custom), model thật, log tiến độ, văn phòng 3D, env | [agent-runner-executor.md](agent-runner-executor.md) |
+| Skill + subagent riêng của dự án cho phiên `claude` (plugin theo job từ `origin/<base>`, `project_skills` / `project_commands` — TEST-288) | [agent-runner-project-skills.md](agent-runner-project-skills.md) |
 | Lúc khởi động: log từng giai đoạn (TEST-159), bắt bù việc đang giao (TEST-158) | [agent-runner-startup.md](agent-runner-startup.md) |
 | Lệnh CLI (`doctor` / `start` / `run` / `report` / `usage push` / `cleanup` / build) + quy tắc git (TEST-46) | [agent-runner-commands.md](agent-runner-commands.md) |
 | Phần đã làm sau TEST-44 + việc còn lại | [agent-runner-backlog.md](agent-runner-backlog.md) |

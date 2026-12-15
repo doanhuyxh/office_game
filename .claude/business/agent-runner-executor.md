@@ -4,7 +4,7 @@
 
 <!-- markdownlint-disable-next-line MD029 -- mục 5 của luồng -->
 5. **Executor** (`executor/`): chạy CLI theo đường dẫn cấu hình, adapter:
-   - `claude` (kiểm với Claude Code 2.1.x): `-p … --output-format stream-json --verbose --mcp-config <job>/mcp.json --strict-mcp-config --setting-sources user --permission-mode bypassPermissions [--model] [--max-budget-usd] [--resume <session>]`. `--setting-sources user` = không nạp `.claude/settings.json` của repo (agent sửa được file đó); `CLAUDE.md` / `AGENTS.md` vẫn đọc.
+   - `claude` (kiểm với Claude Code 2.1.x): `-p … --output-format stream-json --verbose --mcp-config <job>/mcp.json --strict-mcp-config --setting-sources user --permission-mode bypassPermissions [--model] [--max-budget-usd] [--resume <session>]`. `--setting-sources user` = không nạp `.claude/settings.json` của repo (agent sửa được file đó); `CLAUDE.md` / `AGENTS.md` vẫn đọc. Skill + subagent của dự án: `--plugin-dir` dựng theo job từ `origin/<base>` (tiền tố `<tên repo>:`, TEST-288) — [agent-runner-project-skills.md](agent-runner-project-skills.md).
    - `codex` (OpenAI Codex CLI, kiểm với 0.170): `exec [resume] --json`, MCP qua `-c mcp_servers.…`, không có chi phí USD / trần ngân sách — [agent-runner-codex.md](agent-runner-codex.md).
    - `antigravity` (Google Antigravity CLI `agy`, kiểm với 1.5.14): `-p … --output-format stream-json`, MCP qua cầu nối `mcp-bridge` của runner (token chỉ ở env), không có chi phí USD — [agent-runner-antigravity.md](agent-runner-antigravity.md).
    - `cursor` (Cursor CLI `agent`, kiểm với 2026.11.19): `-p --output-format stream-json --trust --workspace <cwd> --approve-mcps`, MCP ghi vào `<home>/.cursor/mcp.json` với `${env:…}`, không có chi phí USD — [agent-runner-cursor.md](agent-runner-cursor.md).

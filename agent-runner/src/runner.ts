@@ -401,9 +401,9 @@ export class Runner {
       log('error', 'job lỗi', { job: job.id, task: job.label, error: errText(e) });
     } finally {
       this.running.delete(job.id);
-      // prompt + cấu hình MCP chỉ sống trong lúc chạy; giữ output.log / activity.log để tra lỗi
+      // prompt + cấu hình MCP + plugin skill dự án (TEST-288) chỉ sống trong lúc chạy; giữ output.log / activity.log để tra lỗi
       const dir = jobDir(this.config.dataDir, job.id);
-      for (const f of ['prompt.md', 'mcp.json']) rmSync(join(dir, f), { force: true });
+      for (const f of ['prompt.md', 'mcp.json', 'plugins']) rmSync(join(dir, f), { recursive: true, force: true });
       // Việc đã sang Xong trong lúc job chạy (TEST-247) → dọn ngay sau job (ở nền)
       const taskId = taskIdOf(job);
       if (taskId && this.cleanupAfterJob.delete(`${job.agent}\n${taskId}`))

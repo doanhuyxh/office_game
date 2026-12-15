@@ -62,6 +62,9 @@ agents:
     #                                            #     (adapter claude: tắt Bash / đọc ghi file; adapter custom phải tự giới hạn) — xem agent NV130 bên dưới
     #   builtin_tools: false                     # chỉ mode none: true = phiên việc CÓ shell / đọc ghi file trong thư mục việc (vẫn không repo) —
     #                                            #   cho bot thiết kế (curl tải ảnh lên), DevOps (gh / ssh theo hướng dẫn); chat / họp vẫn chỉ MCP — xem NV140
+    #   project_skills: true                     # adapter claude (TEST-288): nạp .claude/skills + .claude/agents của từng repo dự án (bản ở origin/<base_branch>)
+    #                                            #   thành plugin `<tên repo>:` (vd office_game:wiki-docs) — phiên việc / theo dõi; chat / họp / mode none không nạp
+    #   project_commands: false                  # true = nạp cả .claude/commands (mặc định tắt: /commit, /officehub-update chồng luồng của runner)
     executor:
       kind: claude # claude | codex | antigravity | cursor | custom
       bin: /usr/local/bin/claude

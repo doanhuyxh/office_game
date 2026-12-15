@@ -1,4 +1,5 @@
-import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import {
   type AgentConfig,
@@ -18,7 +19,15 @@ import { adapters } from '../executor/run';
 import { errText } from '../log';
 import type { OfficeHubClient } from '../hub/client';
 import type { TelegramClient } from '../telegram';
-import { type Git, installHooks, mainBranchWarning, removeHooks, sh } from '../workspace';
+import {
+  buildProjectPlugins,
+  type Git,
+  installHooks,
+  mainBranchWarning,
+  pluginNames,
+  removeHooks,
+  sh,
+} from '../workspace';
 import { CheckFailed, type DoctorProgress, type Finding, Report } from './finding';
 import { checkModel } from './model';
 
@@ -86,6 +95,7 @@ export async function diagnoseAgent(c: DoctorContext, o: DoctorOptions): Promise
       await checkProjectWorkspaces(c, report);
       if (c.agent.projects.every((p) => p.problem))
         throw new CheckFailed('không dự án nào trong projects chạy được — xem các dòng ⚠ (dự án …) ở trên');
+      await checkProjectPlugins(c, report);
     }
     if (c.agent.envFile && !existsSync(c.agent.envFile))
       throw new CheckFailed(`không thấy env_file ${c.agent.envFile}`);
@@ -237,6 +247,42 @@ async function checkProjectWorkspaces(c: DoctorContext, report: Report) {
         disableProject(p, report, errText(e), scope);
         break;
       }
+    }
+  }
+}
+
+/**
+ * TEST-288: skill / subagent / lệnh của từng dự án còn bật mà phiên claude sẽ nạp (dựng thử vào thư mục tạm, cùng code với lúc chạy job).
+ * Chỉ báo, không tắt dự án: thiếu thì phiên vẫn chạy, chỉ không có skill dự án.
+ */
+async function checkProjectPlugins(c: DoctorContext, report: Report) {
+  if (!adapters[c.agent.executor.kind]?.caps.plugins) return;
+  for (const p of c.agent.projects) {
+    if (p.problem) continue;
+    const scope = projectScope(p);
+    if (!p.workspace.projectSkills) {
+      report.ok('workspace.project_skills: false — không nạp skill / subagent của dự án', scope);
+      continue;
+    }
+    report.step(`đọc skill / subagent dự án ${p.projectCode} ở origin/${p.baseBranch}`);
+    const tmp = mkdtempSync(join(tmpdir(), 'runner-plugins-'));
+    try {
+      const built = await buildProjectPlugins(c.git, p, tmp);
+      for (const x of built.skipped) report.warn(`repo ${x.repo}: không nạp skill dự án — ${x.reason}`, scope);
+      for (const pl of built.plugins) {
+        const parts = [
+          ['skill', pluginNames(pl, 'skills')],
+          ['subagent', pluginNames(pl, 'agents')],
+          ['lệnh', pluginNames(pl, 'commands')],
+        ] as const;
+        const text = parts
+          .filter(([, names]) => names.length)
+          .map(([label, names]) => `${label} (${names.length}): ${names.join(', ')}`)
+          .join(' · ');
+        report.ok(`nạp từ ${pl.ref} của repo ${pl.name} — ${text || 'thư mục rỗng'}`, scope);
+      }
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
     }
   }
 }

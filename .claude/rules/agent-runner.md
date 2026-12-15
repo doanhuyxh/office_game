@@ -21,4 +21,4 @@ Chi tiết: [.claude/business/agent-runner.md](../business/agent-runner.md) · c
 - `runner.db` chỉ nâng cấp tiến, tương thích lùi (mỗi bước `MIGRATIONS` chỉ thêm cột / điền dữ liệu).
 - Dữ liệu từ ngoài có kiểu ở biên (`hub/types.ts`), không `any` (trừ phần đọc stream-json của CLI).
 - Hằng số nhịp / ngưỡng ở `policy.ts`; dừng giữa phiên → `RunnerStopped` → `store.requeue`.
-- Phiên `claude` chạy với `--setting-sources user`: `.claude/settings.json` + hook của repo không áp cho bot; luật cho bot phải nằm trong AGENTS.md / prompt.
+- Phiên `claude` chạy với `--setting-sources user`: `.claude/settings.json` + hook của repo không áp cho bot; luật cho bot phải nằm trong AGENTS.md / prompt. Skill / subagent dự án nạp qua plugin theo job từ `origin/<base>` (`workspace/plugins.ts`, TEST-288) — không bật `--setting-sources project`.

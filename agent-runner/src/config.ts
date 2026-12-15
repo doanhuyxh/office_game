@@ -48,6 +48,13 @@ export interface WorkspaceConfig {
    * (curl tải ảnh lên create_upload), DevOps (gh / ssh theo hướng dẫn). Mặc định false = chỉ tool MCP. Phiên chat / họp vẫn chỉ MCP.
    */
   builtinTools: boolean;
+  /**
+   * TEST-288 — worktree / in_place / review, adapter có `caps.plugins` (claude): mỗi job nạp `.claude/skills` + `.claude/agents` của từng repo
+   * dự án (bản ở `origin/<base_branch>`) thành plugin `<tên repo>:`. Mặc định bật. Chat / họp / mode none không nạp.
+   */
+  projectSkills: boolean;
+  /** TEST-288: nạp cả `.claude/commands` (mặc định tắt — tránh `/commit`, `/officehub-update` chồng luồng commit / trạng thái của runner). */
+  projectCommands: boolean;
 }
 
 /**
@@ -253,15 +260,20 @@ export function parseConfig(raw: unknown): RunnerConfig {
     const mode = w.mode ?? 'worktree';
     const known = mode === 'worktree' || mode === 'in_place' || mode === 'none' || mode === 'review';
     if (!known) p.push(`${at}.workspace.mode là worktree, in_place, review hoặc none`);
-    for (const k of ['allow_base_branch', 'allow_env_files', 'builtin_tools'])
+    for (const k of ['allow_base_branch', 'allow_env_files', 'builtin_tools', 'project_skills', 'project_commands'])
       if (w[k] !== undefined && typeof w[k] !== 'boolean') p.push(`${at}.workspace.${k} là true / false`);
     if (w.builtin_tools === true && mode !== 'none')
       p.push(`${at}.workspace.builtin_tools chỉ dùng với mode none (worktree / in_place / review đã có sẵn công cụ)`);
+    for (const k of ['project_skills', 'project_commands'])
+      if (w[k] !== undefined && mode === 'none')
+        p.push(`${at}.workspace.${k} chỉ dùng với mode worktree / in_place / review (mode none không có repo)`);
     return {
       mode: known ? mode : 'worktree',
       allowBaseBranch: w.allow_base_branch === true,
       allowEnvFiles: w.allow_env_files === true,
       builtinTools: w.builtin_tools === true,
+      projectSkills: w.project_skills !== false,
+      projectCommands: w.project_commands === true,
     };
   };
   /** Repo phải là đường dẫn tuyệt đối, ngoài `worktrees_dir`. Trả true khi đạt. */

@@ -143,6 +143,16 @@ describe('executor adapters', () => {
     }
   });
 
+  test('claude: pluginDirs (TEST-288) → --plugin-dir lặp lại, vẫn --setting-sources user', () => {
+    expect(claudeAdapter.caps.plugins).toBe(true);
+    const { args } = claudeAdapter.command({ ...ctx, pluginDirs: ['/j/plugins/be', '/j/plugins/fe'] });
+    const at = args.flatMap((a, i) => (a === '--plugin-dir' ? [args[i + 1]] : []));
+    expect(at).toEqual(['/j/plugins/be', '/j/plugins/fe']);
+    expect(args[args.indexOf('--setting-sources') + 1]).toBe('user');
+    expect(claudeAdapter.command(ctx).args).not.toContain('--plugin-dir');
+    expect(codexAdapter.caps.plugins).toBeFalsy();
+  });
+
   test('claude: noBuiltinTools → --tools "" (chỉ tool MCP); mặc định không có', () => {
     const on = claudeAdapter.command({ ...ctx, noBuiltinTools: true }).args;
     expect(on[on.indexOf('--tools') + 1]).toBe('');

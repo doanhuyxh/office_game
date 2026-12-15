@@ -1,6 +1,6 @@
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { codeModeFor, type ExecutorConfig, type RunnerConfig, workspaceFor } from '../config';
+import { codeModeFor, type ExecutorConfig, type ProjectWorkspace, type RunnerConfig, workspaceFor } from '../config';
 import { sessionEnd, sessionStart } from '../executor/events';
 import { modelMatches } from '../executor/model';
 import { adapters, type RunOutcome, runExecutor } from '../executor/run';
@@ -9,7 +9,7 @@ import { RESUME_MAX_GAP_MIN } from '../policy';
 import { type McpProfile, mcpConfig } from '../prompt';
 import { MCP_SYSTEM_PROMPT } from '../prompt/system';
 import { type Job, reportKind, type Store } from '../store';
-import { AGENT_ENV, type Git, READONLY_ENV, TASK_ENV } from '../workspace';
+import { AGENT_ENV, buildProjectPlugins, type Git, pluginNames, READONLY_ENV, TASK_ENV } from '../workspace';
 import type { AgentState } from './agent';
 import { agentEnv } from './env';
 import { jobDir } from './paths';
@@ -72,15 +72,17 @@ export class Sessions {
     const dir = jobDir(this.config.dataDir, job.id);
     const exec = request.exec ?? s.cfg.executor;
     const files = this.writeJobFiles(dir, job, request.prompt);
+    const place = workspaceFor(s.cfg, job.project_id);
     const env = {
       // TEST-200: nhánh gốc theo DỰ ÁN của job (hook pre-push), không theo agent; job không thuộc dự án có repo → không đặt
-      ...agentEnv(s.cfg, this.git, workspaceFor(s.cfg, job.project_id)?.baseBranch),
+      ...agentEnv(s.cfg, this.git, place?.baseBranch),
       OFFICEHUB_TOKEN: s.cfg.token,
       [AGENT_ENV]: job.agent,
       [TASK_ENV]: job.label,
       ...(request.readOnly ? { [READONLY_ENV]: '1' } : {}),
     };
     const onActivity = this.activityLogger(s, job, dir, request.presence);
+    const pluginDirs = await this.projectPlugins(s, job, exec, request, place, dir);
     // Dòng đầu job ghi model: adapter claude tự báo từ sự kiện system/init; adapter khác chỉ biết model cấu hình.
     if (!adapters[exec.kind]?.activity)
       onActivity(`Model ${exec.model ? `${exec.model} (cấu hình)` : 'mặc định của CLI'}`);
@@ -100,6 +102,7 @@ export class Sessions {
           exec,
           noBuiltinTools: request.noBuiltinTools,
           systemPrompt: request.noBuiltinTools ? MCP_SYSTEM_PROMPT : undefined,
+          pluginDirs,
           onActivity,
           onEvent: s.activity.active ? (e) => s.activity.push(e) : undefined,
         },
@@ -115,6 +118,33 @@ export class Sessions {
     if (out.model && !out.modelFromConfig && !modelMatches(exec.model, out.model))
       log('warn', 'model thật khác cấu hình', { ...jobFields(job), model: out.model, configured: exec.model });
     return out;
+  }
+
+  /**
+   * Plugin skill / subagent của dự án (TEST-288): chỉ phiên có công cụ của CLI (việc worktree / in_place, theo dõi / review — chat / họp / mode
+   * none là `noBuiltinTools`), adapter có `caps.plugins`, dự án có repo và `workspace.project_skills` bật. Lỗi git của một repo không chặn phiên.
+   */
+  private async projectPlugins(
+    s: AgentState,
+    job: Job,
+    exec: ExecutorConfig,
+    request: SessionRequest,
+    place: ProjectWorkspace | null,
+    dir: string,
+  ): Promise<string[] | undefined> {
+    if (request.noBuiltinTools || !adapters[exec.kind]?.caps.plugins) return undefined;
+    if (!place?.repos.length || !place.workspace.projectSkills) return undefined;
+    const git = this.git.withEnv(agentEnv(s.cfg, this.git, place.baseBranch));
+    const built = await buildProjectPlugins(git, place, join(dir, 'plugins'));
+    for (const x of built.skipped)
+      log('info', 'không nạp skill dự án của repo', { ...jobFields(job), repo: x.repo, reason: x.reason });
+    if (built.plugins.length)
+      log('info', 'nạp skill / subagent dự án', {
+        ...jobFields(job),
+        skills: built.plugins.flatMap((p) => pluginNames(p, 'skills')).join(', '),
+        agents: built.plugins.flatMap((p) => pluginNames(p, 'agents')).join(', '),
+      });
+    return built.plugins.map((p) => p.dir);
   }
 
   /** Prompt + cấu hình MCP của job (hồ sơ tool theo loại job, TEST-143) — file riêng tư, runner xoá khi job xong. */

@@ -517,7 +517,14 @@ const inPlaceSetup = async (name = 'agent-repo-ip', branch = 'work') => {
     await run(['git', 'checkout', '-b', branch], repo);
   }
   const base = runner.config.agents[0]!;
-  const workspace = { mode: 'in_place' as const, allowBaseBranch: false, allowEnvFiles: false, builtinTools: false };
+  const workspace = {
+    mode: 'in_place' as const,
+    allowBaseBranch: false,
+    allowEnvFiles: false,
+    builtinTools: false,
+    projectSkills: true,
+    projectCommands: false,
+  };
   const config: RunnerConfig = {
     ...runner.config,
     dataDir: join(root, `data-${name}`),

@@ -11,7 +11,7 @@ import { userClaudeExtras } from './home';
  * -p + stream-json (--verbose bắt buộc với stream-json) · MCP chỉ từ file của job (--strict-mcp-config) · chỉ nạp setting của user
  * (--setting-sources user: bỏ hook / quyền trong .claude/settings.json của repo — agent sửa được file đó) · bypassPermissions (chạy không hỏi;
  * CLI từ chối khi chạy bằng root → runner phải chạy bằng user thường) · --max-budget-usd · --resume khi việc bị trả về.
- * CLAUDE.md / AGENTS.md của repo vẫn được đọc (hướng dẫn dự án).
+ * CLAUDE.md / AGENTS.md của repo vẫn được đọc (hướng dẫn dự án). Skill / subagent của dự án: `--plugin-dir` do runner dựng theo job (TEST-288).
  */
 const clip = (t: string, n = 200) => {
   const one = t.replace(/\s+/g, ' ').trim();
@@ -134,7 +134,7 @@ function cwdVariants(cwd: string): string[] {
 
 export const claudeAdapter: Adapter = {
   kind: 'claude',
-  caps: { resume: true, toolRestriction: true },
+  caps: { resume: true, toolRestriction: true, plugins: true },
   // TEST-140: cấu hình cấp user trong HOME của agent được nạp vào mọi phiên (--setting-sources user) → tốn token / đổi hành vi
   homeWarnings(exec, home) {
     const warnings: string[] = [];
@@ -176,6 +176,8 @@ export const claudeAdapter: Adapter = {
     if (ctx.resumeSessionId) args.push('--resume', ctx.resumeSessionId);
     if (ctx.noBuiltinTools) args.push('--tools', ''); // chỉ tool MCP (CLI 2.1.x: --tools "" = tắt mọi tool có sẵn)
     if (ctx.systemPrompt) args.push('--system-prompt', ctx.systemPrompt); // TEST-140: chỉ dẫn của máy chủ MCP vẫn được nạp
+    // TEST-288: skill / subagent của dự án (tiền tố `<tên repo>:`); vẫn --setting-sources user → skill chung ở HOME cũng nạp
+    for (const dir of ctx.pluginDirs ?? []) args.push('--plugin-dir', dir);
     args.push(...e.extraArgs);
     return { bin: e.bin, args };
   },

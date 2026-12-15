@@ -17,6 +17,8 @@ export interface ExecContext {
   noBuiltinTools?: boolean;
   /** Thay system prompt mặc định của CLI (claude: `--system-prompt`). Runner đặt cho phiên chỉ có tool MCP (TEST-140). Adapter `custom` bỏ qua. */
   systemPrompt?: string;
+  /** TEST-288: thư mục plugin skill / subagent của dự án (claude: `--plugin-dir` lặp lại). Chỉ đặt khi adapter có `caps.plugins`. */
+  pluginDirs?: string[];
   /** Gọi mỗi khi agent làm một thao tác (đọc / sửa file, chạy lệnh, gọi MCP, nhận định) — để runner log tiến độ. */
   onActivity?: (message: string) => void;
   /** Gọi với từng sự kiện có cấu trúc (lệnh + kết quả, diff, suy nghĩ…) đã che bí mật — để gửi lên OfficeHub cho người xem trực tiếp (TEST-93). */
@@ -69,6 +71,8 @@ export interface Adapter {
     resume: boolean;
     /** Runner tắt được công cụ có sẵn của CLI (`noBuiltinTools`) — không thì CLI phải tự giới hạn (mode none, chat, họp). */
     toolRestriction: boolean;
+    /** TEST-288: nạp được plugin skill / subagent của dự án theo job (`ExecContext.pluginDirs`). Không đặt = không. */
+    plugins?: boolean;
   };
   /** Lỗi trong phần `executor` của cấu hình riêng adapter này (câu không kèm tiền tố `agents[i].executor.`). */
   configProblems?(exec: ExecutorConfig): string[];

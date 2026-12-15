@@ -54,7 +54,14 @@ describe('config', () => {
   });
 
   test('workspace: mặc định worktree; in_place + cờ; sai giá trị / dùng chung repo → lỗi', () => {
-    const worktree = { mode: 'worktree' as const, allowBaseBranch: false, allowEnvFiles: false, builtinTools: false };
+    const worktree = {
+      mode: 'worktree' as const,
+      allowBaseBranch: false,
+      allowEnvFiles: false,
+      builtinTools: false,
+      projectSkills: true,
+      projectCommands: false,
+    };
     const first = parseConfig(baseRaw()).agents[0]!;
     expect(first.workspace).toEqual(worktree);
     expect(first.projects[0]!.workspace).toEqual(worktree);
@@ -66,6 +73,8 @@ describe('config', () => {
       allowBaseBranch: true,
       allowEnvFiles: false,
       builtinTools: false,
+      projectSkills: true,
+      projectCommands: false,
     });
     r.agents[0].workspace = { mode: 'ban-nhap' };
     expect(() => parseConfig(r)).toThrow(ConfigError);
@@ -124,6 +133,25 @@ describe('config', () => {
     expect(() => parseConfig(raw)).toThrow('builtin_tools chỉ dùng với mode none');
   });
 
+  test('workspace.project_skills / project_commands (TEST-288): mặc định bật / tắt, theo dự án, không dùng với mode none', () => {
+    const raw = baseRaw() as any;
+    expect(parseConfig(raw).agents[0]!.projects[0]!.workspace).toMatchObject({
+      projectSkills: true,
+      projectCommands: false,
+    });
+    raw.agents[0].projects[0].workspace = { mode: 'worktree', project_skills: false, project_commands: true };
+    expect(parseConfig(raw).agents[0]!.projects[0]!.workspace).toMatchObject({
+      projectSkills: false,
+      projectCommands: true,
+    });
+    raw.agents[0].projects[0].workspace = { project_commands: 'yes' };
+    expect(() => parseConfig(raw)).toThrow('project_commands là true / false');
+    const none = baseRaw() as any;
+    delete none.agents[0].projects;
+    none.agents[0].workspace = { mode: 'none', project_skills: true };
+    expect(() => parseConfig(none)).toThrow('project_skills chỉ dùng với mode worktree / in_place / review');
+  });
+
   test('worktrees_dir trong repo được phép (doctor bắt buộc gitignore); repo trong worktrees_dir → lỗi', () => {
     const r = baseRaw();
     r.runner.worktrees_dir = '/srv/agents/NV120/office_game/.officehub-runner/worktrees';
@@ -147,13 +175,27 @@ describe('config', () => {
         projectCode: 'OFFICE',
         repos: [{ name: 'office_game', path: '/srv/agents/NV120/office_game' }],
         baseBranch: 'developer',
-        workspace: { mode: 'worktree', allowBaseBranch: false, allowEnvFiles: false, builtinTools: false },
+        workspace: {
+          mode: 'worktree',
+          allowBaseBranch: false,
+          allowEnvFiles: false,
+          builtinTools: false,
+          projectSkills: true,
+          projectCommands: false,
+        },
       },
       {
         projectCode: 'SHOP',
         repos: [{ name: 'shop', path: '/srv/agents/NV120/shop' }],
         baseBranch: 'release',
-        workspace: { mode: 'in_place', allowBaseBranch: false, allowEnvFiles: true, builtinTools: false },
+        workspace: {
+          mode: 'in_place',
+          allowBaseBranch: false,
+          allowEnvFiles: true,
+          builtinTools: false,
+          projectSkills: true,
+          projectCommands: false,
+        },
       },
     ]);
     // workspace cấp agent là mặc định của mục không khai
