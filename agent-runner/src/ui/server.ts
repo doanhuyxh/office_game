@@ -90,6 +90,7 @@ export class UiServer {
   private loadedMtime: number;
   private doctorRun?: DoctorRun;
   private cleaning = false;
+  private syncing = false;
   private applying?: 'now' | 'idle';
 
   constructor(
@@ -176,6 +177,7 @@ export class UiServer {
     if (method === 'POST' && seg[1] === 'jobs' && seg[3] === 'stop') return this.stopJob(Number(seg[2]));
     if (method === 'POST' && seg[1] === 'jobs' && seg[3] === 'cancel') return this.cancelJob(Number(seg[2]));
     if (is('POST', '/api/run-now')) return this.runNow(String(body.agent ?? ''), String(body.task ?? ''));
+    if (is('POST', '/api/sync-tasks')) return this.syncTasks();
     if (is('POST', '/api/pause')) return this.pause(!!body.paused);
     if (is('GET', '/api/live')) return { events: live.events, logs: live.logs };
     if (is('GET', '/api/config')) return this.configView();
@@ -297,6 +299,28 @@ export class UiServer {
       throw new HttpError(409, 'Việc không xếp được (không giao cho agent, đã có job đang chờ / chạy — xem log)');
     log('info', 'giao diện web: chạy ngay một việc', { agent: s.cfg.employeeCode, task: found.code, job: id });
     return { job: id };
+  }
+
+  /** Hỏi lại OfficeHub việc đang giao cho mọi agent đang bật rồi xếp hàng việc cần làm — cùng luồng bắt bù lúc khởi động. */
+  private async syncTasks() {
+    this.needLive();
+    if (this.syncing) throw new HttpError(409, 'Đang đồng bộ — chờ lượt trước xong');
+    const { runner } = this.ctx;
+    this.syncing = true;
+    try {
+      const enabled = [...runner.agents.values()].filter((s) => s.enabled);
+      const agents = await Promise.all(
+        enabled.map(async (s) => {
+          const r = await runner
+            .syncTasks(s, 'giao diện web: đồng bộ việc')
+            .catch((e) => ({ ok: false as const, reason: errText(e) }));
+          return { agent: s.cfg.employeeCode, ...(r.ok ? r.value : { error: r.reason }) };
+        }),
+      );
+      return { agents, paused: runner.paused };
+    } finally {
+      this.syncing = false;
+    }
   }
 
   private pause(paused: boolean) {

@@ -11,8 +11,10 @@
 Mỗi lần `start` (chủ dự án chốt 2026-11-18), sau khi kiểm tra agent, runner gọi `Runner.catchUp` cho từng agent đang bật — chạy nền, không chặn listener: việc đang giao mà không có tin đánh thức (giao trước khi runner chạy, runner tắt quá 24 giờ, tin Telegram gửi lỗi) vẫn được làm.
 
 1. MCP `list_my_tasks` → `pickStartupTasks` (`validator.ts`, hàm thuần) giữ việc `projectActive = true`, `waitingOn = 0`, `awaitingHuman = false`, theo thứ tự máy chủ trả (hạn). `awaitingHuman` = bot đã báo (chuyển / bình luận), chưa có người thật thao tác lại (`BotWaitRules`, TEST-157) — sau mỗi phiên runner đều bình luận kết quả nên việc vừa chạy (kể cả lỗi) không bị chạy lại tới khi người thật trả lời / trả việc.
-2. Mỗi việc đi qua `accept()` như tin đánh thức: hỏi lại `get_task`, khoá theo id việc (đã có job chờ / chạy, tin Telegram tồn → gộp).
+2. Việc đã có job chờ / chạy → bỏ (`active`, không đánh dấu `rerun`). Mỗi việc còn lại đi qua `accept()` như tin đánh thức: hỏi lại `get_task`, khoá theo id việc.
 3. Rào chắn (`policy.ts`): tối đa `STARTUP_CATCHUP_MAX` = 20 việc / agent / lần khởi động (phần còn lại lần sau); khoá có job kết thúc trong `STARTUP_RECENT_JOB_MIN` = 10 phút → bỏ (`store.finishedSince`, chống khởi động lại liên tục). OfficeHub bản cũ không trả `awaitingHuman` / tool lỗi → bỏ qua cả bước, log `warn`, runner vẫn chạy.
-4. Log một dòng `bắt bù lúc khởi động` mỗi agent: `open`, `queued`, `notQueued`, `recent`, `awaitingHuman`, `blocked`, `inactive`, `invalid`, `overLimit`.
+4. Log một dòng `bắt bù lúc khởi động` mỗi agent: `open`, `queued`, `active`, `notQueued`, `recent`, `awaitingHuman`, `blocked`, `inactive`, `invalid`, `overLimit`.
+
+Nút "Đồng bộ việc" ở tab Job ([agent-runner-ui.md](agent-runner-ui.md)) chạy cùng lõi `Runner.syncTasks`, cùng rào chắn, kể cả khi đã tắt bắt bù lúc khởi động.
 
 Tắt: `runner.startup_catchup: false` hoặc `start --no-catchup`. Lệnh `run` / `doctor` / `report` / `usage push` không bắt bù. Điểm yếu đã chấp nhận: người thật bình luận không @nhắc vào việc đang chờ duyệt → lần khởi động sau bot mở một phiên đọc và trả lời. Test: `validator.test.ts`, `catchup.test.ts`, `flow.test.ts` (start → chạy, khởi động lại không chạy lại, hai cách tắt).

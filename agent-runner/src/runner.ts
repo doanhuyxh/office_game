@@ -30,13 +30,28 @@ import {
 } from './policy';
 import { currentKind, type Job, type JobKind, type Store, taskIdOf } from './store';
 import { TelegramClient, type TgMessage } from './telegram';
-import { type CleanupWake, parseWake, pickStartupTasks, type Wake } from './validator';
+import { type Check, type CleanupWake, parseWake, pickStartupTasks, type Wake } from './validator';
 import { Git } from './workspace';
 
 export { RunnerStopped } from './core/session';
 
 /** Số giai đoạn `start` in ra log (`khởi động n/6`). */
 const STARTUP_PHASES = 6;
+
+/** Kết quả một lần đồng bộ việc đang giao của một agent ({@link Runner.syncTasks}) — số việc theo từng nhóm. */
+export interface SyncResult {
+  open: number;
+  queued: number;
+  active: number;
+  notQueued: number;
+  recent: number;
+  awaitingHuman: number;
+  blocked: number;
+  inactive: number;
+  noWorkspace: number;
+  invalid: number;
+  overLimit: number;
+}
 
 /**
  * Bộ điều phối: Listener (Telegram) → nhận tin (validator + handler của loại job hỏi lại OfficeHub) → Store (hàng đợi + khoá job) →
@@ -295,27 +310,38 @@ export class Runner {
    * @returns số việc đã xếp hàng; null = không bắt bù được (không hỏi được OfficeHub / bản cũ) — chỉ log, runner vẫn chạy.
    */
   async catchUp(s: AgentState): Promise<number | null> {
+    const r = await this.syncTasks(s, 'bắt bù lúc khởi động');
+    return r.ok ? r.value.queued : null;
+  }
+
+  /**
+   * Lõi của {@link catchUp}, cũng là nút "Đồng bộ việc" trên giao diện web (gọi được lúc runner đang chạy). Việc đã có job chờ / chạy bị bỏ
+   * TRƯỚC khi qua {@link accept}: `enqueue` trên khoá đang chạy sẽ đánh dấu `rerun`, mỗi lần đồng bộ lại tốn thêm một lượt phiên.
+   * @param label đầu dòng log.
+   */
+  async syncTasks(s: AgentState, label: string): Promise<Check<SyncResult>> {
     const agent = s.cfg.employeeCode;
     let list: unknown;
-    log('info', 'bắt bù lúc khởi động: đang hỏi OfficeHub việc đang giao (list_my_tasks)', { agent });
+    log('info', `${label}: đang hỏi OfficeHub việc đang giao (list_my_tasks)`, { agent });
     try {
       list = await s.hub.myTasks();
     } catch (e) {
-      log('warn', 'bắt bù lúc khởi động: không hỏi được việc của agent', { agent, error: errText(e) });
-      return null;
+      log('warn', `${label}: không hỏi được việc của agent`, { agent, error: errText(e) });
+      return { ok: false, reason: `không hỏi được OfficeHub: ${errText(e)}` };
     }
     // TEST-200: việc của dự án chưa gắn repo trên máy này không vào hàng đợi
     const picked = pickStartupTasks(list, (projectId) => !!workspaceFor(s.cfg, projectId));
     if (!picked.ok) {
-      log('warn', 'bắt bù lúc khởi động: bỏ qua', { agent, reason: picked.reason });
-      return null;
+      log('warn', `${label}: bỏ qua`, { agent, reason: picked.reason });
+      return picked;
     }
     const { tasks, total, awaitingHuman, blocked, inactive, noWorkspace, invalid } = picked.value;
     const recentSince = new Date(Date.now() - STARTUP_RECENT_JOB_MIN * 60_000).toISOString();
     let queued = 0;
     let recent = 0;
     let notQueued = 0;
-    const batch = tasks.slice(0, STARTUP_CATCHUP_MAX);
+    const idle = tasks.filter((t) => !this.store.hasActiveJob(t.id));
+    const batch = idle.slice(0, STARTUP_CATCHUP_MAX);
     for (const t of batch) {
       if (this.abort.signal.aborted) break;
       if (this.store.finishedSince(t.id, recentSince)) {
@@ -332,11 +358,12 @@ export class Runner {
       if (await this.accept(s, wake)) queued++;
       else notQueued++;
     }
-    log('info', 'bắt bù lúc khởi động', {
-      agent,
+    const result: SyncResult = {
       open: total,
       queued,
-      // đã có job chờ / chạy cho việc đó, hoặc get_task không cho chạy (lý do ở dòng log ngay trên)
+      // đã có job chờ / chạy cho việc đó
+      active: tasks.length - idle.length,
+      // get_task không cho chạy / chưa hỏi được (lý do ở dòng log ngay trên)
       notQueued,
       recent,
       awaitingHuman,
@@ -344,9 +371,10 @@ export class Runner {
       inactive,
       noWorkspace,
       invalid,
-      overLimit: tasks.length - batch.length,
-    });
-    return queued;
+      overLimit: idle.length - batch.length,
+    };
+    log('info', label, { agent, ...result });
+    return { ok: true, value: result };
   }
 
   /** Handler của một loại job. Registry định kiểu theo từng loại; ở đây chỉ cần giao diện chung. */

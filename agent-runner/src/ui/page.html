@@ -293,6 +293,7 @@ a.btn{text-decoration:none}
     <select class="in" id="js"><option value="">Trạng thái: Tất cả</option><option value="running">Đang chạy</option><option value="queued">Đang chờ</option><option value="done">Xong</option><option value="failed">Lỗi</option><option value="skipped">Bỏ qua</option></select>
     <select class="in" id="jt"><option value="">Loại: Tất cả</option><option value="task">Việc</option><option value="follow">Theo dõi</option><option value="chat">Chat</option><option value="meeting">Họp</option></select>
     <span class="spacer"></span>
+    <button class="btn live-only" id="syncTasks">⟳ Đồng bộ việc</button>
     <button class="btn primary live-only" id="runNow">▶ Chạy ngay một việc</button>
   </div>
   <div class="card tcard">
@@ -702,6 +703,19 @@ $("#jobRows").addEventListener("click", e => {
 });
 $("#stopOk").onclick = async () => { const id = $("#stopOk").dataset.id; closeDlg(); try { await api(`/api/jobs/${id}/stop`, { method: "POST" }); toast(["info", `Đã dừng job #${id}`, "Phiên CLI đang thoát"]); setTimeout(loadJobs, 800); } catch (e) { fail("Không dừng được", e); } };
 $("#cancelOk").onclick = async () => { const id = $("#cancelOk").dataset.id; closeDlg(); try { await api(`/api/jobs/${id}/cancel`, { method: "POST" }); toast(["info", `Đã huỷ job #${id}`, ""]); loadJobs(); loadState(); } catch (e) { fail("Không huỷ được", e); } };
+$("#syncTasks").onclick = async () => {
+  const btn = $("#syncTasks"), text = btn.textContent; btn.disabled = true; btn.textContent = "Đang đồng bộ…";
+  try {
+    const r = await api("/api/sync-tasks", { method: "POST" });
+    const sum = k => r.agents.reduce((a, x) => a + (x[k] || 0), 0), errs = r.agents.filter(x => x.error);
+    const parts = [["active", "đang chờ / chạy"], ["awaitingHuman", "chờ người"], ["blocked", "chờ việc khác"], ["recent", "vừa chạy xong"], ["notQueued", "không xếp được (xem log)"], ["noWorkspace", "chưa gắn repo"], ["inactive", "dự án không chạy"], ["invalid", "dữ liệu sai"], ["overLimit", "vượt giới hạn, bấm lại để xếp tiếp"]]
+      .filter(([k]) => sum(k)).map(([k, l]) => `${sum(k)} ${l}`);
+    if (r.paused && sum("queued")) parts.unshift("runner đang tạm dừng nhận job");
+    if (errs.length < r.agents.length) toast(["ok", sum("queued") ? `Đã xếp ${sum("queued")} việc vào hàng đợi` : "Không có việc mới cần chạy", parts.join(" · ")]);
+    if (errs.length) toast(["err", "Không đồng bộ được", errs.map(x => `${x.agent}: ${x.error}`).join(" · ")]);
+    loadJobs(); loadState();
+  } catch (e) { fail("Không đồng bộ được", e); } finally { btn.disabled = !isLive(); btn.textContent = text; }
+};
 $("#runNow").onclick = () => openDlg("runDlg");
 $("#runDlg").onsubmit = async e => {
   e.preventDefault(); const btn = $("#runDlg button[type=submit]"); btn.disabled = true;

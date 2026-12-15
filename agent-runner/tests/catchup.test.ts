@@ -7,6 +7,7 @@ import { parseConfig } from '../src/config';
 import { STARTUP_CATCHUP_MAX, STARTUP_RECENT_JOB_MIN } from '../src/policy';
 import { Runner } from '../src/runner';
 import { Store } from '../src/store';
+import { UiServer } from '../src/ui/server';
 import { baseRaw } from './fixtures/config';
 
 const P = '01a1cb11-4644-716a-bf4d-8ab17b2f159b';
@@ -156,6 +157,45 @@ describe('Runner.catchUp', () => {
     expect(await runner.catchUp(s)).toBeNull();
     expect(queued()).toEqual([]);
     expect(calls).not.toContain('get_task');
+  });
+
+  test('đồng bộ lúc runner đang chạy: việc đang có phiên không bị đánh dấu chạy thêm lượt, không tính vào giới hạn', async () => {
+    const { runner, s, store } = setup();
+    mine = Array.from({ length: STARTUP_CATCHUP_MAX + 1 }, (_, i) => row(i + 1));
+    store.enqueue('NV120', id(1), 'TEST-1', P, 'task');
+    const job = store.claimNext(1, ['NV120'])!;
+    const r = await runner.syncTasks(s, 'đồng bộ');
+    expect(r).toMatchObject({ ok: true, value: { queued: STARTUP_CATCHUP_MAX, active: 1, overLimit: 0 } });
+    expect(store.getJob(job.id)!.status).toBe('running');
+    expect(
+      store.db.query<{ rerun: number | null }, [number]>('SELECT rerun FROM jobs WHERE id = ?').get(job.id)!.rerun,
+    ).toBeFalsy();
+  });
+
+  test('nút Đồng bộ việc (API): cần runner đang chạy; trả kết quả từng agent, chặn bấm chồng', async () => {
+    const { runner, store, queued } = setup();
+    mine = [row(1), row(2, { awaitingHuman: true })];
+    const ui = new UiServer(
+      { config: runner.config, store, runner, configPath: '/khong-co', mode: 'live' },
+      { port: 7498 },
+    );
+    const post = () =>
+      ui.handle(
+        new Request('http://127.0.0.1:7498/api/sync-tasks', {
+          method: 'POST',
+          headers: { host: '127.0.0.1:7498', 'x-runner-ui': '1' },
+        }),
+      );
+    expect((await post()).status).toBe(409); // runner tắt
+    runner.startedAt = new Date().toISOString();
+    const [a, b] = await Promise.all([post(), post()]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    const body = (await (a.status === 200 ? a : b).json()) as { agents: unknown[] };
+    expect(body.agents).toEqual([expect.objectContaining({ agent: 'NV120', queued: 1, awaitingHuman: 1 })]);
+    expect(queued()).toEqual(['TEST-1']);
+    mine = null;
+    const failed = (await (await post()).json()) as { agents: { error?: string }[] };
+    expect(failed.agents[0]!.error).toContain('không hỏi được OfficeHub');
   });
 
   test('runner đã dừng → không xếp thêm', async () => {

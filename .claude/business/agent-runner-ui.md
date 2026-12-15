@@ -24,7 +24,7 @@ Chỉ nghe `127.0.0.1:<port>` (mặc định 7420). Máy chủ từ xa: `ssh -L 
 | Tab | Dữ liệu |
 | --- | --- |
 | Tổng quan | Phiên đang chạy / tối đa, job chờ, xong hôm nay, chi phí hôm nay (ngày giờ VN); thẻ agent (chạy / rảnh / tắt + lý do / chưa chạy); 10 job gần nhất |
-| Job | `runner.db` lọc agent / trạng thái / loại / mã việc, phân trang 20; Dừng (job đang chạy → huỷ phiên CLI, job `skipped` "dừng từ giao diện web"), Huỷ (job chờ → `skipped`); chi tiết: phiên (nhánh, thư mục chạy), `activity.log`, sự kiện còn trong bộ nhớ; Chạy ngay = hỏi `get_task` rồi `accept` như tin đánh thức |
+| Job | `runner.db` lọc agent / trạng thái / loại / mã việc, phân trang 20; Dừng (job đang chạy → huỷ phiên CLI, job `skipped` "dừng từ giao diện web"), Huỷ (job chờ → `skipped`); chi tiết: phiên (nhánh, thư mục chạy), `activity.log`, sự kiện còn trong bộ nhớ; Chạy ngay = hỏi `get_task` rồi `accept` như tin đánh thức; Đồng bộ việc (`POST /api/sync-tasks`, chỉ `live`) = hỏi lại `list_my_tasks` của mọi agent đang bật, xếp việc cần làm / làm dở như [bắt bù lúc khởi động](agent-runner-startup.md) |
 | Trực tiếp | Sự kiện phiên CLI (cùng dữ liệu đã che gửi văn phòng 3D, có cả khi `activity_stream: false`) + log runner qua SSE `/api/live/stream`; vòng đệm 400 sự kiện / 300 dòng log, mất khi tắt runner |
 | Nhân sự / Dự án / Runner | Sửa `agents.yaml` (xem dưới) |
 | Doctor | Chạy `checkAgents` trên runner TẠM dựng từ file đang lưu (không bật / tắt agent của runner đang chạy); hỏi tiến độ mỗi 0,7 giây |
