@@ -22,9 +22,7 @@ số trang (`project.wikiPages`) là nhãn đếm trên tab. FE **chỉ hiển t
 
 ## Hành vi
 
-- **Bố cục** (container `@4xl/content`): 3 cột: cây trang (16 rem / `@6xl` 18 rem) · nội dung `minmax(0,1fr)` · mục lục (14 / 16 rem). Nội dung **chiếm hết** phần còn lại
-  (đã bỏ `max-w-[88rem]`, chữ tràn sát mép theo yêu cầu chủ dự án 2026-11-24). Cây + mục lục dính khi cuộn (`top-20`, cuộn riêng). Hẹp → 1 cột: cây thu gọn sau nút
-  "Trang (N) ▾", mục lục là khối `<details>` "Mục lục (N)" ngay trên trang (`wiki-toc-narrow`); đang tìm thì kết quả luôn hiện. 375 px không cuộn ngang.
+- **Bố cục** 3 cột (cây trang · nội dung · mục lục), cột trang kéo rộng / thu hẹp được (TEST-293), màn hẹp 1 cột: [projects-wiki-ui-layout.md](projects-wiki-ui-layout.md).
 - **Mục lục** (`wiki-toc-panel`, dùng lại `WorkGuideToc` + `activeId`): chỉ ở chế độ **xem** trang có ≥ 2 tiêu đề `##` (soạn / tạo → ẩn, nội dung mở rộng). Mặc định **cột phải**;
   tô sáng mục đang đọc (scroll-spy `IntersectionObserver`, `aria-current`); bấm → cuộn mượt. **Kéo thả** tay nắm ⠿ (HTML5 DnD, kiểu `application/x-officehub-wiki-toc`) sang vùng thả
   trái / phải (hiện khi đang kéo, `wiki-toc-drop-left|right`); trái = nằm trong rail trái dưới cây trang. Thay thế không cần chuột: menu ⋯ "Chuyển sang trái / phải" +

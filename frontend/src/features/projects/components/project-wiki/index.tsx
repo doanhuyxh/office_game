@@ -10,11 +10,13 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { cn } from '@/utils/cn';
 import { errorMessage } from '@/utils/errors';
 import { wikiKeys } from '../../api/wiki.api';
+import { useResizableWidth } from '../../hooks/useResizableWidth';
 import { useWikiPage, useWikiPrefs, useWikiSearch, useWikiTree } from '../../hooks/useWiki';
 import type { IProjectDetail } from '../../types/project.types';
 import type { IWikiPage, WikiTocSide } from '../../types/wiki.types';
 import { markdownHeadings } from '../../utils/headings';
 import { buildWikiTree, flattenWikiTree, type IWikiNode } from '../../utils/wiki-tree';
+import { WikiAsideResizer } from '../wiki-aside-resizer';
 import { WikiPageEditor } from '../wiki-page-editor';
 import { WikiPageTree } from '../wiki-page-tree';
 import { WIKI_HEADING_PREFIX, WikiPageView } from '../wiki-page-view';
@@ -32,7 +34,11 @@ type Mode = { kind: 'view' } | { kind: 'edit'; id: string } | { kind: 'new'; par
  * Hẹp → 1 cột: cây thu gọn phía trên, mục lục là khối "Mục lục (N)" dưới đó. Nút theo cờ API (`canEdit`, `canManage`) — FE không tự suy quyền.
  * Nút "Chia sẻ" cạnh "Trang mới" (canManage, TEST-230) → hộp thoại quản lý mọi link chia sẻ của dự án (toàn bộ sổ tay / chọn trang).
  * Hàng "Trang (N)": hai nút chỉ có icon + tooltip + aria-label (TEST-231) để vừa cột 16rem; cột trang không cuộn ngang (tiêu đề dài cắt `truncate`).
+ * Từ `@4xl/content` cột trang kéo rộng / thu hẹp được (TEST-293, `WikiAsideResizer` + `useResizableWidth`): 14–32 rem và ≤ 40% vùng sổ tay, nhớ ở
+ * localStorage (mọi dự án); cột 1 của lưới là `var(--wiki-aside-w, <mặc định>)` — chưa kéo thì giữ 16 / 18 rem.
  */
+const ASIDE_WIDTH_KEY = 'officehub.projects.wiki-aside-width';
+
 export function ProjectWiki({ d }: { d: IProjectDetail }) {
   const p = d.project;
   const qc = useQueryClient();
@@ -53,6 +59,7 @@ export function ProjectWiki({ d }: { d: IProjectDetail }) {
   const [hoverSide, setHoverSide] = useState<WikiTocSide | null>(null);
   const [sharing, setSharing] = useState(false);
   const headings = useMemo(() => markdownHeadings(page.data?.content), [page.data?.content]);
+  const asideWidth = useResizableWidth({ storageKey: ASIDE_WIDTH_KEY, minRem: 14, maxRem: 32, maxFraction: 0.4 });
 
   // Đổi trang (cây, link, đường dẫn cha) → thoát chế độ sửa / tạo. Chỉ đổi SAU khi URL đã đổi: còn chữ chưa lưu thì editor hỏi trước (useBlocker),
   // bấm "ở lại" → URL không đổi → bản đang soạn còn nguyên.
@@ -111,7 +118,8 @@ export function ProjectWiki({ d }: { d: IProjectDetail }) {
   );
 
   const aside = (
-    <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-x-hidden rounded-lg border p-3 @4xl/content:sticky @4xl/content:top-20 @4xl/content:max-h-[calc(100dvh-6rem)] @4xl/content:overflow-y-auto">
+    <div ref={asideWidth.targetRef} className="relative min-w-0 @4xl/content:sticky @4xl/content:top-20">
+    <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-x-hidden rounded-lg border p-3 @4xl/content:max-h-[calc(100dvh-6rem)] @4xl/content:overflow-y-auto">
       <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm trong sổ tay…" className="h-8 pr-8 pl-8" aria-label="Tìm trong sổ tay" maxLength={200} data-testid="wiki-search" />
@@ -145,6 +153,8 @@ export function ProjectWiki({ d }: { d: IProjectDetail }) {
       <div className={treeOpen || term ? 'block' : 'hidden @4xl/content:block'}>{treePanel}</div>
       {showToc && tocSide === 'left' && <div className="hidden border-t pt-3 @4xl/content:block">{tocPanel('wiki-toc', 'border-0 p-0')}</div>}
     </aside>
+    <WikiAsideResizer state={asideWidth} />
+    </div>
   );
 
   const main = mode.kind === 'new'
@@ -177,9 +187,11 @@ export function ProjectWiki({ d }: { d: IProjectDetail }) {
               {t.canManage && <Button size="sm" variant="outline" onClick={() => setSharing(true)} data-testid="wiki-share-all"><Share2 /> Chia sẻ</Button>}
             </div>
           </div>
-        : <div className={cn('relative grid items-start gap-4 @4xl/content:gap-6', showToc && tocSide === 'right'
-              ? '@4xl/content:grid-cols-[16rem_minmax(0,1fr)_14rem] @6xl/content:grid-cols-[18rem_minmax(0,1fr)_16rem]'
-              : '@4xl/content:grid-cols-[16rem_minmax(0,1fr)] @6xl/content:grid-cols-[18rem_minmax(0,1fr)]')} data-testid="wiki-layout" data-toc-side={showToc ? tocSide : 'none'}>
+        : <div ref={asideWidth.containerRef} className={cn('relative grid items-start gap-4 @4xl/content:gap-6', showToc && tocSide === 'right'
+              ? '@4xl/content:grid-cols-[var(--wiki-aside-w,16rem)_minmax(0,1fr)_14rem] @6xl/content:grid-cols-[var(--wiki-aside-w,18rem)_minmax(0,1fr)_16rem]'
+              : '@4xl/content:grid-cols-[var(--wiki-aside-w,16rem)_minmax(0,1fr)] @6xl/content:grid-cols-[var(--wiki-aside-w,18rem)_minmax(0,1fr)]')}
+            style={asideWidth.width == null ? undefined : { '--wiki-aside-w': `${asideWidth.width}px` } as React.CSSProperties}
+            data-testid="wiki-layout" data-toc-side={showToc ? tocSide : 'none'}>
             {t.pages.length > 0 ? aside : <div className="hidden @4xl/content:block" />}
             <div className="min-w-0">
               {showToc && <details className="mb-3 rounded-lg border px-3 py-2 @4xl/content:hidden" data-testid="wiki-toc-narrow">
