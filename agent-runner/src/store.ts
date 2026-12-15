@@ -117,6 +117,17 @@ export interface KindCost {
   input_with_cache: number | null;
 }
 
+/** Bộ lọc danh sách job của giao diện web (TEST-296). */
+export interface JobFilter {
+  status?: JobStatus;
+  agent?: string;
+  kind?: string;
+  /** Tìm trong nhãn (mã việc / `chat:…`). */
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
 /** Phiên CLI gần nhất của một khoá (`task_sessions`). */
 export interface SessionRow {
   /** Khoá job của phiên (cột `task_id`). */
@@ -525,6 +536,96 @@ export class Store {
       `INSERT INTO tg_offsets (bot, next_offset) VALUES (?, ?) ON CONFLICT(bot) DO UPDATE SET next_offset = excluded.next_offset`,
       [bot, next],
     );
+  }
+
+  /**
+   * Danh sách job cho giao diện web (TEST-296): mới nhất trước, lọc theo trạng thái / agent / loại (`follow` gồm cả loại cũ review / deploy)
+   * và chuỗi tìm trong nhãn; `total` = số job khớp bộ lọc (phân trang).
+   */
+  listJobs(f: JobFilter = {}): { jobs: Job[]; total: number } {
+    const where: string[] = [];
+    const args: (string | number)[] = [];
+    if (f.status) {
+      where.push('status = ?');
+      args.push(f.status);
+    }
+    if (f.agent) {
+      where.push('agent = ?');
+      args.push(f.agent);
+    }
+    if (f.kind) {
+      if (f.kind === 'follow') where.push(`kind IN ('follow', 'review', 'deploy')`);
+      else {
+        where.push(`COALESCE(kind, 'task') = ?`);
+        args.push(f.kind);
+      }
+    }
+    if (f.q) {
+      where.push(`task_code LIKE ? ESCAPE '\\'`);
+      args.push(`%${f.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+    }
+    const cond = where.length ? ` WHERE ${where.join(' AND ')}` : '';
+    const total = this.db
+      .query<{ n: number }, (string | number)[]>(`SELECT COUNT(*) n FROM jobs${cond}`)
+      .get(...args)!.n;
+    const jobs = this.db
+      .query<Job, (string | number)[]>(`${JOB_SELECT}${cond} ORDER BY id DESC LIMIT ? OFFSET ?`)
+      .all(...args, f.limit ?? 50, f.offset ?? 0);
+    return { jobs, total };
+  }
+
+  /** Số job theo trạng thái (Tổng quan, TEST-296); `doneSince` = số job xong (done) từ mốc này. */
+  jobCounts(doneSinceIso: string): { queued: number; running: number; doneSince: number } {
+    const n = (sql: string, ...a: string[]) => this.db.query<{ n: number }, string[]>(sql).get(...a)!.n;
+    return {
+      queued: n(`SELECT COUNT(*) n FROM jobs WHERE status = 'queued'`),
+      running: n(`SELECT COUNT(*) n FROM jobs WHERE status = 'running'`),
+      doneSince: n(`SELECT COUNT(*) n FROM jobs WHERE status = 'done' AND finished_at >= ?`, doneSinceIso),
+    };
+  }
+
+  /** Huỷ một job đang chờ từ giao diện web (TEST-296) → `skipped`; job không còn chờ (đã chạy / xong) → false. */
+  cancelQueued(id: number, reason: string): boolean {
+    return (
+      this.db.run(
+        `UPDATE jobs SET status = 'skipped', finished_at = ?, reason = ? WHERE id = ? AND status = 'queued'`,
+        [this.now(), reason, id],
+      ).changes > 0
+    );
+  }
+
+  /**
+   * Chi phí theo ngày + agent (biểu đồ "Chi phí", TEST-296). Ngày tính theo giờ địa phương lệch `offsetMin` phút so với UTC
+   * (Việt Nam = 420) — SQLite chỉ biết UTC.
+   */
+  dailyCosts(sinceIso: string, offsetMin: number) {
+    return this.db
+      .query<{ day: string; agent: string; cost: number | null; jobs: number }, [string, string]>(`
+      SELECT date(finished_at, ?) day, agent, SUM(cost_usd) cost, COUNT(*) jobs
+      FROM jobs WHERE finished_at >= ? GROUP BY 1, 2 ORDER BY 1, 2`)
+      .all(`${offsetMin >= 0 ? '+' : ''}${offsetMin} minutes`, sinceIso);
+  }
+
+  /** Tổng theo agent kèm token cache (bảng "Theo agent" của giao diện web). */
+  costsByAgent(sinceIso: string) {
+    return this.db
+      .query<KindCost & { agent: string }, [string]>(`
+      SELECT agent, '' kind, COUNT(*) jobs, SUM(cost_usd) cost, COUNT(cost_usd) costed, SUM(input_tokens) input, SUM(output_tokens) output,
+        SUM(cache_read_tokens) cache_read, SUM(cache_write_tokens) cache_write,
+        SUM(CASE WHEN cache_read_tokens IS NOT NULL OR cache_write_tokens IS NOT NULL THEN input_tokens END) input_with_cache
+      FROM jobs WHERE finished_at >= ? GROUP BY agent ORDER BY cost DESC`)
+      .all(sinceIso);
+  }
+
+  /** Tổng theo model chính kèm token cache (bảng "Theo model" của giao diện web); job không rõ model → model null. */
+  costsByModelTotal(sinceIso: string) {
+    return this.db
+      .query<KindCost & { model: string | null }, [string]>(`
+      SELECT model, '' kind, COUNT(*) jobs, SUM(cost_usd) cost, COUNT(cost_usd) costed, SUM(input_tokens) input, SUM(output_tokens) output,
+        SUM(cache_read_tokens) cache_read, SUM(cache_write_tokens) cache_write,
+        SUM(CASE WHEN cache_read_tokens IS NOT NULL OR cache_write_tokens IS NOT NULL THEN input_tokens END) input_with_cache
+      FROM jobs WHERE finished_at >= ? GROUP BY model ORDER BY cost DESC`)
+      .all(sinceIso);
   }
 
   /** Tổng chi phí theo ngày (UTC) — lệnh `report`. */

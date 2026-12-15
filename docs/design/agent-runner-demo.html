@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OfficeHub Runner — demo giao diện</title>
+<!-- Demo tĩnh theo docs/design/agent-runner-ui.md. Dữ liệu giả, không gọi API. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#fff;--card:#fff;--muted:#f5f5f5;--fg:#0a0a0a;--fg2:#404040;--border:#d4d4d4;
+  --primary:#1f3a68;--primary-fg:#fff;--ok:#007a55;--warn:#bb4d00;--err:#e7000b;--idle:#8a8a8a;
+  --shadow:0 1px 2px rgba(0,0,0,.05);--shadow-lg:0 10px 30px rgba(0,0,0,.12);
+  --sans:"Be Vietnam Pro",Inter,system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+[data-theme=dark]{
+  --bg:#171717;--card:#1f1f1f;--muted:#262626;--fg:#f5f5f5;--fg2:#c4c4c4;--border:#3a3a3a;
+  --primary:#9db8e8;--primary-fg:#0a0a0a;--ok:#34d399;--warn:#facc15;--err:#f87171;--idle:#8a8a8a;
+  --shadow:none;--shadow-lg:0 10px 30px rgba(0,0,0,.5);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 var(--sans)}
+button,input,select{font:inherit;color:inherit}
+.mono{font-family:var(--mono)}
+.muted{color:var(--fg2)}
+.small{font-size:12px}
+.tint{--c:var(--primary)}
+/* soft background helper: mixes --c into transparent */
+.soft{background:color-mix(in srgb,var(--c) 12%,transparent);color:var(--c)}
+
+/* ---------- top bar + tabs ---------- */
+.topbar{height:56px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:16px;padding:0 24px;position:sticky;top:0;background:var(--bg);z-index:20}
+.logo{font-weight:700;color:var(--primary);display:flex;gap:6px;align-items:center;font-size:15px}
+.sep{width:1px;height:16px;background:var(--border)}
+.status{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--fg2)}
+.status b{color:var(--fg);font-weight:500}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--c,var(--idle));display:inline-block;flex:none}
+.dot.pulse{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 60%,transparent);animation:pulse 1.6s infinite}
+.dot.hollow{background:transparent;border:1.5px solid var(--idle)}
+@keyframes pulse{70%{box-shadow:0 0 0 6px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.spacer{flex:1}
+.tabs{display:flex;gap:24px;padding:0 24px;border-bottom:1px solid var(--border);overflow-x:auto;background:var(--bg);position:sticky;top:56px;z-index:19}
+.tab{border:0;background:none;padding:12px 0 10px;cursor:pointer;color:var(--fg2);border-bottom:2px solid transparent;white-space:nowrap}
+.tab:hover{color:var(--fg)}
+.tab[aria-selected=true]{color:var(--primary);border-bottom-color:var(--primary);font-weight:500}
+.strip{display:flex;align-items:center;gap:12px;padding:8px 24px;font-size:12.5px;font-weight:500;border-bottom:1px solid}
+.strip.warn{background:#fef3c7;border-color:#fcd34d;color:#bb4d00}
+[data-theme=dark] .strip.warn{background:#3a2f0b;border-color:#6b5310;color:var(--warn)}
+.strip.err{background:color-mix(in srgb,var(--err) 12%,var(--bg));border-color:color-mix(in srgb,var(--err) 40%,transparent);color:var(--err)}
+main{max-width:1440px;margin:0 auto;padding:20px 24px 80px}
+main.full{max-width:none;padding:0}
+
+/* ---------- primitives ---------- */
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow)}
+.card-h{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border);font-weight:600}
+.card-b{padding:16px}
+.btn{height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--border);background:var(--card);cursor:pointer;font-size:12.5px;font-weight:500;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--muted)}
+.btn.sm{height:26px;padding:0 8px;font-size:11.5px}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:var(--primary-fg)}
+.btn.primary:hover{filter:brightness(1.1)}
+.btn.danger{background:var(--err);border-color:var(--err);color:#fff}
+.btn.ghost{border-color:transparent;background:none}
+.btn.ghost:hover{background:var(--muted)}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:500;white-space:nowrap;--c:var(--fg2)}
+.badge.run{--c:var(--primary)}.badge.ok{--c:var(--ok)}.badge.err{--c:var(--err)}.badge.skip{--c:var(--warn)}
+.badge.wait{background:var(--muted);color:var(--fg2)}
+.badge:not(.wait){background:color-mix(in srgb,var(--c) 12%,transparent);color:var(--c)}
+.chip{display:inline-block;padding:1px 7px;border-radius:5px;font:500 11px var(--mono);background:var(--muted);color:var(--fg2);border:1px solid color-mix(in srgb,var(--border) 60%,transparent)}
+.grid{display:grid;gap:16px}
+.row{display:flex;gap:10px;align-items:center}
+.wrap{flex-wrap:wrap}
+input.in,select.in{height:32px;border:1px solid var(--border);border-radius:8px;background:var(--card);padding:0 10px;font-size:12.5px;min-width:0}
+input.in:focus,select.in:focus{outline:2px solid color-mix(in srgb,var(--primary) 35%,transparent);border-color:var(--primary)}
+input.in.bad{border-color:var(--err)}
+.help{font-size:11.5px;color:var(--fg2);margin-top:4px}
+.help.bad{color:var(--err)}
+label.f{display:block;font-size:12px;font-weight:500;color:var(--fg2);margin-bottom:5px}
+.field{display:flex;flex-direction:column}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}
+.switch{display:flex;align-items:center;gap:10px;font-size:13px;cursor:pointer}
+.switch input{appearance:none;width:34px;height:20px;border-radius:999px;background:var(--border);position:relative;cursor:pointer;flex:none;margin:0;transition:.15s}
+.switch input::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}
+.switch input:checked{background:var(--primary)}
+.switch input:checked::after{left:16px}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;padding:2px;background:var(--muted)}
+.seg button{border:0;background:none;padding:4px 12px;border-radius:6px;cursor:pointer;font-size:12.5px;color:var(--fg2)}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--fg);box-shadow:var(--shadow);font-weight:500}
+h2.page{font-size:16px;margin:0}
+
+/* ---------- table ---------- */
+table.t{width:100%;border-collapse:collapse;font-size:12.5px}
+.t th{height:40px;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg2);font-weight:600;background:var(--muted);padding:0 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+.t td{height:40px;padding:0 12px;border-bottom:1px solid color-mix(in srgb,var(--border) 60%,transparent);white-space:nowrap}
+.t tr:last-child td{border-bottom:0}
+.t tbody tr:hover{background:color-mix(in srgb,var(--muted) 60%,transparent)}
+.t tr.sel{background:color-mix(in srgb,var(--primary) 8%,transparent)!important;box-shadow:inset 3px 0 0 var(--primary)}
+.t .num{text-align:right;font-family:var(--mono)}
+.t.click tbody tr{cursor:pointer}
+a.lnk{color:var(--primary);text-decoration:none;font-family:var(--mono);font-weight:500}
+a.lnk:hover{text-decoration:underline}
+.tcard{overflow:hidden}
+.tcard .scroll{overflow-x:auto}
+
+/* ---------- overview ---------- */
+.stats{grid-template-columns:repeat(4,1fr)}
+.stat{padding:16px}
+.stat .lbl{font-size:12px;color:var(--fg2);font-weight:500}
+.stat .val{font:700 26px var(--mono);margin-top:6px;letter-spacing:-.02em}
+.ov{grid-template-columns:2fr 1fr;align-items:start;margin-top:20px}
+.agents{grid-template-columns:1fr 1fr}
+.agent{padding:16px;display:flex;flex-direction:column;gap:10px}
+.agent.off{border-color:var(--err)}
+.agent .head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.agent .code{font:600 12px var(--mono);color:var(--fg2)}
+.agent .name{font-weight:600}
+.agent .work{font:12px/1.6 var(--mono)}
+.agent .foot{display:flex;gap:6px;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--border) 50%,transparent);margin-top:auto}
+.feed div{height:40px;display:flex;align-items:center;gap:8px;padding:0 16px;font-size:12.5px;border-bottom:1px solid color-mix(in srgb,var(--border) 50%,transparent)}
+.feed div:last-child{border:0}
+.feed .who{font:500 12px var(--mono);color:var(--primary)}
+.feed .bad,.feed .bad .who{color:var(--err)}
+
+/* ---------- drawer / dialog / toast ---------- */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.25);z-index:40;display:none}
+.scrim.on{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:560px;max-width:100vw;background:var(--card);border-left:1px solid var(--border);box-shadow:var(--shadow-lg);z-index:41;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .2s}
+.drawer.on{transform:none}
+.drawer .dh{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--border)}
+.drawer .db{flex:1;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:18px}
+.drawer .df{padding:12px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;font-size:12px}
+.kv .k{color:var(--fg2);margin-bottom:2px}
+.kv .v{font:500 12px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.subtabs{display:flex;gap:20px;border-bottom:1px solid var(--border);font-size:12.5px}
+.subtabs button{border:0;background:none;padding:0 0 8px;cursor:pointer;color:var(--fg2);border-bottom:2px solid transparent}
+.subtabs button[aria-selected=true]{color:var(--primary);border-color:var(--primary);font-weight:500}
+.logbox{background:var(--muted);border:1px solid var(--border);border-radius:10px;padding:12px 14px;font:11.5px/1.75 var(--mono);overflow:auto;max-height:420px}
+.lv-info{color:var(--primary)}.lv-warn{color:var(--warn)}.lv-error{color:var(--err)}
+.dialog{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.98);width:420px;max-width:calc(100vw - 32px);background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-lg);z-index:51;padding:20px;display:none}
+.dialog.on{display:block}
+.dialog h3{margin:0 0 6px;font-size:15px}
+.dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.dscrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;display:none}
+.dscrim.on{display:block}
+.toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:60;width:360px}
+.toast{background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow-lg);padding:12px 14px;display:flex;gap:10px;align-items:flex-start;animation:tin .2s}
+.toast.err{border-left:3px solid var(--err)}
+.toast .ti{font-weight:600;font-size:13px}
+.toast .ts{font-size:12px;color:var(--fg2)}
+.toast.err .ts{color:var(--err)}
+@keyframes tin{from{opacity:0;transform:translateY(6px)}}
+
+/* ---------- live ---------- */
+.live{display:grid;grid-template-columns:260px 1fr 360px;height:calc(100vh - 56px - 43px);min-height:560px}
+.live.nolog{grid-template-columns:260px 1fr 44px}
+.live>aside,.live>section{min-height:0;display:flex;flex-direction:column}
+.live>aside:first-child{border-right:1px solid var(--border)}
+.live>aside:last-child{border-left:1px solid var(--border)}
+.colh{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--border);font-weight:600;font-size:13px;flex:none}
+.alist{padding:8px;display:flex;flex-direction:column;gap:2px;overflow:auto}
+.alist button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer;display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;align-items:center}
+.alist button:hover{background:var(--muted)}
+.alist button[aria-pressed=true]{background:color-mix(in srgb,var(--primary) 10%,transparent)}
+.alist .an{grid-column:2/4;font-size:12.5px;color:var(--fg2)}
+.stream{flex:1;overflow:auto;padding:16px 20px;display:flex;flex-direction:column;gap:10px}
+.ev{border:1px solid var(--border);border-radius:10px;background:var(--card);padding:10px 14px;font-size:13px}
+.ev .eh{display:flex;align-items:center;gap:8px}
+.ev .eh .ico{width:18px;text-align:center;color:var(--fg2)}
+.ev .eh .t1{font-weight:500}
+.ev .eh .meta{margin-left:auto;display:flex;gap:8px;align-items:center;font:11.5px var(--mono);color:var(--fg2)}
+.ev .eb{margin-top:8px}
+.ev.band{background:var(--muted);font-weight:500}
+.ev.band.end{--c:var(--ok);background:color-mix(in srgb,var(--c) 10%,var(--card));border-color:color-mix(in srgb,var(--c) 35%,transparent);color:var(--c)}
+.think{font-style:italic;color:var(--fg2);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.think.open{display:block}
+.diff{border-radius:8px;overflow:hidden;font:11.5px/1.9 var(--mono);border:1px solid var(--border)}
+.diff div{padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.diff .del{background:color-mix(in srgb,var(--err) 12%,transparent);color:var(--err)}
+.diff .add{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok)}
+.cmd{font:12px var(--mono);background:var(--muted);padding:1px 8px;border-radius:5px}
+.okx{color:var(--ok);font-weight:700}.badx{color:var(--err);font-weight:700}
+details.out summary{cursor:pointer;font:11.5px var(--mono);color:var(--fg2);list-style:none}
+details.out summary::before{content:"▸ "}
+details.out[open] summary::before{content:"▾ "}
+details.out pre{margin:6px 0 0;font:11px/1.6 var(--mono);background:var(--muted);padding:8px 10px;border-radius:6px;overflow:auto}
+.rlog{flex:1;overflow:auto;padding:12px 16px;font:11.5px/1.7 var(--mono)}
+.rlog div{display:grid;grid-template-columns:64px 44px 1fr;gap:4px}
+.nolog .rlog,.nolog .colh span{display:none}
+
+/* ---------- agents (Nhân sự) ---------- */
+.split{display:grid;grid-template-columns:540px 1fr;gap:20px;align-items:start}
+.formwrap{display:flex;flex-direction:column;gap:16px;padding-bottom:70px}
+.note{font-size:12px;color:var(--fg2);background:var(--muted);border-radius:8px;padding:8px 12px}
+.sect h3{margin:0;font-size:13px}
+.radios{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.radio{border:1px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer;display:flex;gap:10px}
+.radio:has(input:checked){border-color:var(--primary);background:color-mix(in srgb,var(--primary) 6%,transparent)}
+.radio input{margin-top:3px;accent-color:var(--primary)}
+.radio b{font:600 12.5px var(--mono)}
+.radio span{display:block;font-size:12px;color:var(--fg2)}
+.adapters{align-self:flex-start;flex-wrap:wrap}
+.secret{display:flex;gap:8px}
+.secret .in{flex:1}
+.sticky{position:sticky;bottom:0;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 14px;display:flex;align-items:center;gap:8px;box-shadow:var(--shadow-lg)}
+.checks{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+.c-ok{color:var(--ok)}.c-warn{color:var(--warn)}.c-err{color:var(--err)}
+.redwarn{font-size:11.5px;color:var(--err);margin-left:44px}
+
+/* ---------- projects / doctor / cost ---------- */
+.av{display:inline-flex;width:32px;height:32px;border-radius:50%;align-items:center;justify-content:center;font:600 10px var(--mono);background:color-mix(in srgb,var(--primary) 14%,var(--card));color:var(--primary);border:2px solid var(--card);margin-left:-5px}
+.av:first-child{margin-left:0}
+.verify{font:12px var(--mono);color:var(--ok);margin-top:6px}
+.progress{height:4px;border-radius:4px;background:var(--muted);overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:var(--primary);transition:width .25s}
+details.acc{border:1px solid var(--border);border-radius:10px;background:var(--card);overflow:hidden}
+details.acc+details.acc{margin-top:10px}
+details.acc>summary{list-style:none;cursor:pointer;padding:12px 16px;display:flex;align-items:center;gap:10px;font-weight:600}
+details.acc>summary::before{content:"▸";color:var(--fg2);font-size:11px}
+details.acc[open]>summary::before{content:"▾"}
+details.acc>summary .cnt{margin-left:auto;font:500 12px var(--mono)}
+.dgroup{padding:4px 16px 12px 40px}
+.dgroup h4{margin:10px 0 4px;font:600 11px var(--mono);color:var(--fg2);text-transform:uppercase}
+.dline{display:grid;grid-template-columns:18px 1fr;gap:4px 8px;padding:5px 0;font-size:13px}
+.dline .hint{grid-column:2;font-size:12px;color:var(--fg2)}
+.bars{display:flex;align-items:flex-end;gap:18px;height:220px;padding:10px 6px 0;border-bottom:1px solid var(--border)}
+.bar{flex:1;display:flex;flex-direction:column-reverse;border-radius:4px 4px 0 0;overflow:hidden;position:relative}
+.bar i{display:block}
+.bar:hover::after{content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translate(-50%,-6px);background:var(--fg);color:var(--bg);font:11px var(--mono);padding:3px 6px;border-radius:5px;white-space:nowrap}
+.xlab{display:flex;gap:18px;padding:6px 6px 0}
+.xlab span{flex:1;text-align:center;font:11px var(--mono);color:var(--fg2)}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--fg2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+
+/* ---------- states ---------- */
+.empty{padding:64px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
+.empty .ei{font-size:30px;color:var(--fg2);opacity:.6}
+.empty b{font-size:14px}
+body.loading .sk{color:transparent!important;background:var(--muted)!important;border-radius:6px;border-color:transparent!important;animation:sk 1.2s infinite ease-in-out;box-shadow:none!important}
+body.loading .sk *{visibility:hidden}
+@keyframes sk{50%{opacity:.55}}
+body.loading .agent.off{border-color:var(--border)}
+body.loading .stat .val{width:45%}
+.demo{border:1px dashed var(--border);border-radius:8px;padding:3px 6px 3px 10px;display:flex;gap:6px;align-items:center;font-size:12px}
+.demo b{color:var(--fg2);font-weight:600;letter-spacing:.04em;text-transform:uppercase;font-size:10.5px}
+[hidden]{display:none!important}
+@media (max-width:1100px){.stats{grid-template-columns:1fr 1fr}.ov,.split{grid-template-columns:1fr}.live{grid-template-columns:200px 1fr}.live>aside:last-child{display:none}}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="logo">◆ OfficeHub Runner</div>
+  <div class="sep"></div>
+  <div class="status" id="status"></div>
+  <div class="spacer"></div>
+  <div class="demo" title="Chỉ có trong bản demo">
+  <b>Demo</b>
+  <select class="in" id="demoState" style="height:26px;font-size:12px">
+    <option value="normal">Bình thường</option>
+    <option value="empty">Trống (chưa có job)</option>
+    <option value="loading">Đang tải</option>
+    <option value="ui">Chế độ ui (runner tắt)</option>
+    <option value="lost">Mất kết nối</option>
+  </select>
+  <button class="btn sm" id="demoToasts">Toast mẫu</button>
+</div>
+  <button class="btn" id="pauseBtn"></button>
+  <button class="btn" id="themeBtn" aria-label="Chuyển sáng / tối" title="Chuyển sáng / tối">☾</button>
+</header>
+<nav class="tabs" role="tablist" id="tabs"></nav>
+<div class="strip err" id="lostStrip" hidden>⚠ Mất kết nối tới runner — đang thử lại…</div>
+<div class="strip warn" id="cfgStrip">
+  <span>⚠ Có thay đổi cấu hình chưa áp dụng</span><span class="spacer"></span>
+  <button class="btn sm" data-apply="idle">Áp dụng khi rảnh</button>
+  <button class="btn sm primary" data-apply="now">Áp dụng ngay</button>
+</div>
+
+<!-- ======================= TỔNG QUAN ======================= -->
+<main id="p-overview">
+  <section class="grid stats">
+    <div class="card stat"><div class="lbl">Phiên đang chạy</div><div class="val sk" id="st-sess">2/2</div></div>
+    <div class="card stat"><div class="lbl">Job đang chờ</div><div class="val sk" id="st-wait">3</div></div>
+    <div class="card stat"><div class="lbl">Xong hôm nay</div><div class="val sk">14</div></div>
+    <div class="card stat"><div class="lbl">Chi phí hôm nay</div><div class="val sk">$6.82</div></div>
+  </section>
+  <section class="grid ov">
+    <div class="grid agents" id="agentCards"></div>
+    <div class="card">
+      <div class="card-h">Hoạt động gần đây <span class="small muted mono" style="font-weight:400">10 sự kiện</span></div>
+      <div class="feed" id="feed"></div>
+    </div>
+  </section>
+</main>
+
+<!-- ======================= JOB ======================= -->
+<main id="p-jobs" hidden>
+  <div class="row wrap" style="margin-bottom:14px">
+    <input class="in" placeholder="Tìm mã việc…" style="width:200px" id="jq">
+    <select class="in" id="ja"><option value="">Agent: Tất cả</option><option>NV018</option><option>NV120</option><option>NV130</option><option>NV140</option></select>
+    <select class="in" id="js"><option value="">Trạng thái: Tất cả</option><option>Đang chạy</option><option>Đang chờ</option><option>Xong</option><option>Lỗi</option><option>Bỏ qua</option></select>
+    <select class="in" id="jt"><option value="">Loại: Tất cả</option><option>Việc</option><option>Theo dõi</option><option>Chat</option><option>Họp</option></select>
+    <button class="btn mono">📅 08/12 – 15/12</button>
+    <span class="spacer"></span>
+    <button class="btn primary" id="runNow">▶ Chạy ngay một việc</button>
+  </div>
+  <div class="card tcard">
+    <div class="scroll">
+      <table class="t click">
+        <thead><tr><th>#</th><th>Việc</th><th>Agent</th><th>Loại</th><th>Trạng thái</th><th>Bắt đầu</th><th>Thời lượng</th><th class="num">Lượt</th><th class="num">Chi phí</th><th>PR</th><th></th></tr></thead>
+        <tbody id="jobRows"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="jobEmpty" hidden>
+      <div class="ei">☐</div><b>Chưa có job nào</b>
+      <div class="muted small">Runner sẽ nhận việc khi có tin đánh thức.</div>
+      <button class="btn" data-open="runDlg" style="margin-top:6px">▶ Chạy ngay một việc</button>
+    </div>
+  </div>
+  <div class="row" style="margin-top:12px;justify-content:space-between" id="pager">
+    <span class="small muted mono sk">Hiển thị 1–10 / 128 job</span>
+    <div class="row" style="gap:4px"><button class="btn sm">‹ Trước</button><button class="btn sm primary">1</button><button class="btn sm">2</button><button class="btn sm">3</button><span class="muted">…</span><button class="btn sm">13</button><button class="btn sm">Sau ›</button></div>
+  </div>
+</main>
+
+<!-- ======================= TRỰC TIẾP ======================= -->
+<main id="p-live" class="full" hidden>
+  <div class="live" id="liveGrid">
+    <aside>
+      <div class="colh">AGENT <span class="chip">4</span></div>
+      <div class="alist" id="liveAgents"></div>
+    </aside>
+    <section>
+      <div class="colh">
+        <div class="row">Dòng sự kiện <span class="badge ok" id="liveBadge"><span class="dot pulse" style="--c:var(--ok)"></span>Trực tiếp</span></div>
+        <button class="btn sm" id="scrollBtn">⏸ Tạm dừng cuộn</button>
+      </div>
+      <div class="stream" id="stream"></div>
+      <div class="empty" id="liveEmpty" hidden style="flex:1;justify-content:center">
+        <div class="ei">⏸</div><b>Runner đang tắt</b>
+        <div class="muted small">Dòng sự kiện chỉ có khi runner chạy. Bật bằng lệnh</div>
+        <span class="cmd">start --ui</span>
+      </div>
+    </section>
+    <aside>
+      <div class="colh"><span>LOG RUNNER</span><button class="btn sm ghost" id="logToggle" title="Gập / mở">›</button></div>
+      <div class="rlog" id="rlog"></div>
+    </aside>
+  </div>
+</main>
+
+<!-- ======================= NHÂN SỰ ======================= -->
+<main id="p-agents" hidden>
+  <div class="split">
+    <div class="card tcard">
+      <div class="card-h">Nhân sự (4) <button class="btn sm primary" id="addAgent">+ Thêm nhân sự</button></div>
+      <table class="t click"><thead><tr><th>Mã NV</th><th>Bot</th><th>CLI</th><th>Mode</th><th class="num">Dự án</th><th>Trạng thái</th></tr></thead><tbody id="agentRows"></tbody></table>
+    </div>
+    <div class="formwrap">
+      <div class="row" style="justify-content:space-between"><h2 class="page" id="fTitle">NV018 · Bot DEV Nguyễn An</h2></div>
+      <div class="note">ⓘ Nhân viên, token AI và bot tạo trên OfficeHub / BotFather; ở đây chỉ gắn vào runner.</div>
+
+      <div class="card sect"><div class="card-h"><h3>Tài khoản</h3></div><div class="card-b fgrid">
+        <div class="field"><label class="f">Mã NV</label><input class="in mono" id="fCode" value="NV018"></div>
+        <div class="field"><label class="f">Bot Telegram</label><input class="in mono" id="fBot" value="@agent_dev01_bot"></div>
+        <div class="field"><label class="f">Token bot</label><div class="secret"><input class="in mono" type="password" value="1234567890abcdef" readonly><button class="btn">Thay</button></div></div>
+        <div class="field"><label class="f">Token AI</label><div class="secret"><input class="in mono" id="fTok" type="text" value="ohk_••••••••••••"><button class="btn">Thay</button></div><div class="help" id="fTokHelp">Thử xoá tiền tố ohk_ để xem lỗi kiểm tra.</div></div>
+        <div class="field" style="grid-column:1/3"><label class="f">File env thử nghiệm</label><input class="in mono" value=".env.agent.NV018"></div>
+      </div></div>
+
+      <div class="card sect"><div class="card-h"><h3>CLI</h3></div><div class="card-b fgrid">
+        <div class="field" style="grid-column:1/3"><label class="f">Adapter</label>
+          <div class="seg adapters" id="adapters"><button aria-pressed="true">claude</button><button>codex</button><button>cursor</button><button>antigravity</button><button>custom</button></div></div>
+        <div class="field" style="grid-column:1/3"><label class="f">Đường dẫn file chạy</label><input class="in mono" id="fBin" value="/usr/local/bin/claude"></div>
+        <div class="field"><label class="f">Model</label><select class="in mono" id="fModel"><option>claude-sonnet-5-5</option><option>claude-opus-5-5</option><option>claude-haiku-5-5</option></select></div>
+        <div class="field"><label class="f">Effort</label><select class="in"><option>low</option><option selected>medium</option><option>high</option></select></div>
+        <div class="field"><label class="f">Thời gian tối đa (phút)</label><input class="in mono" type="number" value="45"></div>
+      </div></div>
+
+      <div class="card sect"><div class="card-h"><h3>Workspace mặc định</h3></div><div class="card-b" style="display:flex;flex-direction:column;gap:14px">
+        <div class="radios">
+          <label class="radio"><input type="radio" name="mode" value="worktree" checked><div><b>worktree</b><span>Mỗi việc một worktree + nhánh riêng</span></div></label>
+          <label class="radio"><input type="radio" name="mode" value="in_place"><div><b>in_place</b><span>Sửa thẳng trong repo, một việc một lúc</span></div></label>
+          <label class="radio"><input type="radio" name="mode" value="none"><div><b>none</b><span>Không đụng repo (agent nghiệp vụ)</span></div></label>
+          <label class="radio"><input type="radio" name="mode" value="review"><div><b>review</b><span>Chỉ đọc, checkout PR để review</span></div></label>
+        </div>
+        <label class="switch"><input type="checkbox"> Cho chạy trên nhánh gốc</label>
+        <div><label class="switch"><input type="checkbox"> Cho repo có .env</label><div class="redwarn">Agent có thể đọc secret trong .env</div></div>
+      </div></div>
+
+      <div class="card sect tcard"><div class="card-h"><h3>Dự án của agent</h3><button class="btn sm" data-goto="projects">+ Thêm dự án</button></div>
+        <table class="t"><thead><tr><th>Mã dự án</th><th>Repo</th><th>Nhánh gốc</th><th>Mode</th><th></th></tr></thead><tbody id="agentProj"></tbody></table>
+      </div>
+
+      <div class="card card-b checks" id="checkOut" hidden></div>
+      <div class="sticky"><button class="btn" id="checkBtn">Kiểm tra</button><span class="spacer"></span><button class="btn ghost">Huỷ</button><button class="btn primary" data-toast="saved">Lưu</button></div>
+    </div>
+  </div>
+</main>
+
+<!-- ======================= DỰ ÁN ======================= -->
+<main id="p-projects" hidden>
+  <div class="row" style="margin-bottom:14px;justify-content:space-between"><h2 class="page">Dự án</h2><button class="btn primary">+ Thêm dự án</button></div>
+  <div class="card tcard"><div class="scroll">
+    <table class="t click"><thead><tr><th>Dự án</th><th>Agent tham gia</th><th>Repo</th><th>Nhánh gốc</th><th>Mode</th><th>Trạng thái</th></tr></thead><tbody id="projRows"></tbody></table>
+  </div></div>
+  <div class="card" style="margin-top:20px;max-width:900px">
+    <div class="card-h" id="pfTitle">Sửa dự án TEST · NV018</div>
+    <div class="card-b" style="display:flex;flex-direction:column;gap:16px">
+      <div class="fgrid">
+        <div class="field"><label class="f">Agent</label><select class="in mono"><option>NV018</option><option>NV120</option><option>NV130</option><option>NV140</option></select></div>
+        <div class="field"><label class="f">Mã dự án</label><input class="in mono" value="TEST" id="pfCode"></div>
+      </div>
+      <div><div class="seg" id="repoMode"><button>Một repo</button><button aria-pressed="true">Nhiều repo</button></div></div>
+      <div id="repoMany">
+        <table class="t" style="border:1px solid var(--border);border-radius:8px;overflow:hidden"><thead><tr><th style="width:140px">Tên</th><th>Đường dẫn</th><th style="width:40px"></th></tr></thead><tbody id="repoRows"></tbody></table>
+        <button class="btn sm" id="addRepo" style="margin-top:8px">+ Thêm repo</button>
+      </div>
+      <div id="repoOne" hidden><label class="f">Đường dẫn repo</label><div class="secret"><input class="in mono" value="~/code/office_game"><button class="btn">Chọn…</button></div></div>
+      <div class="verify">origin ✓ · nhánh developer ✓ · thư mục worktree đã gitignore ✓</div>
+      <div class="fgrid">
+        <div class="field"><label class="f">Nhánh gốc</label><input class="in mono" value="developer"></div>
+        <div class="field"><label class="f">Mode</label><select class="in"><option>Theo agent</option><option>worktree</option><option>in_place</option><option>none</option><option>review</option></select></div>
+      </div>
+      <div class="row" style="justify-content:flex-end"><button class="btn ghost">Huỷ</button><button class="btn primary" data-toast="saved">Lưu</button></div>
+    </div>
+  </div>
+</main>
+
+<!-- ======================= RUNNER ======================= -->
+<main id="p-runner" hidden>
+  <div style="max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:16px">
+    <div class="card"><div class="card-h">OfficeHub</div><div class="card-b"><label class="f">MCP URL</label><input class="in mono" style="width:100%" value="https://office.example.vn/mcp"></div></div>
+    <div class="card"><div class="card-h">Telegram</div><div class="card-b fgrid">
+      <div class="field"><label class="f">Group chat id</label><input class="in mono" value="-1001234567890"></div>
+      <div class="field"><label class="f">API url</label><input class="in mono" value="https://api.telegram.org"></div></div></div>
+    <div class="card"><div class="card-h">Git</div><div class="card-b"><label class="f">File chạy git</label><input class="in mono" style="width:100%" value="/usr/bin/git"></div></div>
+    <div class="card"><div class="card-h">Chạy</div><div class="card-b" style="display:flex;flex-direction:column;gap:14px">
+      <div class="fgrid">
+        <div class="field"><label class="f">Thư mục dữ liệu</label><input class="in mono" value="~/.agent-runner"></div>
+        <div class="field"><label class="f">Thư mục worktree</label><input class="in mono" value=".worktrees"></div>
+        <div class="field"><label class="f">Số phiên song song</label><div class="row" style="gap:6px"><button class="btn" data-step="-1">−</button><input class="in mono" id="par" value="2" style="width:56px;text-align:center"><button class="btn" data-step="1">+</button></div></div>
+        <div class="field"><label class="f">Nhánh gốc mặc định</label><input class="in mono" value="developer"></div>
+      </div>
+      <label class="switch"><input type="checkbox" checked> Gửi hoạt động lên văn phòng 3D</label>
+      <label class="switch"><input type="checkbox" checked> Bắt bù việc lúc khởi động</label>
+      <div class="fgrid">
+        <div class="field"><label class="f">MCP Code Mode</label><div class="row" style="gap:16px"><label class="switch"><input type="checkbox" checked> chat</label><label class="switch"><input type="checkbox"> họp</label></div></div>
+        <div class="field"><label class="f">Định dạng log</label><select class="in"><option>text</option><option>json</option></select></div>
+      </div>
+    </div></div>
+    <div class="card"><div class="card-h">Dọn dẹp</div><div class="card-b" style="display:flex;flex-direction:column;gap:14px">
+      <label class="switch"><input type="checkbox" checked> Bật dọn tự động</label>
+      <div class="fgrid" style="grid-template-columns:1fr 1fr 1fr">
+        <div class="field"><label class="f">Sau khi xong (giờ)</label><input class="in mono" value="24"></div>
+        <div class="field"><label class="f">Việc cũ (ngày)</label><input class="in mono" value="7"></div>
+        <div class="field"><label class="f">Giữ log (ngày)</label><input class="in mono" value="14"></div>
+      </div>
+    </div></div>
+    <div class="row"><button class="btn primary" data-toast="saved">Lưu</button><span class="small muted">Lưu tạo bản sao lưu <span class="mono">agents.yaml.bak-…</span></span></div>
+  </div>
+</main>
+
+<!-- ======================= DOCTOR ======================= -->
+<main id="p-doctor" hidden>
+  <div class="row wrap" style="margin-bottom:12px">
+    <button class="btn primary" id="docRun">▶ Chạy doctor</button>
+    <select class="in"><option>Agent: Tất cả</option><option>NV018</option><option>NV120</option><option>NV130</option><option>NV140</option></select>
+    <label class="switch"><input type="checkbox"> Bỏ kiểm Telegram</label>
+    <label class="switch"><input type="checkbox" checked> Bỏ chạy thử model</label>
+  </div>
+  <div class="progress" style="margin-bottom:16px"><i id="docBar" style="width:100%"></i></div>
+  <div class="row" style="margin-bottom:14px;font-weight:500" id="docSum"><span class="c-ok">12 ổn</span>·<span class="c-warn">2 cảnh báo</span>·<span class="c-err">1 lỗi</span></div>
+  <div id="docList"></div>
+</main>
+
+<!-- ======================= CHI PHÍ ======================= -->
+<main id="p-cost" hidden>
+  <div class="row" style="margin-bottom:16px;justify-content:space-between">
+    <div class="seg" id="range"><button data-r="1">Hôm nay</button><button data-r="7" aria-pressed="true">7 ngày</button><button data-r="30">30 ngày</button></div>
+    <div class="card row" style="padding:8px 12px;gap:12px"><span class="small"><b>Chưa gửi lên OfficeHub:</b> <span class="mono">5 phiên</span></span><button class="btn sm">Thử</button><button class="btn sm primary" data-toast="sent">Gửi</button></div>
+  </div>
+  <section class="grid stats" id="costStats"></section>
+  <div class="card" style="margin-top:20px">
+    <div class="card-h">Chi phí theo ngày <div class="legend" id="legend"></div></div>
+    <div class="card-b"><div class="bars" id="bars"></div><div class="xlab" id="xlab"></div></div>
+  </div>
+  <div class="grid" style="margin-top:20px" id="costTables"></div>
+</main>
+
+<!-- ======================= DỌN DẸP ======================= -->
+<main id="p-clean" hidden>
+  <div class="row" style="margin-bottom:14px"><button class="btn" id="preview">Xem trước</button><span class="small muted">Lần dọn gần nhất: <span class="mono">14/12 22:00</span></span></div>
+  <div class="card tcard" id="cleanCard" hidden>
+    <table class="t"><thead><tr><th>Agent</th><th>Việc</th><th>Sẽ xoá</th><th class="num">Dung lượng</th><th>Lý do</th></tr></thead><tbody id="cleanRows"></tbody></table>
+    <div class="row" style="padding:12px 16px;border-top:1px solid var(--border);justify-content:space-between">
+      <span class="mono" style="font-weight:700">Tổng: 2.0 GB</span>
+      <button class="btn danger" data-open="cleanDlg">Dọn</button>
+    </div>
+  </div>
+  <div class="card empty" id="cleanEmpty"><div class="ei">🧹</div><b>Bấm “Xem trước” để xem những gì sẽ bị xoá</b><div class="muted small">Không có gì bị xoá cho tới khi bạn bấm Dọn và xác nhận.</div></div>
+</main>
+
+<!-- ======================= OVERLAYS ======================= -->
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Chi tiết job">
+  <div class="dh"><b id="dTitle" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b><span id="dBadge"></span><button class="btn sm ghost" id="dClose" aria-label="Đóng">✕</button></div>
+  <div class="db">
+    <div class="card card-b kv" id="dKv"></div>
+    <div>
+      <div class="subtabs"><button aria-selected="true" data-sub="log">Log</button><button aria-selected="false" data-sub="ev">Sự kiện</button></div>
+      <div class="logbox" id="dLog" style="margin-top:12px"></div>
+      <div id="dEv" hidden style="margin-top:12px;display:flex;flex-direction:column;gap:8px"></div>
+    </div>
+  </div>
+  <div class="df"><button class="btn primary" id="dPr">Mở PR ↗</button></div>
+</aside>
+
+<div class="dscrim" id="dscrim"></div>
+<div class="dialog" id="stopDlg" role="dialog"><h3>Dừng job <span class="mono" id="stopId"></span>?</h3><div class="muted small">Job về lại hàng đợi, lần sau chạy tiếp.</div>
+  <div class="acts"><button class="btn ghost" data-close>Huỷ</button><button class="btn danger" id="stopOk">Dừng</button></div></div>
+<div class="dialog" id="runDlg" role="dialog"><h3>Chạy ngay một việc</h3><div class="muted small" style="margin-bottom:14px">Bỏ qua hàng đợi, giao thẳng cho agent.</div>
+  <div class="fgrid"><div class="field"><label class="f">Agent</label><select class="in mono"><option>NV018</option><option>NV120</option><option>NV140</option></select></div>
+  <div class="field"><label class="f">Mã việc</label><input class="in mono" placeholder="TEST-297"></div></div>
+  <div class="acts"><button class="btn ghost" data-close>Huỷ</button><button class="btn primary" data-close data-toast="queued">Chạy</button></div></div>
+<div class="dialog" id="cleanDlg" role="dialog"><h3>Dọn 4 mục (2.0 GB)?</h3><div class="muted small">Worktree và nhánh local sẽ bị xoá, không hoàn tác.</div>
+  <div class="acts"><button class="btn ghost" data-close>Huỷ</button><button class="btn danger" data-close data-toast="cleaned">Dọn</button></div></div>
+
+<div class="toasts" id="toasts"></div>
+
+
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+/* ---------------- dữ liệu mẫu ---------------- */
+const AGENTS = [
+  { code: "NV018", name: "Bot DEV Nguyễn An", cli: "claude", model: "claude-sonnet-5-5", bot: "@agent_dev01_bot", mode: "worktree", state: "run", work: "TEST-295 · Hiện con trỏ pointer… — 12 phút · 34 lượt · $0.41", projects: ["TEST", "STORE"] },
+  { code: "NV120", name: "Bot Codex Trần Bình", cli: "codex", model: "gpt-5.5", bot: "@agent_codex_bot", mode: "worktree", state: "run", work: "SHOP-41 · Sửa giỏ hàng… — 5 phút · 11 lượt · $0.18", projects: ["SHOP"] },
+  { code: "NV130", name: "Bot QA Lê Chi", cli: "claude", model: "claude-sonnet-5-5", bot: "@agent_qa_bot", mode: "review", state: "off", reason: "Token không đúng nhân viên NV130", projects: ["TEST"] },
+  { code: "NV140", name: "Trợ lý nghiệp vụ Phạm Dung", cli: "claude", model: "mode none", bot: "@agent_ba_bot", mode: "none", state: "idle", work: "Rảnh · 1 việc chờ", projects: ["TEST", "SHOP", "STORE"] },
+];
+const ST = { run: ["Đang chạy", "run"], wait: ["Đang chờ", "wait"], ok: ["Xong", "ok"], err: ["Lỗi", "err"], skip: ["Bỏ qua", "skip"] };
+let JOBS = [
+  { id: 418, task: "TEST-295", title: "Hiện con trỏ pointer khi hover menu", agent: "NV018", kind: "Việc", st: "run", start: "10:42", dur: "12 phút", turns: 34, cost: 0.41 },
+  { id: 417, task: "SHOP-41", title: "Sửa giỏ hàng khi đổi số lượng", agent: "NV120", kind: "Việc", st: "run", start: "10:37", dur: "5 phút", turns: 11, cost: 0.18 },
+  { id: 416, task: "TEST-296", title: "Thêm bộ lọc ngày bảng công", agent: "NV018", kind: "Việc", st: "wait" },
+  { id: 415, task: "STORE-12", title: "Review PR #90", agent: "NV018", kind: "Theo dõi", st: "wait" },
+  { id: 414, task: null, title: "Chat với Nguyễn Văn Hùng", agent: "NV140", kind: "Chat", st: "wait" },
+  { id: 413, task: "TEST-293", title: "Sửa lỗi xuất Excel", agent: "NV018", kind: "Việc", st: "ok", start: "10:02", dur: "29 phút", turns: 52, cost: 0.37, pr: 87 },
+  { id: 412, task: "SHOP-40", title: "Cập nhật trang thanh toán", agent: "NV120", kind: "Việc", st: "err", start: "09:40", dur: "8 phút", turns: 14, cost: 0.12, reason: "error_max_turns" },
+  { id: 411, task: null, title: "Họp giao ban sáng", agent: "NV140", kind: "Họp", st: "ok", start: "09:00", dur: "15 phút", turns: 9, cost: 0.06 },
+  { id: 410, task: "TEST-290", title: "Ẩn nút khi không có quyền", agent: "NV130", kind: "Việc", st: "skip", reason: "agent bị tắt" },
+  { id: 409, task: "TEST-291", title: "Chuẩn hoá ngày giờ", agent: "NV018", kind: "Việc", st: "ok", start: "09:00", dur: "26 phút", turns: 47, cost: 0.52, pr: 86 },
+];
+const FEED = [
+  ["10:42", "NV018", "Bắt đầu TEST-295"], ["10:38", "NV120", "Mở PR #88 SHOP-41"], ["10:31", "NV018", "Xong TEST-293 · $0.37"],
+  ["10:20", "NV130", "Lỗi doctor: token sai", true], ["10:12", "NV140", "Trả lời chat"], ["10:05", "NV120", "Nhận việc SHOP-41"],
+  ["09:54", "NV018", "Đẩy commit fix-css"], ["09:41", "NV140", "Tóm tắt tài liệu STORE"], ["09:28", "NV018", "Xong TEST-291 · $0.52"], ["09:15", "NV120", "Khởi động phiên mới"],
+];
+const PROJECTS = [
+  { code: "TEST", agents: ["NV018", "NV130", "NV140"], repo: "~/code/office_game", base: "developer", mode: "worktree", ok: true },
+  { code: "SHOP", agents: ["NV120", "NV140"], repo: "3 repo", base: "main", mode: "Theo agent", ok: true },
+  { code: "STORE", agents: ["NV018", "NV140"], repo: "~/code/store-web", base: "main", mode: "in_place", ok: false, why: "thiếu origin" },
+];
+const RLOG = [
+  ["10:54:02", "info", "phiên NV018 hoàn tất (34 lượt, $0.41)"], ["10:53:51", "info", "NV120 chạy bun test cart → pass"],
+  ["10:53:45", "info", "NV018 gọi tool comment_task TEST-295"], ["10:48:12", "info", "heartbeat runner-01 OK (2/2 phiên)"],
+  ["10:42:34", "warn", "NV018 typecheck trả về mã lỗi 1"], ["10:42:02", "info", "tạo worktree .worktrees/TEST-295"],
+  ["10:42:01", "info", "nhận wake TEST-295 → NV018"], ["10:40:15", "error", "NV130 bị tắt"], ["10:40:15", "warn", "NV130 doctor: token không khớp"],
+  ["10:38:00", "info", "tạo worktree .worktrees/SHOP-41"], ["10:37:20", "info", "SHOP-41 → NV120"], ["10:35:00", "info", "dọn worktree TEST-288"],
+  ["10:32:10", "info", "đồng bộ cấu hình từ OfficeHub API"], ["10:30:00", "info", "runner-01 khởi động · 4 agent sẵn sàng"],
+];
+/* event: [type, agent, time, payload] */
+const EVENTS = [
+  ["start", "NV018", "10:42:02", "Bắt đầu phiên · NV018 · TEST-295 · claude-sonnet-5-5"],
+  ["read", "NV018", "10:42:05", "frontend/src/components/ui/dropdown-menu.tsx"],
+  ["grep", "NV018", "10:42:08", 'grep "cursor-default" frontend/src'],
+  ["think", "NV018", "10:42:11", "Cần đổi cursor-default thành cursor-pointer cho DropdownMenu Item, CheckboxItem, RadioItem và SubTrigger trong file dropdown-menu.tsx. Kiểm tra lại các biến thể disabled để chắc không bị ghi đè; CommandItem và SelectItem cũng dùng cùng class nên sửa luôn cho đồng bộ. Sau đó chạy build và typecheck."],
+  ["edit", "NV018", "10:42:18", ["frontend/src/components/ui/dropdown-menu.tsx", "'relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm'", "'relative flex cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm'"]],
+  ["cmd", "NV018", "10:42:29", ["bun run build", true, "vite v8.0.2 building for production...\n✓ 1843 modules transformed.\n✓ built in 6.41s"]],
+  ["cmd", "NV018", "10:42:34", ["bun run typecheck", false, "src/components/ui/select.tsx(42,7): error TS2322: Type 'string' is not assignable…"]],
+  ["say", "NV018", "10:53:40", "Đã sửa 4 component, build pass. Mở PR và bình luận lên việc."],
+  ["tool", "NV018", "10:53:45", ["OfficeHub comment_task", "TEST-295"]],
+  ["cmd", "NV120", "10:53:51", ["bun test cart", true, "12 pass · 0 fail"]],
+  ["end", "NV018", "10:54:02", "Kết thúc phiên · NV018 · 34 lượt · $0.41 · 12 phút"],
+];
+const EV_ICON = { start: "▶", read: "📄", grep: "🔍", think: "💭", edit: "✎", cmd: "⌨", say: "💬", tool: "🔧", end: "✓" };
+const EV_NAME = { read: "Đọc file", grep: "Tìm", think: "Suy nghĩ", edit: "Sửa file", cmd: "Chạy lệnh", say: "Nói", tool: "Tool" };
+
+/* ---------------- trạng thái app ---------------- */
+const S = { tab: "overview", demo: "normal", paused: false, scrollPaused: false, liveFilter: "", selAgent: "NV018", selProj: "TEST", range: 7 };
+const TABS = [["overview", "Tổng quan"], ["jobs", "Job"], ["live", "Trực tiếp"], ["agents", "Nhân sự"], ["projects", "Dự án"], ["runner", "Runner"], ["doctor", "Doctor"], ["cost", "Chi phí"], ["clean", "Dọn dẹp"]];
+
+/* ---------------- khung chung ---------------- */
+$("#tabs").innerHTML = TABS.map(([k, v]) => `<button class="tab" role="tab" data-tab="${k}">${v}</button>`).join("");
+$("#tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) go(b.dataset.tab); });
+function go(tab) {
+  S.tab = tab;
+  $$(".tab").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  TABS.forEach(([k]) => { $("#p-" + k).hidden = k !== tab; });
+  history.replaceState(null, "", "#" + tab);
+}
+function renderTop() {
+  const ui = S.demo === "ui", lost = S.demo === "lost";
+  let html;
+  if (ui) html = `<span class="dot hollow"></span><span>Chỉ cấu hình — runner đang tắt</span>`;
+  else if (lost) html = `<span class="dot" style="--c:var(--err)"></span><b>Mất kết nối</b><span>·</span><span class="mono">máy runner-01</span>`;
+  else if (S.paused) html = `<span class="dot"></span><b>Tạm dừng</b><span>·</span><span class="mono">2/2 phiên đang xong nốt</span><span>·</span><span class="mono">máy runner-01</span>`;
+  else html = `<span class="dot pulse" style="--c:var(--ok)"></span><b>Đang chạy</b><span>·</span><span class="mono">2/2 phiên</span><span>·</span><span class="mono">máy runner-01</span>`;
+  $("#status").innerHTML = html;
+  $("#pauseBtn").hidden = ui;
+  $("#pauseBtn").textContent = S.paused ? "▶ Chạy tiếp" : "⏸ Tạm dừng";
+  $("#lostStrip").hidden = !lost;
+}
+$("#pauseBtn").onclick = () => { S.paused = !S.paused; renderTop(); toast(S.paused ? ["ok", "Đã tạm dừng nhận job mới", "Phiên đang chạy vẫn làm nốt"] : ["ok", "Runner nhận job trở lại", ""]); };
+$("#themeBtn").onclick = () => {
+  const d = document.documentElement, dark = d.dataset.theme !== "dark";
+  d.dataset.theme = dark ? "dark" : "light"; $("#themeBtn").textContent = dark ? "☀" : "☾";
+};
+$$("[data-apply]").forEach(b => b.onclick = () => { $("#cfgStrip").hidden = true; toast(["ok", b.dataset.apply === "now" ? "Đã áp dụng cấu hình" : "Sẽ áp dụng khi runner rảnh", "agents.yaml"]); });
+
+/* ---------------- tổng quan ---------------- */
+function renderOverview() {
+  $("#agentCards").innerHTML = AGENTS.map(a => {
+    const badge = a.state === "run" ? `<span class="badge run sk"><span class="dot pulse" style="--c:var(--primary)"></span>Đang chạy</span>`
+      : a.state === "off" ? `<span class="badge err sk">Tắt</span>` : `<span class="badge wait sk"><span class="dot"></span>Rảnh</span>`;
+    const body = a.state === "off"
+      ? `<div class="small sk" style="color:var(--err);font-weight:500">${esc(a.reason)}</div><div><button class="btn sm sk" data-goto="doctor">Chạy doctor</button></div>`
+      : `<div class="work sk">${esc(a.work)}</div>`;
+    return `<article class="card agent ${a.state === "off" ? "off" : ""}">
+      <div class="head"><div><div class="code sk">${a.code}</div><div class="name sk">${esc(a.name)}</div></div>${badge}</div>
+      <div><span class="chip sk">${a.cli}${a.model ? " · " + a.model : ""}</span></div>${body}
+      <div class="foot">${a.projects.map(p => `<span class="chip sk">${p}</span>`).join("")}</div></article>`;
+  }).join("");
+  $("#feed").innerHTML = FEED.map(([t, w, m, bad]) => `<div class="${bad ? "bad" : ""}"><span class="mono muted sk">${t}</span><span class="who sk">${w}</span><span class="sk">${esc(m)}</span></div>`).join("");
+}
+
+/* ---------------- job ---------------- */
+const badge = st => { const [l, c] = ST[st]; return `<span class="badge ${c} sk">${c === "run" ? '<span class="dot pulse" style="--c:var(--primary)"></span>' : ""}${l}</span>`; };
+function renderJobs() {
+  const q = $("#jq").value.trim().toLowerCase(), fa = $("#ja").value, fs = $("#js").value, ft = $("#jt").value;
+  const list = S.demo === "empty" ? [] : JOBS.filter(j =>
+    (!q || (j.task || "").toLowerCase().includes(q) || j.title.toLowerCase().includes(q)) &&
+    (!fa || j.agent === fa) && (!fs || ST[j.st][0] === fs) && (!ft || j.kind === ft));
+  $("#jobRows").innerHTML = list.map(j => `<tr data-job="${j.id}">
+    <td class="mono muted"><span class="sk">#${j.id}</span></td>
+    <td><span class="sk">${j.task ? `<a class="lnk" href="#" onclick="event.preventDefault()">${j.task}</a> ` : ""}${esc(j.title)}</span></td>
+    <td class="mono"><span class="sk">${j.agent}</span></td><td class="muted"><span class="sk">${j.kind}</span></td><td>${badge(j.st)}</td>
+    <td class="mono"><span class="sk">${j.start || "—"}</span></td><td class="mono"><span class="sk">${j.dur || "—"}</span></td>
+    <td class="num"><span class="sk">${j.turns ?? "—"}</span></td><td class="num"><span class="sk">${j.cost != null ? "$" + j.cost.toFixed(2) : "—"}</span></td>
+    <td class="mono">${j.pr ? `<a class="lnk" href="#" onclick="event.preventDefault()">#${j.pr}</a>` : '<span class="muted">—</span>'}</td>
+    <td style="text-align:right">${j.st === "run" ? `<button class="btn sm" data-stop="${j.id}">Dừng</button>` : j.st === "wait" ? `<button class="btn sm" data-cancel="${j.id}">Huỷ</button>` : ""} <button class="btn sm ghost" title="Thêm">⋯</button></td></tr>`).join("");
+  const empty = S.demo === "empty";
+  $("#jobEmpty").hidden = !empty; $("#pager").hidden = empty;
+  if (!empty && !list.length) $("#jobRows").innerHTML = `<tr><td colspan="11" class="muted" style="text-align:center">Không có job khớp bộ lọc</td></tr>`;
+}
+["#jq", "#ja", "#js", "#jt"].forEach(s => $(s).addEventListener("input", renderJobs));
+$("#jobRows").addEventListener("click", e => {
+  const stop = e.target.closest("[data-stop]"), cancel = e.target.closest("[data-cancel]");
+  if (stop) { $("#stopId").textContent = "#" + stop.dataset.stop; $("#stopOk").dataset.id = stop.dataset.stop; openDlg("stopDlg"); return; }
+  if (cancel) { const id = +cancel.dataset.cancel; JOBS = JOBS.filter(j => j.id !== id); renderJobs(); toast(["info", `Đã huỷ job #${id}`, "Có thể hoàn tác trong 10 giây"]); return; }
+  if (e.target.closest("button,a")) return;
+  const tr = e.target.closest("tr[data-job]"); if (tr) openJob(+tr.dataset.job);
+});
+$("#stopOk").onclick = () => { const id = +$("#stopOk").dataset.id, j = JOBS.find(x => x.id === id); if (j) { j.st = "wait"; j.start = j.dur = undefined; j.turns = j.cost = undefined; } closeDlg(); renderJobs(); toast(["info", `Đã dừng job #${id}`, "Job về lại hàng đợi"]); };
+$("#runNow").onclick = () => openDlg("runDlg");
+
+function openJob(id) {
+  const j = JOBS.find(x => x.id === id); if (!j) return;
+  $$("#jobRows tr").forEach(r => r.classList.toggle("sel", +r.dataset.job === id));
+  $("#dTitle").textContent = `Job #${j.id} · ${j.task ? j.task + " " : ""}${j.title}`;
+  $("#dBadge").innerHTML = badge(j.st);
+  const slug = j.task || "chat-" + j.id;
+  const kv = [["Agent", j.agent], ["Nhánh", j.kind === "Việc" ? `agent/${j.agent}/${slug}` : "—"], ["Worktree", j.kind === "Việc" ? `.worktrees/${slug}` : "—"],
+    ["Model thật", AGENTS.find(a => a.code === j.agent).model], ["Token vào / ra / cache", j.turns ? "182k / 21k / 1.2M" : "—"],
+    ["Lý do kết thúc", j.st === "ok" ? "end_turn" : j.reason || (j.st === "run" ? "đang chạy" : "—")], ["Thời lượng", j.dur || "—"], ["Chi phí", j.cost != null ? "$" + j.cost.toFixed(2) : "—"]];
+  $("#dKv").innerHTML = kv.map(([k, v]) => `<div><div class="k">${k}</div><div class="v" title="${esc(v)}">${esc(v)}</div></div>`).join("");
+  const log = j.st === "wait" || j.st === "skip" ? [["—", "info", j.st === "skip" ? "bỏ qua: " + j.reason : "đang chờ trong hàng đợi"]] : [
+    [`[${j.start}:11]`, "info", "bắt đầu phiên " + AGENTS.find(a => a.code === j.agent).cli + "…"], [`[${j.start}:14]`, "info", `checkout nhánh agent/${j.agent}/${slug}`],
+    ["[10:05:40]", "info", "bun run build ✓"], ["[10:18:55]", "info", "chạy bun test (14/14 passed)"], ["[10:24:31]", "info", "typecheck ✓"],
+    ["[10:31:02]", "warn", "test chậm 4.2s"], ...(j.st === "err" ? [["[09:48:10]", "error", "vượt số lượt tối đa, dừng phiên"]] : [["[10:31:15]", "info", `push origin agent/${j.agent}/${slug}`], ["[10:31:20]", "info", j.pr ? `mở PR #${j.pr}` : "kết thúc"]])];
+  $("#dLog").innerHTML = log.map(([t, l, m]) => `<div><span class="muted">${t}</span> <span class="lv-${l}">${l.padEnd(5, " ")}</span> ${esc(m)}</div>`).join("");
+  $("#dEv").innerHTML = EVENTS.filter(e => e[1] === j.agent).slice(0, 6).map(evHtml).join("") || '<div class="muted small">Chưa có sự kiện.</div>';
+  $("#dPr").hidden = !j.pr; $("#dPr").textContent = `Mở PR #${j.pr} ↗`;
+  sub("log"); $("#drawer").classList.add("on"); $("#scrim").classList.add("on");
+}
+function closeJob() { $("#drawer").classList.remove("on"); $("#scrim").classList.remove("on"); $$("#jobRows tr").forEach(r => r.classList.remove("sel")); }
+$("#dClose").onclick = closeJob; $("#scrim").onclick = closeJob;
+function sub(k) { $$(".subtabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.sub === k)); $("#dLog").hidden = k !== "log"; $("#dEv").hidden = k !== "ev"; }
+$$(".subtabs button").forEach(b => b.onclick = () => sub(b.dataset.sub));
+
+/* ---------------- trực tiếp ---------------- */
+function evHtml([type, agent, time, p]) {
+  const meta = `<span class="meta"><span class="chip">${agent}</span>${time}</span>`;
+  if (type === "start" || type === "end") return `<div class="ev band ${type}"><div class="eh"><span class="ico">${EV_ICON[type]}</span><span class="mono" style="font-size:12.5px">${esc(p)}</span><span class="meta">${time}</span></div></div>`;
+  let head = `<span class="ico">${EV_ICON[type]}</span><span class="t1">${EV_NAME[type]}</span>`, body = "";
+  if (type === "read" || type === "grep") head += ` <span class="mono small">${esc(p)}</span>`;
+  if (type === "think") body = `<div class="think">${esc(p)}</div><button class="btn sm ghost" style="padding:0;margin-top:4px;color:var(--primary)" onclick="this.previousElementSibling.classList.toggle('open');this.textContent=this.textContent==='Xem thêm'?'Thu gọn':'Xem thêm'">Xem thêm</button>`;
+  if (type === "edit") { head += ` <span class="mono small">${esc(p[0])}</span>`; body = `<div class="diff"><div class="del">- ${esc(p[1])}</div><div class="add">+ ${esc(p[2])}</div></div>`; }
+  if (type === "cmd") { head += ` <span class="cmd">${esc(p[0])}</span> <span class="${p[1] ? "okx" : "badx"}">${p[1] ? "✓" : "✗"}</span>`; body = `<details class="out"${p[1] ? "" : ' style="color:var(--err)"'}><summary${p[1] ? "" : ' style="color:var(--err)"'}>Kết quả (${p[2].split("\n").length} dòng)</summary><pre>${esc(p[2])}</pre></details>`; }
+  if (type === "say") body = `<div>${esc(p)}</div>`;
+  if (type === "tool") head += ` <span class="badge run">${esc(p[0])}</span> <span class="mono small muted">${esc(p[1])}</span>`;
+  return `<div class="ev"><div class="eh">${head}${meta}</div>${body ? `<div class="eb">${body}</div>` : ""}</div>`;
+}
+function renderLive() {
+  const ui = S.demo === "ui";
+  const dotFor = a => ui ? `<span class="dot"></span>` : a.state === "run" ? `<span class="dot pulse" style="--c:var(--primary)"></span>` : a.state === "off" ? `<span class="dot" style="--c:var(--err)"></span>` : `<span class="dot"></span>`;
+  const tagFor = a => ui ? "" : a.state === "run" ? `<span class="chip">${a.work.split(" ")[0]}</span>` : a.state === "off" ? `<span class="badge err">Tắt</span>` : `<span class="chip">Rảnh</span>`;
+  $("#liveAgents").innerHTML = `<button aria-pressed="${!S.liveFilter}" data-f=""><span>▦</span><b style="font-weight:500">Tất cả</b><span class="mono small muted">${ui ? "" : "2 chạy"}</span></button>` +
+    AGENTS.map(a => `<button aria-pressed="${S.liveFilter === a.code}" data-f="${a.code}">${dotFor(a)}<span class="mono small" style="color:var(--primary)">${a.code}</span>${tagFor(a)}<span class="an">${esc(a.name)}</span></button>`).join("");
+  $("#stream").hidden = ui; $("#liveEmpty").hidden = !ui; $("#scrollBtn").hidden = ui; $("#liveBadge").hidden = ui;
+  $("#stream").innerHTML = EVENTS.filter(e => !S.liveFilter || e[1] === S.liveFilter).map(evHtml).join("") || '<div class="empty"><b>Agent này chưa có sự kiện</b></div>';
+  $("#rlog").innerHTML = ui ? '<div class="muted" style="display:block">Runner đang tắt.</div>' : RLOG.map(([t, l, m]) => `<div><span class="muted">${t.slice(0, 8)}</span><span class="lv-${l}">${l}</span><span class="${l === "info" ? "" : "lv-" + l}">${esc(m)}</span></div>`).join("");
+  if (!S.scrollPaused) $("#stream").scrollTop = $("#stream").scrollHeight;
+}
+$("#liveAgents").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) { S.liveFilter = b.dataset.f; renderLive(); } });
+$("#scrollBtn").onclick = () => { S.scrollPaused = !S.scrollPaused; $("#scrollBtn").textContent = S.scrollPaused ? "▶ Tiếp tục cuộn" : "⏸ Tạm dừng cuộn"; };
+$("#logToggle").onclick = () => { const g = $("#liveGrid"); g.classList.toggle("nolog"); $("#logToggle").textContent = g.classList.contains("nolog") ? "‹" : "›"; };
+/* sự kiện giả chạy tiếp cho có cảm giác "trực tiếp" */
+const LIVE_MORE = [
+  ["read", "NV120", "frontend/src/features/cart/utils/quantity.ts"], ["cmd", "NV120", ["bun run build", true, "✓ built in 5.98s"]],
+  ["say", "NV120", "Đã sửa làm tròn số lượng, thêm test cho giỏ hàng trống."], ["tool", "NV120", ["OfficeHub comment_task", "SHOP-41"]],
+];
+let liveI = 0;
+setInterval(() => {
+  if (S.demo !== "normal" || S.paused || liveI >= LIVE_MORE.length) return;
+  const [t, a, p] = LIVE_MORE[liveI++], d = new Date(), hh = `10:${String(54 + liveI).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
+  EVENTS.push([t, a, hh, p]); RLOG.unshift([hh, "info", `${a} ${t === "cmd" ? "chạy " + p[0] : t === "tool" ? "gọi tool " + p[0] : t === "read" ? "đọc file" : "trả lời"}`]);
+  if (S.tab === "live") renderLive();
+}, 5000);
+
+/* ---------------- nhân sự ---------------- */
+function renderAgents() {
+  $("#agentRows").innerHTML = AGENTS.map(a => `<tr data-a="${a.code}" class="${a.code === S.selAgent ? "sel" : ""}">
+    <td class="mono">${a.code}</td><td class="mono small">${a.bot}</td><td class="mono">${a.cli}</td><td class="mono">${a.mode}</td><td class="num">${a.projects.length}</td>
+    <td>${a.state === "off" ? '<span class="badge err">Tắt</span>' : '<span class="badge ok">Bật</span>'}</td></tr>`).join("");
+  const a = AGENTS.find(x => x.code === S.selAgent);
+  $("#fTitle").textContent = `${a.code} · ${a.name}`; $("#fCode").value = a.code; $("#fBot").value = a.bot;
+  $("#fBin").value = a.cli === "codex" ? "/usr/local/bin/codex" : "/usr/local/bin/claude";
+  $$("#adapters button").forEach(b => b.setAttribute("aria-pressed", b.textContent === a.cli));
+  $$("input[name=mode]").forEach(r => r.checked = r.value === a.mode);
+  const rows = PROJECTS.filter(p => p.agents.includes(a.code));
+  $("#agentProj").innerHTML = rows.map(p => `<tr><td class="mono">${p.code}</td><td class="mono small">${p.repo}</td><td class="mono">${p.base}</td><td class="mono">${p.mode}</td><td style="text-align:right"><button class="btn sm ghost">⋯</button></td></tr>`).join("");
+  $("#checkOut").hidden = true;
+}
+$("#agentRows").addEventListener("click", e => { const tr = e.target.closest("tr[data-a]"); if (tr) { S.selAgent = tr.dataset.a; renderAgents(); } });
+$("#adapters").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; $$("#adapters button").forEach(x => x.setAttribute("aria-pressed", x === b)); $("#fBin").value = "/usr/local/bin/" + b.textContent; });
+$("#fTok").addEventListener("input", () => {
+  const bad = !$("#fTok").value.startsWith("ohk_");
+  $("#fTok").classList.toggle("bad", bad); $("#fTokHelp").classList.toggle("bad", bad);
+  $("#fTokHelp").textContent = bad ? "Token phải bắt đầu bằng ohk_" : "Thử xoá tiền tố ohk_ để xem lỗi kiểm tra.";
+});
+$("#checkBtn").onclick = () => {
+  const bad = !$("#fTok").value.startsWith("ohk_"), off = S.selAgent === "NV130";
+  const lines = [["c-ok", "✓", "Bot Telegram phản hồi"], ["c-ok", "✓", `CLI ${$("#fBin").value.split("/").pop()} 2.3.1`], ["c-warn", "⚠", "Model chưa chạy thử (đang bật “Bỏ chạy thử model”)"]];
+  if (bad) lines.push(["c-err", "✘", "Token AI sai định dạng"]); else if (off) lines.push(["c-err", "✘", "Token AI không đúng nhân viên NV130"]); else lines.push(["c-ok", "✓", "Token AI hợp lệ"]);
+  $("#checkOut").innerHTML = `<b style="margin-bottom:4px">Kết quả kiểm tra ${S.selAgent}</b>` + lines.map(([c, i, m]) => `<div class="${c}">${i} ${m}</div>`).join("");
+  $("#checkOut").hidden = false; $("#checkOut").scrollIntoView({ block: "nearest", behavior: "smooth" });
+};
+$("#addAgent").onclick = () => toast(["info", "Thêm nhân sự", "Demo: form trống sẽ mở ở đây"]);
+
+/* ---------------- dự án ---------------- */
+const REPOS = [["web", "~/code/office_game/frontend"], ["api", "~/code/office_game/backend"]];
+function renderProjects() {
+  $("#projRows").innerHTML = PROJECTS.map(p => `<tr data-p="${p.code}" class="${p.code === S.selProj ? "sel" : ""}">
+    <td class="mono" style="font-weight:600">${p.code}</td><td>${p.agents.map(a => `<span class="av" title="${a}">${a.slice(2)}</span>`).join("")}</td>
+    <td class="mono small">${p.repo}</td><td class="mono">${p.base}</td><td class="mono">${p.mode}</td>
+    <td>${p.ok ? '<span class="badge ok">✓ Ổn</span>' : `<span class="badge err">Tắt — ${p.why}</span>`}</td></tr>`).join("");
+  $("#repoRows").innerHTML = REPOS.map(([n, p], i) => `<tr><td><input class="in mono" value="${n}" style="width:100%"></td><td><div class="secret"><input class="in mono" value="${p}"><button class="btn sm">Chọn…</button></div></td><td><button class="btn sm ghost" data-del="${i}" title="Xoá">🗑</button></td></tr>`).join("");
+  $("#pfTitle").textContent = `Sửa dự án ${S.selProj} · ${PROJECTS.find(p => p.code === S.selProj).agents[0]}`; $("#pfCode").value = S.selProj;
+}
+$("#projRows").addEventListener("click", e => { const tr = e.target.closest("tr[data-p]"); if (tr) { S.selProj = tr.dataset.p; renderProjects(); } });
+$("#repoRows").addEventListener("click", e => { const b = e.target.closest("[data-del]"); if (b) { REPOS.splice(+b.dataset.del, 1); renderProjects(); } });
+$("#addRepo").onclick = () => { REPOS.push(["", ""]); renderProjects(); };
+$("#repoMode").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; $$("#repoMode button").forEach(x => x.setAttribute("aria-pressed", x === b)); const many = b.textContent === "Nhiều repo"; $("#repoMany").hidden = !many; $("#repoOne").hidden = many; });
+
+/* ---------------- runner ---------------- */
+$$("[data-step]").forEach(b => b.onclick = () => { const i = $("#par"); i.value = Math.max(1, Math.min(8, +i.value + +b.dataset.step)); });
+
+/* ---------------- doctor ---------------- */
+const DOC = [
+  { a: "NV018", open: true, groups: [["Chung", [["ok", "CLI claude 2.3.1"], ["ok", "Token AI hợp lệ"], ["ok", "Bot Telegram phản hồi"]]],
+    ["TEST", [["ok", "origin trỏ tới github.com/…/office_game"], ["ok", "nhánh developer tồn tại"], ["warn", "thư mục worktree chưa gitignore", "thêm .worktrees/ vào .gitignore"]]],
+    ["STORE", [["err", "repo thiếu origin", "git remote add origin <url>"]]]] },
+  { a: "NV120", groups: [["Chung", [["ok", "CLI codex 0.9.4"], ["ok", "Token AI hợp lệ"], ["ok", "Bot Telegram phản hồi"]]], ["SHOP", [["ok", "3 repo có origin"], ["ok", "nhánh main tồn tại"]]]] },
+  { a: "NV130", groups: [["Chung", [["ok", "CLI claude 2.3.1"], ["warn", "token AI không đúng nhân viên NV130", "tạo lại token AI cho NV130 trên OfficeHub rồi dán vào Nhân sự"]]]] },
+  { a: "NV140", groups: [["Chung", [["ok", "mode none — không cần repo"], ["ok", "Token AI hợp lệ"], ["ok", "Bot Telegram phản hồi"]]]] },
+];
+const DI = { ok: ["c-ok", "✓"], warn: ["c-warn", "⚠"], err: ["c-err", "✘"] };
+function renderDoctor() {
+  $("#docList").innerHTML = DOC.map(d => {
+    const all = d.groups.flatMap(g => g[1]), n = k => all.filter(x => x[0] === k).length;
+    const cnt = n("err") ? `<span class="c-err">✘ ${n("err")}</span>` : n("warn") ? `<span class="c-warn">⚠ ${n("warn")}</span>` : `<span class="c-ok">${n("ok")} ổn</span>`;
+    return `<details class="acc"${d.open ? " open" : ""}><summary><span class="mono">${d.a}</span><span class="muted" style="font-weight:400">${esc(AGENTS.find(a => a.code === d.a).name)}</span><span class="cnt">${cnt}</span></summary>
+      <div class="dgroup">${d.groups.map(([g, ls]) => `<h4>${g}</h4>${ls.map(([k, m, h]) => `<div class="dline"><span class="${DI[k][0]}">${DI[k][1]}</span><span>${esc(m)}</span>${h ? `<span class="hint">Gợi ý: <span class="mono">${esc(h)}</span></span>` : ""}</div>`).join("")}`).join("")}</div></details>`;
+  }).join("");
+}
+$("#docRun").onclick = () => {
+  const bar = $("#docBar"); bar.style.transition = "none"; bar.style.width = "0"; $("#docList").style.opacity = .35; $("#docRun").disabled = true;
+  let p = 0; const t = setInterval(() => { p += 12; bar.style.transition = ""; bar.style.width = Math.min(p, 100) + "%";
+    if (p >= 100) { clearInterval(t); $("#docList").style.opacity = 1; $("#docRun").disabled = false; toast(["ok", "Doctor chạy xong", "12 ổn · 2 cảnh báo · 1 lỗi"]); } }, 160);
+};
+
+/* ---------------- chi phí ---------------- */
+const COLORS = { NV018: "var(--primary)", NV120: "#0f9f8f", NV140: "#a3a3a3" };
+const DAYS = ["09/12", "10/12", "11/12", "12/12", "13/12", "14/12", "15/12"];
+const DAILY = [[5.3, 1.9, .4], [3.2, 2.4, .5], [6.0, 1.1, .2], [2.1, .8, .3], [1.4, .5, .1], [4.8, 2.2, .6], [4.9, 1.6, .3]];
+function renderCost() {
+  const k = { 1: .165, 7: 1, 30: 4.1 }[S.range];
+  const stats = [["Tổng chi phí", "$" + (46.2 * k).toFixed(2)], ["Số phiên", Math.round(96 * k)], ["Token", (18.4 * k).toFixed(1) + "M"], ["Tỉ lệ đọc cache", S.range === 1 ? "68%" : S.range === 7 ? "72%" : "74%"]];
+  $("#costStats").innerHTML = stats.map(([l, v]) => `<div class="card stat"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join("");
+  const days = S.range === 1 ? DAILY.slice(-1) : DAILY, labels = S.range === 1 ? ["Hôm nay"] : DAYS;
+  const max = Math.max(...days.map(d => d[0] + d[1] + d[2]));
+  $("#legend").innerHTML = Object.entries(COLORS).map(([a, c]) => `<span><i style="background:${c}"></i>${a}</span>`).join("");
+  $("#bars").innerHTML = days.map((d, i) => `<div class="bar" style="height:${(d[0] + d[1] + d[2]) / max * 100}%" data-tip="${labels[i]} · $${(d[0] + d[1] + d[2]).toFixed(2)}">${["NV018", "NV120", "NV140"].map((a, j) => `<i style="height:${d[j] / (d[0] + d[1] + d[2]) * 100}%;background:${COLORS[a]}"></i>`).join("")}</div>`).join("");
+  $("#xlab").innerHTML = labels.map(l => `<span>${l}</span>`).join("");
+  const tbl = (title, rows) => `<div class="card tcard"><div class="card-h">${title}</div><div class="scroll"><table class="t"><thead><tr><th></th><th class="num">Chi phí</th><th class="num">Phiên</th><th class="num">Vào</th><th class="num">Ra</th><th class="num">Ghi cache</th><th class="num">Đọc cache</th></tr></thead><tbody>${rows.map(r => `<tr><td class="mono">${r[0]}</td><td class="num">$${(r[1] * k).toFixed(2)}</td><td class="num">${Math.max(1, Math.round(r[2] * k))}</td><td class="num">${r[3]}</td><td class="num">${r[4]}</td><td class="num">${r[5]}</td><td class="num">${r[6]}</td></tr>`).join("")}</tbody></table></div></div>`;
+  $("#costTables").innerHTML =
+    tbl("Theo agent", [["NV018", 31.8, 52, "2.1M", "310k", "1.4M", "9.8M"], ["NV120", 11.7, 28, "1.2M", "160k", "0.6M", "3.1M"], ["NV140", 2.7, 16, "0.3M", "40k", "0.1M", "0.9M"]]) +
+    tbl("Theo loại job", [["Việc", 38.9, 61, "3.1M", "450k", "1.8M", "12.4M"], ["Theo dõi", 3.6, 12, "0.3M", "30k", "0.2M", "0.8M"], ["Chat", 1.9, 17, "0.1M", "40k", "0.1M", "0.4M"], ["Họp", 1.8, 6, "0.1M", "30k", "0.0M", "0.2M"]]) +
+    tbl("Theo model", [["claude-sonnet-5-5", 34.5, 68, "2.4M", "350k", "1.5M", "10.7M"], ["gpt-5.5", 11.7, 28, "1.2M", "160k", "0.6M", "3.1M"]]);
+}
+$("#range").addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (!b) return; S.range = +b.dataset.r; $$("#range button").forEach(x => x.setAttribute("aria-pressed", x === b)); renderCost(); });
+
+/* ---------------- dọn dẹp ---------------- */
+const CLEAN = [["NV018", "TEST-293", ["worktree", "nhánh local", "transcript"], "412 MB", "Xong 26 giờ trước"], ["NV018", "TEST-291", ["worktree", "nhánh local"], "398 MB", "Xong 31 giờ trước"],
+  ["NV120", "SHOP-38", ["worktree", "transcript", "log"], "1.2 GB", "Xong 3 ngày trước"], ["NV140", "—", ["log"], "24 MB", "Log cũ hơn 14 ngày"]];
+$("#cleanRows").innerHTML = CLEAN.map(([a, t, w, s, r]) => `<tr><td class="mono">${a}</td><td class="mono">${t}</td><td>${w.map(x => `<span class="chip">${x}</span>`).join(" ")}</td><td class="num">${s}</td><td class="muted">${r}</td></tr>`).join("");
+$("#preview").onclick = () => { $("#cleanCard").hidden = false; $("#cleanEmpty").hidden = true; };
+
+/* ---------------- dialog + toast ---------------- */
+function openDlg(id) { $("#" + id).classList.add("on"); $("#dscrim").classList.add("on"); }
+function closeDlg() { $$(".dialog").forEach(d => d.classList.remove("on")); $("#dscrim").classList.remove("on"); }
+$("#dscrim").onclick = closeDlg;
+const TOASTS = {
+  saved: ["ok", "Đã lưu cấu hình", "agents.yaml đã cập nhật · đã tạo bản sao lưu"], queued: ["ok", "Đã đưa việc vào chạy ngay", "Agent sẽ nhận trong vài giây"],
+  cleaned: ["ok", "Đã dọn 4 mục", "Giải phóng 2.0 GB"], sent: ["ok", "Đã gửi 5 phiên lên OfficeHub", ""],
+};
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-toast]"); if (t) toast(TOASTS[t.dataset.toast]);
+  const c = e.target.closest("[data-close]"); if (c) closeDlg();
+  const o = e.target.closest("[data-open]"); if (o) openDlg(o.dataset.open);
+  const g = e.target.closest("[data-goto]"); if (g) go(g.dataset.goto);
+  if (t && t.dataset.toast === "cleaned") { $("#cleanCard").hidden = true; $("#cleanEmpty").hidden = false; }
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeDlg(); closeJob(); } });
+function toast([kind, title, sub]) {
+  const ic = kind === "err" ? '<span class="c-err">⚠</span>' : kind === "info" ? '<span style="color:var(--primary)">ⓘ</span>' : '<span class="c-ok">✓</span>';
+  const el = document.createElement("div"); el.className = "toast" + (kind === "err" ? " err" : "");
+  el.innerHTML = `${ic}<div style="flex:1"><div class="ti">${esc(title)}</div>${sub ? `<div class="ts">${esc(sub)}</div>` : ""}</div><button class="btn sm ghost" aria-label="Đóng">✕</button>`;
+  el.querySelector("button").onclick = () => el.remove();
+  $("#toasts").appendChild(el); setTimeout(() => el.remove(), 6000);
+}
+$("#demoToasts").onclick = () => { toast(["ok", "Đã lưu cấu hình", "agents.yaml đã cập nhật · 10:46"]); toast(["info", "Đã huỷ job #412", "SHOP-40 · NV120"]); toast(["err", "Không lưu được cấu hình", "Token AI của NV130 sai định dạng"]); };
+
+/* ---------------- trạng thái demo ---------------- */
+$("#demoState").onchange = e => {
+  S.demo = e.target.value;
+  document.body.classList.toggle("loading", S.demo === "loading");
+  $("#cfgStrip").hidden = S.demo !== "normal";
+  $("#st-sess").textContent = S.demo === "ui" ? "0/2" : "2/2";
+  renderTop(); renderJobs(); renderLive();
+};
+
+renderTop(); renderOverview(); renderJobs(); renderLive(); renderAgents(); renderProjects(); renderDoctor(); renderCost();
+/* mở thẳng một trạng thái: ?state=empty|loading|ui|lost&theme=dark#tab */
+const qp = new URLSearchParams(location.search);
+if (qp.get("theme") === "dark") $("#themeBtn").click();
+if (qp.get("state")) { $("#demoState").value = qp.get("state"); $("#demoState").dispatchEvent(new Event("change")); }
+go(TABS.some(([k]) => "#" + k === location.hash) ? location.hash.slice(1) : "overview");
+</script>
+</body>
+</html>

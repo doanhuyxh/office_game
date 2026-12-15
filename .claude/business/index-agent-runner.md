@@ -19,6 +19,7 @@
 | Model thật agent dùng (log, bình luận chi phí, `doctor` chạy thử, `report` theo model) | [agent-runner-model.md](agent-runner-model.md) |
 | Sự kiện "agent đang làm gì" cho người xem trực tiếp trong 3D | [agent-runner-activity.md](agent-runner-activity.md) |
 | Gửi chi phí / token mỗi phiên lên OfficeHub (`/mcp/usage`, `usage push` gửi bù) | [agent-runner-usage.md](agent-runner-usage.md) |
+| Giao diện web cục bộ (`start --ui` / `ui`, `127.0.0.1:7420`): tổng quan, job (dừng / huỷ / chạy ngay), sự kiện trực tiếp, sửa `agents.yaml` (kiểm + sao lưu), doctor, chi phí, dọn dẹp — TEST-296 | [agent-runner-ui.md](agent-runner-ui.md) |
 | Dọn dữ liệu việc đã Xong khỏi máy (tin Telegram `task_closed` → dọn ngay; worktree + nhánh local, transcript CLI, thư mục chạy, log job; chỉ khi đã có trên origin + cloud; `start` mỗi 6 giờ + lệnh `cleanup --dry-run`, `runner.cleanup` — TEST-247) | [agent-runner-cleanup.md](agent-runner-cleanup.md) |
 | Transcript phiên lên cloud + khôi phục lười | [agent-transcripts.md](agent-transcripts.md) · xem nhanh trên web: [agent-transcripts-viewer.md](agent-transcripts-viewer.md) |
 | Cấu trúc mã | [agent-runner-code.md](agent-runner-code.md) · quy tắc viết mã (format, HubEndpoint, registry, Sessions, migration): [agent-runner-code-rules.md](agent-runner-code-rules.md) |

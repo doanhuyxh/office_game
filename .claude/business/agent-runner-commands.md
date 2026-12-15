@@ -14,7 +14,8 @@
 | Lệnh | Việc |
 | --- | --- |
 | `bun src/cli.ts doctor [--agent NV120] [--no-telegram] [--no-model-check]` | CLI `--version` + model thật (chạy thử), token đúng nhân viên, repo có origin, cài hook, bot Telegram (`getMe`), `gh auth status`; có `runner.mcp_codemode` → `tools/list ?codemode=1` thiếu `execute` thì cảnh báo + tạm tắt Code Mode loại phiên đó ([mcp-codemode.md](mcp-codemode.md#agent-runner-test-273)) |
-| `bun src/cli.ts start [--no-model-check] [--no-catchup]` | Dịch vụ (systemd: `deploy/officehub-runner.service`); lúc khởi động bắt bù việc đang giao |
+| `bun src/cli.ts start [--no-model-check] [--no-catchup] [--ui [--port 7420]]` | Dịch vụ (systemd: `deploy/officehub-runner.service`); lúc khởi động bắt bù việc đang giao; `--ui` mở thêm giao diện web `127.0.0.1:7420` — [agent-runner-ui.md](agent-runner-ui.md) |
+| `bun src/cli.ts ui [--port 7420]` | Giao diện web khi runner không chạy: sửa `agents.yaml`, doctor, job, chi phí, dọn dẹp — [agent-runner-ui.md](agent-runner-ui.md) |
 | `bun src/cli.ts run --agent NV120 --task TEST-45` | Chạy ngay một việc (bỏ qua Telegram, vẫn hỏi lại OfficeHub) |
 | `bun src/cli.ts report [--days 1]` | Chi phí theo agent, theo loại job (token không cache / ghi / đọc cache, tỉ lệ đọc cache) và theo model |
 | `bun src/cli.ts usage push [--since yyyy-MM-dd] [--agent NV018] [--dry-run]` | Gửi bù chi phí / token các phiên chưa gửi lên OfficeHub ("Mức dùng AI") — [agent-runner-usage.md](agent-runner-usage.md) |

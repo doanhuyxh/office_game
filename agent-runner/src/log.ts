@@ -96,9 +96,24 @@ export function formatLine(
   return `${head}  ${body}${rest ? ' ' + c(ANSI.dim, rest) : ''}`;
 }
 
+/** Nơi nhận thêm mỗi dòng log (giao diện web cục bộ, TEST-296) — thông điệp đã che bí mật đã đăng ký; lỗi của nơi nhận bị nuốt. */
+type LogSink = (level: Level, msg: string, fields: Record<string, unknown>) => void;
+const sinks = new Set<LogSink>();
+
+export function addLogSink(fn: LogSink): () => void {
+  sinks.add(fn);
+  return () => sinks.delete(fn);
+}
+
 export function log(level: Level, msg: string, fields: Record<string, unknown> = {}) {
   const line = redact(formatLine(level, msg, fields, usePretty() ? 'pretty' : 'json', useColor()));
   (level === 'error' ? console.error : console.log)(line);
+  for (const fn of sinks)
+    try {
+      fn(level, redact(msg), JSON.parse(redact(JSON.stringify(fields))));
+    } catch {
+      /* không để nơi nhận log làm hỏng runner */
+    }
 }
 
 export const errText = (e: unknown) => redact(e instanceof Error ? e.message : String(e));

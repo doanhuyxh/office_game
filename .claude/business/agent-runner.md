@@ -31,7 +31,7 @@ Log từng giai đoạn lúc khởi động và bắt bù việc đang giao — 
 
 ## Git (TEST-46) và Lệnh (`agent-runner/`)
 
-Quy tắc git, bảng lệnh CLI (`doctor`, `start`, `run`, `report`, `usage push`, `cleanup`, `mcp-bridge`, build / test / format) — [agent-runner-commands.md](agent-runner-commands.md).
+Quy tắc git, bảng lệnh CLI (`doctor`, `start`, `run`, `report`, `usage push`, `cleanup`, `ui`, `mcp-bridge`, build / test / format) — [agent-runner-commands.md](agent-runner-commands.md). Giao diện web `start --ui` / `ui` — [agent-runner-ui.md](agent-runner-ui.md).
 
 ## Cấu hình
 

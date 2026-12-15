@@ -47,6 +47,12 @@ export class Runner {
   readonly agents = new Map<string, AgentState>();
   private readonly abort = new AbortController();
   private readonly running = new Map<number, AbortController>();
+  /** Job người dùng bấm "Dừng" trên giao diện web (TEST-296): phiên bị huỷ → job kết thúc `skipped`, không về hàng đợi. */
+  private readonly stopRequested = new Set<number>();
+  /** Tạm dừng nhận job mới (giao diện web): phiên đang chạy làm nốt, hàng đợi giữ nguyên. */
+  paused = false;
+  /** Lúc `start` xong khởi động (đang nhận việc); chưa có = runner chưa chạy (lệnh `ui`, `doctor`…). */
+  startedAt?: string;
   private usageTimer?: ReturnType<typeof setInterval>;
   private cleanupTimer?: ReturnType<typeof setInterval>;
   /** Lượt dọn đang chạy — nhịp tới khi lượt trước chưa xong thì bỏ. */
@@ -354,7 +360,7 @@ export class Runner {
   async schedule() {
     while (!this.abort.signal.aborted) {
       const enabled = [...this.agents.values()].filter((a) => a.enabled).map((a) => a.cfg.employeeCode);
-      const job = this.store.claimNext(this.config.maxParallel, enabled);
+      const job = this.paused ? null : this.store.claimNext(this.config.maxParallel, enabled);
       if (job) void this.process(job);
       else await Bun.sleep(SCHEDULE_POLL_MS);
     }
@@ -391,6 +397,11 @@ export class Runner {
       log('info', 'bắt đầu job', fields);
       await handler.run(s, job, ctl.signal);
     } catch (e) {
+      if (e instanceof RunnerStopped && this.stopRequested.has(job.id)) {
+        this.store.finish(job.id, 'skipped', { reason: 'dừng từ giao diện web' });
+        log('warn', 'job bị dừng từ giao diện web', fields);
+        return;
+      }
       if (e instanceof RunnerStopped) {
         this.store.requeue(job.id, 'runner dừng giữa phiên');
         log('warn', 'runner dừng giữa phiên — job về hàng đợi', fields);
@@ -401,6 +412,7 @@ export class Runner {
       log('error', 'job lỗi', { job: job.id, task: job.label, error: errText(e) });
     } finally {
       this.running.delete(job.id);
+      this.stopRequested.delete(job.id);
       // prompt + cấu hình MCP + plugin skill dự án (TEST-288) chỉ sống trong lúc chạy; giữ output.log / activity.log để tra lỗi
       const dir = jobDir(this.config.dataDir, job.id);
       for (const f of ['prompt.md', 'mcp.json', 'plugins']) rmSync(join(dir, f), { recursive: true, force: true });
@@ -494,6 +506,7 @@ export class Runner {
       this.cleanupTimer = setInterval(() => void this.cleanupInBackground(), CLEANUP_INTERVAL_MIN * 60_000);
     }
 
+    this.startedAt = new Date().toISOString();
     phase(6, 'sẵn sàng — chờ tin đánh thức và chạy hàng đợi', {
       agents: enabled.map((a) => a.cfg.employeeCode).join(', '),
       maxParallel: this.config.maxParallel,
@@ -527,6 +540,23 @@ export class Runner {
     } finally {
       this.cleaning = false;
     }
+  }
+
+  /** Số job đang chạy trong tiến trình này. */
+  get runningCount(): number {
+    return this.running.size;
+  }
+
+  /**
+   * Dừng một job đang chạy (giao diện web, TEST-296): huỷ phiên CLI (SIGTERM rồi SIGKILL cả nhóm tiến trình), job kết thúc `skipped`.
+   * Việc còn giao cho agent thì tin đánh thức / bắt bù sau chạy lại. Job không chạy trong tiến trình này → false.
+   */
+  stopJob(id: number): boolean {
+    const ctl = this.running.get(id);
+    if (!ctl) return false;
+    this.stopRequested.add(id);
+    ctl.abort();
+    return true;
   }
 
   stop() {

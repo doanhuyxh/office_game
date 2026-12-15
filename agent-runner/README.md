@@ -17,6 +17,7 @@ bun src/cli.ts doctor --config /etc/officehub-runner/agents.yaml
 bun src/cli.ts run --agent NV120 --task TEST-45 --config …   # thử một việc
 bun src/cli.ts usage push --since 2026-11-01 --dry-run --config …   # xem / gửi bù mức dùng AI các phiên cũ
 bun src/cli.ts cleanup --dry-run --config …   # xem worktree / transcript / log của việc đã Xong sẽ được dọn (bỏ --dry-run để xoá)
+bun src/cli.ts ui --config …   # giao diện web http://127.0.0.1:7420 (runner tắt); `start --ui` = runner + giao diện
 ```
 
 Kiến trúc, cấu hình, triển khai systemd, giới hạn: [`.claude/business/agent-runner.md`](../.claude/business/agent-runner.md).

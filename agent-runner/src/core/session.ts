@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { codeModeFor, type ExecutorConfig, type ProjectWorkspace, type RunnerConfig, workspaceFor } from '../config';
-import { sessionEnd, sessionStart } from '../executor/events';
+import { type ActivityEvent, sessionEnd, sessionStart } from '../executor/events';
 import { modelMatches } from '../executor/model';
 import { adapters, type RunOutcome, runExecutor } from '../executor/run';
 import { errText, log, redact } from '../log';
@@ -12,6 +12,7 @@ import { type Job, reportKind, type Store } from '../store';
 import { AGENT_ENV, buildProjectPlugins, type Git, pluginNames, READONLY_ENV, TASK_ENV } from '../workspace';
 import type { AgentState } from './agent';
 import { agentEnv } from './env';
+import { live } from './live';
 import { jobDir } from './paths';
 
 /** Runner được dừng khi phiên CLI đang chạy — job về hàng đợi thay vì ghi lỗi. */
@@ -88,7 +89,11 @@ export class Sessions {
       onActivity(`Model ${exec.model ? `${exec.model} (cấu hình)` : 'mặc định của CLI'}`);
     // Người đứng gần bot trong 3D xem trực tiếp: bắt đầu phiên → từng thao tác → kết thúc phiên. Bộ gửi chạy ở nền: job KHÔNG chờ nó
     // và lỗi của nó không tới được đây (lỗi 2026-11-14: chờ gửi nốt ở cuối job làm runner treo, không ghi kết quả / bình luận chi phí).
-    s.activity.push(sessionStart(request.label, exec.model));
+    const emit = (e: ActivityEvent) => {
+      live.event(job.agent, job.id, job.label, e);
+      if (s.activity.active) s.activity.push(e);
+    };
+    emit(sessionStart(request.label, exec.model));
     let out: RunOutcome | undefined;
     try {
       out = await runExecutor(
@@ -104,14 +109,14 @@ export class Sessions {
           systemPrompt: request.noBuiltinTools ? MCP_SYSTEM_PROMPT : undefined,
           pluginDirs,
           onActivity,
-          onEvent: s.activity.active ? (e) => s.activity.push(e) : undefined,
+          onEvent: emit,
         },
         env,
         signal,
       );
     } finally {
       const failed = !out || !succeeded(out);
-      s.activity.push(sessionEnd(out ? { ...out, isError: failed } : { isError: true }, request.label));
+      emit(sessionEnd(out ? { ...out, isError: failed } : { isError: true }, request.label));
       s.activity.flushNow();
     }
     if (signal.aborted) throw new RunnerStopped();

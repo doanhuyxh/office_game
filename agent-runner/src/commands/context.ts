@@ -16,6 +16,10 @@ export interface CliFlags {
   /** false = `--no-catchup`. */
   catchUp: boolean;
   dryRun: boolean;
+  /** `start --ui`: mở giao diện web cục bộ cùng runner (TEST-296). */
+  ui: boolean;
+  /** `--port` của giao diện web (chưa kiểm). */
+  port?: string;
 }
 
 /** Thứ mỗi lệnh nhận: cấu hình đã đọc, runner.db, runner, cờ và tham số vị trí sau tên lệnh. */
@@ -25,6 +29,8 @@ export interface CliContext {
   runner: Runner;
   flags: CliFlags;
   args: string[];
+  /** Đường dẫn `agents.yaml` đang dùng (giao diện web sửa file này). */
+  configPath: string;
 }
 
 /** Một lệnh của CLI: trả mã thoát (0 = ổn, 1 = lỗi khi chạy, 2 = sai cách dùng). */
