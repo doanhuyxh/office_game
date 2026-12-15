@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { BookOpen, FilePlus, Search, Share2, X } from 'lucide-react';
@@ -36,6 +36,8 @@ type Mode = { kind: 'view' } | { kind: 'edit'; id: string } | { kind: 'new'; par
  * Hàng "Trang (N)": hai nút chỉ có icon + tooltip + aria-label (TEST-231) để vừa cột 16rem; cột trang không cuộn ngang (tiêu đề dài cắt `truncate`).
  * Từ `@4xl/content` cột trang kéo rộng / thu hẹp được (TEST-293, `WikiAsideResizer` + `useResizableWidth`): 14–32 rem và ≤ 40% vùng sổ tay, nhớ ở
  * localStorage (mọi dự án); cột 1 của lưới là `var(--wiki-aside-w, <mặc định>)` — chưa kéo thì giữ 16 / 18 rem.
+ * Từ `@4xl/content` `aside` là flex cột (TEST-294): đầu cố định (ô tìm + hàng "Trang (N)" + nút) `shrink-0`, chỉ thân (cây / kết quả tìm + mục lục trái)
+ * cuộn (`wiki-aside-body`); thân đã cuộn → viền dưới phần đầu. Trang đang chọn tự cuộn vào tầm nhìn trong thân. Hẹp giữ như cũ.
  */
 const ASIDE_WIDTH_KEY = 'officehub.projects.wiki-aside-width';
 
@@ -59,11 +61,24 @@ export function ProjectWiki({ d }: { d: IProjectDetail }) {
   const [hoverSide, setHoverSide] = useState<WikiTocSide | null>(null);
   const [sharing, setSharing] = useState(false);
   const headings = useMemo(() => markdownHeadings(page.data?.content), [page.data?.content]);
+  const asideBodyRef = useRef<HTMLDivElement>(null);
+  const [asideScrolled, setAsideScrolled] = useState(false);
   const asideWidth = useResizableWidth({ storageKey: ASIDE_WIDTH_KEY, minRem: 14, maxRem: 32, maxFraction: 0.4 });
 
   // Đổi trang (cây, link, đường dẫn cha) → thoát chế độ sửa / tạo. Chỉ đổi SAU khi URL đã đổi: còn chữ chưa lưu thì editor hỏi trước (useBlocker),
   // bấm "ở lại" → URL không đổi → bản đang soạn còn nguyên.
   useEffect(() => { setMode({ kind: 'view' }); }, [selectedId]);
+
+  // Trang đang chọn nằm ngoài tầm nhìn của thân cây (vd mở link sâu) → cuộn thân tới nó; chỉ cuộn trong thân, không kéo cả trang.
+  const treeReady = !!tree.data;
+  useEffect(() => {
+    const body = asideBodyRef.current;
+    const el = body?.querySelector<HTMLElement>('[role="treeitem"][aria-selected="true"] > div');
+    if (!body || !el || body.scrollHeight <= body.clientHeight) return;
+    const b = body.getBoundingClientRect(), r = el.getBoundingClientRect();
+    if (r.top < b.top) body.scrollTop += r.top - b.top - 8;
+    else if (r.bottom > b.bottom) body.scrollTop += r.bottom - b.bottom + 8;
+  }, [selectedId, treeReady]);
 
   const select = (id: string | null) => {
     setTreeOpen(false);
@@ -119,7 +134,9 @@ export function ProjectWiki({ d }: { d: IProjectDetail }) {
 
   const aside = (
     <div ref={asideWidth.targetRef} className="relative min-w-0 @4xl/content:sticky @4xl/content:top-20">
-    <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-x-hidden rounded-lg border p-3 @4xl/content:max-h-[calc(100dvh-6rem)] @4xl/content:overflow-y-auto">
+    <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-x-hidden rounded-lg border p-3 @4xl/content:flex @4xl/content:max-h-[calc(100dvh-6rem)] @4xl/content:flex-col @4xl/content:gap-0 @4xl/content:overflow-hidden @4xl/content:p-0">
+      <div className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 @4xl/content:shrink-0 @4xl/content:border-b @4xl/content:p-3 @4xl/content:transition-shadow',
+        asideScrolled ? '@4xl/content:shadow-sm' : 'border-transparent')} data-testid="wiki-aside-head" data-scrolled={asideScrolled || undefined}>
       <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm trong sổ tay…" className="h-8 pr-8 pl-8" aria-label="Tìm trong sổ tay" maxLength={200} data-testid="wiki-search" />
@@ -150,8 +167,13 @@ export function ProjectWiki({ d }: { d: IProjectDetail }) {
           </Tooltip>}
         </div>
       </div>
-      <div className={treeOpen || term ? 'block' : 'hidden @4xl/content:block'}>{treePanel}</div>
-      {showToc && tocSide === 'left' && <div className="hidden border-t pt-3 @4xl/content:block">{tocPanel('wiki-toc', 'border-0 p-0')}</div>}
+      </div>
+      <div ref={asideBodyRef} onScroll={(e) => setAsideScrolled(e.currentTarget.scrollTop > 0)} data-testid="wiki-aside-body"
+        className={cn('min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-x-hidden @4xl/content:min-h-0 @4xl/content:overflow-y-auto @4xl/content:p-3',
+          treeOpen || term ? 'grid' : 'hidden @4xl/content:grid')}>
+        {treePanel}
+        {showToc && tocSide === 'left' && <div className="hidden border-t pt-3 @4xl/content:block">{tocPanel('wiki-toc', 'border-0 p-0')}</div>}
+      </div>
     </aside>
     <WikiAsideResizer state={asideWidth} />
     </div>

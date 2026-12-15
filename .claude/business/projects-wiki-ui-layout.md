@@ -1,4 +1,4 @@
-# Sổ tay dự án — bố cục + kéo rộng cột trang (TEST-217, TEST-293)
+# Sổ tay dự án — bố cục + kéo rộng cột trang (TEST-217, TEST-293, TEST-294)
 
 > Về [projects-wiki-ui.md](projects-wiki-ui.md) (code, hành vi tab Sổ tay) · [projects-wiki.md](projects-wiki.md) · [AGENTS.md](../../AGENTS.md).
 
@@ -7,6 +7,10 @@
 - Container `@4xl/content`: 3 cột: cây trang · nội dung `minmax(0,1fr)` · mục lục (14 / 16 rem). Nội dung **chiếm hết** phần còn lại
   (đã bỏ `max-w-[88rem]`, chữ tràn sát mép theo yêu cầu chủ dự án 2026-11-24). Cây + mục lục dính khi cuộn (`top-20`, cuộn riêng). Mục lục ở trái → 2 cột
   (mục lục nằm trong cột trang, dưới cây). Trang không có mục lục → 2 cột.
+- Cột trang (`aside`, TEST-294) từ `@4xl/content` là flex cột, cao tối đa `100dvh − 6rem`: **phần đầu cố định** (`wiki-aside-head`: ô tìm + hàng
+  "Trang (N)" + nút Chia sẻ / Trang mới, `shrink-0`) và **thân cuộn** (`wiki-aside-body`: cây / kết quả tìm + mục lục khi đặt bên trái, `min-h-0
+  overflow-y-auto`). Thanh cuộn chỉ ở thân; thân đã cuộn → phần đầu có viền dưới + bóng nhẹ (`data-scrolled`). Đổi trang (link sâu, kết quả tìm) →
+  thân tự cuộn tới trang đang chọn (chỉ cuộn thân, không cuộn cả trang). Hẹp: thân ẩn tới khi bấm "Trang (N) ▾", không cuộn riêng.
 - Hẹp → 1 cột: cây thu gọn sau nút "Trang (N) ▾", mục lục là khối `<details>` "Mục lục (N)" ngay trên trang (`wiki-toc-narrow`); đang tìm thì kết quả luôn hiện.
   375 px không cuộn ngang.
 
@@ -22,4 +26,4 @@
 - A11y: `role="separator"` `aria-orientation="vertical"` + `aria-valuenow/min/max` (px), focus được; ← / → ±16 px (Shift ×4), Home / End = min / max.
 - Lưu `localStorage` `officehub.projects.wiki-aside-width` (px; theo trình duyệt, **dùng chung mọi dự án**) — chỉ là tuỳ chọn hiển thị, không có API / BE.
   Khác vị trí mục lục (lưu server theo tài khoản + dự án — `tree.prefs`).
-- E2E: `scripts/dev/wiki-aside-resize-ui-e2e.ts` ([e2e/projects-5.md](../architecture/e2e/projects-5.md)).
+- E2E: `scripts/dev/wiki-aside-resize-ui-e2e.ts`, phần đầu cố định `scripts/dev/wiki-aside-sticky-ui-e2e.ts` ([e2e/projects-5.md](../architecture/e2e/projects-5.md)).
