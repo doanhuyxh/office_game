@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using OfficeHub.BuildingBlocks.Configuration;
 using OfficeHub.BuildingBlocks.Hosting;
 using OfficeHub.Modules.Assets.Domain;
 
@@ -149,7 +150,8 @@ internal sealed class YouTubeService(AssetsDbContext db, IYouTubeApi api, AssetC
 /// Đồng bộ mọi kênh YouTube đang dùng mỗi <see cref="YouTubeRules.SyncInterval"/> (lần đầu 4 phút sau khởi động). Chưa có khoá → không làm gì.
 /// Lỗi một kênh không chặn kênh khác (mỗi kênh một scope). <c>YouTube__SyncInterval</c> (chỉ dùng khi test) rút chu kỳ + lần chạy đầu.
 /// </summary>
-internal sealed class YouTubeSyncJob(IServiceScopeFactory scopes, IOptions<YouTubeSettings> settings, ILogger<YouTubeSyncJob> log, JobMonitor monitor)
+internal sealed class YouTubeSyncJob(IServiceScopeFactory scopes, IOptions<YouTubeSettings> settings, RuntimeConfig runtime, ILogger<YouTubeSyncJob> log,
+    JobMonitor monitor)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
@@ -168,7 +170,7 @@ internal sealed class YouTubeSyncJob(IServiceScopeFactory scopes, IOptions<YouTu
 
     internal async Task RunOnceAsync(CancellationToken ct)
     {
-        if (!settings.Value.HasKey) return;
+        if (runtime.YouTubeApiKey is null) return; // khoá đọc mỗi lượt (TEST-298): lưu trên trang là lượt sau chạy, không cần khởi động lại
         List<Guid> ids;
         using (var scope = scopes.CreateScope())
             ids = await scope.ServiceProvider.GetRequiredService<YouTubeService>().ChannelsToSyncAsync(ct);

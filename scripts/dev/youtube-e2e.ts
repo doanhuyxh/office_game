@@ -4,6 +4,9 @@
 // đồng bộ lần 2 không trùng + video bị xoá / video mới, hết quota (giữ số liệu cũ + SyncError), đổi ID kênh (xoá dữ liệu cũ), chặn bấm dồn < 1 phút,
 // quyền HR / người giữ / người khác (404), ID kênh YouTube qua route Facebook → 404, bàn giao / thu hồi / ngừng dùng, /api/assets/my, chuông,
 // khoá không nằm trong URL. Tuỳ chọn NOKEY_API_URL (Api thứ hai cùng DB, KHÔNG có YouTube__ApiKey): thiếu khoá → chỉ nhận ID, không đồng bộ.
+// TEST-298: khoá trên web (Hệ thống → Cấu hình → YouTube, /api/system/settings/youtube) — chỉ admin (HR / nhân viên 403), ưu tiên hơn .env, có hiệu lực
+// ngay (không khởi động lại), xoá → về .env, không lộ khoá ở API / DB (mã hoá) / lịch sử sửa, nút Kiểm tra (đúng / sai / hết quota / chưa có khoá).
+// Tuỳ chọn PG_CONTAINER (tên container Postgres tạm) để kiểm bí mật trong DB đã mã hoá.
 // Có 2 lần đợi 61 giây (chặn bấm dồn) → cả script ~2,5 phút. CHỈ DB tạm:
 //   docker run -d --name e2e297-pg -e POSTGRES_DB=e2e -e POSTGRES_USER=e2e -e POSTGRES_PASSWORD=e2e -p 127.0.0.1:15497:5432 postgres:18-alpine
 //   Api (từ backend/): env ASPNETCORE_URLS=http://localhost:5297 'ConnectionStrings__Default=Host=127.0.0.1;Port=15497;Database=e2e;Username=e2e;Password=e2e'
@@ -12,6 +15,7 @@
 //        Seed__AdminEmail=yt-admin@officehub-e2e.vn Seed__AdminPassword=Yt-Admin-2026 dotnet run --project src/OfficeHub.Api --no-launch-profile
 //   (tuỳ chọn) Api thứ hai: như trên nhưng ASPNETCORE_URLS=http://localhost:5298 YouTube__ApiKey= (khoá trống)
 //   E2E_LOCAL_DB=1 API_URL=http://localhost:5297 NOKEY_API_URL=http://localhost:5298 bun scripts/dev/youtube-e2e.ts
+import { $ } from 'bun';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { totp } from './totp';
@@ -21,6 +25,8 @@ const API = process.env.API_URL ?? 'http://localhost:5297';
 const NOKEY_API = process.env.NOKEY_API_URL ?? '';
 const FAKE_PORT = Number(process.env.FAKE_PORT ?? 5197);
 const KEY = process.env.YT_KEY ?? 'e2e-yt-key-297';
+const WEB_KEY = 'AIzaE2eWebKey298-abcdefghijklmnop', WRONG_KEY = 'AIzaE2eWrongKey298-zyxwvutsrqpo';
+const PG = process.env.PG_CONTAINER ?? '';
 const ADMIN_LOGIN = process.env.ADMIN_LOGIN ?? 'yt-admin@officehub-e2e.vn', ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? 'Yt-Admin-2026';
 let pass = 0, fail = 0;
 const ok = (name: string, cond: boolean, extra?: unknown) => {
@@ -38,6 +44,7 @@ const mkA = (n: number): FakeVideo => ({ id: vid('a', n), title: `Video số ${n
   views: (n * 37) % 1000, likes: n, comments: n % 5, duration: `PT${n % 3}M${n % 60}S` });
 const fake = {
   quota: false, extraA: false, removeB: false, calls: [] as string[], keyInUrl: 0, noHeader: 0,
+  keys: new Set([KEY]), lastKey: '',
   channels: new Map<string, { title: string; handle: string; hidden: boolean; videos: () => FakeVideo[] }>([
     [A, { title: 'Studio Một', handle: '@kenhmot', hidden: false, videos: () => [
       ...(fake.extraA ? [{ ...mkA(600), id: vid('anew', 1), title: 'Video mới nhất' }] : []),
@@ -48,6 +55,7 @@ const fake = {
       ...(fake.removeB ? [] : [{ id: vid('b', 2), title: 'Hai', at: '2026-03-02T01:00:00Z', views: 20, duration: 'PT10S' }]),
       { id: vid('b', 1), title: 'Một', at: '2026-03-01T01:00:00Z', views: 10, likes: 1, duration: 'P0D' }] }],
     [C, { title: 'Kênh Quota', handle: '@kenhquota', hidden: false, videos: () => [] }],
+    [uc('kenhweb'), { title: 'Kênh Khoá Web', handle: '@kenhweb', hidden: false, videos: () => [] }],
     [D, { title: 'Kênh Mới', handle: '@kenhmoi', hidden: false, videos: () => [{ id: vid('d', 1), title: 'Video kênh mới', at: '2026-05-01T00:00:00Z',
       views: 5, duration: 'PT5S' }] }],
   ]),
@@ -62,7 +70,8 @@ const server = Bun.serve({
     if (/key=/i.test(u.search)) fake.keyInUrl++;
     const key = req.headers.get('x-goog-api-key');
     if (!key) { fake.noHeader++; return ytErr(403, 'forbidden', 'The request is missing a valid API key.'); }
-    if (key !== KEY) return ytErr(400, 'badRequest', 'API key not valid. Please pass a valid API key.');
+    fake.lastKey = key;
+    if (!fake.keys.has(key)) return ytErr(400, 'badRequest', 'API key not valid. Please pass a valid API key.');
     if (fake.quota) return ytErr(403, 'quotaExceeded', 'The request cannot be completed because you have exceeded your quota.');
     const p = u.pathname.replace(/^\/youtube\/v3\//, '');
     const q = u.searchParams;
@@ -357,6 +366,86 @@ if (NOKEY_API) {
   ok('[thiếu khoá] bàn giao được', asg.status === 200 && asg.body.channel.holderEmployeeId === nkEmp.id, asg.body);
   ok('[thiếu khoá] không gọi YouTube', fake.calls.length === callsNk, fake.calls.slice(callsNk));
 } else console.log('(bỏ qua phần thiếu khoá — đặt NOKEY_API_URL để chạy)');
+
+// ---------------- Khoá YouTube trên web (TEST-298) ----------------
+{
+  // Phần thiếu khoá ở trên đăng nhập admin ở Api thứ hai → phiên admin cũ đã hết (một thiết bị mỗi lúc): đăng nhập lại.
+  const adm = NOKEY_API ? await login(ADMIN_LOGIN, ADMIN_PASSWORD) : admin;
+  const S = '/api/system/settings/youtube';
+  const env0 = await call(adm, 'GET', S);
+  ok('[web] chưa lưu: nguồn .env, đã có khoá, không trả giá trị', env0.status === 200 && env0.body.source === 'env' && env0.body.secrets.apiKey === true
+    && Object.keys(env0.body.values).length === 0 && !env0.text.includes(KEY), env0.body);
+  const forbidden = await Promise.all([[H, 'GET'], [H, 'PUT'], [H, 'DELETE'], [H, 'POST'], [holder.cookie, 'GET'], [holder.cookie, 'PUT']].map(([c, m]) =>
+    call(c, m, m === 'POST' ? `${S}/test` : S, m === 'PUT' ? { values: {}, secrets: { apiKey: WEB_KEY } } : m === 'POST' ? {} : undefined)));
+  ok('[web] HR / nhân viên → 403 (xem, lưu, xoá, kiểm tra)', forbidden.every((r) => r.status === 403), forbidden.map((r) => r.status));
+  ok('[web] vẫn chưa lưu sau các lần bị chặn', (await call(adm, 'GET', S)).body.source === 'env');
+  const blank = await call(adm, 'PUT', S, { values: {}, secrets: { apiKey: '' } });
+  ok('[web] lưu lần đầu để trống → 400 (không chép ngầm khoá .env)', blank.status === 400 && !!blank.body?.errors?.apiKey, blank.body);
+  const bad = await call(adm, 'PUT', S, { values: {}, secrets: { apiKey: 'khoá sai định dạng' } });
+  ok('[web] khoá sai định dạng → 400', bad.status === 400 && !!bad.body?.errors?.apiKey, bad.body);
+  const tEnv = await call(adm, 'POST', `${S}/test`, {});
+  ok('[web] Kiểm tra khoá .env → đạt', tEnv.status === 200 && tEnv.body.ok === true && /\.env/.test(tEnv.body.message) && fake.lastKey === KEY, tEnv.body);
+  ok('[web] Kiểm tra dùng channels.list, không search.list', /\/channels\?part=id&id=UC/.test(fake.calls.at(-1) ?? '')
+    && !fake.calls.some((c) => c.includes('/search')), fake.calls.at(-1));
+
+  // Khoá trên web ưu tiên hơn .env: YouTube giả chỉ nhận khoá web → lưu xong dùng được ngay (không khởi động lại).
+  fake.keys = new Set([WEB_KEY]);
+  const saved = await call(adm, 'PUT', S, { values: {}, secrets: { apiKey: ` ${WEB_KEY} ` } });
+  ok('[web] lưu khoá → nguồn db, có người + giờ sửa, không trả khoá', saved.status === 200 && saved.body.source === 'db' && saved.body.secrets.apiKey === true
+    && !!saved.body.updatedAt && !!saved.body.updatedBy && !saved.text.includes(WEB_KEY), saved.body);
+  const tWeb = await call(adm, 'POST', `${S}/test`, {});
+  ok('[web] Kiểm tra ngay sau khi lưu → đạt bằng khoá web', tWeb.body?.ok === true && /trên trang/.test(tWeb.body.message) && fake.lastKey === WEB_KEY, tWeb.body);
+  const addWeb = await call(H, 'POST', Y, { channel: '@kenhweb', name: `Kênh khoá web ${stamp}`, loginHint: null, ownerDepartmentId: null, note: null });
+  ok('[web] thêm kênh bằng @handle + đồng bộ ngay bằng khoá web', addWeb.status === 200 && addWeb.body.channel.syncError === null && !!addWeb.body.channel.syncedAt
+    && fake.lastKey === WEB_KEY, addWeb.body);
+  const keep = await call(adm, 'PUT', S, { values: {}, secrets: {} });
+  ok('[web] đã lưu rồi, để trống → giữ khoá cũ', keep.status === 200 && (await call(adm, 'POST', `${S}/test`, {})).body?.ok === true && fake.lastKey === WEB_KEY, keep.body);
+  ok('[web] xoá khoá đang lưu (clearSecrets) → 400', (await call(adm, 'PUT', S, { values: {}, clearSecrets: ['apiKey'] })).status === 400);
+
+  // Nút Kiểm tra: khoá sai, hết quota
+  await call(adm, 'PUT', S, { values: {}, secrets: { apiKey: WRONG_KEY } });
+  const tWrong = await call(adm, 'POST', `${S}/test`, {});
+  ok('[web] Kiểm tra khoá sai → báo không hợp lệ', tWrong.body?.ok === false && /không hợp lệ/.test(tWrong.body.message) && !tWrong.text.includes(WRONG_KEY), tWrong.body);
+  await call(adm, 'PUT', S, { values: {}, secrets: { apiKey: WEB_KEY } });
+  fake.quota = true;
+  const tQuota = await call(adm, 'POST', `${S}/test`, {});
+  fake.quota = false;
+  ok('[web] Kiểm tra khi hết quota → báo hết hạn mức', tQuota.body?.ok === false && /hạn mức/.test(tQuota.body.message), tQuota.body);
+
+  // Không lộ: lịch sử sửa, DB
+  const hist = await call(adm, 'GET', '/api/audit/changes?entity=SystemSetting&take=50');
+  ok('[web] lịch sử sửa có dòng YouTube, không chứa khoá', hist.status === 200 && hist.text.includes('YouTube')
+    && ![WEB_KEY, WRONG_KEY, KEY].some((k) => hist.text.includes(k)), hist.text.slice(0, 500));
+  if (PG) {
+    const row = await $`docker exec ${PG} psql -U e2e -d e2e -tAc ${`select coalesce("SecretsEncrypted", '') || ' | ' || "ValuesJson" from settings.system_settings where "Group" = 'youtube'`}`.text();
+    ok('[web] bí mật trong DB đã mã hoá', row.trim().length > 0 && !row.includes(WEB_KEY), row);
+  } else console.log('(bỏ qua kiểm tra DB — đặt PG_CONTAINER)');
+
+  // Xoá khoá trên web → về .env ngay
+  fake.keys = new Set([KEY]);
+  const reset = await call(adm, 'DELETE', S);
+  const tBack = await call(adm, 'POST', `${S}/test`, {});
+  ok('[web] Dùng lại .env → nguồn .env, Kiểm tra đạt bằng khoá .env', reset.status === 200 && reset.body.source === 'env' && tBack.body?.ok === true
+    && fake.lastKey === KEY, { reset: reset.body, tBack: tBack.body });
+
+  // Api không có khoá .env: chưa cấu hình → lưu trên web → có khoá ngay → xoá → lại chưa cấu hình
+  if (NOKEY_API) {
+    const nkAdmin = await login(ADMIN_LOGIN, ADMIN_PASSWORD, NOKEY_API);
+    const nkHr = await login(hr.user, PW, NOKEY_API);
+    const g0 = await call(nkAdmin, 'GET', S, undefined, NOKEY_API);
+    const t0 = await call(nkAdmin, 'POST', `${S}/test`, {}, NOKEY_API);
+    ok('[web, không .env] chưa có khoá: secrets.apiKey = false, Kiểm tra báo chưa cấu hình', g0.body?.source === 'env' && g0.body.secrets.apiKey === false
+      && t0.body?.ok === false && /Chưa cấu hình khoá YouTube/.test(t0.body.message), { g0: g0.body, t0: t0.body });
+    fake.keys = new Set([WEB_KEY]);
+    await call(nkAdmin, 'PUT', S, { values: {}, secrets: { apiKey: WEB_KEY } }, NOKEY_API);
+    const l1 = await call(nkHr, 'GET', Y, undefined, NOKEY_API);
+    ok('[web, không .env] lưu khoá → danh sách kênh có khoá ngay (không khởi động lại)', l1.body?.apiKeyConfigured === true, l1.body?.apiKeyConfigured);
+    await call(nkAdmin, 'DELETE', S, undefined, NOKEY_API);
+    const l2 = await call(nkHr, 'GET', Y, undefined, NOKEY_API);
+    ok('[web, không .env] xoá khoá → lại báo chưa cấu hình', l2.body?.apiKeyConfigured === false, l2.body?.apiKeyConfigured);
+    fake.keys = new Set([KEY]);
+  }
+}
 
 server.stop(true);
 console.log(`\n${pass} đạt, ${fail} lỗi`);

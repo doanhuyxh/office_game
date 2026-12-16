@@ -106,7 +106,7 @@ public static partial class YouTubeRules
     {
         "quotaExceeded" or "dailyLimitExceeded" => "YouTube báo đã hết hạn mức gọi trong ngày; hệ thống sẽ tự thử lại sau",
         "rateLimitExceeded" or "userRateLimitExceeded" => "YouTube báo gọi quá nhanh; thử lại sau ít phút",
-        "keyInvalid" or "keyExpired" or "badRequest" when httpStatus == 400 => "Khoá YouTube không hợp lệ — quản trị viên kiểm tra YouTube__ApiKey",
+        "keyInvalid" or "keyExpired" or "badRequest" when httpStatus == 400 => "Khoá YouTube không hợp lệ — quản trị viên kiểm tra khoá ở Hệ thống → Cấu hình → YouTube",
         "accessNotConfigured" => "Khoá YouTube chưa bật YouTube Data API v3 trong Google Cloud",
         "forbidden" or "ipRefererBlocked" or "keyServiceBlocked" => "Khoá YouTube bị chặn gọi YouTube Data API — kiểm tra giới hạn của khoá trong Google Cloud",
         "playlistNotFound" or "channelNotFound" => "Không tìm thấy kênh / danh sách video trên YouTube",

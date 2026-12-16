@@ -37,6 +37,8 @@ export function SettingsCardShell({ group, icon: Icon, description, dirty, build
   const isSmtp = group.group === 'smtp';
   /** Nhóm không có biến .env (Telegram): "chưa lưu" = chưa cấu hình, xoá = tắt hẳn. */
   const noEnv = group.group === 'telegram';
+  /** YouTube (TEST-298): chưa lưu trên trang và .env cũng trống → "Chưa cấu hình". */
+  const envEmpty = group.group === 'youtube' && group.source === 'env' && !group.secrets.apiKey;
   /** Nhóm chỉ có mặc định trong code (bảo mật): "chưa lưu" = mặc định, xoá = về mặc định, không có nút kiểm tra. */
   const defaults = isDefaultsGroup(group);
   // SMTP: email nhận thư thử, mặc định email tài khoản đang đăng nhập (sửa được).
@@ -50,7 +52,7 @@ export function SettingsCardShell({ group, icon: Icon, description, dirty, build
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2 text-base">
           <Icon className="size-4 text-muted-foreground" />{group.name}
-          <StatusBadge tone={group.source === 'db' ? 'success' : 'muted'}>{group.source === 'db' ? 'Lưu trên trang' : defaults ? 'Mặc định' : noEnv ? 'Chưa cấu hình' : 'Đang đọc .env'}</StatusBadge>
+          <StatusBadge tone={group.source === 'db' ? 'success' : 'muted'}>{group.source === 'db' ? 'Lưu trên trang' : defaults ? 'Mặc định' : noEnv || envEmpty ? 'Chưa cấu hình' : 'Đang đọc .env'}</StatusBadge>
         </CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
@@ -76,7 +78,8 @@ export function SettingsCardShell({ group, icon: Icon, description, dirty, build
           )}
           <SettingsFormFooter saveDisabled={reset.isPending || !dirty} saving={save.isPending} note={group.source === 'db'
             ? `Sửa lần cuối ${group.updatedAt ? formatDateTime(group.updatedAt) : ''}${group.updatedBy ? ` bởi ${group.updatedBy}` : ''}.`
-            : defaults ? 'Đang dùng giá trị mặc định.' : noEnv ? 'Chưa cấu hình.' : 'Chưa lưu trên trang — Lưu để chuyển sang dùng cấu hình này.'}>
+            : defaults ? 'Đang dùng giá trị mặc định.' : noEnv ? 'Chưa cấu hình.'
+            : envEmpty ? 'Chưa có khoá trên trang lẫn trong .env.' : 'Chưa lưu trên trang — Lưu để chuyển sang dùng cấu hình này.'}>
             {group.source === 'db' && (
               <Button type="button" variant="ghost" disabled={busy} onClick={async () => {
                 if (!(await confirmDialog({

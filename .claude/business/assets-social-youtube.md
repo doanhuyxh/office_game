@@ -11,7 +11,7 @@
 ## YouTube Data API v3 (`Infrastructure/YouTubeApi.cs`)
 
 - `channels.list` (`id` / `forHandle` / `forUsername`, part `snippet,statistics,contentDetails`) → `playlistItems.list` playlist uploads (50 / trang) → `videos.list` (≤ 50 ID / lần). Không dùng `search.list` (tốn quota).
-- Khoá `YouTube__ApiKey` (tuỳ chọn, [env-internal.md](../architecture/env-internal.md)) chỉ đi qua header `X-Goog-Api-Key`, không nằm trong URL / log / DTO. `YouTube__ApiUrl`, `YouTube__SyncInterval` chỉ đổi khi test.
+- Khoá (tuỳ chọn): **TEST-298** admin lưu ở Hệ thống → Cấu hình → YouTube (`settings.system_settings` nhóm `youtube`, bí mật `apiKey` mã hoá) — ưu tiên hơn `YouTube__ApiKey` ([env-internal.md](../architecture/env-internal.md)); "Dùng lại .env" xoá khoá trên web. `YouTubeApi` + job đọc `RuntimeConfig.YouTubeApiKey` mỗi lần gọi → lưu / xoá có hiệu lực ngay. Nút "Kiểm tra" (`IYouTubeKeyCheck` ở `Assets.Contracts`, Settings gọi) = một lần `channels.list?part=id`, báo khoá sai / chưa bật API / hết quota. Khoá chỉ đi qua header `X-Goog-Api-Key`, không nằm trong URL / log / DTO. `YouTube__ApiUrl`, `YouTube__SyncInterval` chỉ đổi khi test.
 - Người dùng nhập link kênh (`youtube.com/@x`, `/channel/UC…`, `/user/x`, có / không `https://`, `www.`, `m.`), `@handle` hoặc ID. Server **chỉ phân tích chuỗi** (`YouTubeRules.ParseChannelRef`), không tải URL người nhập; host khác `youtube.com` → 400; `/c/…` → 400 "dùng @handle hoặc ID".
 - Lỗi → câu tiếng Việt theo `reason` (`YouTubeRules.DescribeError`: hết quota, khoá sai, chưa bật API, không thấy kênh, mạng, 5xx).
 
@@ -20,7 +20,7 @@
 - Chạy khi thêm kênh, khi đổi ID kênh, khi bấm **Đồng bộ** (HR + người giữ; 409 nếu chưa có khoá / kênh ngừng dùng / đang đồng bộ / thử < 1 phút trước) và job `assets.youtube-sync` mỗi 6 giờ (lần đầu 4 phút sau khởi động) cho kênh đang dùng. Chưa có khoá → job không làm gì.
 - Lấy **500 video mới nhất**. Chỉ khi lấy đủ thành công mới ghi DB và xoá video không còn trong kết quả (bị xoá / riêng tư / ra ngoài 500). Lỗi → chỉ ghi `SyncError` + `SyncAttemptedAt`, giữ số liệu + `SyncedAt` cũ. Lỗi một kênh không chặn kênh khác (mỗi kênh một scope).
 - Đổi sang kênh khác (PUT) → xoá dòng `social_youtube_channels` + video cũ rồi đồng bộ lại. Nhập lại đúng ID / handle đang lưu (không phân biệt hoa thường) → không gọi YouTube, không xoá.
-- Thiếu khoá: vẫn thêm kênh bằng ID `UC…` (handle / link → 400 "chỉ nhận ID") và bàn giao được; màn hình báo "Chưa cấu hình khoá YouTube". Có khoá mà YouTube lỗi khi nhập ID → vẫn lưu, `SyncError` ghi lỗi; nhập handle mà lỗi → 400 kèm lý do.
+- Thiếu khoá (cả trên web lẫn `.env`): vẫn thêm kênh bằng ID `UC…` (handle / link → 400 "chỉ nhận ID") và bàn giao được; màn hình báo "Chưa cấu hình khoá YouTube". Có khoá mà YouTube lỗi khi nhập ID → vẫn lưu, `SyncError` ghi lỗi; nhập handle mà lỗi → 400 kèm lý do.
 
 ## API `/api/assets/social/youtube/channels` (không mở cho token AI)
 
@@ -37,7 +37,7 @@ Thông báo: bàn giao / thu hồi kênh → `asset_assigned` / `asset_returned`
 
 ## Giao diện (`features/assets`)
 
-- Sub-tab **YouTube** (`?tab=social&platform=youtube`, `youtube-channels-panel`): nút "Thêm kênh YouTube"; cột kênh (ảnh, tên, handle — thiếu khoá thì ID), người giữ, đăng ký ("Ẩn"), lượt xem, video, phòng ban, trạng thái / "Đồng bộ lỗi"; hộp cảnh báo kênh đồng bộ lỗi / chưa có khoá. `SOCIAL_PLATFORMS` có `youtube` **không có `path`** → không vào menu.
+- Sub-tab **YouTube** (`?tab=social&platform=youtube`, `youtube-channels-panel`): nút "Thêm kênh YouTube"; cột kênh (ảnh, tên, handle — thiếu khoá thì ID), người giữ, đăng ký ("Ẩn"), lượt xem, video, phòng ban, trạng thái / "Đồng bộ lỗi"; hộp cảnh báo kênh đồng bộ lỗi / chưa có khoá (`youtube-no-key-alert`: admin có nút "Cấu hình khoá" → `/system?tab=config&section=youtube`, người khác thấy "Liên hệ quản trị viên"). `SOCIAL_PLATFORMS` có `youtube` **không có `path`** → không vào menu.
 - Trang `/assets/youtube/$channelId` (`youtube-channel-page`): thông tin + số liệu + giờ đồng bộ + lỗi + link YouTube; danh sách video (`youtube-video-list`, tìm / sắp xếp / phân trang BE); cột phải `youtube-channel-side` (người giữ, bàn giao / thu hồi cho HR, thông tin quản lý, lịch sử giữ — HR). HR có Sửa (`youtube-channel-form-dialog`) / Ngừng dùng.
 - Chi tiết video: sheet `youtube-video-sheet`, nhớ trên `?video=`; trình phát `youtube-nocookie.com/embed` (CSP `frame-src` đã cho phép), mô tả chữ thuần, thẻ, link + sao chép link.
 - Người giữ vào kênh từ tab **Của tôi** (bấm dòng); nút "Đăng bài" ở đó chỉ hiện khi giữ BM Facebook. Hồ sơ nhân viên / tổng quan ghi "tài khoản MXH" thay "BM".

@@ -12,9 +12,11 @@ namespace OfficeHub.BuildingBlocks.Configuration;
 public static class SettingsGroups
 {
     public const string S3 = "s3", Smtp = "smtp", Fcm = "fcm", OfficeIps = "office_ips", Telegram = "telegram";
+    /// <summary>Khoá YouTube Data API (TEST-298): bí mật <c>apiKey</c>; chưa lưu → <c>YouTube__ApiKey</c> trong .env.</summary>
+    public const string YouTube = "youtube";
     /// <summary>Bảo mật (TEST-258…): không có biến .env — chưa lưu = giá trị mặc định trong code.</summary>
     public const string TwoFactor = "two_factor", Session = "session", Password = "password", Company = "company";
-    public static readonly string[] All = [S3, Smtp, Fcm, OfficeIps, Telegram, TwoFactor, Session, Password, Company];
+    public static readonly string[] All = [S3, Smtp, Fcm, OfficeIps, Telegram, YouTube, TwoFactor, Session, Password, Company];
     /// <summary>Nhóm không đọc .env: chưa lưu = mặc định (FE ghi "Mặc định", nút xoá = "Về mặc định").</summary>
     public static readonly string[] DefaultsOnly = [TwoFactor, Session, Password, Company];
 }
@@ -77,7 +79,7 @@ public sealed class OfficeIpSettings(IReadOnlyList<OfficeIpRange> ranges)
 }
 
 /// <summary>
-/// Cấu hình S3 / SMTP / FCM / IP văn phòng / Telegram / bảo mật đang có hiệu lực (TEST-41): nhóm có dòng trong DB → dùng DB, chưa có → .env như cũ.
+/// Cấu hình S3 / SMTP / FCM / IP văn phòng / Telegram / YouTube / bảo mật đang có hiệu lực (TEST-41): nhóm có dòng trong DB → dùng DB, chưa có → .env như cũ.
 /// Cache <see cref="CacheFor"/>; lưu trên trang Hệ thống gọi <see cref="Invalidate"/> → lần đọc kế tiếp nạp lại (không cần khởi động lại).
 /// Đối tượng cấu hình chỉ đổi (khác tham chiếu) khi nhóm đổi → client S3 / Firebase so tham chiếu để biết lúc tạo lại.
 /// </summary>
@@ -105,6 +107,12 @@ public sealed class RuntimeConfig(IServiceScopeFactory scopes, IOptions<S3Settin
     public PasswordPolicySettings Password => Current.Password;
     public CompanySettings Company => Current.Company;
 
+    /// <summary>
+    /// Khoá YouTube Data API đang có hiệu lực (TEST-298): lưu trên trang (DB) trước, chưa lưu → <c>YouTube__ApiKey</c> (.env); null = chưa cấu hình.
+    /// Đọc mỗi lần dùng → lưu / xoá trên trang có hiệu lực ngay (sau <see cref="Invalidate"/>). Bí mật: không trả ra API / log.
+    /// </summary>
+    public string? YouTubeApiKey => Stored(SettingsGroups.YouTube) is { } g ? NullIfBlank(g.Secrets.GetValueOrDefault("apiKey")) : NullIfBlank(config["YouTube:ApiKey"]);
+
     /// <summary>Nhóm đang lấy từ DB (null = .env).</summary>
     public StoredSettingsGroup? Stored(string group) => Current.Groups.GetValueOrDefault(group);
 
@@ -119,6 +127,7 @@ public sealed class RuntimeConfig(IServiceScopeFactory scopes, IOptions<S3Settin
         SettingsGroups.Fcm => new JsonObject { ["projectId"] = null, ["credentialsPath"] = config["Firebase:CredentialsPath"] },
         SettingsGroups.OfficeIps => IpValues(ParseEnvIps(officeEnv.Value.IpRanges)),
         SettingsGroups.Telegram => new JsonObject { ["enabled"] = false, ["chatId"] = null },
+        SettingsGroups.YouTube => [],
         SettingsGroups.TwoFactor => TwoFactorValues(new TwoFactorSettings()),
         SettingsGroups.Session => SessionValues(new SessionSettings()),
         SettingsGroups.Password => PasswordValues(new PasswordPolicySettings()),
@@ -134,6 +143,7 @@ public sealed class RuntimeConfig(IServiceScopeFactory scopes, IOptions<S3Settin
         {
             (SettingsGroups.S3, "secretKey") => NullIfEmpty(s3Env.Value.SecretKey),
             (SettingsGroups.Smtp, "password") => NullIfEmpty(smtpEnv.Value.Password),
+            (SettingsGroups.YouTube, "apiKey") => NullIfBlank(config["YouTube:ApiKey"]),
             _ => null,
         };
     }
@@ -303,4 +313,5 @@ public sealed class RuntimeConfig(IServiceScopeFactory scopes, IOptions<S3Settin
     private static bool? Bool(JsonObject o, string k) => o[k] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : null;
     private static int? Int(JsonObject o, string k) => o[k] is JsonValue v && v.TryGetValue<int>(out var i) ? i : null;
     private static string? NullIfEmpty(string? s) => string.IsNullOrEmpty(s) ? null : s;
+    private static string? NullIfBlank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 }

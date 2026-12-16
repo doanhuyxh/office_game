@@ -35,12 +35,13 @@ Admin sửa **S3 (file nghiệp vụ), SMTP, FCM, IP văn phòng** ở trang H�
 | `fcm` | `Firebase__CredentialsPath` (DB lưu nội dung service account JSON + project id) | `VITE_FIREBASE_*` của FE |
 | `office_ips` | `Office__IpRanges` (DB thêm ghi chú từng dải; nhận IP đơn → /32, CIDR có bit host bị từ chối) | — |
 | `telegram` | — (chỉ cấu hình trên trang: bật / tắt, chat id, bot token — [business/notifications-telegram.md](../business/notifications-telegram.md)) | `Telegram__ApiUrl` (tuỳ chọn, mặc định `https://api.telegram.org`; chỉ đổi khi test với máy chủ giả) |
+| `youtube` | `YouTube__ApiKey` (TEST-298: bí mật `apiKey`, mục Tích hợp → YouTube `?section=youtube`; lần lưu đầu phải gõ khoá — không chép khoá `.env` vào DB; Kiểm tra = một lần `channels.list`) | `YouTube__ApiUrl`, `YouTube__SyncInterval` (chỉ đổi khi test) |
 | `two_factor` | — (bảo mật, chỉ trên trang: phạm vi bắt buộc 2FA — [business/auth-2fa.md](../business/auth-2fa.md); chưa lưu = mặc định trong code) | — |
 | `session` | — (bảo mật, chỉ trên trang: thời gian không hoạt động / thời hạn tối đa của phiên web — [business/auth-sessions.md](../business/auth-sessions.md); chưa lưu = 7 ngày, không giới hạn) | — |
 | `password` | — (bảo mật, chỉ trên trang: chính sách mật khẩu + số lần sai / thời gian chặn — [business/auth.md](../business/auth.md); chưa lưu = ≥ 8 ký tự, số + chữ thường, 5 lần / 15 phút) | — |
 | `company` | — (thông tin công ty + logo S3, chỉ trên trang — [ops.md](ops.md); chưa lưu = tên `App__Name`, không logo) | `App__Name` vẫn dùng cho email, mã QR 2FA |
 
-Bí mật (secret key S3, mật khẩu SMTP, service account) mã hoá bằng `Encryption__Key` — mất khoá này thì phải nhập lại cấu hình. Realtime / Mcp không dùng các nhóm này (chỉ `.env`).
+Bí mật (secret key S3, mật khẩu SMTP, service account, khoá YouTube) mã hoá bằng `Encryption__Key` — mất khoá này thì phải nhập lại cấu hình. Realtime / Mcp không dùng các nhóm này (chỉ `.env`).
 
 ## Chi tiết
 

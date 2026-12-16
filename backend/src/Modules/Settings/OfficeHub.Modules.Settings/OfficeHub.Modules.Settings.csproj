@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\OfficeHub.BuildingBlocks\OfficeHub.BuildingBlocks.csproj" />
     <ProjectReference Include="..\..\Notification\OfficeHub.Modules.Notification.Contracts\OfficeHub.Modules.Notification.Contracts.csproj" />
+    <ProjectReference Include="..\..\Assets\OfficeHub.Modules.Assets.Contracts\OfficeHub.Modules.Assets.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

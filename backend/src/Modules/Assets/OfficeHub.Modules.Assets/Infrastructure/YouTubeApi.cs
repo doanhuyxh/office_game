@@ -1,24 +1,23 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using OfficeHub.BuildingBlocks.Configuration;
+using OfficeHub.Modules.Assets.Contracts;
 using OfficeHub.Modules.Assets.Domain;
 
 namespace OfficeHub.Modules.Assets.Infrastructure;
 
 /// <summary>
-/// Cấu hình YouTube Data API v3 (TEST-297) — tuỳ chọn. <c>YouTube__ApiKey</c> trống → Api vẫn chạy: thêm kênh bằng ID <c>UC…</c>, bàn giao được,
-/// không đồng bộ số liệu. <c>YouTube__ApiUrl</c> / <c>YouTube__SyncInterval</c> chỉ đổi khi test (script e2e trỏ sang máy chủ giả).
+/// Cấu hình YouTube Data API v3 (TEST-297). Khoá KHÔNG ở đây: đọc qua <see cref="RuntimeConfig.YouTubeApiKey"/> mỗi lần gọi (TEST-298: lưu trên
+/// Hệ thống → Cấu hình → YouTube trước, chưa lưu → <c>YouTube__ApiKey</c> trong .env; trống cả hai → Api vẫn chạy: thêm kênh bằng ID <c>UC…</c>,
+/// bàn giao được, không đồng bộ). <c>YouTube__ApiUrl</c> / <c>YouTube__SyncInterval</c> chỉ đổi khi test (script e2e trỏ sang máy chủ giả).
 /// </summary>
 public sealed class YouTubeSettings
 {
     public const string Section = "YouTube";
-    /// <summary>API key Google Cloud (bật YouTube Data API v3). Bí mật: chỉ gửi qua header <c>X-Goog-Api-Key</c>, không nằm trong URL / log.</summary>
-    public string? ApiKey { get; set; }
     public string ApiUrl { get; set; } = "https://www.googleapis.com/youtube/v3";
     /// <summary>Chỉ dùng khi test: rút chu kỳ job đồng bộ (mặc định 6 giờ, lần đầu 4 phút sau khởi động), vd <c>00:00:10</c>.</summary>
     public TimeSpan? SyncInterval { get; set; }
-
-    public bool HasKey => !string.IsNullOrWhiteSpace(ApiKey);
 }
 
 /// <summary>Lỗi YouTube Data API (đã đổi sang câu tiếng Việt, không chứa khoá).</summary>
@@ -48,11 +47,26 @@ internal interface IYouTubeApi
     Task<List<YtVideo>> VideosAsync(IReadOnlyList<string> ids, CancellationToken ct);
 }
 
-internal sealed class YouTubeApi(IHttpClientFactory factory, IOptions<YouTubeSettings> options) : IYouTubeApi
+internal sealed class YouTubeApi(IHttpClientFactory factory, IOptions<YouTubeSettings> options, RuntimeConfig runtime) : IYouTubeApi, IYouTubeKeyCheck
 {
     public const string HttpClientName = "youtube-data";
 
-    public bool HasKey => options.Value.HasKey;
+    /// <summary>Kênh cố định dùng cho nút "Kiểm tra" (kênh Google for Developers) — chỉ cần YouTube trả 200, có hay không có kênh đều là khoá đúng.</summary>
+    internal const string CheckChannelId = "UC_x5XG1OV2P6uZZ5FSM9Ttw";
+
+    public bool HasKey => runtime.YouTubeApiKey is not null;
+
+    /// <summary>Nút "Kiểm tra" (TEST-298): một lần <c>channels.list?part=id</c> (1 đơn vị quota, không <c>search.list</c>).</summary>
+    public async Task<(bool Ok, string Message)> CheckAsync(CancellationToken ct = default)
+    {
+        if (!HasKey) return (false, YouTubeRules.NoApiKeyError + " — nhập khoá rồi lưu trước khi kiểm tra");
+        try
+        {
+            using var _ = await GetAsync($"channels?part=id&id={CheckChannelId}", ct);
+            return (true, $"Khoá YouTube hoạt động ({(runtime.Stored(SettingsGroups.YouTube) is null ? "đọc từ .env" : "lưu trên trang")}): YouTube Data API v3 trả kết quả");
+        }
+        catch (YouTubeApiException ex) { return (false, ex.Message); }
+    }
 
     public async Task<YtChannel?> ChannelAsync(YouTubeChannelRef r, CancellationToken ct)
     {
@@ -111,10 +125,9 @@ internal sealed class YouTubeApi(IHttpClientFactory factory, IOptions<YouTubeSet
     /// <summary>GET có khoá ở header <c>X-Goog-Api-Key</c> (không đặt trong URL → không lọt vào log HTTP). Lỗi → <see cref="YouTubeApiException"/>.</summary>
     private async Task<JsonDocument> GetAsync(string path, CancellationToken ct)
     {
-        var o = options.Value;
-        if (!o.HasKey) throw new YouTubeApiException(YouTubeRules.NoApiKeyError);
-        using var req = new HttpRequestMessage(HttpMethod.Get, $"{o.ApiUrl.TrimEnd('/')}/{path}");
-        req.Headers.Add("X-Goog-Api-Key", o.ApiKey!.Trim());
+        var key = runtime.YouTubeApiKey ?? throw new YouTubeApiException(YouTubeRules.NoApiKeyError);
+        using var req = new HttpRequestMessage(HttpMethod.Get, $"{options.Value.ApiUrl.TrimEnd('/')}/{path}");
+        req.Headers.Add("X-Goog-Api-Key", key);
         HttpResponseMessage res;
         try { res = await factory.CreateClient(HttpClientName).SendAsync(req, ct); }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)

@@ -18,6 +18,8 @@ export interface ISettingsField {
   hint?: string;
   placeholder?: string;
   clearable?: boolean;
+  /** Chưa lưu trên trang thì phải gõ giá trị (back-end không chép ngầm giá trị .env vào DB — YouTube, TEST-298). */
+  typeOnFirstSave?: boolean;
   min?: number;
   max?: number;
 }
@@ -51,7 +53,9 @@ export function SettingsGroupCard({ group, icon, description, fields, testLabel 
             );
             if (f.kind === 'secret' || f.kind === 'secret-json') {
               const isSet = group.secrets[f.key] && !clear.includes(f.key);
-              const hint = clear.includes(f.key) ? 'Sẽ xoá khi lưu.' : isSet ? 'Đã đặt — để trống để giữ nguyên.' : 'Chưa đặt.';
+              const hint = clear.includes(f.key) ? 'Sẽ xoá khi lưu.'
+                : isSet && f.typeOnFirstSave && group.source !== 'db' ? 'Đang dùng giá trị trong .env — nhập để lưu trên trang.'
+                : isSet ? 'Đã đặt — để trống để giữ nguyên.' : 'Chưa đặt.';
               const clearBox = f.clearable && group.secrets[f.key] && (
                 <label className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Checkbox checked={clear.includes(f.key)} onCheckedChange={(c) => setClear((x) => (c === true ? [...x, f.key] : x.filter((k) => k !== f.key)))} />

@@ -204,3 +204,54 @@ public class TelegramSettingsRulesTests
     public void Enabled_with_stored_token_ok() =>
         Assert.False(Run("""{"enabled":true,"chatId":"-1001234567890"}""", current: _ => "123456789:AAH-abcdefghijklmnopqrstuvwxyz012345").Failed);
 }
+
+/// <summary>Khoá YouTube Data API trên trang (TEST-298).</summary>
+public class YouTubeSettingsRulesTests
+{
+    private const string Key = "AIzaSyA-1234567890abcdefghijklmnopqrstu";
+
+    private static (NormalizedSettings N, Validation V) Run(Dictionary<string, string?>? secrets, string? current = null, bool stored = false,
+        string[]? clear = null)
+    {
+        var v = new Validation();
+        var n = SettingsRules.Normalize(SettingsRules.Find(SettingsGroups.YouTube)!, [], secrets, clear, _ => current, v, stored ? [] : null);
+        return (n, v);
+    }
+
+    [Fact]
+    public void Group_has_secret_api_key() => Assert.Equal(["apiKey"], SettingsRules.Find(SettingsGroups.YouTube)!.SecretKeys);
+
+    [Fact]
+    public void Typed_key_saved_trimmed()
+    {
+        var (n, v) = Run(new() { ["apiKey"] = $"  {Key} " });
+        Assert.False(v.Failed);
+        Assert.Equal(Key, n.Secrets["apiKey"]);
+        Assert.Empty(n.Values);
+    }
+
+    [Fact]
+    public void First_save_blank_does_not_copy_env_key()
+    {
+        var (n, v) = Run(new() { ["apiKey"] = "" }, current: Key);
+        Assert.True(v.Failed);
+        Assert.False(n.Secrets.ContainsKey("apiKey"));
+    }
+
+    [Fact]
+    public void Already_stored_blank_keeps_old_key()
+    {
+        var (n, v) = Run(null, current: Key, stored: true);
+        Assert.False(v.Failed);
+        Assert.Equal(Key, n.Secrets["apiKey"]);
+    }
+
+    [Fact]
+    public void Clearing_key_is_rejected() => Assert.True(Run(null, current: Key, stored: true, clear: ["apiKey"]).V.Failed);
+
+    [Theory]
+    [InlineData("short")]
+    [InlineData("AIza key with spaces 1234567890")]
+    [InlineData("AIza<script>alert(1)</script>xxxxxxxx")]
+    public void Bad_key_format_rejected(string key) => Assert.True(Run(new() { ["apiKey"] = key }).V.Failed);
+}

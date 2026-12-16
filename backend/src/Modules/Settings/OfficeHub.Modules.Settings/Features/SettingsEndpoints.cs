@@ -13,6 +13,7 @@ using OfficeHub.BuildingBlocks.Http;
 using OfficeHub.BuildingBlocks.Office;
 using OfficeHub.BuildingBlocks.Security;
 using OfficeHub.BuildingBlocks.Storage;
+using OfficeHub.Modules.Assets.Contracts;
 using OfficeHub.Modules.Notification.Contracts;
 using OfficeHub.Modules.Settings.Domain;
 using OfficeHub.Modules.Settings.Infrastructure;
@@ -125,7 +126,7 @@ internal static class SettingsEndpoints
 
     /// <summary>Thử cấu hình ĐANG CÓ HIỆU LỰC (lưu trước rồi mới kiểm tra). Luôn 200 kèm ok / thông điệp; SMTP: email nhận sai → 400 (trường <c>to</c>).</summary>
     private static async Task<Results<Ok<SettingsTestResult>, ValidationProblem, ProblemHttpResult>> TestAsync(string group, SettingsTestRequest? req,
-        HttpContext http, ClaimsPrincipal user, IFileStorage files, IEmailSender email, IPushSender push, ITelegramWakeup telegram, OfficeNetwork network,
+        HttpContext http, ClaimsPrincipal user, IFileStorage files, IEmailSender email, IPushSender push, ITelegramWakeup telegram, IYouTubeKeyCheck youtube, OfficeNetwork network,
         RuntimeConfig runtime, TimeProvider clock, CancellationToken ct)
     {
         if (SettingsRules.Find(group) is null) return Problems.NotFound("Nhóm cấu hình");
@@ -144,6 +145,7 @@ internal static class SettingsEndpoints
                 SettingsGroups.Smtp => await TestSmtpAsync(to, user, email, runtime, clock, ct),
                 SettingsGroups.Fcm => await TestFcmAsync(push, ct),
                 SettingsGroups.Telegram => await TestTelegramAsync(telegram, ct),
+                SettingsGroups.YouTube => await TestYouTubeAsync(youtube, ct),
                 SettingsGroups.OfficeIps => TestIp(http, network, runtime),
                 _ => new(true, "Nhóm này không có bước kiểm tra — lưu là có hiệu lực ngay."),
             };
@@ -184,6 +186,12 @@ internal static class SettingsEndpoints
     private static async Task<SettingsTestResult> TestTelegramAsync(ITelegramWakeup telegram, CancellationToken ct)
     {
         var (ok, message) = await telegram.SendTestAsync(ct);
+        return new(ok, message);
+    }
+
+    private static async Task<SettingsTestResult> TestYouTubeAsync(IYouTubeKeyCheck youtube, CancellationToken ct)
+    {
+        var (ok, message) = await youtube.CheckAsync(ct);
         return new(ok, message);
     }
 

@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using OfficeHub.BuildingBlocks.Modules;
 using OfficeHub.BuildingBlocks.Persistence;
 using OfficeHub.BuildingBlocks.Security;
+using OfficeHub.Modules.Assets.Contracts;
 using OfficeHub.Modules.Assets.Features;
 using OfficeHub.Modules.Assets.Infrastructure;
 
@@ -52,7 +53,9 @@ public sealed class AssetsModule : IModule
         // Kênh YouTube (TEST-297): chỉ đọc dữ liệu công khai bằng API key (tuỳ chọn — thiếu khoá vẫn chạy, không đồng bộ)
         services.AddOptions<YouTubeSettings>().Bind(config.GetSection(YouTubeSettings.Section));
         services.AddHttpClient(YouTubeApi.HttpClientName).ConfigureHttpClient(c => c.Timeout = Domain.YouTubeRules.HttpTimeout);
-        services.AddScoped<IYouTubeApi, YouTubeApi>();
+        services.AddScoped<YouTubeApi>();
+        services.AddScoped<IYouTubeApi>(sp => sp.GetRequiredService<YouTubeApi>());
+        services.AddScoped<IYouTubeKeyCheck>(sp => sp.GetRequiredService<YouTubeApi>()); // nút "Kiểm tra" ở Hệ thống → Cấu hình (TEST-298)
         services.AddScoped<YouTubeService>();
         services.AddHostedService<YouTubeSyncJob>();
     }

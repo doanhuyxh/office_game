@@ -23,6 +23,7 @@ public static partial class SettingsRules
         new(SettingsGroups.Fcm, "Thông báo đẩy (FCM)", ["serviceAccountJson"]),
         new(SettingsGroups.OfficeIps, "IP văn phòng", []),
         new(SettingsGroups.Telegram, "Telegram (đánh thức agent)", ["botToken"]),
+        new(SettingsGroups.YouTube, "YouTube Data API", ["apiKey"]),
         new(SettingsGroups.TwoFactor, "Xác thực 2 lớp", []),
         new(SettingsGroups.Session, "Phiên đăng nhập", []),
         new(SettingsGroups.Password, "Mật khẩu & đăng nhập sai", []),
@@ -53,6 +54,7 @@ public static partial class SettingsRules
             SettingsGroups.Fcm => Fcm(input, secrets, v),
             SettingsGroups.OfficeIps => OfficeIps(input, v),
             SettingsGroups.Telegram => Telegram(input, secrets, v),
+            SettingsGroups.YouTube => YouTube(secretsIn, stored, secrets, v),
             SettingsGroups.TwoFactor => TwoFactor(input, v),
             SettingsGroups.Session => Session(input, v),
             SettingsGroups.Password => Password(input, v),
@@ -136,6 +138,21 @@ public static partial class SettingsRules
         else if (enabled && token is null) v.Add("botToken", "Bật kênh thì phải có bot token");
         return new() { ["enabled"] = enabled, ["chatId"] = chatId };
     }
+
+    /// <summary>
+    /// Khoá YouTube Data API (TEST-298): bắt buộc có khoá. Lần lưu đầu (chưa có dòng DB) phải gõ khoá — không chép ngầm khoá .env vào DB
+    /// (đổi .env sau đó vẫn có tác dụng khi chưa lưu trên trang). Đã lưu rồi thì để trống = giữ khoá cũ. Khoá Google Cloud: chữ, số, "-", "_".
+    /// </summary>
+    private static JsonObject YouTube(IReadOnlyDictionary<string, string?>? typed, JsonObject? stored, Dictionary<string, string> secrets, Validation v)
+    {
+        if (stored is null && string.IsNullOrWhiteSpace(typed?.GetValueOrDefault("apiKey"))) secrets.Remove("apiKey");
+        if (!secrets.TryGetValue("apiKey", out var key)) v.Add("apiKey", "Nhập khoá YouTube Data API (Google Cloud → APIs & Services → Credentials)");
+        else if (!YouTubeKeyRegex().IsMatch(key)) v.Add("apiKey", "Khoá YouTube chỉ gồm chữ, số, \"-\", \"_\" (20–200 ký tự), vd AIza…");
+        return [];
+    }
+
+    [GeneratedRegex("^[A-Za-z0-9_-]{20,200}$")]
+    private static partial Regex YouTubeKeyRegex();
 
     /// <summary>Phạm vi bắt buộc 2FA (TEST-258): admin_hr / managers / all. Admin + HR luôn bắt buộc — không có lựa chọn bỏ.</summary>
     private static JsonObject TwoFactor(JsonObject i, Validation v)
