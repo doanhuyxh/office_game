@@ -3,9 +3,9 @@ using OfficeHub.BuildingBlocks.Auditing;
 
 namespace OfficeHub.Modules.Assets.Domain;
 
-/// <summary>Nền tảng mạng xã hội. Hiện chỉ Facebook (Business Manager → Fanpage); Zalo OA / TikTok để sau.</summary>
+/// <summary>Nền tảng mạng xã hội: Facebook (Business Manager → Fanpage), YouTube (kênh — chỉ đọc dữ liệu công khai, TEST-297). Zalo OA / TikTok để sau.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<SocialPlatform>))]
-public enum SocialPlatform { Facebook = 0 }
+public enum SocialPlatform { Facebook = 0, YouTube = 1 }
 
 /// <summary>Đang dùng ↔ Ngừng dùng (phải thu hồi người giữ trước khi ngừng).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<SocialAccountStatus>))]
@@ -36,9 +36,9 @@ public sealed class SocialAccount
     public Guid Id { get; set; } = Guid.CreateVersion7();
     public SocialPlatform Platform { get; set; }
     public required string Name { get; set; }
-    /// <summary>ID Business Manager (tham khảo, không bắt buộc).</summary>
+    /// <summary>Facebook: ID Business Manager (tham khảo, không bắt buộc). YouTube: ID kênh <c>UC…</c> (bắt buộc). Duy nhất trong cùng nền tảng.</summary>
     public string? ExternalId { get; set; }
-    /// <summary>Email / SĐT tài khoản quản trị BM (không lưu mật khẩu).</summary>
+    /// <summary>Email / SĐT tài khoản quản trị BM / kênh (không lưu mật khẩu).</summary>
     public string? LoginHint { get; set; }
     public Guid? OwnerDepartmentId { get; set; }
     public SocialAccountStatus Status { get; set; }

@@ -1,0 +1,363 @@
+// E2E TEST-297: kênh YouTube ở Tài sản → MXH — /api/assets/social/youtube/channels. Máy chủ YouTube Data API giả trong cùng tiến trình
+// (cổng FAKE_PORT, mặc định 5197): channels / playlistItems / videos, khoá chỉ nhận qua header X-Goog-Api-Key.
+// Kiểm: thêm kênh bằng link @handle / ID (link lạ, /c/, kênh không có → 400), kênh > 500 video (lấy 500 mới nhất, dừng phân trang), kênh ẩn số đăng ký,
+// đồng bộ lần 2 không trùng + video bị xoá / video mới, hết quota (giữ số liệu cũ + SyncError), đổi ID kênh (xoá dữ liệu cũ), chặn bấm dồn < 1 phút,
+// quyền HR / người giữ / người khác (404), ID kênh YouTube qua route Facebook → 404, bàn giao / thu hồi / ngừng dùng, /api/assets/my, chuông,
+// khoá không nằm trong URL. Tuỳ chọn NOKEY_API_URL (Api thứ hai cùng DB, KHÔNG có YouTube__ApiKey): thiếu khoá → chỉ nhận ID, không đồng bộ.
+// Có 2 lần đợi 61 giây (chặn bấm dồn) → cả script ~2,5 phút. CHỈ DB tạm:
+//   docker run -d --name e2e297-pg -e POSTGRES_DB=e2e -e POSTGRES_USER=e2e -e POSTGRES_PASSWORD=e2e -p 127.0.0.1:15497:5432 postgres:18-alpine
+//   Api (từ backend/): env ASPNETCORE_URLS=http://localhost:5297 'ConnectionStrings__Default=Host=127.0.0.1;Port=15497;Database=e2e;Username=e2e;Password=e2e'
+//        Smtp__Host=127.0.0.1 Smtp__Port=1 Smtp__UseSsl=false Telegram__ApiUrl=http://127.0.0.1:9 Firebase__CredentialsPath= Sentry__Dsn= Seq__Url=
+//        YouTube__ApiUrl=http://localhost:5197/youtube/v3 YouTube__ApiKey=e2e-yt-key-297 YouTube__SyncInterval=10:00:00
+//        Seed__AdminEmail=yt-admin@officehub-e2e.vn Seed__AdminPassword=Yt-Admin-2026 dotnet run --project src/OfficeHub.Api --no-launch-profile
+//   (tuỳ chọn) Api thứ hai: như trên nhưng ASPNETCORE_URLS=http://localhost:5298 YouTube__ApiKey= (khoá trống)
+//   E2E_LOCAL_DB=1 API_URL=http://localhost:5297 NOKEY_API_URL=http://localhost:5298 bun scripts/dev/youtube-e2e.ts
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { totp } from './totp';
+
+if (process.env.E2E_LOCAL_DB !== '1') throw new Error('Chỉ chạy với DB tạm: đặt E2E_LOCAL_DB=1');
+const API = process.env.API_URL ?? 'http://localhost:5297';
+const NOKEY_API = process.env.NOKEY_API_URL ?? '';
+const FAKE_PORT = Number(process.env.FAKE_PORT ?? 5197);
+const KEY = process.env.YT_KEY ?? 'e2e-yt-key-297';
+const ADMIN_LOGIN = process.env.ADMIN_LOGIN ?? 'yt-admin@officehub-e2e.vn', ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? 'Yt-Admin-2026';
+let pass = 0, fail = 0;
+const ok = (name: string, cond: boolean, extra?: unknown) => {
+  cond ? pass++ : fail++;
+  console.log(`${cond ? '✔' : '✘'} ${name}${!cond && extra !== undefined ? ' → ' + JSON.stringify(extra).slice(0, 700) : ''}`);
+};
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// ---------------- Máy chủ YouTube Data API giả ----------------
+const uc = (s: string) => `UC${s.padEnd(22, '0')}`;
+const A = uc('kenhmot'), B = uc('kenhan'), C = uc('kenhquota'), D = uc('kenhmoi');
+const vid = (p: string, n: number) => `${p}${String(n).padStart(11 - p.length, '0')}`;
+interface FakeVideo { id: string; title: string; at: string; views: number; likes?: number; comments?: number; tags?: string[]; duration: string }
+const mkA = (n: number): FakeVideo => ({ id: vid('a', n), title: `Video số ${n}`, at: new Date(Date.UTC(2026, 0, 1) + n * 3600_000).toISOString(),
+  views: (n * 37) % 1000, likes: n, comments: n % 5, duration: `PT${n % 3}M${n % 60}S` });
+const fake = {
+  quota: false, extraA: false, removeB: false, calls: [] as string[], keyInUrl: 0, noHeader: 0,
+  channels: new Map<string, { title: string; handle: string; hidden: boolean; videos: () => FakeVideo[] }>([
+    [A, { title: 'Studio Một', handle: '@kenhmot', hidden: false, videos: () => [
+      ...(fake.extraA ? [{ ...mkA(600), id: vid('anew', 1), title: 'Video mới nhất' }] : []),
+      ...Array.from({ length: 520 }, (_, i) => mkA(519 - i))] }],
+    [B, { title: 'Kênh Ẩn', handle: '@kenhan', hidden: true, videos: () => [
+      { id: vid('b', 3), title: 'Ba <b>đậm</b>', at: '2026-03-03T01:00:00Z', views: 30, likes: 3, comments: 3, tags: ['Hậu trường', 'Quay dựng'],
+        duration: 'PT1H2M3S' },
+      ...(fake.removeB ? [] : [{ id: vid('b', 2), title: 'Hai', at: '2026-03-02T01:00:00Z', views: 20, duration: 'PT10S' }]),
+      { id: vid('b', 1), title: 'Một', at: '2026-03-01T01:00:00Z', views: 10, likes: 1, duration: 'P0D' }] }],
+    [C, { title: 'Kênh Quota', handle: '@kenhquota', hidden: false, videos: () => [] }],
+    [D, { title: 'Kênh Mới', handle: '@kenhmoi', hidden: false, videos: () => [{ id: vid('d', 1), title: 'Video kênh mới', at: '2026-05-01T00:00:00Z',
+      views: 5, duration: 'PT5S' }] }],
+  ]),
+};
+const ytErr = (status: number, reason: string, message: string) =>
+  Response.json({ error: { code: status, message, errors: [{ reason, message, domain: 'youtube' }] } }, { status });
+const server = Bun.serve({
+  port: FAKE_PORT,
+  fetch(req) {
+    const u = new URL(req.url);
+    fake.calls.push(`${u.pathname}${u.search}`);
+    if (/key=/i.test(u.search)) fake.keyInUrl++;
+    const key = req.headers.get('x-goog-api-key');
+    if (!key) { fake.noHeader++; return ytErr(403, 'forbidden', 'The request is missing a valid API key.'); }
+    if (key !== KEY) return ytErr(400, 'badRequest', 'API key not valid. Please pass a valid API key.');
+    if (fake.quota) return ytErr(403, 'quotaExceeded', 'The request cannot be completed because you have exceeded your quota.');
+    const p = u.pathname.replace(/^\/youtube\/v3\//, '');
+    const q = u.searchParams;
+    if (p === 'channels') {
+      const id = q.get('id') ?? [...fake.channels].find(([, c]) => c.handle.toLowerCase() === (q.get('forHandle') ?? '').toLowerCase())?.[0];
+      const c = id ? fake.channels.get(id) : undefined;
+      if (!c) return Response.json({ kind: 'youtube#channelListResponse', pageInfo: { totalResults: 0 } }); // YouTube: không có "items"
+      const vs = c.videos();
+      return Response.json({ items: [{ id, snippet: { title: c.title, customUrl: c.handle.slice(1), description: `Mô tả ${c.title}`,
+        publishedAt: '2022-03-14T02:00:00Z', thumbnails: { default: { url: `https://yt3.example/${id}/s88` }, high: { url: `https://yt3.example/${id}/s800` } } },
+        statistics: { viewCount: String(vs.reduce((s, v) => s + v.views, 0)), hiddenSubscriberCount: c.hidden, videoCount: String(vs.length),
+          ...(c.hidden ? {} : { subscriberCount: '12400' }) },
+        contentDetails: { relatedPlaylists: { uploads: `UU${id!.slice(2)}` } } }] });
+    }
+    if (p === 'playlistItems') {
+      const id = `UC${(q.get('playlistId') ?? '').slice(2)}`;
+      const c = fake.channels.get(id);
+      if (!c) return ytErr(404, 'playlistNotFound', 'The playlist identified with the request playlistId parameter cannot be found.');
+      const all = c.videos(), start = Number(q.get('pageToken')?.replace('p', '') ?? 0), size = Number(q.get('maxResults') ?? 5);
+      const page = all.slice(start, start + size);
+      return Response.json({ items: page.map((v) => ({ contentDetails: { videoId: v.id } })),
+        ...(start + size < all.length ? { nextPageToken: `p${start + size}` } : {}) });
+    }
+    if (p === 'videos') {
+      const ids = (q.get('id') ?? '').split(',');
+      const all = [...fake.channels.values()].flatMap((c) => c.videos());
+      return Response.json({ items: ids.map((id) => all.find((v) => v.id === id)).filter(Boolean).map((v) => ({ id: v!.id,
+        snippet: { title: v!.title, description: `Mô tả ${v!.title}\n00:00 Mở đầu`, publishedAt: v!.at, tags: v!.tags,
+          thumbnails: { medium: { url: `https://i.ytimg.example/${v!.id}/mq.jpg` } } },
+        contentDetails: { duration: v!.duration },
+        statistics: { viewCount: String(v!.views), ...(v!.likes != null ? { likeCount: String(v!.likes) } : {}),
+          ...(v!.comments != null ? { commentCount: String(v!.comments) } : {}) } })) });
+    }
+    return ytErr(404, 'notFound', `Không hỗ trợ: ${u.pathname}`);
+  },
+});
+
+// ---------------- Đăng nhập (giống social-token-check-e2e.ts) ----------------
+const keysFile = (api: string) => `${tmpdir()}/officehub-e2e-2fa-keys-${new URL(api).port}.json`;
+const cookieOf = (r: Response, name: string) => (r.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]).filter((c) => c.startsWith(name + '=')).at(-1) ?? '';
+const login = async (login: string, password: string, api = API): Promise<string> => {
+  const KEYS_FILE = keysFile(api);
+  const keys: Record<string, string> = existsSync(KEYS_FILE) ? JSON.parse(readFileSync(KEYS_FILE, 'utf8')) : {};
+  const r = await fetch(`${api}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login, password }) });
+  const body = await r.json().catch(() => null) as any;
+  if (r.status === 403 && body?.title === '2fa_required') {
+    const k = keys[login] ?? JSON.parse(existsSync(keysFile(API)) ? readFileSync(keysFile(API), 'utf8') : '{}')[login];
+    if (!k) throw new Error(`${login} đã bật 2FA nhưng không có khoá trong ${KEYS_FILE}`);
+    const r2 = await fetch(`${api}/api/auth/login/2fa`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: cookieOf(r, 'officehub.2fa') },
+      body: JSON.stringify({ code: totp(k), isRecoveryCode: false, rememberMe: true }) });
+    return cookieOf(r2, 'officehub.auth');
+  }
+  let cookie = cookieOf(r, 'officehub.auth');
+  if (r.ok && body?.mustSetupTwoFactor) {
+    const post = async (path: string, b: unknown) => {
+      const x = await fetch(api + path, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(b) });
+      cookie = cookieOf(x, 'officehub.auth') || cookie;
+      return { status: x.status, body: await x.json().catch(() => null) as any };
+    };
+    const s = await post('/api/auth/2fa/setup', {});
+    const e = await post('/api/auth/2fa/enable', { code: totp(s.body?.sharedKey ?? '') });
+    if (e.status !== 200) throw new Error(`Không bật được 2FA cho ${login}: ${s.status} ${e.status} ${JSON.stringify(e.body)}`);
+    keys[login] = s.body.sharedKey;
+    writeFileSync(KEYS_FILE, JSON.stringify(keys));
+  }
+  return cookie;
+};
+const call = async (cookie: string, method: string, path: string, body?: unknown, api = API) => {
+  const r = await fetch(api + path, { method, headers: { cookie, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const text = await r.text();
+  let parsed: any = null;
+  try { parsed = JSON.parse(text); } catch { /* rỗng */ }
+  return { status: r.status, body: parsed, text };
+};
+
+const PW = 'E2e-Local-2026';
+const admin = await login(ADMIN_LOGIN, ADMIN_PASSWORD);
+if (!admin) throw new Error('Không đăng nhập được admin seed');
+const stamp = Date.now().toString(36).slice(-5);
+const pos = (await call(admin, 'GET', '/api/org/positions')).body[0].id;
+const mkEmp = async (code: string, name: string, departmentId: string, user: string, roles: string[]) => {
+  const e = (await call(admin, 'POST', '/api/org/employees', { code, fullName: name, email: `${user}@officehub-e2e.vn`, phone: null, dateOfBirth: null,
+    departmentId, positionId: pos, managerId: null, status: 'Active', joinedAt: '2026-01-05', note: null, jobTitle: null })).body.employee;
+  const acc = (await call(admin, 'POST', `/api/org/employees/${e.id}/account`, { mode: 'password', roles, userName: user })).body;
+  const c = await login(user, acc.tempPassword);
+  await call(c, 'POST', '/api/auth/change-password', { currentPassword: acc.tempPassword, newPassword: PW });
+  return { e, user, cookie: await login(user, PW) };
+};
+const dept = (await call(admin, 'POST', '/api/org/departments', { name: `YouTube E2E ${stamp}`, code: `YT${stamp}` })).body;
+const holder = await mkEmp(`YH${stamp}`, 'Người Giữ Kênh', dept, `e2e.yt.holder.${stamp}`, ['employee']);
+const hr = await mkEmp(`YR${stamp}`, 'HR Kênh', dept, `e2e.yt.hr.${stamp}`, ['hr']);
+const outsider = await mkEmp(`YO${stamp}`, 'Người Ngoài Kênh', dept, `e2e.yt.out.${stamp}`, ['employee']);
+ok('Người giữ, HR, người ngoài đăng nhập', !!holder.cookie && !!hr.cookie && !!outsider.cookie);
+
+const Y = '/api/assets/social/youtube/channels';
+const H = hr.cookie;
+const videos = (cookie: string, id: string, qs = '') => call(cookie, 'GET', `${Y}/${id}/videos?page=1&pageSize=200${qs}`);
+const allVideoIds = async (id: string) => {
+  const ids: string[] = [];
+  for (let page = 1; ; page++) {
+    const r = await call(H, 'GET', `${Y}/${id}/videos?page=${page}&pageSize=200`);
+    ids.push(...r.body.items.map((v: any) => v.videoId));
+    if (ids.length >= r.body.total || r.body.items.length === 0) return { ids, total: r.body.total as number };
+  }
+};
+
+// ---------------- Thêm kênh ----------------
+// /api/system/ops kiểm cả S3 → Api tạm có S3 giả (127.0.0.1:9) trả 500: khi đó bỏ qua kiểm tra này
+const ops = await call(admin, 'GET', '/api/system/ops');
+if (ops.status === 200) {
+  ok('Hệ thống → Vận hành có job "Tài sản: đồng bộ kênh YouTube"', (ops.body?.jobs ?? []).some((j: any) => j.key === 'assets.youtube-sync'),
+    ops.body?.jobs?.map((j: any) => j.key));
+} else console.log(`(bỏ qua kiểm tra job ở Hệ thống → Vận hành: /api/system/ops trả ${ops.status} — S3 của Api tạm không chạy)`);
+const list0 = await call(H, 'GET', Y);
+ok('HR xem danh sách: có khoá YouTube', list0.status === 200 && list0.body.apiKeyConfigured === true, list0.body);
+const bad = async (channel: string) => (await call(H, 'POST', Y, { channel, name: 'X', loginHint: null, ownerDepartmentId: null, note: null }));
+for (const [input, why] of [['kênh của tôi', 'chuỗi lạ'], ['https://evil.example.com/@kenhmot', 'không phải youtube.com'], ['https://www.youtube.com/c/TenKenh', 'link /c/'],
+  ['@khongcokenh', 'handle không có trên YouTube']] as const) {
+  const r = await bad(input);
+  ok(`Thêm kênh "${input}" (${why}) → 400 ở ô channel`, r.status === 400 && !!r.body?.errors?.channel, r.body);
+}
+ok('Không gọi YouTube với link ngoài youtube.com', !fake.calls.some((c) => c.includes('evil')));
+const missingName = await call(H, 'POST', Y, { channel: A, name: ' ', loginHint: null, ownerDepartmentId: null, note: null });
+ok('Thiếu tên gọi nội bộ → 400', missingName.status === 400 && !!missingName.body?.errors?.name, missingName.body);
+
+const callsBefore = fake.calls.length;
+const cA = await call(H, 'POST', Y, { channel: 'https://www.youtube.com/@kenhmot/videos', name: `Kênh truyền thông ${stamp}`, loginHint: 'kenh@officehub-e2e.vn',
+  ownerDepartmentId: dept, note: 'Ghi chú HR' });
+const a = cA.body?.channel;
+ok('Thêm kênh bằng link @handle → tra ra ID kênh + đồng bộ', cA.status === 200 && a?.channelId === A && a?.title === 'Studio Một' && a?.handle === '@kenhmot',
+  cA.body);
+ok('Số liệu kênh: 12.400 đăng ký, 520 video, giờ đồng bộ, không lỗi', a?.subscriberCount === 12400 && a?.videoCount === 520 && !!a?.syncedAt && !a?.syncError, a);
+const plCalls = fake.calls.slice(callsBefore).filter((c) => c.includes('playlistItems')).length;
+ok('Kênh > 500 video: dừng phân trang ở 500 (10 trang playlistItems)', plCalls === 10, plCalls);
+const va = await allVideoIds(a.id);
+ok('Lưu đúng 500 video mới nhất', va.total === 500 && va.ids.length === 500 && va.ids[0] === vid('a', 519) && !va.ids.includes(vid('a', 19)), va.ids.slice(0, 3));
+ok('Chi tiết kênh có mô tả, ngày tạo kênh, link YouTube, ghi chú (HR)', cA.body.description === 'Mô tả Studio Một' && cA.body.publishedAt?.startsWith('2022-03-14')
+  && cA.body.url === `https://www.youtube.com/channel/${A}` && cA.body.note === 'Ghi chú HR' && cA.body.canManage === true, cA.body);
+const dup = await bad(A);
+ok('Thêm trùng kênh (ID) → 400 "đã được thêm"', dup.status === 400 && /đã được thêm/.test(dup.body?.errors?.channel?.[0] ?? ''), dup.body);
+
+const cB = await call(H, 'POST', Y, { channel: B, name: `Kênh podcast ${stamp}`, loginHint: null, ownerDepartmentId: null, note: null });
+const b = cB.body?.channel;
+ok('Kênh ẩn số đăng ký → subscriberCount null, vẫn có lượt xem / video', cB.status === 200 && b?.subscriberCount === null && b?.viewCount === 60 && b?.videoCount === 3, b);
+const vb = (await videos(H, b.id)).body;
+const b3 = vb.items.find((v: any) => v.videoId === vid('b', 3)), b2 = vb.items.find((v: any) => v.videoId === vid('b', 2));
+ok('Video: thời lượng ISO 8601 → giây, thích / bình luận ẩn → null', b3?.durationSeconds === 3723 && b2?.durationSeconds === 10 && b2?.likeCount === null
+  && b2?.commentCount === null && vb.items.find((v: any) => v.videoId === vid('b', 1))?.durationSeconds === 0, vb.items);
+const vd = await call(H, 'GET', `${Y}/${b.id}/videos/${vid('b', 3)}`);
+ok('Chi tiết video: mô tả chữ thuần, thẻ, link, tên kênh YouTube', vd.status === 200 && vd.body.description.startsWith('Mô tả Ba <b>đậm</b>')
+  && vd.body.tags.join('|') === 'Hậu trường|Quay dựng' && vd.body.url === `https://www.youtube.com/watch?v=${vid('b', 3)}` && vd.body.channelTitle === 'Kênh Ẩn', vd.body);
+ok('Chi tiết video không có → 404', (await call(H, 'GET', `${Y}/${b.id}/videos/khongco`)).status === 404);
+ok('Video của kênh khác qua ID kênh này → 404', (await call(H, 'GET', `${Y}/${a.id}/videos/${vid('b', 3)}`)).status === 404);
+
+// ---------------- Tìm / sắp xếp / phân trang ----------------
+const s1 = (await videos(H, a.id, '&search=' + encodeURIComponent('số 51'))).body;
+ok('Tìm theo tiêu đề (ILIKE)', s1.total === 11 && s1.items.every((v: any) => v.title.includes('số 51')), s1.items.map((v: any) => v.title));
+const pct = (await videos(H, a.id, '&search=%25')).body;
+ok('Tìm "%" không thành ký tự đại diện', pct.total === 0, pct.total);
+const byViews = (await call(H, 'GET', `${Y}/${a.id}/videos?page=1&pageSize=5&sort=views`)).body;
+ok('Sắp xếp xem nhiều nhất', byViews.items.length === 5 && byViews.items.every((v: any, i: number, arr: any[]) => i === 0 || arr[i - 1].viewCount >= v.viewCount)
+  && byViews.items[0].viewCount === 999, byViews.items.map((v: any) => v.viewCount));
+const p2 = (await call(H, 'GET', `${Y}/${a.id}/videos?page=2&pageSize=20`)).body;
+ok('Phân trang ở back-end', p2.page === 2 && p2.pageSize === 20 && p2.items.length === 20 && p2.items[0].videoId === vid('a', 499), p2.items[0]);
+ok('sort lạ → 400', (await call(H, 'GET', `${Y}/${a.id}/videos?sort=likes`)).status === 400);
+
+// ---------------- Quyền ----------------
+const asg = await call(H, 'POST', `${Y}/${a.id}/assign`, { employeeId: holder.e.id, note: 'Giao kênh' });
+ok('HR bàn giao kênh cho nhân viên', asg.status === 200 && asg.body.channel.holderEmployeeId === holder.e.id && !!asg.body.holderSince && asg.body.history.length === 1,
+  asg.body);
+ok('Bàn giao kênh đang có người giữ → 409', (await call(H, 'POST', `${Y}/${a.id}/assign`, { employeeId: outsider.e.id, note: null })).status === 409);
+const hGet = await call(holder.cookie, 'GET', `${Y}/${a.id}`);
+ok('Người giữ xem chi tiết kênh: không có quyền quản lý, không có ghi chú / lịch sử', hGet.status === 200 && hGet.body.canManage === false && hGet.body.note === null
+  && hGet.body.history.length === 0 && hGet.body.loginHint === 'kenh@officehub-e2e.vn', hGet.body);
+ok('Người giữ xem video + chi tiết video', (await videos(holder.cookie, a.id)).status === 200
+  && (await call(holder.cookie, 'GET', `${Y}/${a.id}/videos/${vid('a', 519)}`)).status === 200);
+ok('Người giữ bấm đồng bộ ngay sau khi thêm → 409 chặn bấm dồn', /thử lại sau \d+ giây/.test((await call(holder.cookie, 'POST', `${Y}/${a.id}/sync`)).body?.detail ?? ''));
+ok('Người giữ: kênh không giữ → 404', (await call(holder.cookie, 'GET', `${Y}/${b.id}`)).status === 404
+  && (await videos(holder.cookie, b.id)).status === 404 && (await call(holder.cookie, 'POST', `${Y}/${b.id}/sync`)).status === 404);
+ok('Người giữ không vào được danh sách / sửa / bàn giao (HR) → 403', (await call(holder.cookie, 'GET', Y)).status === 403
+  && (await call(holder.cookie, 'PUT', `${Y}/${a.id}`, { channel: A, name: 'Đổi', loginHint: null, ownerDepartmentId: null, note: null })).status === 403
+  && (await call(holder.cookie, 'POST', `${Y}/${a.id}/return`, { note: null })).status === 403);
+ok('Người khác → 404 (chi tiết, video, chi tiết video, đồng bộ)', (await call(outsider.cookie, 'GET', `${Y}/${a.id}`)).status === 404
+  && (await videos(outsider.cookie, a.id)).status === 404 && (await call(outsider.cookie, 'GET', `${Y}/${a.id}/videos/${vid('a', 519)}`)).status === 404
+  && (await call(outsider.cookie, 'POST', `${Y}/${a.id}/sync`)).status === 404);
+const my = (await call(holder.cookie, 'GET', '/api/assets/my')).body;
+const myYt = my?.socials?.find((s: any) => s.id === a.id);
+ok('/api/assets/my của người giữ có kênh YouTube (handle, số video, ảnh)', myYt?.platform === 'YouTube' && myYt?.handle === '@kenhmot' && myYt?.videoCount === 520
+  && !!myYt?.thumbnailUrl, my?.socials);
+await sleep(300);
+const note = ((await call(holder.cookie, 'GET', '/api/notifications?take=20')).body?.items ?? []).find((n: any) => n.title?.includes('kênh YouTube'));
+ok('Người giữ nhận chuông bàn giao → đích youtube_channel', note?.target?.type === 'youtube_channel' && note?.target?.id === a.id, note);
+
+// ---------------- Tách khỏi Facebook ----------------
+const F = '/api/assets/social/facebook/accounts';
+ok('ID kênh YouTube qua route Facebook → 404 (chi tiết, sửa, token, đồng bộ, bàn giao, thu hồi, trạng thái)',
+  (await call(H, 'GET', `${F}/${a.id}`)).status === 404
+  && (await call(H, 'PUT', `${F}/${a.id}`, { name: 'x', externalId: null, loginHint: null, ownerDepartmentId: null, note: null })).status === 404
+  && (await call(H, 'PUT', `${F}/${a.id}/token`, { token: 'EAAGabc' })).status === 404 && (await call(H, 'POST', `${F}/${a.id}/sync`)).status === 404
+  && (await call(H, 'POST', `${F}/${b.id}/assign`, { employeeId: outsider.e.id, note: null })).status === 404
+  && (await call(H, 'POST', `${F}/${a.id}/return`, { note: null })).status === 404
+  && (await call(H, 'POST', `${F}/${a.id}/status`, { status: 'Disabled' })).status === 404);
+const fbList = (await call(H, 'GET', F)).body;
+ok('Danh sách BM Facebook không có kênh YouTube', Array.isArray(fbList) && !fbList.some((x: any) => x.id === a.id || x.id === b.id), fbList);
+const fbPages = await call(holder.cookie, 'GET', '/api/assets/social/facebook/pages');
+ok('Người chỉ giữ kênh YouTube không có trang Facebook để đăng', fbPages.status === 200 ? fbPages.body.length === 0 : fbPages.status === 403, fbPages);
+const fbPost = await call(holder.cookie, 'POST', '/api/assets/social/facebook/posts', { message: 'x', link: null, pageIds: [], mediaIds: [], scheduledAt: null });
+ok('Giữ kênh YouTube không đăng được bài Facebook', fbPost.status === 403 || fbPost.status === 400, fbPost);
+
+// ---------------- Đồng bộ lần 2: không trùng, video bị xoá / video mới ----------------
+console.log('… đợi 61 giây hết chặn bấm dồn');
+await sleep(61_000);
+fake.removeB = true;
+fake.extraA = true;
+const sB = await call(H, 'POST', `${Y}/${b.id}/sync`);
+const vb2 = (await videos(H, b.id)).body;
+ok('Đồng bộ lần 2: video bị xoá trên YouTube bỏ khỏi DB, không trùng', sB.status === 200 && vb2.total === 2 && !vb2.items.some((v: any) => v.videoId === vid('b', 2))
+  && new Set(vb2.items.map((v: any) => v.videoId)).size === 2 && sB.body.channel.videoCount === 2, vb2.items);
+const sA = await call(holder.cookie, 'POST', `${Y}/${a.id}/sync`);
+const va2 = await allVideoIds(a.id);
+ok('Người giữ đồng bộ: video mới lên đầu, vẫn 500 video (bỏ video cũ nhất), không trùng', sA.status === 200 && va2.total === 500
+  && va2.ids[0] === vid('anew', 1) && !va2.ids.includes(vid('a', 20)) && new Set(va2.ids).size === 500 && sA.body.channel.videoCount === 521, va2.ids.slice(0, 2));
+ok('Đồng bộ lại ngay → 409', (await call(H, 'POST', `${Y}/${a.id}/sync`)).status === 409);
+
+// ---------------- Hết quota ----------------
+fake.quota = true;
+const cC = await call(H, 'POST', Y, { channel: C, name: `Kênh quota ${stamp}`, loginHint: null, ownerDepartmentId: null, note: null });
+ok('Thêm kênh bằng ID khi hết quota → vẫn lưu, SyncError "hết hạn mức", chưa có số liệu', cC.status === 200 && /hết hạn mức/.test(cC.body.channel.syncError ?? '')
+  && cC.body.channel.videoCount === null && cC.body.channel.syncedAt === null, cC.body.channel);
+const hQuota = await bad('@kenhmoi');
+ok('Thêm bằng handle khi hết quota → 400 báo hết hạn mức', hQuota.status === 400 && /hết hạn mức/.test(hQuota.body?.errors?.channel?.[0] ?? ''), hQuota.body);
+const syncedBefore = sA.body.channel.syncedAt;
+console.log('… đợi 61 giây hết chặn bấm dồn');
+await sleep(61_000);
+const qA = await call(H, 'POST', `${Y}/${a.id}/sync`);
+ok('Hết quota khi đồng bộ → SyncError, giữ số liệu + giờ đồng bộ cũ', qA.status === 200 && /hết hạn mức/.test(qA.body.channel.syncError ?? '')
+  && qA.body.channel.videoCount === 521 && qA.body.channel.syncedAt === syncedBefore, qA.body.channel);
+ok('Hết quota: video cũ còn nguyên', (await videos(H, a.id)).body.total === 500);
+const listQ = (await call(H, 'GET', Y)).body;
+ok('Danh sách báo kênh đồng bộ lỗi', listQ.items.find((x: any) => x.id === a.id)?.syncError?.includes('hết hạn mức'), listQ.items);
+fake.quota = false;
+
+// ---------------- Đổi ID kênh ----------------
+const ch = await call(H, 'PUT', `${Y}/${b.id}`, { channel: `https://www.youtube.com/channel/${D}`, name: `Kênh podcast ${stamp}`, loginHint: null,
+  ownerDepartmentId: null, note: null });
+const vbD = (await videos(H, b.id)).body;
+ok('Đổi sang kênh khác → xoá số liệu + video kênh cũ, đồng bộ kênh mới', ch.status === 200 && ch.body.channel.channelId === D && ch.body.channel.title === 'Kênh Mới'
+  && ch.body.channel.subscriberCount === 12400 && vbD.total === 1 && vbD.items[0].videoId === vid('d', 1), { c: ch.body?.channel, v: vbD.items });
+const same = await call(H, 'PUT', `${Y}/${a.id}`, { channel: '@KenhMot', name: `Kênh truyền thông ${stamp}`, loginHint: null, ownerDepartmentId: dept, note: null });
+ok('Sửa giữ nguyên kênh (handle hoa / thường) → không xoá video', same.status === 200 && (await videos(H, a.id)).body.total === 500, same.body);
+ok('Sửa sang ID kênh đang dùng ở kênh khác → 400', (await call(H, 'PUT', `${Y}/${a.id}`, { channel: D, name: 'x', loginHint: null, ownerDepartmentId: null,
+  note: null })).status === 400);
+
+// ---------------- Thu hồi / ngừng dùng ----------------
+const dis1 = await call(H, 'POST', `${Y}/${a.id}/status`, { status: 'Disabled' });
+ok('Ngừng dùng kênh đang có người giữ → 409 (phải thu hồi trước)', dis1.status === 409 && /thu hồi/.test(dis1.body?.detail ?? ''), dis1.body);
+const ret = await call(H, 'POST', `${Y}/${a.id}/return`, { note: 'Nghỉ việc' });
+ok('Thu hồi kênh → người giữ không còn xem được (404)', ret.status === 200 && ret.body.channel.holderEmployeeId === null && ret.body.history[0].returnedAt
+  && (await call(holder.cookie, 'GET', `${Y}/${a.id}`)).status === 404, ret.body);
+ok('Thu hồi kênh chưa giao → 409', (await call(H, 'POST', `${Y}/${a.id}/return`, { note: null })).status === 409);
+const dis2 = await call(H, 'POST', `${Y}/${a.id}/status`, { status: 'Disabled' });
+ok('Ngừng dùng → không đồng bộ / bàn giao được', dis2.status === 200 && dis2.body.channel.status === 'Disabled' && dis2.body.canSync === false
+  && (await call(H, 'POST', `${Y}/${a.id}/sync`)).status === 409
+  && (await call(H, 'POST', `${Y}/${a.id}/assign`, { employeeId: holder.e.id, note: null })).status === 409, dis2.body);
+ok('Dùng lại kênh', (await call(H, 'POST', `${Y}/${a.id}/status`, { status: 'Active' })).body?.channel?.status === 'Active');
+
+// ---------------- Khoá YouTube ----------------
+ok('Khoá YouTube chỉ gửi qua header X-Goog-Api-Key, không nằm trong URL', fake.keyInUrl === 0 && fake.noHeader === 0, { keyInUrl: fake.keyInUrl, noHeader: fake.noHeader });
+const leak = [JSON.stringify(list0.body), JSON.stringify(cA.body), JSON.stringify(my)].some((s) => s.includes(KEY));
+ok('Khoá không lộ ra API', !leak);
+
+// ---------------- Api thiếu khoá (tuỳ chọn) ----------------
+if (NOKEY_API) {
+  const nk = await login(hr.user, PW, NOKEY_API);
+  const l = await call(nk, 'GET', Y, undefined, NOKEY_API);
+  ok('[thiếu khoá] danh sách báo chưa cấu hình khoá, vẫn có kênh cũ', l.status === 200 && l.body.apiKeyConfigured === false && l.body.items.length >= 3, l.body);
+  const callsNk = fake.calls.length;
+  const h = await call(nk, 'POST', Y, { channel: '@kenhmoi', name: 'X', loginHint: null, ownerDepartmentId: null, note: null }, NOKEY_API);
+  ok('[thiếu khoá] thêm bằng handle → 400 "chỉ nhận ID"', h.status === 400 && /chỉ nhận ID/.test(h.body?.errors?.channel?.[0] ?? ''), h.body);
+  const E = uc('kenhkhongkhoa');
+  const add = await call(nk, 'POST', Y, { channel: E, name: `Kênh không khoá ${stamp}`, loginHint: null, ownerDepartmentId: null, note: null }, NOKEY_API);
+  ok('[thiếu khoá] thêm bằng ID UC… → lưu, không đồng bộ, không lỗi', add.status === 200 && add.body.apiKeyConfigured === false && add.body.canSync === false
+    && add.body.channel.syncedAt === null && add.body.channel.syncError === null, add.body);
+  const sNk = await call(nk, 'POST', `${Y}/${add.body.channel.id}/sync`, undefined, NOKEY_API);
+  ok('[thiếu khoá] đồng bộ → 409 "Chưa cấu hình khoá YouTube"', sNk.status === 409 && /Chưa cấu hình khoá YouTube/.test(sNk.body?.detail ?? ''), sNk.body);
+  // Danh mục nhân viên cache trong từng tiến trình Api (TEST-245, TTL 5 phút) → tạo nhân viên qua chính Api thiếu khoá để nó thấy ngay.
+  const nkAdmin = await login(ADMIN_LOGIN, ADMIN_PASSWORD, NOKEY_API);
+  const nkEmp = (await call(nkAdmin, 'POST', '/api/org/employees', { code: `YK${stamp}`, fullName: 'Người Nhận Kênh', email: `e2e.yt.nk.${stamp}@officehub-e2e.vn`,
+    phone: null, dateOfBirth: null, departmentId: dept, positionId: pos, managerId: null, status: 'Active', joinedAt: '2026-01-05', note: null, jobTitle: null },
+    NOKEY_API)).body?.employee;
+  const asg = await call(nk, 'POST', `${Y}/${add.body.channel.id}/assign`, { employeeId: nkEmp?.id, note: null }, NOKEY_API);
+  ok('[thiếu khoá] bàn giao được', asg.status === 200 && asg.body.channel.holderEmployeeId === nkEmp.id, asg.body);
+  ok('[thiếu khoá] không gọi YouTube', fake.calls.length === callsNk, fake.calls.slice(callsNk));
+} else console.log('(bỏ qua phần thiếu khoá — đặt NOKEY_API_URL để chạy)');
+
+server.stop(true);
+console.log(`\n${pass} đạt, ${fail} lỗi`);
+process.exit(fail ? 1 : 0);

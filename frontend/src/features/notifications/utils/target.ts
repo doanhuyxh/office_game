@@ -55,6 +55,8 @@ export function targetToRoute(t: INotificationTarget | null | undefined): IRoute
       return p.view === 'posts' ? { to: PATHS.socialFacebook } : { to: PATHS.assets, search: { tab: 'social', platform: 'facebook' } };
     case 'social_post':
       return { to: PATHS.socialFacebook };
+    case 'youtube_channel':
+      return id ? { to: `${PATHS.assets}/youtube/${id}` } : null;
     case 'document_asset':
       return id ? { to: PATHS.documents, search: { asset: id } } : null;
     case 'expense_request':

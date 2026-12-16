@@ -185,6 +185,7 @@ const routeTree = root.addChildren([
       page(PATHS.meetings, () => import('@/features/meetings/page'), 'MeetingsPage'),
       page(PATHS.documents, () => import('@/features/documents/page'), 'DocumentsPage'),
       page(PATHS.assets, () => import('@/features/assets/page'), 'AssetsPage'),
+      page(PATHS.assetsYoutubeChannel, () => import('@/features/assets/page'), 'YouTubeChannelPage'),
       socialLegacy,
       page(PATHS.socialFacebook, () => import('@/features/social/page'), 'FacebookPostsPage'),
       page(PATHS.socialFacebookPage, () => import('@/features/social/page'), 'FacebookPageDetailPage'),

@@ -11,6 +11,8 @@ export const PATHS = {
   meetings: '/meetings',
   documents: '/documents',
   assets: '/assets',
+  /** Chi tiết kênh YouTube + danh sách video (TEST-297) — HR + người giữ kênh; `?video=<id>` mở chi tiết video. */
+  assetsYoutubeChannel: '/assets/youtube/$channelId',
   /** Link cũ (chuông / email trước TEST-207) — chuyển hướng sang `socialFacebook`. */
   social: '/social',
   /** Mỗi nền tảng mạng xã hội một trang (TEST-207) — tên / trạng thái hỗ trợ ở `config/social-platforms.ts`. */

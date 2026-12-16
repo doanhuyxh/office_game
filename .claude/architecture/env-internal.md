@@ -1,4 +1,4 @@
-# Biến môi trường: Realtime, MCP, FCM, Facebook, compose
+# Biến môi trường: Realtime, MCP, FCM, Facebook, YouTube, compose
 
 > Phần của [env.md](env.md) — biến `.env` của Facebook, Firebase, Realtime, MCP, nhắc chấm công, token AI và biến chỉ dùng cho Docker Compose.
 
@@ -9,6 +9,7 @@
 | `Chat__McpToApiKey` | – | TEST-134: khoá riêng chiều Mcp → Api (`/api/audit/internal/*` — mức dùng AI của phiên agent, header `X-Internal-Key`); đặt giống nhau ở Mcp + Api. Trống = `Chat__InternalKey`; đặt thì ≥ 32 ký tự |
 | `ALLOWED_HOSTS` | – | Compose → `AllowedHosts` của Api / Realtime / Mcp (TEST-25). Trống = `*`. Bật: `<APP_DOMAIN>;api;realtime;mcp;localhost` — thiếu tên container thì các host gọi nhau bị 400 |
 | `Facebook__GraphUrl` / `Facebook__VideoUrl` / `Facebook__ApiVersion` | – | Tuỳ chọn, mặc định `https://graph.facebook.com` / `https://graph-video.facebook.com` / `v23.0` — **không cần đặt** ở production; chỉ đổi khi test (trỏ máy chủ Graph giả, [assets-social.md](../business/assets-social.md)). Token BM nhập trên giao diện (mã hoá bằng `Encryption__Key`), không để trong `.env` |
+| `YouTube__ApiKey` | – | TEST-297: API key Google Cloud (YouTube Data API v3) để đồng bộ kênh + video ở Tài sản → MXH → YouTube. Trống = thêm kênh bằng ID UC…, không đồng bộ, UI báo "Chưa cấu hình khoá YouTube". Chỉ test: `YouTube__ApiUrl` (mặc định `https://www.googleapis.com/youtube/v3`), `YouTube__SyncInterval` (mặc định 6 giờ) — [assets-social-youtube.md](../business/assets-social-youtube.md) |
 | `Firebase__CredentialsPath` | – | Đường dẫn file service-account JSON (Firebase Console → Project settings → Service accounts → Generate new private key) để gửi push FCM (chuông/Thông báo, Chat 1-1/phòng, Bảng tin). Đường dẫn tương đối tính từ thư mục chứa `.env`. Trống → **chỉ tắt push**, chuông/email vẫn chạy bình thường. Không commit file key (gitignore) |
 | `Realtime__MapPath` | – | Mặc định `shared/office-map.json` |
 | `Realtime__ApiBaseUrl` | – (`http://localhost:5080`) | Realtime gọi Api để kiểm tra phiên. Prod compose: `http://api:8080` |

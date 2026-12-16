@@ -4,7 +4,7 @@
 
 ## Nguồn duy nhất: `frontend/src/config/social-platforms.ts`
 
-`SOCIAL_PLATFORMS` (key `facebook` / `zalo-oa` / `tiktok`): `name` (menu, trang), `label` (tên tài khoản ở Tài sản, vd "Facebook Business Manager (BM)"), `tabLabel` (sub-tab), `path` (`PATHS.socialFacebook` …), `icon`, `supported`, `note` (dòng giải thích "Chưa hỗ trợ"). Kèm `FACEBOOK_PLATFORM`, `PLATFORM_UNSUPPORTED`, `socialPlatform(key)`, `SOCIAL_PATHS`. Đặt ở `config/` (không trong feature) vì menu (layout luôn tải), router, `features/assets`, `features/social` đều đọc.
+`SOCIAL_PLATFORMS` (key `facebook` / `zalo-oa` / `tiktok` / `youtube`): `name` (menu, trang), `label` (tên tài khoản ở Tài sản, vd "Facebook Business Manager (BM)"), `tabLabel` (sub-tab), `path` (`PATHS.socialFacebook` …; **tuỳ chọn** — YouTube không có trang riêng nên không vào menu, TEST-297; menu dùng `SOCIAL_MENU_PLATFORMS`), `icon`, `supported`, `note` (dòng giải thích "Chưa hỗ trợ"). Kèm `FACEBOOK_PLATFORM`, `PLATFORM_UNSUPPORTED`, `socialPlatform(key)`, `SOCIAL_PATHS`. Đặt ở `config/` (không trong feature) vì menu (layout luôn tải), router, `features/assets`, `features/social` đều đọc.
 
 ## Trang (FE)
 
@@ -13,9 +13,10 @@
 | `/social` | — | Link cũ trong chuông / email: `redirect` (replace) sang `/social/facebook` (`routes/router.tsx`, `socialLegacy`) |
 | `/social/facebook` | `FacebookPostsPage` | Soạn bài + danh sách bài (trước là `/social`) |
 | `/social/zalo-oa` · `/social/tiktok` | `ZaloOaPage` · `TiktokPage` (`unsupported-platform-page`) | "Chưa hỗ trợ" + `note`; HR có link sang sub-tab ở Tài sản. Không gọi API |
-| `/assets?tab=social&platform=<key>` | `SocialTab` (`features/assets`) | Sub-tab Facebook BM · Zalo OA · TikTok; thiếu / lạ `platform` → Facebook (link cũ `?tab=social` vẫn đúng). Nút "Thêm BM Facebook" chỉ ở sub-tab Facebook. Đổi tab chính xoá `platform` (`useTabParam` tuỳ chọn `param` / `reset`) |
+| `/assets?tab=social&platform=<key>` | `SocialTab` (`features/assets`) | Sub-tab Facebook BM · Zalo OA · TikTok · YouTube; thiếu / lạ `platform` → Facebook (link cũ `?tab=social` vẫn đúng). Nút "Thêm BM Facebook" / "Thêm kênh YouTube" theo sub-tab. Đổi tab chính xoá `platform` (`useTabParam` tuỳ chọn `param` / `reset`) |
+| `/assets/youtube/$channelId` | `YouTubeChannelPage` (`features/assets`) | Chi tiết kênh YouTube + video (`?video=`) — [assets-social-youtube.md](assets-social-youtube.md) |
 
-Menu: nhóm **Mạng xã hội** (`navigation.ts`, dựng từ `SOCIAL_PLATFORMS`) — 3 mục, chỉ HR / admin và người giữ tài khoản MXH thấy (`useNavigation`: hiện = có ít nhất một Fanpage Facebook; thêm nền tảng có tài khoản thì cộng điều kiện của nó). Menu chỉ là giao diện — quyền ở back-end.
+Menu: nhóm **Mạng xã hội** (`navigation.ts`, dựng từ `SOCIAL_MENU_PLATFORMS` = nền tảng có `path`) — 3 mục (không có YouTube), chỉ HR / admin và người giữ tài khoản MXH thấy (`useNavigation`: hiện = có ít nhất một Fanpage Facebook; thêm nền tảng có tài khoản thì cộng điều kiện của nó). Menu chỉ là giao diện — quyền ở back-end.
 
 Điều hướng thông báo (back-end, `NotificationTarget` — TEST-238): `SocialAccount(id, "posts")` (bàn giao / thu hồi BM → `/social/facebook`), `SocialPost(id)` (đăng bài lỗi), `SocialAccount(id)` (token BM hỏng → `/assets?tab=social&platform=facebook`); link do `NotificationLinkBuilder` sinh.
 
@@ -23,7 +24,7 @@ Menu: nhóm **Mạng xã hội** (`navigation.ts`, dựng từ `SOCIAL_PLATFORMS
 
 - `features/social`: `api/facebook.api.ts` (`facebookApi`, `facebookKeys` — key `['social','facebook',…]`), `hooks/useFacebook.ts` (`useFacebookPages` qua barrel, dùng cho menu), `types/facebook.types.ts`, `utils/facebook-labels.ts`, components `facebook-posts-page` / `facebook-post-composer` / `facebook-post-card` / `facebook-media-thumb`; dùng chung: `unsupported-platform-page`.
 - `features/assets`: `api/facebook.api.ts` (`facebookApi` — BM), `hooks/useFacebook.ts`, `types/facebook.types.ts` (`IFacebookAccount` …), components `facebook-accounts-panel` / `facebook-account-sheet` / `facebook-account-form-dialog` / `facebook-token-guide` / `facebook-token-permissions`; dùng chung: `social-tab` (sub-tab), `unsupported-platform-panel`, hook `useSocialPlatformParam`. Kiểu dùng chung mọi nền tảng (`SocialPlatform`, `SocialAccountStatus`, `SocialTokenStatus`, `IHeldSocial`) ở `asset.types.ts`.
-- Back-end: `/api/assets/social/facebook/{accounts,pages,media,posts,targets}` (`SocialAccountEndpoints`, `SocialPostEndpoints`, tiền tố `SocialRules.FacebookApiPrefix`). Endpoint dùng chung mọi nền tảng (tài sản đang giữ trong hồ sơ / "Của tôi" / cảnh báo nghỉ việc: `/api/assets/my`, `/employees/{id}/holdings`) giữ nguyên. Không đổi schema: `social_accounts.Platform` đã phân biệt nền tảng. Token AI vẫn không vào được.
+- Back-end: `/api/assets/social/facebook/{accounts,pages,media,posts,targets}` (`SocialAccountEndpoints`, `SocialPostEndpoints`, tiền tố `SocialRules.FacebookApiPrefix`). Endpoint dùng chung mọi nền tảng (tài sản đang giữ trong hồ sơ / "Của tôi" / cảnh báo nghỉ việc: `/api/assets/my`, `/employees/{id}/holdings`) giữ nguyên. Không đổi schema: `social_accounts.Platform` đã phân biệt nền tảng. Token AI vẫn không vào được. YouTube (TEST-297): `/api/assets/social/youtube/channels` — [assets-social-youtube.md](assets-social-youtube.md); mọi endpoint `/social/facebook/*` chỉ nhận tài khoản `Platform = Facebook` (id kênh YouTube → 404).
 
 ## Thêm nền tảng mới thì làm ở đâu
 

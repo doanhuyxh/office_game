@@ -32,6 +32,8 @@ public sealed class AssetsDbContext(DbContextOptions<AssetsDbContext> options) :
     public DbSet<SocialMedia> SocialMedia => Set<SocialMedia>();
     public DbSet<SocialPagePost> SocialPagePosts => Set<SocialPagePost>();
     public DbSet<SocialCommentReply> SocialCommentReplies => Set<SocialCommentReply>();
+    public DbSet<SocialYouTubeChannel> YouTubeChannels => Set<SocialYouTubeChannel>();
+    public DbSet<SocialYouTubeVideo> YouTubeVideos => Set<SocialYouTubeVideo>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -294,6 +296,35 @@ public sealed class AssetsDbContext(DbContextOptions<AssetsDbContext> options) :
             e.HasIndex(x => new { x.FacebookCommentId, x.ByUserId, x.CreatedAt }).HasDatabaseName("ix_social_comment_replies_comment_user");
             e.HasIndex(x => x.PagePostId).HasDatabaseName("ix_social_comment_replies_post");
             e.HasOne<SocialPagePost>().WithMany().HasForeignKey(x => x.PagePostId).OnDelete(DeleteBehavior.Cascade).IsRequired();
+        });
+        ConfigureYouTube(b);
+    }
+
+    /// <summary>Kênh YouTube (TEST-297): số liệu kênh 1-1 với social_accounts + video công khai.</summary>
+    private static void ConfigureYouTube(ModelBuilder b)
+    {
+        b.Entity<SocialYouTubeChannel>(e =>
+        {
+            e.ToTable("social_youtube_channels");
+            e.HasKey(x => x.AccountId);
+            e.Property(x => x.Title).HasMaxLength(300);
+            e.Property(x => x.Handle).HasMaxLength(100);
+            e.Property(x => x.Description).HasMaxLength(5000);
+            e.Property(x => x.ThumbnailUrl).HasMaxLength(1000);
+            e.Property(x => x.UploadsPlaylistId).HasMaxLength(100);
+            e.Property(x => x.SyncError).HasMaxLength(1000);
+            e.HasOne<SocialAccount>().WithOne().HasForeignKey<SocialYouTubeChannel>(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<SocialYouTubeVideo>(e =>
+        {
+            e.ToTable("social_youtube_videos");
+            e.Property(x => x.VideoId).HasMaxLength(20);
+            e.Property(x => x.Title).HasMaxLength(300);
+            e.Property(x => x.Description).HasMaxLength(5000);
+            e.Property(x => x.ThumbnailUrl).HasMaxLength(1000);
+            e.HasIndex(x => new { x.AccountId, x.VideoId }).IsUnique().HasDatabaseName("ux_social_youtube_videos_account_video");
+            e.HasIndex(x => new { x.AccountId, x.PublishedAt }).HasDatabaseName("ix_social_youtube_videos_account_published");
+            e.HasOne<SocialAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade).IsRequired();
         });
     }
 

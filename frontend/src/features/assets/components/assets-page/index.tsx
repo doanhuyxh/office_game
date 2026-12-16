@@ -22,7 +22,7 @@ const HR_TABS = ['overview', 'devices', 'services', 'social', 'reviews', 'stockt
 const RESET_ON_TAB = ['platform'] as const; // sub-tab nền tảng của tab MXH
 
 /**
- * Tài sản công ty. HR / admin: Tổng quan · Thiết bị · Dịch vụ · MXH (sub-tab theo nền tảng: Facebook BM · Zalo OA · TikTok) · Rà soát · Kiểm kê · Danh mục · Của tôi.
+ * Tài sản công ty. HR / admin: Tổng quan · Thiết bị · Dịch vụ · MXH (sub-tab theo nền tảng: Facebook BM · Zalo OA · TikTok · YouTube) · Rà soát · Kiểm kê · Danh mục · Của tôi.
  * Mọi người khác: chỉ "Của tôi" (thiết bị + tài khoản đang giữ, và việc rà soát quyền nếu là người rà soát).
  */
 export function AssetsPage() {
@@ -37,7 +37,8 @@ export function AssetsPage() {
 
   const actions = !isHr ? null : tab === 'devices' ? <>{excel(assetExcelUrl.devices)}{add('device', 'Thêm thiết bị')}</>
     : tab === 'services' ? <>{excel(assetExcelUrl.services)}{add('service', 'Thêm dịch vụ')}</>
-    : tab === 'social' ? (platform === FACEBOOK_PLATFORM.key ? add('social', 'Thêm BM Facebook') : null)
+    : tab === 'social' ? (platform === FACEBOOK_PLATFORM.key ? add('social:facebook', 'Thêm BM Facebook')
+      : platform === 'youtube' ? add('social:youtube', 'Thêm kênh YouTube') : null)
     : tab === 'reviews' ? add('review', 'Bắt đầu rà soát')
     : tab === 'stocktakes' ? add('stocktake', 'Bắt đầu kiểm kê')
     : tab === 'categories' ? add('category', 'Thêm loại')
@@ -61,7 +62,7 @@ export function AssetsPage() {
         </PageToolbar>
         {isHr && <TabsContent value="devices" className="mt-4"><DevicesTab creating={creating === 'device'} onCreatedClose={done} /></TabsContent>}
         {isHr && <TabsContent value="services" className="mt-4"><ServicesTab creating={creating === 'service'} onCreatedClose={done} /></TabsContent>}
-        {isHr && <TabsContent value="social" className="mt-4"><SocialTab platform={platform} onPlatformChange={(p) => { setCreating(null); setPlatform(p); }} creating={creating === 'social'} onCreatedClose={done} /></TabsContent>}
+        {isHr && <TabsContent value="social" className="mt-4"><SocialTab platform={platform} onPlatformChange={(p) => { setCreating(null); setPlatform(p); }} creating={creating === 'social:facebook' ? 'facebook' : creating === 'social:youtube' ? 'youtube' : null} onCreatedClose={done} /></TabsContent>}
         {isHr && <TabsContent value="reviews" className="mt-4"><ReviewsTab creating={creating === 'review'} onCreatedClose={done} /></TabsContent>}
         {isHr && <TabsContent value="stocktakes" className="mt-4"><StocktakesTab creating={creating === 'stocktake'} onCreatedClose={done} /></TabsContent>}
         {isHr && <TabsContent value="categories" className="mt-4"><CategoriesTab creating={creating === 'category'} onCreatedClose={done} /></TabsContent>}

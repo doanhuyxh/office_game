@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { Banknote, BarChart3, FolderKanban, Handshake, Bell, Bot, MessageSquare, Newspaper, FolderOpen, Boxes, Building2, CalendarClock, CheckSquare, Clock, FileText, History, Landmark, Server, LayoutDashboard, Palmtree, UserRound, Users, Wallet, Wrench } from 'lucide-react';
 import { PATHS } from '@/config/paths';
-import { SOCIAL_PLATFORMS } from '@/config/social-platforms';
+import { SOCIAL_MENU_PLATFORMS } from '@/config/social-platforms';
 
 export interface NavItem {
   to: string;
@@ -49,9 +49,9 @@ export const NAVIGATION: NavGroup[] = [
     ],
   },
   {
-    // Mỗi nền tảng một trang (TEST-207) — tên / đường dẫn / icon từ SOCIAL_PLATFORMS. Chỉ HR + người giữ tài khoản MXH thấy (useNavigation).
+    // Mỗi nền tảng có trang riêng một mục (TEST-207; YouTube không có trang → không có mục, TEST-297) — tên / đường dẫn / icon từ SOCIAL_PLATFORMS. Chỉ HR + người giữ tài khoản MXH thấy (useNavigation).
     title: 'Mạng xã hội',
-    items: SOCIAL_PLATFORMS.map((p) => ({ to: p.path, label: p.name, icon: p.icon })),
+    items: SOCIAL_MENU_PLATFORMS.map((p) => ({ to: p.path, label: p.name, icon: p.icon })),
   },
   {
     title: 'Tổ chức',

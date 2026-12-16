@@ -32,6 +32,7 @@ public static partial class NotificationLinkBuilder
             NotificationTargetTypes.Employee => P("view") == "assets" ? "/assets" : "/employees",
             NotificationTargetTypes.SocialAccount => P("view") == "posts" ? "/social/facebook" : "/assets?tab=social&platform=facebook",
             NotificationTargetTypes.SocialPost => "/social/facebook",
+            NotificationTargetTypes.YoutubeChannel => $"/assets/youtube/{id}",
             NotificationTargetTypes.DocumentAsset => $"/documents?asset={id}",
             NotificationTargetTypes.ExpenseRequest => "/finance",
             NotificationTargetTypes.SalesCustomer => $"/sales?customer={id}",

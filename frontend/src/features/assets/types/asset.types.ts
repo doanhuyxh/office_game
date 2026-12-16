@@ -62,6 +62,8 @@ export interface IHeldDevice { id: string; code: string; name: string; categoryN
 export interface IHeldSeat { id: string; serviceId: string; serviceName: string; accountLogin: string; role: string | null; url: string | null; grantedAt: string }
 export interface IHeldSocial {
   id: string; platform: SocialPlatform; name: string; externalId: string | null; loginHint: string | null; pageCount: number; assignedAt: string;
+  /** YouTube (TEST-297): null = chưa đồng bộ / Facebook. */
+  handle: string | null; videoCount: number | null; thumbnailUrl: string | null;
 }
 export interface IHoldings { devices: IHeldDevice[]; seats: IHeldSeat[]; socials: IHeldSocial[] }
 
@@ -97,7 +99,7 @@ export interface IStocktakeItem {
 export interface IStocktakeDetail { stocktake: IStocktake; items: IStocktakeItem[] }
 
 // ---------------- Tài khoản mạng xã hội (dùng chung các nền tảng; phần riêng Facebook BM: facebook.types.ts) ----------------
-export type SocialPlatform = 'Facebook';
+export type SocialPlatform = 'Facebook' | 'YouTube';
 export type SocialAccountStatus = 'Active' | 'Disabled';
 /** None: chưa nhập token · Valid: dùng được · Invalid: Facebook từ chối (xem `tokenError`). */
 export type SocialTokenStatus = 'None' | 'Valid' | 'Invalid';

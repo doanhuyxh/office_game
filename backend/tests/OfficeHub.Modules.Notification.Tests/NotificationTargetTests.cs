@@ -37,6 +37,7 @@ public class NotificationTargetTests
             { Build(NotificationTarget.SocialAccount(X, "posts")), "/social/facebook" },
             { Build(NotificationTarget.SocialAccount(X)), "/assets?tab=social&platform=facebook" },
             { Build(NotificationTarget.SocialPost(X)), "/social/facebook" },
+            { Build(NotificationTarget.YoutubeChannel(X)), $"/assets/youtube/{X}" },
             { Build(NotificationTarget.DocumentAsset(X)), $"/documents?asset={X}" },
             { Build(NotificationTarget.ExpenseRequest(X)), "/finance" },
             { Build(NotificationTarget.SalesCustomer(X)), $"/sales?customer={X}" },

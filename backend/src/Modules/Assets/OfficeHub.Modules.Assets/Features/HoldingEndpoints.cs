@@ -40,10 +40,15 @@ internal static class HoldingEndpoints
             .GroupBy(x => x.AccountId).Select(g => new { g.Key, At = g.Max(x => x.AssignedAt) }).ToDictionaryAsync(x => x.Key, x => x.At, ct);
         var pageCounts = await db.SocialPages.AsNoTracking().Where(p => socialIds.Contains(p.AccountId) && p.IsActive).GroupBy(p => p.AccountId)
             .Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, ct);
+        var channels = await db.YouTubeChannels.AsNoTracking().Where(c => socialIds.Contains(c.AccountId)).ToDictionaryAsync(c => c.AccountId, ct);
         return new([.. devices.Select(d => new HeldDeviceDto(d.Id, d.Code, d.Name, cats.GetValueOrDefault(d.CategoryId, ""), d.SerialNumber,
             since.GetValueOrDefault(d.Id)))], seats,
-            [.. socials.Select(a => new HeldSocialDto(a.Id, a.Platform, a.Name, a.ExternalId, a.LoginHint, pageCounts.GetValueOrDefault(a.Id),
-                socialSince.GetValueOrDefault(a.Id)))]);
+            [.. socials.Select(a =>
+            {
+                var c = channels.GetValueOrDefault(a.Id);
+                return new HeldSocialDto(a.Id, a.Platform, a.Name, a.ExternalId, a.LoginHint, pageCounts.GetValueOrDefault(a.Id),
+                    socialSince.GetValueOrDefault(a.Id), c?.Handle, c?.VideoCount, c?.ThumbnailUrl);
+            })]);
     }
 
     private static async Task<Ok<HoldingsDto>> MyAsync(ClaimsPrincipal user, AssetsDbContext db, AssetAccess access, CancellationToken ct)
@@ -61,7 +66,7 @@ internal static class HoldingEndpoints
         return TypedResults.Ok(await LoadAsync(db, id, ct));
     }
 
-    /// <summary>Nhân viên đã nghỉ mà còn giữ thiết bị / ghế / BM mạng xã hội (dùng cho tổng quan và job nhắc).</summary>
+    /// <summary>Nhân viên đã nghỉ mà còn giữ thiết bị / ghế / tài khoản mạng xã hội (BM, kênh YouTube) (dùng cho tổng quan và job nhắc).</summary>
     internal static async Task<List<ResignedHoldingDto>> ResignedHoldingAsync(AssetsDbContext db, IReadOnlyDictionary<Guid, EmployeeRef> emps, CancellationToken ct)
     {
         var dev = await db.Devices.AsNoTracking().Where(d => d.Status == DeviceStatus.InUse && d.HolderEmployeeId != null)

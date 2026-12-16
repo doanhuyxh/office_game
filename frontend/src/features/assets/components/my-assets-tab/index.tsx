@@ -1,5 +1,7 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { ExternalLink, Megaphone } from 'lucide-react';
+import { ytCount } from '../../utils/youtube';
+import { YouTubeChannelAvatar } from '../youtube-channel-avatar';
 import { Button } from '@/components/common/button';
 import { PATHS } from '@/config/paths';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/common/table';
@@ -9,9 +11,13 @@ import { useMyAssets, useMyHandovers } from '../../hooks/useAssets';
 import { HandoverList } from '../handover-list';
 import { PendingReviewsCard } from '../pending-reviews-card';
 
-/** Tab "Của tôi": biên bản chờ xác nhận, thiết bị + tài khoản dịch vụ + Business Manager mình đang giữ, các ghế cần mình rà soát (nếu có), biên bản đã có. */
+/**
+ * Tab "Của tôi": biên bản chờ xác nhận, thiết bị + tài khoản dịch vụ + tài khoản MXH mình đang giữ (BM Facebook; kênh YouTube — bấm mở trang kênh, TEST-297),
+ * các ghế cần mình rà soát (nếu có), biên bản đã có. Nút "Đăng bài" chỉ hiện khi đang giữ BM Facebook.
+ */
 export function MyAssetsTab() {
   const { data, isLoading } = useMyAssets();
+  const navigate = useNavigate();
   const handovers = useMyHandovers().data ?? [];
   const pending = handovers.filter((h) => h.requiresConfirmation && !h.confirmedAt);
   const done = handovers.filter((h) => !(h.requiresConfirmation && !h.confirmedAt));
@@ -19,6 +25,7 @@ export function MyAssetsTab() {
   const devices = data?.devices ?? [];
   const seats = data?.seats ?? [];
   const socials = data?.socials ?? [];
+  const hasFacebook = socials.some((a) => a.platform === 'Facebook');
   return (
     <div className="grid grid-cols-1 gap-4">
       {pending.length > 0 && (
@@ -80,25 +87,50 @@ export function MyAssetsTab() {
         <section className="grid gap-2" data-testid="my-socials">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">Tài khoản mạng xã hội</h3>
-            <Button size="sm" variant="outline" asChild><Link to={PATHS.socialFacebook}><Megaphone /> Đăng bài</Link></Button>
+            {hasFacebook && <Button size="sm" variant="outline" asChild><Link to={PATHS.socialFacebook}><Megaphone /> Đăng bài</Link></Button>}
           </div>
           <div className="rounded-xl border bg-card">
             <Table>
               <TableHeader>
-                <TableRow><TableHead>Business Manager</TableHead><TableHead className="hidden sm:table-cell">Đăng nhập quản trị</TableHead><TableHead>Trang</TableHead><TableHead>Nhận từ</TableHead></TableRow>
+                <TableRow>
+                  <TableHead>Tài khoản</TableHead><TableHead className="hidden sm:table-cell">Nền tảng</TableHead>
+                  <TableHead className="hidden sm:table-cell">Đăng nhập quản trị</TableHead><TableHead>Nhận từ</TableHead>
+                </TableRow>
               </TableHeader>
               <TableBody>
-                {socials.map((a) => (
-                  <TableRow key={a.id} data-testid="my-social">
-                    <TableCell className="font-medium">{a.name}{a.externalId ? <div className="text-xs font-normal text-muted-foreground">ID {a.externalId}</div> : null}</TableCell>
+                {socials.map((a) => a.platform === 'YouTube' ? (
+                  <TableRow key={a.id} data-testid="my-social" className="cursor-pointer" tabIndex={0}
+                    onClick={() => void navigate({ to: PATHS.assetsYoutubeChannel, params: { channelId: a.id } })}
+                    onKeyDown={(e) => e.key === 'Enter' && void navigate({ to: PATHS.assetsYoutubeChannel, params: { channelId: a.id } })}>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <YouTubeChannelAvatar url={a.thumbnailUrl} name={a.name} />
+                        <div className="min-w-0">
+                          <div className="truncate font-medium">{a.name}</div>
+                          <div className="truncate text-xs text-muted-foreground">
+                            {[a.handle ?? `ID ${a.externalId}`, a.videoCount != null ? `${ytCount(a.videoCount)} video` : null].filter(Boolean).join(' · ')}
+                          </div>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">YouTube</TableCell>
                     <TableCell className="hidden sm:table-cell">{a.loginHint ?? '—'}</TableCell>
-                    <TableCell className="tabular-nums">{a.pageCount}</TableCell>
+                    <TableCell>{formatDate(a.assignedAt)}</TableCell>
+                  </TableRow>
+                ) : (
+                  <TableRow key={a.id} data-testid="my-social">
+                    <TableCell className="font-medium">{a.name}
+                      <div className="text-xs font-normal text-muted-foreground">{[a.externalId ? `ID ${a.externalId}` : null, `${a.pageCount} trang`].filter(Boolean).join(' · ')}</div>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">Facebook BM</TableCell>
+                    <TableCell className="hidden sm:table-cell">{a.loginHint ?? '—'}</TableCell>
                     <TableCell>{formatDate(a.assignedAt)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </div>
+          {socials.some((a) => a.platform === 'YouTube') && <p className="text-xs text-muted-foreground">Bấm vào kênh YouTube để xem số liệu và danh sách video.</p>}
         </section>
       )}
       {done.length > 0 && (

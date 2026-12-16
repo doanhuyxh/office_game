@@ -44,7 +44,7 @@ internal static class SocialPostEndpoints
     /// <summary>Id các BM người xem được đăng (HR: mọi BM đang dùng; nhân viên: BM đang giữ).</summary>
     private static async Task<List<Guid>> PostableAccountIdsAsync(Viewer me, AssetsDbContext db, CancellationToken ct)
     {
-        var q = db.SocialAccounts.AsNoTracking().Where(a => a.Status == SocialAccountStatus.Active);
+        var q = SocialAccountEndpoints.Facebook(db).AsNoTracking().Where(a => a.Status == SocialAccountStatus.Active);
         if (!me.IsHr)
         {
             if (me.Employee is null) return [];
@@ -61,7 +61,7 @@ internal static class SocialPostEndpoints
         var emp = me.Employee.Id;
         return (await (from p in db.SocialPages.AsNoTracking()
                        join a in db.SocialAccounts.AsNoTracking() on p.AccountId equals a.Id
-                       where a.HolderEmployeeId == emp && a.Status == SocialAccountStatus.Active
+                       where a.HolderEmployeeId == emp && a.Status == SocialAccountStatus.Active && a.Platform == SocialPlatform.Facebook
                        select p.Id).ToListAsync(ct)).ToHashSet();
     }
 

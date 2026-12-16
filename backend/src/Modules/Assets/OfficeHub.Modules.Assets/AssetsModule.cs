@@ -16,6 +16,7 @@ namespace OfficeHub.Modules.Assets;
 /// Tài sản công ty: thiết bị (máy tính, màn hình…) và dịch vụ / tài khoản phần mềm (Figma, Google Workspace…). Cấp phát / thu hồi, nhắc bảo hành
 /// và gia hạn, thu hồi khi nhân viên nghỉ việc, rà soát quyền định kỳ, kiểm kê, xuất Excel. Không lưu mật khẩu.
 /// Tài khoản mạng xã hội (Facebook Business Manager): bàn giao cho nhân viên, đăng bài lên Fanpage (token System User mã hoá).
+/// Kênh YouTube (TEST-297): bàn giao, số liệu kênh + video công khai đồng bộ bằng YouTube Data API (API key, không OAuth).
 /// </summary>
 public sealed class AssetsModule : IModule
 {
@@ -48,6 +49,12 @@ public sealed class AssetsModule : IModule
         services.AddHostedService<SocialPublishJob>();
         services.AddHostedService<SocialTokenCheckJob>();
         services.AddHostedService<SocialMediaCleanupJob>();
+        // Kênh YouTube (TEST-297): chỉ đọc dữ liệu công khai bằng API key (tuỳ chọn — thiếu khoá vẫn chạy, không đồng bộ)
+        services.AddOptions<YouTubeSettings>().Bind(config.GetSection(YouTubeSettings.Section));
+        services.AddHttpClient(YouTubeApi.HttpClientName).ConfigureHttpClient(c => c.Timeout = Domain.YouTubeRules.HttpTimeout);
+        services.AddScoped<IYouTubeApi, YouTubeApi>();
+        services.AddScoped<YouTubeService>();
+        services.AddHostedService<YouTubeSyncJob>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)
@@ -64,5 +71,6 @@ public sealed class AssetsModule : IModule
         SocialAccountEndpoints.Map(g);
         SocialPostEndpoints.Map(g);
         SocialPageEndpoints.Map(g);
+        YouTubeChannelEndpoints.Map(g);
     }
 }

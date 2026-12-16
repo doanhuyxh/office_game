@@ -50,7 +50,9 @@ public sealed record SocialCancelResultDto(SocialPostDto Post, int Cancelled, in
 /// <summary>Số bài đã xoá (khỏi danh sách OfficeHub) cho bộ lọc "Đã xoá (N)" — chỉ HR / Quản trị viên (TEST-214).</summary>
 public sealed record SocialPostCountsDto(int DeletedCount);
 
-public sealed record HeldSocialDto(Guid Id, SocialPlatform Platform, string Name, string? ExternalId, string? LoginHint, int PageCount, DateTimeOffset AssignedAt);
+/// <summary>Tài khoản MXH nhân viên đang giữ. Facebook: <c>PageCount</c>; YouTube (TEST-297): <c>Handle</c>, <c>VideoCount</c>, <c>ThumbnailUrl</c> (null = chưa đồng bộ).</summary>
+public sealed record HeldSocialDto(Guid Id, SocialPlatform Platform, string Name, string? ExternalId, string? LoginHint, int PageCount, DateTimeOffset AssignedAt,
+    string? Handle = null, long? VideoCount = null, string? ThumbnailUrl = null);
 
 /// <summary>Chi tiết Fanpage (TEST-206): trang + BM + trạng thái đồng bộ bài viết. <c>CanSync</c> = trang còn trong BM và có page token.</summary>
 public sealed record SocialPageDetailDto(SocialPageDto Page, SocialAccountStatus AccountStatus, SocialTokenStatus AccountTokenStatus, string? HolderName,

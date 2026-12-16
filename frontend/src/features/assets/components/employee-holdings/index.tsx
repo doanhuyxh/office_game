@@ -1,4 +1,4 @@
-import { Laptop, KeyRound, Megaphone } from 'lucide-react';
+import { Laptop, KeyRound, Megaphone, SquarePlay } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { Spinner } from '@/components/feedback/Spinner';
 import { formatDate } from '@/utils/date';
@@ -20,7 +20,7 @@ export function EmployeeHoldings({ employeeId, warn }: { employeeId: string | nu
     <div className={warn ? 'grid gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm' : 'grid gap-3 text-sm'} data-testid="employee-holdings">
       {warn && (
         <p className="font-medium text-warning">
-          Còn giữ {data.devices.length} thiết bị, {data.seats.length} tài khoản dịch vụ{socials.length > 0 ? `, ${socials.length} Business Manager` : ''} — nhớ thu hồi (HR sẽ nhận thông báo sau khi nghỉ việc).
+          Còn giữ {data.devices.length} thiết bị, {data.seats.length} tài khoản dịch vụ{socials.length > 0 ? `, ${socials.length} tài khoản MXH` : ''} — nhớ thu hồi (HR sẽ nhận thông báo sau khi nghỉ việc).
         </p>
       )}
       {empty && <p className="text-muted-foreground">Không giữ thiết bị hay tài khoản dịch vụ nào.</p>}
@@ -50,8 +50,10 @@ export function EmployeeHoldings({ employeeId, warn }: { employeeId: string | nu
         <ul className="grid gap-1">
           {socials.map((a) => (
             <li key={a.id} className="flex items-center gap-2">
-              <Megaphone className="size-4 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1 truncate"><b>{a.name}</b> · Business Manager · {a.pageCount} trang</span>
+              {a.platform === 'YouTube' ? <SquarePlay className="size-4 shrink-0 text-muted-foreground" /> : <Megaphone className="size-4 shrink-0 text-muted-foreground" />}
+              <span className="min-w-0 flex-1 truncate">
+                <b>{a.name}</b> · {a.platform === 'YouTube' ? `Kênh YouTube${a.handle ? ` ${a.handle}` : ''}` : `Business Manager · ${a.pageCount} trang`}
+              </span>
               <span className="shrink-0 text-xs text-muted-foreground">từ {formatDate(a.assignedAt)}</span>
             </li>
           ))}
@@ -68,7 +70,7 @@ export function EmployeeHoldingsDialog({ employeeId, name, onClose }: { employee
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Tài sản đang giữ · {name}</DialogTitle>
-          <DialogDescription>Thiết bị, tài khoản dịch vụ và Business Manager của công ty đang giao cho người này. Cấp / thu hồi ở menu Tài sản.</DialogDescription>
+          <DialogDescription>Thiết bị, tài khoản dịch vụ và tài khoản MXH (BM Facebook, kênh YouTube) của công ty đang giao cho người này. Cấp / thu hồi ở menu Tài sản.</DialogDescription>
         </DialogHeader>
         <EmployeeHoldings employeeId={employeeId} />
       </DialogContent>

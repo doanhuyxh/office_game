@@ -85,7 +85,7 @@ internal sealed class SocialService(AssetsDbContext db, IFacebookGraph graph, IF
 
     /// <summary>BM đang dùng có token → job kiểm tra định kỳ.</summary>
     public Task<List<Guid>> AccountsToCheckAsync(CancellationToken ct) =>
-        db.SocialAccounts.Where(a => a.Status == SocialAccountStatus.Active && a.TokenEncrypted != null).OrderBy(a => a.Name).Select(a => a.Id).ToListAsync(ct);
+        db.SocialAccounts.Where(a => a.Platform == SocialPlatform.Facebook && a.Status == SocialAccountStatus.Active && a.TokenEncrypted != null).OrderBy(a => a.Name).Select(a => a.Id).ToListAsync(ct);
 
     /// <summary>
     /// Job: kiểm tra token + đồng bộ trang + làm mới quyền một BM (bỏ qua BM đã ngừng dùng / không còn token). true = token kiểm tra thành công
@@ -93,7 +93,7 @@ internal sealed class SocialService(AssetsDbContext db, IFacebookGraph graph, IF
     /// </summary>
     public async Task<bool> CheckAccountAsync(Guid accountId, CancellationToken ct)
     {
-        var a = await db.SocialAccounts.FirstOrDefaultAsync(x => x.Id == accountId, ct);
+        var a = await db.SocialAccounts.FirstOrDefaultAsync(x => x.Id == accountId && x.Platform == SocialPlatform.Facebook, ct);
         if (a is null || a.Status != SocialAccountStatus.Active || a.TokenEncrypted is null) return false;
         return await CheckAndSyncAsync(a, ct) is null;
     }

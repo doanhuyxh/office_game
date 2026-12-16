@@ -59,6 +59,8 @@ public sealed record NotificationTarget(string Type, Guid? Id = null, IReadOnlyD
     /// <summary>Tài khoản MXH (Business Manager); <paramref name="view"/> = "posts" → trang Đăng bài MXH, null → Tài sản → MXH.</summary>
     public static NotificationTarget SocialAccount(Guid accountId, string? view = null) => Of(NotificationTargetTypes.SocialAccount, accountId, ("view", view));
     public static NotificationTarget SocialPost(Guid postId) => Of(NotificationTargetTypes.SocialPost, postId);
+    /// <summary>Kênh YouTube (TEST-297) → trang chi tiết kênh <c>/assets/youtube/{id}</c>.</summary>
+    public static NotificationTarget YoutubeChannel(Guid accountId) => Of(NotificationTargetTypes.YoutubeChannel, accountId);
     public static NotificationTarget DocumentAsset(Guid assetId) => Of(NotificationTargetTypes.DocumentAsset, assetId);
     public static NotificationTarget ExpenseRequest(Guid expenseId) => Of(NotificationTargetTypes.ExpenseRequest, expenseId);
     public static NotificationTarget SalesCustomer(Guid customerId) => Of(NotificationTargetTypes.SalesCustomer, customerId);
@@ -103,6 +105,7 @@ public static class NotificationTargetTypes
     public const string Employee = "employee";
     public const string SocialAccount = "social_account";
     public const string SocialPost = "social_post";
+    public const string YoutubeChannel = "youtube_channel";
     public const string DocumentAsset = "document_asset";
     public const string ExpenseRequest = "expense_request";
     public const string SalesCustomer = "sales_customer";

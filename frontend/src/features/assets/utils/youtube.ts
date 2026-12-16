@@ -1,0 +1,16 @@
+import { formatNumber } from '@/utils/number';
+
+/** Số đếm YouTube: null (chưa đồng bộ / bị ẩn) → "—". */
+export const ytCount = (n: number | null | undefined) => (n == null ? '—' : formatNumber(n, 0));
+
+/** Thời lượng video (giây) → "1:35" / "1:02:03"; null → "". */
+export function ytDuration(s: number | null | undefined) {
+  if (s == null) return '';
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
+}
+
+/** Link xem video trên YouTube / trình phát nhúng (youtube-nocookie — CSP frame-src đã cho phép). */
+export const ytWatchUrl = (videoId: string) => `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
+export const ytEmbedUrl = (videoId: string) => `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}`;

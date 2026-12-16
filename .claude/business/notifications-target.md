@@ -28,6 +28,7 @@ Thông báo mang **đối tượng** nó trỏ tới để mọi client (web, ap
 | `employee` | nhân viên | `view=assets` (nghỉ việc còn giữ tài sản) | `/assets` (không view → `/employees`) |
 | `social_account` | BM | `view=posts?` | `posts` → `/social/facebook`; không → `/assets?tab=social&platform=facebook` |
 | `social_post` | bài MXH | | `/social/facebook` |
+| `youtube_channel` | kênh YouTube (TEST-297; factory `YoutubeChannel`) | | `/assets/youtube/{id}` — bàn giao / thu hồi kênh |
 | `document_asset` | tài liệu | | `/documents?asset={id}` |
 | `expense_request` | đề nghị chi | | `/finance` ⚠ |
 | `sales_customer` | khách hàng | | `/sales?customer={id}` |

@@ -36,6 +36,9 @@ internal static class SocialAccountEndpoints
 
     private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
+    /// <summary>Chỉ BM Facebook — ID kênh YouTube (cùng bảng social_accounts, TEST-297) gọi qua route Facebook → 404.</summary>
+    internal static IQueryable<SocialAccount> Facebook(AssetsDbContext db) => db.SocialAccounts.Where(a => a.Platform == SocialPlatform.Facebook);
+
     internal static SocialAccountDto ToDto(SocialAccount a, int pages, IReadOnlyDictionary<Guid, EmployeeRef> emps, IReadOnlyDictionary<Guid, DepartmentRef> depts)
     {
         var h = a.HolderEmployeeId is { } id ? emps.GetValueOrDefault(id) : null;
@@ -61,7 +64,7 @@ internal static class SocialAccountEndpoints
         var depts = await DeptsAsync(dir, ct);
         var counts = await db.SocialPages.AsNoTracking().Where(p => p.IsActive).GroupBy(p => p.AccountId)
             .Select(x => new { x.Key, N = x.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, ct);
-        var rows = await db.SocialAccounts.AsNoTracking().OrderBy(a => a.Status).ThenBy(a => a.Name).ToListAsync(ct);
+        var rows = await Facebook(db).AsNoTracking().OrderBy(a => a.Status).ThenBy(a => a.Name).ToListAsync(ct);
         return TypedResults.Ok(rows.Select(a => ToDto(a, counts.GetValueOrDefault(a.Id), emps, depts)).ToList());
     }
 
@@ -83,7 +86,7 @@ internal static class SocialAccountEndpoints
     private static async Task<Results<Ok<SocialAccountDetailDto>, ProblemHttpResult>> GetAsync(Guid id, AssetsDbContext db, AssetAccess access,
         IEmployeeDirectory dir, CancellationToken ct)
     {
-        var a = await db.SocialAccounts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        var a = await Facebook(db).AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         return a is null ? Problems.NotFound("tài khoản mạng xã hội") : TypedResults.Ok(await DetailAsync(a, db, access, dir, ct));
     }
 
@@ -123,7 +126,7 @@ internal static class SocialAccountEndpoints
     private static async Task<Results<Ok<SocialAccountDetailDto>, ValidationProblem, ProblemHttpResult>> UpdateAsync(Guid id, SocialAccountRequest req,
         AssetsDbContext db, AssetAccess access, IEmployeeDirectory dir, AssetClock clock, CancellationToken ct)
     {
-        var a = await db.SocialAccounts.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var a = await Facebook(db).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (a is null) return Problems.NotFound("tài khoản mạng xã hội");
         var v = await ValidateAsync(req, id, db, dir, ct);
         if (v.Failed) return v.Problem();
@@ -141,7 +144,7 @@ internal static class SocialAccountEndpoints
     private static async Task<Results<Ok<SocialAccountDetailDto>, ValidationProblem, ProblemHttpResult>> SetTokenAsync(Guid id, SocialTokenRequest req,
         AssetsDbContext db, AssetAccess access, IEmployeeDirectory dir, IFieldEncryptor enc, SocialService social, AssetClock clock, CancellationToken ct)
     {
-        var a = await db.SocialAccounts.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var a = await Facebook(db).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (a is null) return Problems.NotFound("tài khoản mạng xã hội");
         var token = Clean(req.Token);
         var v = new Validation().Required(token, "token", "Token").MaxLength(token, 4000, "token", "Token")
@@ -161,7 +164,7 @@ internal static class SocialAccountEndpoints
     private static async Task<Results<Ok<SocialAccountDetailDto>, ProblemHttpResult>> SyncAsync(Guid id, AssetsDbContext db, AssetAccess access,
         IEmployeeDirectory dir, SocialService social, CancellationToken ct)
     {
-        var a = await db.SocialAccounts.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var a = await Facebook(db).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (a is null) return Problems.NotFound("tài khoản mạng xã hội");
         if (a.TokenEncrypted is null) return Problems.Conflict("Chưa nhập token System User");
         await social.CheckAndSyncAsync(a, ct);
@@ -171,7 +174,7 @@ internal static class SocialAccountEndpoints
     private static async Task<Results<Ok<SocialAccountDetailDto>, ValidationProblem, ProblemHttpResult>> AssignAsync(Guid id, AssignRequest req,
         ClaimsPrincipal user, AssetsDbContext db, AssetAccess access, AssetOps ops, IEmployeeDirectory dir, AssetClock clock, CancellationToken ct)
     {
-        var a = await db.SocialAccounts.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var a = await Facebook(db).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (a is null) return Problems.NotFound("tài khoản mạng xã hội");
         var v = new Validation().Required(req.EmployeeId?.ToString(), "employeeId", "Nhân viên").MaxLength(req.Note?.Trim(), 1000, "note", "Ghi chú");
         if (v.Failed) return v.Problem();
@@ -196,7 +199,7 @@ internal static class SocialAccountEndpoints
     private static async Task<Results<Ok<SocialAccountDetailDto>, ProblemHttpResult>> ReturnAsync(Guid id, ReturnRequest req, ClaimsPrincipal user,
         AssetsDbContext db, AssetAccess access, AssetOps ops, SocialService social, IEmployeeDirectory dir, AssetClock clock, CancellationToken ct)
     {
-        var a = await db.SocialAccounts.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var a = await Facebook(db).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (a is null) return Problems.NotFound("tài khoản mạng xã hội");
         if (a.HolderEmployeeId is not { } holder) return Problems.Conflict("Tài khoản chưa giao cho ai");
         var me = await access.ViewerAsync(user, ct);
@@ -225,7 +228,7 @@ internal static class SocialAccountEndpoints
     private static async Task<Results<Ok<SocialAccountDetailDto>, ProblemHttpResult>> StatusAsync(Guid id, SocialStatusRequest req, ClaimsPrincipal user,
         AssetsDbContext db, AssetAccess access, SocialService social, IEmployeeDirectory dir, AssetClock clock, CancellationToken ct)
     {
-        var a = await db.SocialAccounts.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var a = await Facebook(db).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (a is null) return Problems.NotFound("tài khoản mạng xã hội");
         if (!Enum.IsDefined(req.Status)) return Problems.Conflict("Trạng thái không hợp lệ");
         if (a.Status == req.Status) return TypedResults.Ok(await DetailAsync(a, db, access, dir, ct));
