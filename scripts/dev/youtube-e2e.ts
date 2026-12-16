@@ -6,12 +6,14 @@
 // khoá không nằm trong URL. Tuỳ chọn NOKEY_API_URL (Api thứ hai cùng DB, KHÔNG có YouTube__ApiKey): thiếu khoá → chỉ nhận ID, không đồng bộ.
 // TEST-298: khoá trên web (Hệ thống → Cấu hình → YouTube, /api/system/settings/youtube) — chỉ admin (HR / nhân viên 403), ưu tiên hơn .env, có hiệu lực
 // ngay (không khởi động lại), xoá → về .env, không lộ khoá ở API / DB (mã hoá) / lịch sử sửa, nút Kiểm tra (đúng / sai / hết quota / chưa có khoá).
+// TEST-299: nút Kiểm tra dò quyền hạn của khoá — Google giả /probe/{gemini|translate|places} (Api cần YouTube__ProbeUrl): chỉ YouTube → "không quyền thừa",
+// gọi được Gemini → cảnh báo, chưa bật API → không báo đã giới hạn, 500 / quá giờ → không xác định (API khác vẫn có kết quả), khoá sai → không dò.
 // Tuỳ chọn PG_CONTAINER (tên container Postgres tạm) để kiểm bí mật trong DB đã mã hoá.
 // Có 2 lần đợi 61 giây (chặn bấm dồn) → cả script ~2,5 phút. CHỈ DB tạm:
 //   docker run -d --name e2e297-pg -e POSTGRES_DB=e2e -e POSTGRES_USER=e2e -e POSTGRES_PASSWORD=e2e -p 127.0.0.1:15497:5432 postgres:18-alpine
 //   Api (từ backend/): env ASPNETCORE_URLS=http://localhost:5297 'ConnectionStrings__Default=Host=127.0.0.1;Port=15497;Database=e2e;Username=e2e;Password=e2e'
 //        Smtp__Host=127.0.0.1 Smtp__Port=1 Smtp__UseSsl=false Telegram__ApiUrl=http://127.0.0.1:9 Firebase__CredentialsPath= Sentry__Dsn= Seq__Url=
-//        YouTube__ApiUrl=http://localhost:5197/youtube/v3 YouTube__ApiKey=e2e-yt-key-297 YouTube__SyncInterval=10:00:00
+//        YouTube__ApiUrl=http://localhost:5197/youtube/v3 YouTube__ProbeUrl=http://localhost:5197/probe YouTube__ApiKey=e2e-yt-key-297 YouTube__SyncInterval=10:00:00
 //        Seed__AdminEmail=yt-admin@officehub-e2e.vn Seed__AdminPassword=Yt-Admin-2026 dotnet run --project src/OfficeHub.Api --no-launch-profile
 //   (tuỳ chọn) Api thứ hai: như trên nhưng ASPNETCORE_URLS=http://localhost:5298 YouTube__ApiKey= (khoá trống)
 //   E2E_LOCAL_DB=1 API_URL=http://localhost:5297 NOKEY_API_URL=http://localhost:5298 bun scripts/dev/youtube-e2e.ts
@@ -62,10 +64,34 @@ const fake = {
 };
 const ytErr = (status: number, reason: string, message: string) =>
   Response.json({ error: { code: status, message, errors: [{ reason, message, domain: 'youtube' }] } }, { status });
+// TEST-299: API Google giả để dò quyền của khoá — /probe/{gemini|translate|places}/… (Api chạy với YouTube__ProbeUrl=http://localhost:5197/probe).
+type ProbeMode = 'allow' | 'blocked' | 'disabled' | 'timeout' | 'html500';
+const probe = { mode: { gemini: 'blocked', translate: 'blocked', places: 'blocked' } as Record<string, ProbeMode>,
+  calls: [] as { path: string; key: string | null; fieldMask: string | null }[] };
+const gErr = (status: number, reason: string) => Response.json({ error: { code: status, message: 'Google says no', status: 'PERMISSION_DENIED',
+  details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason, domain: 'googleapis.com', metadata: { service: 'x.googleapis.com' } }] } }, { status });
+const probeReply = async (u: URL, req: Request) => {
+  const [, , id] = u.pathname.split('/');
+  const key = req.headers.get('x-goog-api-key');
+  probe.calls.push({ path: `${u.pathname}${u.search}`, key, fieldMask: req.headers.get('x-goog-fieldmask') });
+  if (!key || !fake.keys.has(key)) return gErr(400, 'API_KEY_INVALID');
+  switch (probe.mode[id] ?? 'blocked') {
+    case 'allow': return Response.json({ ok: true });
+    case 'disabled': return gErr(403, 'SERVICE_DISABLED');
+    case 'timeout': await sleep(9000); return Response.json({ ok: true });
+    case 'html500': return new Response('<html>Internal error</html>', { status: 500, headers: { 'content-type': 'text/html' } });
+    default: return gErr(403, 'API_KEY_SERVICE_BLOCKED');
+  }
+};
 const server = Bun.serve({
   port: FAKE_PORT,
+  idleTimeout: 30,
   fetch(req) {
     const u = new URL(req.url);
+    if (u.pathname.startsWith('/probe/')) {
+      if (/key=/i.test(u.search)) fake.keyInUrl++;
+      return probeReply(u, req);
+    }
     fake.calls.push(`${u.pathname}${u.search}`);
     if (/key=/i.test(u.search)) fake.keyInUrl++;
     const key = req.headers.get('x-goog-api-key');
@@ -388,6 +414,41 @@ if (NOKEY_API) {
   ok('[web] Kiểm tra dùng channels.list, không search.list', /\/channels\?part=id&id=UC/.test(fake.calls.at(-1) ?? '')
     && !fake.calls.some((c) => c.includes('/search')), fake.calls.at(-1));
 
+  // ---- TEST-299: quyền hạn của khoá (dò bằng cách gọi thử) ----
+  const scopeOf = (r: { body: any }) => r.body?.keyScope;
+  const st = (r: { body: any }, api: string) => scopeOf(r)?.apis?.find((a: any) => a.api === api)?.status;
+  const sc0 = scopeOf(tEnv);
+  ok('[quyền] khoá chỉ gọi được YouTube → "Không phát hiện quyền thừa", YouTube Gọi được, 3 API bị khoá chặn', sc0?.verdict === 'ok'
+    && /Không phát hiện quyền thừa/.test(sc0.summary) && st(tEnv, 'youtube') === 'Allowed'
+    && ['gemini', 'translate', 'places'].every((a) => st(tEnv, a) === 'KeyBlocked') && sc0.apis.every((a: any) => !!a.label && !!a.call)
+    && sc0.consoleUrl === 'https://console.cloud.google.com/apis/credentials' && sc0.notes.some((n: string) => /không xác định được từ đây/.test(n)), sc0);
+  ok('[quyền] dò bằng header, đúng khoá đang hiệu lực, không có key trong URL, Places có field mask id',
+    probe.calls.length === 3 && probe.calls.every((c) => c.key === KEY && !/key=/i.test(c.path))
+    && probe.calls.find((c) => c.path.startsWith('/probe/places/'))?.fieldMask === 'id'
+    && probe.calls.some((c) => c.path === '/probe/gemini/v1beta/models?pageSize=1'), probe.calls);
+  ok('[quyền] phản hồi không chứa khoá / nguyên văn lỗi Google', !tEnv.text.includes(KEY) && !tEnv.text.includes('Google says no'), tEnv.text.slice(0, 300));
+
+  probe.mode.gemini = 'allow';
+  const tAllow = await call(adm, 'POST', `${S}/test`, {});
+  ok('[quyền] khoá gọi được thêm Gemini → cảnh báo nêu đúng tên', scopeOf(tAllow)?.verdict === 'warning' && st(tAllow, 'gemini') === 'Allowed'
+    && /Gemini/.test(scopeOf(tAllow).summary) && !/Translation|Places/.test(scopeOf(tAllow).summary) && /chỉ còn YouTube Data API v3/.test(scopeOf(tAllow).summary),
+  scopeOf(tAllow));
+  probe.mode.gemini = 'blocked';
+  probe.mode.translate = 'disabled';
+  const tDis = await call(adm, 'POST', `${S}/test`, {});
+  ok('[quyền] API chưa bật trên project → không báo là khoá đã giới hạn', scopeOf(tDis)?.verdict === 'info' && st(tDis, 'translate') === 'ServiceDisabled'
+    && !/Không phát hiện quyền thừa/.test(scopeOf(tDis).summary) && scopeOf(tDis).notes.some((n: string) => /Translation.*chưa bật/.test(n)), scopeOf(tDis));
+  probe.mode.translate = 'html500';
+  probe.mode.places = 'timeout';
+  const t0 = Date.now();
+  const tErr = await call(adm, 'POST', `${S}/test`, {});
+  const took = Date.now() - t0;
+  ok('[quyền] một API lỗi 500 / quá giờ → Không xác định được, API còn lại vẫn có kết quả, không chờ quá timeout', tErr.body?.ok === true
+    && st(tErr, 'translate') === 'Unknown' && st(tErr, 'places') === 'Unknown' && st(tErr, 'gemini') === 'KeyBlocked' && scopeOf(tErr).verdict === 'info'
+    && took < 8500, { took, scope: scopeOf(tErr) });
+  probe.mode.translate = 'blocked';
+  probe.mode.places = 'blocked';
+
   // Khoá trên web ưu tiên hơn .env: YouTube giả chỉ nhận khoá web → lưu xong dùng được ngay (không khởi động lại).
   fake.keys = new Set([WEB_KEY]);
   const saved = await call(adm, 'PUT', S, { values: {}, secrets: { apiKey: ` ${WEB_KEY} ` } });
@@ -406,6 +467,8 @@ if (NOKEY_API) {
   await call(adm, 'PUT', S, { values: {}, secrets: { apiKey: WRONG_KEY } });
   const tWrong = await call(adm, 'POST', `${S}/test`, {});
   ok('[web] Kiểm tra khoá sai → báo không hợp lệ', tWrong.body?.ok === false && /không hợp lệ/.test(tWrong.body.message) && !tWrong.text.includes(WRONG_KEY), tWrong.body);
+  ok('[quyền] khoá sai → không dò tiếp (không có keyScope, không gọi API dò)', !scopeOf(tWrong) && !probe.calls.some((c) => c.key === WRONG_KEY),
+    { scope: scopeOf(tWrong), calls: probe.calls.length });
   await call(adm, 'PUT', S, { values: {}, secrets: { apiKey: WEB_KEY } });
   fake.quota = true;
   const tQuota = await call(adm, 'POST', `${S}/test`, {});

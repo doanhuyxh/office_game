@@ -30,7 +30,8 @@ public sealed record SettingsGroupDto(string Group, string Name, string Source, 
 /// <param name="ClearSecrets">Khoá bí mật muốn xoá hẳn (vd SMTP không cần mật khẩu).</param>
 public sealed record SaveSettingsRequest(JsonObject? Values, Dictionary<string, string?>? Secrets, string[]? ClearSecrets);
 
-public sealed record SettingsTestResult(bool Ok, string Message);
+/// <param name="KeyScope">Chỉ nhóm YouTube khi kiểm tra đạt (TEST-299): kết quả dò quyền hạn của khoá. Nhóm khác luôn null.</param>
+public sealed record SettingsTestResult(bool Ok, string Message, YouTubeKeyScope? KeyScope = null);
 
 /// <param name="To">SMTP: email nhận thư thử (trống = email của admin đang đăng nhập). Nhóm khác bỏ qua.</param>
 public sealed record SettingsTestRequest(string? To);
@@ -191,8 +192,8 @@ internal static class SettingsEndpoints
 
     private static async Task<SettingsTestResult> TestYouTubeAsync(IYouTubeKeyCheck youtube, CancellationToken ct)
     {
-        var (ok, message) = await youtube.CheckAsync(ct);
-        return new(ok, message);
+        var r = await youtube.CheckAsync(ct);
+        return new(r.Ok, r.Message, r.Scope);
     }
 
     private static SettingsTestResult TestIp(HttpContext http, OfficeNetwork network, RuntimeConfig runtime)

@@ -67,7 +67,14 @@ export interface ISettingsGroup {
 }
 /** secrets: để trống / bỏ qua = giữ giá trị cũ; clearSecrets: xoá hẳn. */
 export interface ISaveSettingsRequest { values: Record<string, SettingsValue>; secrets?: Record<string, string>; clearSecrets?: string[] }
-export interface ISettingsTestResult { ok: boolean; message: string }
+/** TEST-299: kết quả dò quyền hạn của khoá YouTube (gọi thử từng API — không phải cấu hình đầy đủ của khoá). */
+export type YouTubeKeyProbeStatus = 'Allowed' | 'KeyBlocked' | 'ServiceDisabled' | 'IpBlocked' | 'RefererBlocked' | 'AppBlocked' | 'Unknown';
+export interface IYouTubeKeyApiProbe { api: string; name: string; call: string; status: YouTubeKeyProbeStatus; label: string; note: string | null }
+export interface IYouTubeKeyScope {
+  apis: IYouTubeKeyApiProbe[]; verdict: 'warning' | 'ok' | 'info'; summary: string; notes: string[]; consoleUrl: string;
+}
+/** keyScope: chỉ nhóm YouTube khi kiểm tra đạt (TEST-299). */
+export interface ISettingsTestResult { ok: boolean; message: string; keyScope?: IYouTubeKeyScope | null }
 /** to: SMTP — email nhận thư thử (trống = email của bạn). */
 export interface ISettingsTestRequest { to?: string }
 

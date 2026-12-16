@@ -18,6 +18,9 @@ public sealed class YouTubeSettings
     public string ApiUrl { get; set; } = "https://www.googleapis.com/youtube/v3";
     /// <summary>Chỉ dùng khi test: rút chu kỳ job đồng bộ (mặc định 6 giờ, lần đầu 4 phút sau khởi động), vd <c>00:00:10</c>.</summary>
     public TimeSpan? SyncInterval { get; set; }
+    /// <summary>Chỉ dùng khi test (TEST-299): trỏ các lời gọi dò quyền hạn của khoá sang máy chủ giả — <c>{ProbeUrl}/{mã API}/{đường dẫn}</c>.
+    /// Trống = host Google cố định trong <see cref="Domain.YouTubeKeyScopeRules.Probes"/>.</summary>
+    public string? ProbeUrl { get; set; }
 }
 
 /// <summary>Lỗi YouTube Data API (đã đổi sang câu tiếng Việt, không chứa khoá).</summary>
@@ -47,7 +50,7 @@ internal interface IYouTubeApi
     Task<List<YtVideo>> VideosAsync(IReadOnlyList<string> ids, CancellationToken ct);
 }
 
-internal sealed class YouTubeApi(IHttpClientFactory factory, IOptions<YouTubeSettings> options, RuntimeConfig runtime) : IYouTubeApi, IYouTubeKeyCheck
+internal sealed class YouTubeApi(IHttpClientFactory factory, IOptions<YouTubeSettings> options, RuntimeConfig runtime, YouTubeKeyScopeProbe scopeProbe) : IYouTubeApi, IYouTubeKeyCheck
 {
     public const string HttpClientName = "youtube-data";
 
@@ -56,16 +59,18 @@ internal sealed class YouTubeApi(IHttpClientFactory factory, IOptions<YouTubeSet
 
     public bool HasKey => runtime.YouTubeApiKey is not null;
 
-    /// <summary>Nút "Kiểm tra" (TEST-298): một lần <c>channels.list?part=id</c> (1 đơn vị quota, không <c>search.list</c>).</summary>
-    public async Task<(bool Ok, string Message)> CheckAsync(CancellationToken ct = default)
+    /// <summary>Nút "Kiểm tra" (TEST-298): một lần <c>channels.list?part=id</c> (1 đơn vị quota, không <c>search.list</c>). Đạt → dò quyền hạn của
+    /// khoá (TEST-299, <see cref="YouTubeKeyScopeProbe"/>) bằng CÙNG khoá đó; không đạt → không dò tiếp.</summary>
+    public async Task<YouTubeKeyCheckResult> CheckAsync(CancellationToken ct = default)
     {
-        if (!HasKey) return (false, YouTubeRules.NoApiKeyError + " — nhập khoá rồi lưu trước khi kiểm tra");
+        if (runtime.YouTubeApiKey is not { } key) return new(false, YouTubeRules.NoApiKeyError + " — nhập khoá rồi lưu trước khi kiểm tra");
         try
         {
-            using var _ = await GetAsync($"channels?part=id&id={CheckChannelId}", ct);
-            return (true, $"Khoá YouTube hoạt động ({(runtime.Stored(SettingsGroups.YouTube) is null ? "đọc từ .env" : "lưu trên trang")}): YouTube Data API v3 trả kết quả");
+            using var _ = await GetAsync($"channels?part=id&id={CheckChannelId}", ct, key);
         }
-        catch (YouTubeApiException ex) { return (false, ex.Message); }
+        catch (YouTubeApiException ex) { return new(false, ex.Message); }
+        var scope = await scopeProbe.ProbeAsync(key, ct);
+        return new(true, $"Khoá YouTube hoạt động ({(runtime.Stored(SettingsGroups.YouTube) is null ? "đọc từ .env" : "lưu trên trang")}): YouTube Data API v3 trả kết quả", scope);
     }
 
     public async Task<YtChannel?> ChannelAsync(YouTubeChannelRef r, CancellationToken ct)
@@ -123,9 +128,9 @@ internal sealed class YouTubeApi(IHttpClientFactory factory, IOptions<YouTubeSet
     }
 
     /// <summary>GET có khoá ở header <c>X-Goog-Api-Key</c> (không đặt trong URL → không lọt vào log HTTP). Lỗi → <see cref="YouTubeApiException"/>.</summary>
-    private async Task<JsonDocument> GetAsync(string path, CancellationToken ct)
+    private async Task<JsonDocument> GetAsync(string path, CancellationToken ct, string? useKey = null)
     {
-        var key = runtime.YouTubeApiKey ?? throw new YouTubeApiException(YouTubeRules.NoApiKeyError);
+        var key = useKey ?? runtime.YouTubeApiKey ?? throw new YouTubeApiException(YouTubeRules.NoApiKeyError);
         using var req = new HttpRequestMessage(HttpMethod.Get, $"{options.Value.ApiUrl.TrimEnd('/')}/{path}");
         req.Headers.Add("X-Goog-Api-Key", key);
         HttpResponseMessage res;

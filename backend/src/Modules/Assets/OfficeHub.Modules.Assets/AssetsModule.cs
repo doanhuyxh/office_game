@@ -53,6 +53,7 @@ public sealed class AssetsModule : IModule
         // Kênh YouTube (TEST-297): chỉ đọc dữ liệu công khai bằng API key (tuỳ chọn — thiếu khoá vẫn chạy, không đồng bộ)
         services.AddOptions<YouTubeSettings>().Bind(config.GetSection(YouTubeSettings.Section));
         services.AddHttpClient(YouTubeApi.HttpClientName).ConfigureHttpClient(c => c.Timeout = Domain.YouTubeRules.HttpTimeout);
+        services.AddScoped<YouTubeKeyScopeProbe>(); // dò quyền hạn của khoá sau nút Kiểm tra (TEST-299)
         services.AddScoped<YouTubeApi>();
         services.AddScoped<IYouTubeApi>(sp => sp.GetRequiredService<YouTubeApi>());
         services.AddScoped<IYouTubeKeyCheck>(sp => sp.GetRequiredService<YouTubeApi>()); // nút "Kiểm tra" ở Hệ thống → Cấu hình (TEST-298)

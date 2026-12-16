@@ -16,6 +16,7 @@ import { errorMessage, fieldErrors } from '@/utils/errors';
 import { useSettingsMutations } from '../../hooks/useSystem';
 import type { ISaveSettingsRequest, ISettingsGroup } from '../../types/system.types';
 import { isDefaultsGroup } from '../../utils/settings-groups';
+import { YouTubeKeyScope } from '../youtube-key-scope';
 
 /**
  * Khung chung của một nhóm cấu hình (tab Cấu hình): nguồn đang dùng (DB / .env / mặc định), Lưu, Kiểm tra, Dùng lại .env / Về mặc định.
@@ -104,6 +105,7 @@ export function SettingsCardShell({ group, icon: Icon, description, dirty, build
               {test.data ? test.data.message : errorMessage(test.error)}
             </p>
           )}
+          {test.data?.keyScope && <YouTubeKeyScope scope={test.data.keyScope} />}
         </form>
       </CardContent>
     </Card>
