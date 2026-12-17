@@ -100,6 +100,7 @@ public sealed class IdentityModule : IModule
         PasswordEndpoints.Map(api);
         AccessTokenEndpoints.Map(api);
         AvatarEndpoints.Map(api);
+        PreferenceEndpoints.Map(api);
         TwoFactorEndpoints.Map(api);
         OAuthEndpoints.Map(api);
     }

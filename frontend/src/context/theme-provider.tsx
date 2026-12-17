@@ -80,11 +80,16 @@ interface ThemeContextValue {
   setCustom: (c: CustomPalette) => void;
   /** Màu gốc đang hiệu lực (bảng có sẵn hoặc tự chỉnh). */
   seeds: PaletteSeeds;
+  /** Thay cả bộ (bản lưu theo tài khoản, TEST-317) — ghi localStorage, giá trị sai thì về mặc định như khi đọc localStorage. */
+  replace: (saved: { theme: Theme; palette: string; custom: CustomPalette | null }) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-/** Theme (chế độ + bảng màu) — chỉ là tuỳ chọn hiển thị, lưu localStorage của trình duyệt. */
+/**
+ * Theme (chế độ + bảng màu) — tuỳ chọn hiển thị, lưu localStorage của trình duyệt (áp trước khi React tải, không nháy màu).
+ * Khi đã đăng nhập, `ThemeAccountSync` (features/appearance) đồng bộ với tài khoản qua `replace` + lưu lên server.
+ */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(readTheme);
   const [custom, setCustomState] = useState<CustomPalette | null>(readCustom);
@@ -126,6 +131,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setPaletteState(CUSTOM_PALETTE);
     },
     seeds,
+    replace: ({ theme: t, palette: p, custom: c }) => {
+      const mode: Theme = t === 'light' || t === 'dark' || t === 'system' ? t : 'system';
+      const next = p === CUSTOM_PALETTE ? (c ? p : DEFAULT_PALETTE) : findPreset(p) ? p : DEFAULT_PALETTE;
+      write(STORAGE_KEY.theme, mode);
+      write(STORAGE_KEY.paletteCustom, c ? JSON.stringify(c) : null);
+      write(STORAGE_KEY.palette, next);
+      setThemeState(mode);
+      setCustomState(c);
+      setPaletteState(next);
+    },
   };
 
   return <ThemeContext value={value}>{children}</ThemeContext>;

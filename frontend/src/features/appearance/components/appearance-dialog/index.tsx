@@ -191,7 +191,7 @@ export function AppearanceDialog({ open, onOpenChange }: { open: boolean; onOpen
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl" data-testid="appearance-dialog">
         <DialogHeader>
           <DialogTitle>Màu giao diện</DialogTitle>
-          <DialogDescription>Chỉ áp dụng trên trình duyệt này. Xuất file để dùng lại ở máy khác hoặc gửi đồng nghiệp.</DialogDescription>
+          <DialogDescription>Đồng bộ theo tài khoản. Xuất file để gửi đồng nghiệp hoặc giữ một bản riêng.</DialogDescription>
         </DialogHeader>
 
         <section className="grid gap-2">

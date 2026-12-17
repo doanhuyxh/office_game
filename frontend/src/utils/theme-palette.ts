@@ -1,5 +1,5 @@
 /**
- * Bảng màu giao diện (chỉ là tuỳ chọn hiển thị, lưu localStorage — giai đoạn 1, không đồng bộ tài khoản).
+ * Bảng màu giao diện (tuỳ chọn hiển thị, lưu localStorage + đồng bộ theo tài khoản qua features/appearance ThemeAccountSync, TEST-317).
  * Mỗi bảng màu = vài màu gốc (PaletteSeeds); derivePalette sinh ra biến CSS cho cả sáng lẫn tối, theme-provider gắn inline lên <html>
  * (đè :root / .dark trong global.css). Bảng "default" không gắn gì → giữ nguyên global.css.
  * Nhập file: chỉ nhận đúng các khoá màu gốc đã kiểm (hex / số trong khoảng) — không bao giờ nhận CSS thô.

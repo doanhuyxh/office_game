@@ -38,6 +38,7 @@ Không transaction trải nhiều module (mỗi request gọi `SaveChangesAsync`
 
 | File | Nội dung |
 | --- | --- |
-| [database-hr.md](database-hr.md) | Schema `identity`, `org`, `attendance` |
+| [database-identity.md](database-identity.md) | Schema `identity` |
+| [database-hr.md](database-hr.md) | Schema `org`, `attendance` |
 | [database-projects.md](database-projects.md) | Schema `projects`, `sales` |
 | [database-finance-news.md](database-finance-news.md) | Schema `finance`, `news`, `settings`, ghi chú `audit` / `meetings` |

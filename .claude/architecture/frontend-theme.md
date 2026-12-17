@@ -1,6 +1,6 @@
 # Front-end: theme (chế độ, bảng màu, tự chỉnh)
 
-> Về [frontend-layout.md](frontend-layout.md) · [frontend.md](frontend.md). Chỉ là tuỳ chọn hiển thị, lưu localStorage của trình duyệt (giai đoạn 1 — chưa đồng bộ theo tài khoản).
+> Về [frontend-layout.md](frontend-layout.md) · [frontend.md](frontend.md). Chỉ là tuỳ chọn hiển thị: lưu localStorage của trình duyệt (áp trước khi React tải) và đồng bộ theo tài khoản khi đã đăng nhập (TEST-317).
 
 ## Hai lựa chọn độc lập
 
@@ -39,3 +39,19 @@
 - Nhập (`parseThemeFile`): ≤ 16 KB, đúng JSON, `officehubTheme` là số không lớn hơn phiên bản hiện có; hex `#rrggbb`, số được kẹp vào khoảng
   và làm tròn theo bước; khoá lạ bỏ qua; tên ≤ 60 ký tự, bỏ ký tự điều khiển. **Không bao giờ nhận CSS thô** (tránh `url()` / ẩn giao diện).
   Nhập thành công → áp ngay như màu tự chỉnh.
+
+## Đồng bộ theo tài khoản (TEST-317)
+
+- BE: `GET` / `PUT /api/me/preferences` (module Identity, `PreferenceEndpoints`) — chỉ của chính mình, token AI bị chặn (không có trong
+  allowlist). Body / kết quả `{ theme: { mode, palette, custom: { name, seeds } | null } | null }`; `theme: null` = xoá. Bảng
+  `identity.user_preferences` ([database-identity.md](database-identity.md)).
+- Kiểm ở BE (`Domain/PreferenceRules.cs`, y như `parseSeeds` / `parseThemeFile`): `mode` ∈ light/dark/system; `palette` ∈ id có sẵn
+  (`PreferenceRules.Palettes` — **thêm bảng màu ở `PALETTE_PRESETS` phải sửa cả danh sách này**) hoặc `custom` (khi đó bắt buộc có
+  `custom`); hex `#rrggbb` (lưu chữ thường); `tint` 0..5, `radius` 0..1.25 bước 0.125 (kẹp + làm tròn nửa lên); tên ≤ 60, bỏ ký tự điều
+  khiển; thân ≤ 4 KB; khoá lạ bỏ qua. Sai → 400 key `theme.mode` / `theme.palette` / `theme.custom` / `body`. Không lưu / trả CSS thô.
+- FE: `ThemeAccountSync` (`features/appearance`) gắn ở route `protected` (`routes/router.tsx`) — trang công khai và đăng nhập không gọi
+  API. Lần đầu: server có → `useTheme().replace` (ghi đè localStorage); chưa có → đẩy bản localStorage lên. Sau đó mỗi lần đổi:
+  localStorage ngay + `PUT` sau ~1 giây (so chuỗi JSON chuẩn, `utils/themeSnapshot.ts`). Lỗi → giữ bản local, không toast. Query
+  `['preferences']` bị xoá khi đăng xuất (không lọt sang tài khoản khác cùng trình duyệt).
+- Mỗi lúc 1 thiết bị ([auth-sessions.md](../business/auth-sessions.md)) → "đồng bộ" là đăng nhập máy khác thì nhận theme đã lưu; e2e
+  `scripts/dev/preferences-e2e.ts` ([e2e/hr-system-2.md](e2e/hr-system-2.md)).

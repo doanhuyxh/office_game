@@ -35,7 +35,8 @@
 | Route API hệ thống / audit / AI (`/api/system/*`, `/api/audit/*`, `/api/ai-usage/*`) | [routes-system.md](routes-system.md) |
 | Danh sách trang FE + guard (`router.tsx`) | [routes-pages.md](routes-pages.md) |
 | Thêm / sửa bảng, index, migration, quy tắc ghi dữ liệu | [database.md](database.md) |
-| Schema identity / org / attendance | [database-hr.md](database-hr.md) |
+| Schema identity (tài khoản, token AI, OAuth, tuỳ chọn) | [database-identity.md](database-identity.md) |
+| Schema org / attendance | [database-hr.md](database-hr.md) |
 | Schema projects / sales | [database-projects.md](database-projects.md) |
 | Schema finance / news / settings | [database-finance-news.md](database-finance-news.md) |
 | Schema approval / leave / notifications / contracts / documents | [database-workflow.md](database-workflow.md) |

@@ -17,6 +17,7 @@ public sealed class OfficeIdentityDbContext(DbContextOptions<OfficeIdentityDbCon
     public DbSet<OAuthCode> OAuthCodes => Set<OAuthCode>();
     public DbSet<OAuthGrant> OAuthGrants => Set<OAuthGrant>();
     public DbSet<UserAvatar> UserAvatars => Set<UserAvatar>();
+    public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
     public DbSet<AttemptCounterRow> AttemptCounters => Set<AttemptCounterRow>();
     public DbSet<PasswordResetRequest> PasswordResetRequests => Set<PasswordResetRequest>();
 
@@ -99,6 +100,14 @@ public sealed class OfficeIdentityDbContext(DbContextOptions<OfficeIdentityDbCon
             a.HasKey(x => x.UserId);
             a.Property(x => x.Look).HasColumnType("jsonb").IsRequired();
             a.HasOne<AppUser>().WithOne().HasForeignKey<UserAvatar>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<UserPreference>(p =>
+        {
+            p.ToTable("user_preferences");
+            p.HasKey(x => x.UserId);
+            p.Property(x => x.Theme).HasColumnType("jsonb").IsRequired();
+            p.HasOne<AppUser>().WithOne().HasForeignKey<UserPreference>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<AppUser>(u =>

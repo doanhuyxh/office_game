@@ -12,6 +12,7 @@ import { guestOnly, requireAuth, requireSession, requireTwoFactorSetup } from '@
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Spinner } from '@/components/feedback/Spinner';
 import { AcceptInviteForm, ChangePasswordForm, ForgotPasswordForm, LoginForm, ResetPasswordForm, TwoFactorSetupPage } from '@/features/auth';
+import { ThemeAccountSync } from '@/features/appearance';
 import { PATHS } from '@/config/paths';
 import { Forbidden } from '@/components/feedback/Forbidden';
 import { NotFoundPage } from '@/components/feedback/NotFoundPage';
@@ -91,7 +92,13 @@ const protectedRoute = createRoute({
   getParentRoute: () => root,
   id: 'protected',
   beforeLoad: async ({ context, location }) => ({ me: await requireAuth(context.queryClient, location.href) }),
-  component: Outlet,
+  // Theme theo tài khoản (TEST-317) chỉ đồng bộ khi đã đăng nhập; trang công khai / đăng nhập chỉ dùng localStorage.
+  component: () => (
+    <>
+      <ThemeAccountSync />
+      <Outlet />
+    </>
+  ),
 });
 
 // Văn phòng 3D: toàn màn hình, không có sidebar.

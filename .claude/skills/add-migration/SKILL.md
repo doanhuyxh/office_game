@@ -37,7 +37,7 @@ Lệnh `dotnet ef migrations add …` ở [commands.md](../../architecture/comma
 
 ## 5. Cập nhật cùng commit
 
-- Bảng / cột / index / tên migration vào file schema đúng module: [database-hr.md](../../architecture/database-hr.md) · [database-projects.md](../../architecture/database-projects.md) · [database-finance-news.md](../../architecture/database-finance-news.md) · [database-workflow.md](../../architecture/database-workflow.md) · [database-workflow-audit-docs.md](../../architecture/database-workflow-audit-docs.md) · [database-workflow-assets.md](../../architecture/database-workflow-assets.md). File > 8 KB → tách + thêm dòng mục lục.
+- Bảng / cột / index / tên migration vào file schema đúng module: [database-identity.md](../../architecture/database-identity.md) · [database-hr.md](../../architecture/database-hr.md) · [database-projects.md](../../architecture/database-projects.md) · [database-finance-news.md](../../architecture/database-finance-news.md) · [database-workflow.md](../../architecture/database-workflow.md) · [database-workflow-audit-docs.md](../../architecture/database-workflow-audit-docs.md) · [database-workflow-assets.md](../../architecture/database-workflow-assets.md). File > 8 KB → tách + thêm dòng mục lục.
 - Đổi DTO kéo theo → interface `I*` ở FE; đổi nghiệp vụ → `.claude/business/<module>.md`.
 
 ## 6. Kiểm
