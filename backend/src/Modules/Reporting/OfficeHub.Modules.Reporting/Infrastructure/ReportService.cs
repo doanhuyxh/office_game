@@ -37,11 +37,22 @@ internal sealed class ReportService(IEmployeeDirectory dir, IAttendanceReports a
     public TimeZoneInfo Tz => _tz;
     public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), _tz).DateTime);
 
-    /// <summary>"yyyy-MM" → ngày 1 của tháng; trống = tháng hiện tại (giờ VN); sai → null.</summary>
-    public DateOnly? ParseMonth(string? month)
+    /// <summary>Tháng sớm nhất được báo cáo.</summary>
+    public static readonly DateOnly MinMonth = new(2000, 1, 1);
+
+    /// <summary>Số tháng tối đa sau tháng hiện tại được báo cáo.</summary>
+    public const int MaxMonthsAhead = 12;
+
+    public DateOnly? ParseMonth(string? month) => ParseMonth(month, Today);
+
+    /// <summary>"yyyy-MM" → ngày 1 của tháng; trống = tháng hiện tại (giờ VN); sai định dạng hoặc ngoài khoảng
+    /// <see cref="MinMonth"/> … tháng hiện tại + <see cref="MaxMonthsAhead"/> → null.</summary>
+    public static DateOnly? ParseMonth(string? month, DateOnly today)
     {
-        if (string.IsNullOrWhiteSpace(month)) return new DateOnly(Today.Year, Today.Month, 1);
-        return DateOnly.TryParseExact(month.Trim() + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+        var current = new DateOnly(today.Year, today.Month, 1);
+        if (string.IsNullOrWhiteSpace(month)) return current;
+        if (!DateOnly.TryParseExact(month.Trim() + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)) return null;
+        return d >= MinMonth && d <= current.AddMonths(MaxMonthsAhead) ? d : null;
     }
 
     public static EmployeeBrief Brief(EmployeeRef e) => new(e.Id, e.Code, e.FullName, e.DepartmentName, e.IsActive, e.JoinedAt, e.LeftAt);

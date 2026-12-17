@@ -30,7 +30,7 @@ Module **không có DB**: đọc dữ liệu các module khác qua `*.Contracts`
 | GET | `/leave-payout` · `.xlsx` | HR | Người đang làm + đã nghỉ trong năm: quỹ phép, lương ngày, tiền phép (`payoutDue` = đã nghỉ → phải trả). Có `page` → `LeavePayoutPage` (tính cho trang + `due` toàn bộ) |
 | GET | `/leave-payout/me` | đăng nhập (web) | Tiền phép ước tính của chính mình (trang Nghỉ phép); 404 nếu chưa có hồ sơ |
 
-Tháng sai định dạng → 400 `month`. Excel tạo bằng ClosedXML (`Infrastructure/ExcelExport.cs`).
+Tháng sai định dạng hoặc ngoài khoảng **2000-01 … tháng hiện tại (giờ VN) + 12** → 400 `month` (`ReportService.ParseMonth`). Excel tạo bằng ClosedXML (`Infrastructure/ExcelExport.cs`).
 
 ## FE
 

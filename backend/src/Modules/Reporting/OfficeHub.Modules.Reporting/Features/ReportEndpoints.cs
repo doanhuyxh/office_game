@@ -33,7 +33,8 @@ internal static class ReportEndpoints
         g.MapGet("/leave-payout/me", MyLeavePayoutAsync);
     }
 
-    private static ValidationProblem BadMonth() => new Validation().Add("month", "Tháng phải có dạng yyyy-MM").Problem();
+    private static ValidationProblem BadMonth() => new Validation()
+        .Add("month", $"Tháng phải có dạng yyyy-MM, từ {ReportService.MinMonth:yyyy-MM} tới {ReportService.MaxMonthsAhead} tháng sau tháng hiện tại").Problem();
 
     private static async Task<Results<FileContentHttpResult, ValidationProblem>> TimesheetExcelAsync(string? month, ClaimsPrincipal user,
         ReportService svc, CancellationToken ct)
