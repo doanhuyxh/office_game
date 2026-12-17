@@ -15,6 +15,7 @@ Việc **cấp tài khoản cho nhân viên** do HR làm ở module Organization
 | POST | `/api/auth/change-password` | đăng nhập | `{ currentPassword, newPassword }` → 204; sai → 400 ValidationProblem (key = mã lỗi Identity) |
 | POST | `/api/auth/forgot-password` | ẩn danh, rate limit | `{ email }` → **luôn 204** |
 | POST | `/api/auth/reset-password` | ẩn danh, rate limit | `{ userId, token, newPassword }` → 204 |
+| GET | `/api/auth/password-policy` | ẩn danh | Chính sách mật khẩu hiện hành (FE kiểm trước khi gửi) — mục "Mật khẩu" dưới |
 | POST | `/api/auth/login/2fa`, `/api/auth/2fa/*` | | Xác thực 2 lớp → [auth-2fa.md](auth-2fa.md) |
 
 ## Đăng nhập (`LoginAsync`)

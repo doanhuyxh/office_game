@@ -40,7 +40,7 @@ public interface IAccountService
 
     /// <summary>
     /// Đổi họ tên hiển thị của tài khoản theo hồ sơ nhân viên (HR sửa họ tên). Không đổi security stamp: cookie được dựng lại claim
-    /// ở mọi request (ValidationInterval = 0) nên tên mới có hiệu lực ngay, không đăng xuất ai. false = không tìm thấy tài khoản.
+    /// ở mọi request (CachedSecurityStampValidator; ghi users tự xoá cache xác thực) nên tên mới có hiệu lực ngay, không đăng xuất ai. false = không tìm thấy tài khoản.
     /// </summary>
     Task<bool> SetFullNameAsync(Guid userId, string fullName, CancellationToken ct = default);
 
