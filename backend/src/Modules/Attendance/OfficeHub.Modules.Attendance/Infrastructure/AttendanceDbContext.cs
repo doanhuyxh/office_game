@@ -73,7 +73,7 @@ public sealed class AttendanceDbContext(DbContextOptions<AttendanceDbContext> op
         b.Entity<Holiday>(e =>
         {
             e.ToTable("holidays");
-            e.Property(x => x.Name).HasMaxLength(150);
+            e.Property(x => x.Name).HasMaxLength(Holiday.NameMaxLength);
             e.HasIndex(x => x.Date).IsUnique();
         });
     }

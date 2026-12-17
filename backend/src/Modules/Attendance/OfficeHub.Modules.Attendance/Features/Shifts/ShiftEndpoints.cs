@@ -204,10 +204,13 @@ internal static class ShiftEndpoints
 
     private static async Task<Results<Ok<HolidayDto>, ValidationProblem>> CreateHolidayAsync(CreateHolidayRequest req, AttendanceDbContext db, CancellationToken ct)
     {
-        var v = new Validation().Required(req.Name, "name", "Tên ngày lễ").When(req.Date == default, "date", "Chọn ngày");
+        var name = (req.Name ?? "").Trim(); // body JSON có thể thiếu name dù kiểu không null
+        var v = new Validation().Required(name, "name", "Tên ngày lễ")
+            .MaxLength(name, Holiday.NameMaxLength, "name", "Tên ngày lễ") // TEST-303: quá cột varchar → 400 thay vì lỗi lưu
+            .When(req.Date == default, "date", "Chọn ngày");
         if (await db.Holidays.AnyAsync(h => h.Date == req.Date, ct)) v.Add("date", "Ngày này đã là ngày lễ");
         if (v.Failed) return v.Problem();
-        var h = new Holiday { Date = req.Date, Name = req.Name.Trim() };
+        var h = new Holiday { Date = req.Date, Name = name };
         db.Holidays.Add(h);
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(new HolidayDto(h.Id, h.Date, h.Name));

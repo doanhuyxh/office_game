@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | `/shifts` | đăng nhập | HR: POST, PUT `/{id}`, DELETE `/{id}` (xoá mềm) |
 | `/schedules` | HR | HR: `PUT { employeeId?, effectiveFrom, days[7] }`, `DELETE ?employeeId=&effectiveFrom=` |
-| `/holidays?year=` | đăng nhập | HR: POST `{ date, name }`, DELETE `/{id}` |
+| `/holidays?year=` | đăng nhập | HR: POST `{ date, name }` (`name` ≤ 150 ký tự sau trim, `Holiday.NameMaxLength` — vượt → 400 field `name`, TEST-303), DELETE `/{id}` |
 
 Validate ca (giờ `"HH:mm"`): `"Ca cố định cần giờ vào"`, `"Ca cố định cần giờ ra"`, `"Giờ ra phải sau giờ vào (chưa hỗ trợ ca qua đêm)"`, `"Số phút cho phép trễ từ 0 đến 120"`, `"Số giờ phải đủ từ 1 đến 16 tiếng"`, `"Giờ vào muộn nhất phải sau giờ vào sớm nhất"`, `"Nhập đủ cả giờ bắt đầu và kết thúc nghỉ"`, `"Giờ kết thúc nghỉ phải sau giờ bắt đầu"`. Lưu ca `Fixed` thì xoá các field linh hoạt và ngược lại.
 

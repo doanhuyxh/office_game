@@ -29,7 +29,7 @@ export function HolidaysPanel() {
       </div>
       <form onSubmit={add} className="flex flex-wrap gap-2">
         <Input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className="w-44" aria-label="Ngày" />
-        <Input required placeholder="Tên ngày lễ (vd: Quốc khánh)" value={name} onChange={(e) => setName(e.target.value)} className="min-w-56 flex-1" />
+        <Input required maxLength={150} placeholder="Tên ngày lễ (vd: Quốc khánh)" value={name} onChange={(e) => setName(e.target.value)} className="min-w-56 flex-1" />
         <Button type="submit" loading={create.isPending}>Thêm</Button>
       </form>
       <ul className="divide-y rounded-xl border bg-card">

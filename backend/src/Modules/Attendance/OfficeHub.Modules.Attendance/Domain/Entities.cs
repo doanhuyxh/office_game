@@ -98,6 +98,9 @@ public sealed class AttendanceEvent
 [Audited]
 public sealed class Holiday
 {
+    /// <summary>Độ dài tối đa tên ngày lễ (cột varchar, TEST-303).</summary>
+    public const int NameMaxLength = 150;
+
     public Guid Id { get; set; } = Guid.CreateVersion7();
     public DateOnly Date { get; set; }
     public required string Name { get; set; }
