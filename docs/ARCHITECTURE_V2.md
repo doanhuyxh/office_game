@@ -38,7 +38,8 @@
 | Wolverine (sự kiện/outbox), Hangfire (job) | ⏳ (chưa cần — job nền dùng BackgroundService, module gọi nhau đồng bộ; Lưu trữ, TEST-53) |
 | **Tăng ca**: đăng ký trước / khai bù 7 ngày, duyệt quản lý → HR, tính theo giờ trên đơn, tách 150 / 200 / 300% theo loại ngày, cảnh báo 40 giờ/tháng · 200 giờ/năm | ✅ |
 | **Nhắc quên chấm ra** (hết ca vẫn "vào"; sáng hôm sau nhắc giải trình) | ✅ |
-| Engine 3D đầy đủ (viết mới), dựng theo mặt bằng thật | ⏳ |
+| Engine 3D đầy đủ (viết mới), dựng theo mặt bằng thật — avatar, đồ đạc, va chạm + A\*, ngồi ghế, joystick mobile (`features/office/engine`) | ✅ |
+| Trạng thái "Vắng" trong văn phòng 3D + phát presence sang Attendance | ⏳ |
 
 ---
 
@@ -354,7 +355,7 @@ Không còn module khung; `GET /api/reports/_status`, `/api/audit/_status` vẫn
 - Cần `LiveKit__*`. Secret ngắn hơn 32 ký tự thì app không khởi động.
 - Không cấu hình thì trả 503.
 
-**⏳ Còn thiếu:** port logic va chạm / ngồi / vùng từ MVP, trạng thái "Vắng", phát sự kiện presence sang Attendance (qua Wolverine). (Chọn phòng voice theo vị trí ✅.)
+**⏳ Còn thiếu:** trạng thái "Vắng", phát sự kiện presence sang Attendance (qua Wolverine). (Va chạm / ngồi / vùng trong engine mới ✅ · chọn phòng voice theo vị trí ✅.)
 
 ---
 
@@ -444,7 +445,7 @@ root
   - `OfficeView` (React) dựng HUD: tên, số người online, vùng hiện tại, chat, nút chấm công (đang tắt).
   - `officeHub.ts` lo kết nối SignalR.
 - CSS gói trong `.office-root` để không ảnh hưởng các trang nhân sự.
-- **⏳** Viết mới avatar, đồ đạc, va chạm, ngồi, joystick mobile (code MVP cũ đã được xoá có chủ ý), rồi dựng theo mặt bằng thật.
+- ✅ Đã viết mới avatar, đồ đạc, va chạm (`navGrid.ts`, A\*), ngồi (`sitSpots.ts`), joystick mobile (`components/joystick`), dựng theo mặt bằng thật (`officeMap.ts`) — chi tiết `.claude/business/` mảng văn phòng 3D.
 
 ### Build
 
