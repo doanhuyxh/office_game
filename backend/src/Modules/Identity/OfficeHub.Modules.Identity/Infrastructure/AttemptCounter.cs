@@ -68,6 +68,8 @@ public sealed class MemoryAttemptStore(TimeProvider clock) : IAttemptStore
 /// Chặn dò mật khẩu mà KHÔNG cho người khác khoá tài khoản của nạn nhân (TEST-20):
 /// sai N lần / M phút từ một IP (mặc định 5 / 15, theo cấu hình Bảo mật → Mật khẩu — TEST-260) → chỉ IP đó bị chặn với tài khoản đó;
 /// sai tổng 30 lần / giờ từ mọi IP → chặn tài khoản (tấn công phân tán).
+/// Đánh đổi đã chốt (TEST-304): tầng tài khoản kiểm trước khi so mật khẩu và không xoá khi đăng nhập đúng → người khác vẫn làm chủ
+/// tài khoản bị chặn được tới hết cửa sổ 1 giờ; chấp nhận để chống dò mật khẩu phân tán.
 /// Đăng nhập không dùng lockout của Identity (ai biết tên đăng nhập cũng khoá được người khác 15 phút). Bộ đếm lưu DB (TEST-27).
 /// </summary>
 public sealed class LoginThrottle(IAttemptStore store, PasswordPolicySettings policy)

@@ -65,7 +65,8 @@ internal static class AuthEndpoints
             return LoginFailed(runtime);
         }
 
-        // lockoutOnFailure: false — sai mật khẩu không khoá cả tài khoản (người khác cố tình khoá được); LoginThrottle chặn theo IP.
+        // lockoutOnFailure: false — sai mật khẩu không khoá cả tài khoản (người khác cố tình khoá được); LoginThrottle chặn theo tài khoản + IP
+        // (và 30 lần / giờ / tài khoản từ mọi IP — đánh đổi đã chốt TEST-304, xem LoginThrottle).
         // Tài khoản vẫn có thể bị khoá bởi lần sai mã 2FA / xác nhận tạo token → IsLockedOut trả cùng phản hồi.
         var result = await signIn.PasswordSignInAsync(user, req.Password ?? "", req.RememberMe, lockoutOnFailure: false);
         if (result.IsLockedOut) return LoginFailed(runtime);
