@@ -9,6 +9,7 @@ export const ENTITY_LABEL: Record<string, string> = {
   Asset: 'Tài liệu', Project: 'Dự án', DocType: 'Loại tài liệu',
   Category: 'Loại thiết bị', Device: 'Thiết bị', Service: 'Dịch vụ', ServiceSeat: 'Tài khoản dịch vụ',
   SystemSetting: 'Cấu hình hệ thống', Milestone: 'Mốc nghiệm thu',
+  PayrollSettings: 'Thông số lương', EmployeePayProfile: 'Hồ sơ thuế', PayPeriod: 'Kỳ lương', PayAdjustment: 'Khoản cộng trừ lương',
 };
 
 export const ACTION: Record<string, { label: string; tone: StatusTone }> = {
@@ -29,6 +30,7 @@ const FIELD_LABEL: Record<string, string> = {
   MustChangePassword: 'Buộc đổi mật khẩu', PasswordHash: 'Mật khẩu', UserName: 'Tên đăng nhập', Roles: 'Vai trò', EmailConfirmed: 'Đã xác nhận email', TwoFactorEnabled: 'Xác thực 2 lớp',
   StartTime: 'Giờ vào', EndTime: 'Giờ ra', GraceMinutes: 'Phút cho phép trễ', RequiredMinutes: 'Phút phải đủ', EarliestIn: 'Vào sớm nhất',
   LatestIn: 'Vào muộn nhất', BreakStart: 'Nghỉ trưa từ', BreakEnd: 'Nghỉ trưa đến', DayOfWeek: 'Thứ', ShiftId: 'Ca', EmployeeId: 'Nhân viên',
+  RulesJson: 'Thông số', Dependents: 'Người phụ thuộc', Insured: 'Đóng bảo hiểm', TaxCode: 'Mã số thuế',
   EffectiveFrom: 'Áp dụng từ', Date: 'Ngày', Days: 'Số ngày', Reason: 'Lý do', CreatedByName: 'Người tạo', IsPaid: 'Có lương',
   UsesAnnualBalance: 'Trừ phép năm',
   CategoryId: 'Loại', Brand: 'Hãng', Model: 'Model', SerialNumber: 'Số serial', PurchaseDate: 'Ngày mua', PurchasePrice: 'Giá mua',

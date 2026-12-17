@@ -277,7 +277,7 @@ function SettingsTab() {
       <div className="flex gap-2 rounded-md bg-warning/15 p-3 text-sm text-warning">
         <AlertTriangle className="mt-0.5 size-4 shrink-0" />
         <span>Thông số mặc định lấy theo quy định 2026 mà hệ thống biết (lương cơ sở, lương tối thiểu vùng I, giảm trừ 15,5 tr / 6,2 tr, biểu thuế 5 bậc).
-          <b> Kế toán cần đối chiếu văn bản hiện hành trước khi chốt lương thật.</b> Lưu bản mới với ngày hiệu lực — kỳ đã chốt không bị ảnh hưởng.</span>
+          <b> Kế toán cần đối chiếu văn bản hiện hành trước khi chốt lương thật.</b> Lưu bản mới với ngày hiệu lực (ngày 1 của tháng) — kỳ đã chốt không bị ảnh hưởng; bộ thông số đã dùng cho kỳ đã chốt không ghi đè được, mọi lần lưu có lịch sử sửa.</span>
       </div>
       <Card>
         <CardHeader>
@@ -311,7 +311,7 @@ function SettingsTab() {
           </div>
           {errors.rules && <p className="text-sm text-destructive">{errors.rules}</p>}
           <div className="flex flex-wrap items-end gap-3">
-            <FormField id="r-from" label="Hiệu lực từ" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <FormField id="r-from" label="Hiệu lực từ" type="date" value={from} onChange={(e) => setFrom(e.target.value)} error={errors.effectiveFrom} />
             <Button loading={save.isPending} loadingText="Đang lưu…" onClick={() => save.mutate({ effectiveFrom: from, rules }, {
               onSuccess: () => toast.success('Đã lưu thông số'), onError: (e) => !Object.keys(fieldErrors(e)).length && toast.error(errorMessage(e)),
             })}>Lưu thông số</Button>

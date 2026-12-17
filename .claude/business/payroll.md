@@ -24,7 +24,7 @@ Chủ dự án chốt 2026-11-06: **tính đầy đủ theo luật VN**, mọi t
 
 ## Bảng
 
-- `settings` (EffectiveFrom, RulesJson) — bản có hiệu lực mới nhất ≤ ngày 1 của tháng. `PayrollMigrator` seed bản mặc định từ 2026-01-01.
+- `settings` [Audited] (EffectiveFrom, RulesJson) — bản có hiệu lực mới nhất ≤ ngày 1 của tháng. `PayrollMigrator` seed bản mặc định từ 2026-01-01.
 - `profiles` [Audited]: người phụ thuộc, `Insured` (null = tự động theo HĐ), MST, ghi chú.
 - `periods` [Audited]: tháng, Draft / Locked, tổng hợp, bộ thông số đã dùng.
 - `payslips`: `DataEncrypted` (JSON `PayslipData`, AES-GCM `IFieldEncryptor`) — xoá & ghi lại trong 1 transaction mỗi lần tính.
@@ -34,7 +34,7 @@ Chủ dự án chốt 2026-11-06: **tính đầy đủ theo luật VN**, mọi t
 
 | | Đường dẫn | Ghi chú |
 | --- | --- | --- |
-| HR | `GET/POST /settings` | POST `{ effectiveFrom, rules }`; validate: tỉ lệ 0–50 %, bậc thuế tăng dần, bậc cuối không giới hạn |
+| HR | `GET/POST /settings` | POST `{ effectiveFrom, rules }`; validate (`Domain/PayrollSettingsRules`): `effectiveFrom` ngày 1, tỉ lệ 0–50 %, giảm trừ / ngưỡng ≥ 0, `unpaidDaysNoInsurance` 0–31, bậc thuế tăng dần + thuế suất 0–100 %, bậc cuối không giới hạn. Trùng `effectiveFrom` của bộ đã dùng cho kỳ **đã chốt** → **409** (tạo bản ngày khác — TEST-314) |
 | HR | `GET /profiles`, `PUT /profiles/{employeeId}` | GET có `?page=&pageSize=` → trang (chỉ đọc hồ sơ của trang) |
 | HR | `GET/POST /periods`, `GET /periods/{id}` | POST `{ month: "yyyy-MM" }` tạo + tính ngay; trùng → 409; tháng tương lai → 400 |
 | HR | `GET /periods/{id}/payslips?page=&pageSize=` | Phiếu theo trang, sắp theo mã NV, chỉ giải mã phiếu trong trang (FE bảng kỳ lương dùng cái này; tổng kỳ lấy ở `/periods/{id}`) |
@@ -56,4 +56,4 @@ Chủ dự án chốt 2026-11-06: **tính đầy đủ theo luật VN**, mọi t
 
 `PayrollDbContext` (migration `InitialPayroll`). Phần chung: [database.md](../architecture/database.md).
 
-`settings` (`EffectiveFrom` unique, `RulesJson` jsonb-text, `CreatedByName`, `CreatedAt`; **không** `[Audited]` — `POST /settings` trùng `EffectiveFrom` ghi đè `RulesJson`, kỳ đã chốt chỉ giữ `SettingsId` nên mất bộ thông số cũ; số trên phiếu đã chốt vẫn giữ) — `PayrollMigrator` seed bản mặc định. `profiles` [Audited] (PK `EmployeeId`, `Dependents`, `Insured?`, `TaxCode` ≤20, `Note` ≤500, `UpdatedAt`). `periods` [Audited] (`Month` unique, `Status` Draft/Locked ≤10, `CreatedAt`, `SettingsId`, `ComputedAt`, `LockedAt`, `LockedByName`). `payslips` (`PeriodId`+`EmployeeId` unique, index `EmployeeId`, `ComputedAt`, `DataEncrypted` = JSON phiếu mã hoá AES-GCM — tính lại thì xoá + ghi trong transaction). `adjustments` [Audited] (`Label` ≤200, `AmountEncrypted`, `Taxable`; index (`PeriodId`,`EmployeeId`)). Không FK chéo schema (nhân viên chỉ lưu `EmployeeId`).
+`settings` (`EffectiveFrom` unique, `RulesJson` jsonb-text, `CreatedByName`, `CreatedAt`; `[Audited]` — TEST-314: mọi lần lưu / ghi đè có lịch sử; trùng `EffectiveFrom` chỉ ghi đè khi chưa kỳ `Locked` nào dùng bộ đó, nên kỳ đã chốt luôn tái lập được bộ thông số qua `SettingsId`) — `PayrollMigrator` seed bản mặc định. `profiles` [Audited] (PK `EmployeeId`, `Dependents`, `Insured?`, `TaxCode` ≤20, `Note` ≤500, `UpdatedAt`). `periods` [Audited] (`Month` unique, `Status` Draft/Locked ≤10, `CreatedAt`, `SettingsId`, `ComputedAt`, `LockedAt`, `LockedByName`). `payslips` (`PeriodId`+`EmployeeId` unique, index `EmployeeId`, `ComputedAt`, `DataEncrypted` = JSON phiếu mã hoá AES-GCM — tính lại thì xoá + ghi trong transaction). `adjustments` [Audited] (`Label` ≤200, `AmountEncrypted`, `Taxable`; index (`PeriodId`,`EmployeeId`)). Không FK chéo schema (nhân viên chỉ lưu `EmployeeId`).

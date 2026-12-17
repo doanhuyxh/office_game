@@ -65,20 +65,19 @@ internal static class PayrollEndpoints
             .Select(s => new SettingsDto(s.Id, s.EffectiveFrom, JsonSerializer.Deserialize<PayrollRules>(s.RulesJson, PayrollDbContext.Json)!, s.CreatedAt, s.CreatedByName))
             .ToList());
 
-    /// <summary>Lưu bộ thông số mới (hoặc ghi đè bộ cùng ngày hiệu lực). Kỳ đã chốt không bị ảnh hưởng.</summary>
-    private static async Task<Results<Ok<SettingsDto>, ValidationProblem>> SaveSettingsAsync(SaveSettingsRequest req, ClaimsPrincipal user,
-        PayrollDbContext db, TimeProvider clock, CancellationToken ct)
+    /// <summary>
+    /// Lưu bộ thông số mới (hoặc ghi đè bộ cùng ngày hiệu lực khi chưa kỳ đã chốt nào dùng — TEST-314). Mọi lần lưu ghi lịch sử sửa ([Audited]).
+    /// </summary>
+    private static async Task<Results<Ok<SettingsDto>, ValidationProblem, ProblemHttpResult>> SaveSettingsAsync(SaveSettingsRequest req,
+        ClaimsPrincipal user, PayrollDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var r = req.Rules;
-        var v = new Validation()
-            .When(r.BaseSalary <= 0 || r.RegionMinWage <= 0 || r.CapMultiplier <= 0, "rules", "Lương cơ sở, lương tối thiểu vùng, hệ số trần phải > 0")
-            .When(new[] { r.EmployeeSocial, r.EmployeeHealth, r.EmployeeUnemployment, r.EmployerSocial, r.EmployerHealth, r.EmployerUnemployment, r.FlatTaxRate }
-                .Any(x => x is < 0 or > 50), "rules", "Tỉ lệ % phải trong 0–50")
-            .When(r.PersonalDeduction < 0 || r.DependentDeduction < 0, "rules", "Mức giảm trừ không được âm")
-            .When(r.Brackets.Count == 0 || r.Brackets[^1].UpTo is not null, "rules", "Biểu thuế phải có bậc cuối không giới hạn")
-            .When(r.Brackets.Zip(r.Brackets.Skip(1)).Any(p => p.First.UpTo is null || p.Second.UpTo is { } u && u <= p.First.UpTo), "rules", "Các bậc thuế phải tăng dần");
+        var v = new Validation();
+        foreach (var (key, msg) in PayrollSettingsRules.Errors(req.EffectiveFrom, r)) v.Add(key, msg);
         if (v.Failed) return v.Problem();
         var row = await db.Settings.FirstOrDefaultAsync(s => s.EffectiveFrom == req.EffectiveFrom, ct);
+        if (row is not null && await db.Periods.AnyAsync(p => p.SettingsId == row.Id && p.Status == PeriodStatus.Locked, ct))
+            return Problems.Conflict(PayrollSettingsRules.LockedOverwriteMessage);
         if (row is null) db.Settings.Add(row = new PayrollSettings { EffectiveFrom = req.EffectiveFrom });
         row.RulesJson = JsonSerializer.Serialize(r, PayrollDbContext.Json);
         row.CreatedAt = clock.GetUtcNow();

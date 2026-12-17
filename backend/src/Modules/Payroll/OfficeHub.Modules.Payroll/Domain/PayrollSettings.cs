@@ -39,6 +39,8 @@ public sealed record PayrollRules
     public int UnpaidDaysNoInsurance { get; init; } = 14;
 }
 
+/// <summary>Bộ thông số theo ngày hiệu lực. [Audited] (TEST-314): sửa / ghi đè có lịch sử (ai, lúc nào, RulesJson cũ → mới).</summary>
+[OfficeHub.BuildingBlocks.Auditing.Audited]
 public sealed class PayrollSettings
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
