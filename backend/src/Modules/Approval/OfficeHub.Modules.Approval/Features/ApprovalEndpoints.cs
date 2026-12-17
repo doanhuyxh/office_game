@@ -122,6 +122,9 @@ internal static class ApprovalEndpoints
         ClaimsPrincipal user, ApprovalDbContext db, IEmployeeDirectory dir, DelegationLookup delegations, IFinanceAccess finance, IEnumerable<IApprovalHandler> handlers, TimeProvider clock,
         ApprovalNotifications notify, CancellationToken ct)
     {
+        // TEST-302: kiểm trước mọi thao tác (handler chạy trước SaveChanges) — quá cột varchar(1000) thì lỗi lưu thành 500.
+        if (ApprovalRules.CommentError(comment) is { } commentError)
+            return TypedResults.Problem(commentError, statusCode: StatusCodes.Status400BadRequest);
         var a = await ActorAsync(user, dir, delegations, finance, ct);
         var r = await WithSteps(db).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (r is null) return TypedResults.NotFound();

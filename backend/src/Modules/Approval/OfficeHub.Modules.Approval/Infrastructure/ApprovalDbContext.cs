@@ -34,7 +34,7 @@ public sealed class ApprovalDbContext(DbContextOptions<ApprovalDbContext> option
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.DecidedByName).HasMaxLength(200);
-            e.Property(x => x.Comment).HasMaxLength(1000);
+            e.Property(x => x.Comment).HasMaxLength(ApprovalRules.CommentMaxLength);
             e.Property(x => x.OnBehalfOfName).HasMaxLength(200);
             e.HasIndex(x => new { x.RequestId, x.Order }).IsUnique();
             e.HasIndex(x => new { x.Status, x.Kind, x.ApproverEmployeeId });

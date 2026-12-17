@@ -7,7 +7,7 @@
 | Bảng | Field chính | Ràng buộc / index |
 | --- | --- | --- |
 | `requests` | `Type`, `SubjectId`, `RequesterEmployeeId`, `Title`, `Summary`, `Status`, `CreatedAt`, `DecidedAt` (`Type` ≤50, `Title` ≤200, `Summary` ≤1000) | unique (`Type`,`SubjectId`); index (`RequesterEmployeeId`,`Status`) |
-| `steps` | `RequestId`, `Order`, `Kind` (`Manager`/`Hr`/`Finance` — Finance = quyền Duyệt chi, [business/approval.md](../business/approval.md)), `ApproverEmployeeId`, `Status` (`Waiting`/`Pending`/`Approved`/`Rejected`), `DecidedAt`, `DecidedByUserId`, `DecidedByName`, `Comment` (≤1000; API chưa kiểm độ dài), `OnBehalfOfEmployeeId?`/`OnBehalfOfName?` (duyệt thay) | FK cascade; unique (`RequestId`,`Order`); index (`Status`,`Kind`,`ApproverEmployeeId`) |
+| `steps` | `RequestId`, `Order`, `Kind` (`Manager`/`Hr`/`Finance` — Finance = quyền Duyệt chi, [business/approval.md](../business/approval.md)), `ApproverEmployeeId`, `Status` (`Waiting`/`Pending`/`Approved`/`Rejected`), `DecidedAt`, `DecidedByUserId`, `DecidedByName`, `Comment` (≤1000, `ApprovalRules.CommentMaxLength`), `OnBehalfOfEmployeeId?`/`OnBehalfOfName?` (duyệt thay) | FK cascade; unique (`RequestId`,`Order`); index (`Status`,`Kind`,`ApproverEmployeeId`) |
 | `delegations` | `DelegatorEmployeeId`, `DelegateEmployeeId`, `FromDate`/`ToDate` (date, cả hai đầu), `Note` ≤500, `CreatedAt/ByUserId/ByName`, `RevokedAt/ByUserId/ByName` (thu hồi, không xoá) | index (`DelegatorEmployeeId`,`ToDate`), (`DelegateEmployeeId`,`ToDate`); chống trùng bằng code + advisory lock ([business/approval-delegation.md](../business/approval-delegation.md)) |
 
 ## Schema `leave` — `LeaveDbContext` (migration `InitialLeave`)

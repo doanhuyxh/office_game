@@ -46,6 +46,8 @@ Hàm thuần `Domain/ApprovalRules.cs` (`Right` → `Approver` / `Delegate` / `A
 | POST | `/{id}/reject` | `{ comment }`; trống → 400 `"Nhập lý do từ chối"` |
 | POST | `/{id}/cancel` | Chỉ người gửi, khi `Pending`. Khác → 403 `"Chỉ người gửi được huỷ đơn"` / 409 `"Chỉ huỷ được đơn đang chờ duyệt"` |
 
+`comment` của approve / reject: sau trim > 1000 ký tự → 400 `"Ghi chú tối đa 1000 ký tự"`, kiểm trước khi đổi bước / gọi handler (`ApprovalRules.CommentMaxLength`, TEST-302).
+
 Lỗi chung: đã xử lý → 409 `"Đơn đã được xử lý"`; không đúng người → 403 `"Bạn không phải người duyệt bước hiện tại của đơn này"`.
 
 DTO trả `canDecide`, `canCancel`, `decideOnBehalfOfName` (có = người gọi chỉ duyệt được với tư cách người được uỷ quyền) tính theo người gọi; bước có `onBehalfOfName` khi đã duyệt thay — FE chỉ dựa vào các cờ này. Uỷ quyền: `/api/approval/delegations` ([approval-delegation.md](approval-delegation.md)).

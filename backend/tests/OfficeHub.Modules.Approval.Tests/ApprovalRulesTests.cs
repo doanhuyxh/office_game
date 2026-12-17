@@ -157,4 +157,14 @@ public class DelegationRulesTests
         Assert.Equal(expected, DelegationRules.Status(d, Today));
         Assert.Equal(expected == DelegationStatus.Active, DelegationRules.IsActiveOn(d, Today));
     }
+
+    [Fact]
+    public void Comment_max_length_counts_trimmed_text()
+    {
+        Assert.Null(ApprovalRules.CommentError(null));
+        Assert.Null(ApprovalRules.CommentError(""));
+        Assert.Null(ApprovalRules.CommentError(new string('a', ApprovalRules.CommentMaxLength)));
+        Assert.Null(ApprovalRules.CommentError("  " + new string('a', ApprovalRules.CommentMaxLength) + "  "));
+        Assert.Equal("Ghi chú tối đa 1000 ký tự", ApprovalRules.CommentError(new string('a', ApprovalRules.CommentMaxLength + 1)));
+    }
 }

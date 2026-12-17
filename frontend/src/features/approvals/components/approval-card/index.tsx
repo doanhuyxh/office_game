@@ -86,7 +86,7 @@ export function ApprovalCard({ item, showRequester }: { item: IApproval; showReq
           </DialogHeader>
           <div className="grid gap-2">
             <Label htmlFor="reject-comment">Lý do *</Label>
-            <Textarea id="reject-comment" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
+            <Textarea id="reject-comment" rows={3} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setRejecting(false)}>Huỷ</Button>

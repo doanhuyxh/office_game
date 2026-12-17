@@ -14,6 +14,13 @@ public sealed record DeciderContext(Guid? EmployeeId, bool IsHr, bool IsAdmin, I
 /// <summary>Ai được quyết định đơn — hàm thuần (test: tests/OfficeHub.Modules.Approval.Tests).</summary>
 public static class ApprovalRules
 {
+    /// <summary>Độ dài tối đa ghi chú duyệt / lý do từ chối (cột <c>steps.Comment</c>, TEST-302).</summary>
+    public const int CommentMaxLength = 1000;
+
+    /// <summary>Lỗi của ghi chú (đã trim) hoặc null nếu hợp lệ.</summary>
+    public static string? CommentError(string? comment) =>
+        comment is not null && comment.Trim().Length > CommentMaxLength ? $"Ghi chú tối đa {CommentMaxLength} ký tự" : null;
+
     public static ApprovalStep? CurrentStep(ApprovalRequest r) =>
         r.Status == RequestStatus.Pending ? r.Steps.OrderBy(s => s.Order).FirstOrDefault(s => s.Status == StepStatus.Pending) : null;
 
