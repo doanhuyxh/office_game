@@ -10,6 +10,7 @@
 #
 # Tuỳ chọn:  --profile logs     chạy Seq (xem log: ssh -L 5341:localhost:5341 vps)
 #            --profile localdb  chạy Postgres ngay trên VPS (đặt POSTGRES_HOST=postgres)
+#            --profile backup   sao lưu DB lên S3 mỗi 24 giờ (đang tạm tắt)
 # Dùng file env khác tên .env:  OFFICEHUB_ENV_FILE=../.env.pro docker compose --env-file .env.pro -f infra/docker-compose.yml …
 name: officehub
 
@@ -116,6 +117,7 @@ services:
   backup:
     <<: *logging
     image: postgres:18-alpine   # pg_dump phải cùng hoặc mới hơn bản server (DB công ty: 18.6)
+    profiles: [backup]   # TẠM TẮT từ 2026-12-17 (chủ dự án yêu cầu): không tự chạy khi deploy. Bật lại: bỏ dòng này rồi deploy
     env_file: ["${OFFICEHUB_ENV_FILE:-../.env}"]
     environment:
       PGHOST: ${POSTGRES_HOST:-postgres}
