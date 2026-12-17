@@ -81,4 +81,22 @@ public class EmployeeImportSheetTests
         Assert.Equal(("Nguyễn Văn An", "Kỹ thuật", "Chuyên viên", "Lập trình viên", new DateOnly(2026, 12, 1)), (sample.FullName, sample.Department, sample.Position, sample.JobTitle, sample.JoinedAt));
         Assert.Empty(sample.Errors);
     }
+
+    [Fact]
+    public void Finds_manager_cycles_inside_the_file()
+    {
+        var map = new Dictionary<string, string>
+        {
+            ["nv101"] = "nv102", ["nv102"] = "nv101",                       // A ↔ B
+            ["nv201"] = "nv202", ["nv202"] = "nv203", ["nv203"] = "nv201",  // chuỗi 3 người
+            ["nv301"] = "nv101",                                            // trỏ vào vòng nhưng không nằm trong vòng
+            ["nv401"] = "nv402",                                            // chuỗi bình thường
+        };
+        var cycle = EmployeeImportSheet.CodesInManagerCycle(map);
+        Assert.Equal(["nv101", "nv102", "nv201", "nv202", "nv203"], cycle.Order());
+    }
+
+    [Fact]
+    public void No_cycle_when_managers_form_a_tree() =>
+        Assert.Empty(EmployeeImportSheet.CodesInManagerCycle(new Dictionary<string, string> { ["b"] = "a", ["c"] = "a", ["d"] = "b" }));
 }

@@ -43,6 +43,23 @@ public static class EmployeeImportSheet
         return string.Join(' ', sb.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
     }
 
+    /// <summary>
+    /// Mã nằm trong vòng lặp quản lý giữa các dòng của file (A quản lý B và B quản lý A, hoặc chuỗi dài hơn).
+    /// Quản lý đã có trong hệ thống không tạo được vòng vì người mới nhập chưa quản lý ai.
+    /// </summary>
+    /// <param name="managerInFile">Mã (đã <see cref="Normalize"/>) → mã quản lý cũng nằm trong file (đã chuẩn hoá).</param>
+    public static HashSet<string> CodesInManagerCycle(IReadOnlyDictionary<string, string> managerInFile)
+    {
+        var inCycle = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var start in managerInFile.Keys)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (var cur = managerInFile.GetValueOrDefault(start); cur is not null && seen.Add(cur); cur = managerInFile.GetValueOrDefault(cur))
+                if (cur == start) { inCycle.Add(start); break; }
+        }
+        return inCycle;
+    }
+
     /// <summary>Đọc sheet đầu tiên. Lỗi cấu trúc (thiếu cột bắt buộc, quá nhiều dòng) → <paramref name="fileError"/>.</summary>
     public static List<ImportSheetRow> Read(Stream xlsx, out string? fileError)
     {

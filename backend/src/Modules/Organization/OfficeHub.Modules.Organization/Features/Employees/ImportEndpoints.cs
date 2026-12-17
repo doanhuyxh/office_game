@@ -118,7 +118,16 @@ internal static class ImportEndpoints
         var usedCodes = rows.Where(r => r.Code is not null).Select(r => r.Code!).ToHashSet(StringComparer.OrdinalIgnoreCase);
         string NewCode() { string c; do c = $"NV{next++:000}"; while (usedCodes.Contains(c)); usedCodes.Add(c); return c; }
         var codes = rows.Select(r => r.Code ?? NewCode()).ToList();
-        var fileNames = rows.Select((r, i) => (Code: codes[i], r.FullName)).ToDictionary(x => x.Code, x => x.FullName, StringComparer.OrdinalIgnoreCase);
+        // Mã trùng trong file báo lỗi theo dòng bên dưới — ở đây lấy dòng đầu, không ném lỗi.
+        var fileNames = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < rows.Count; i++) fileNames.TryAdd(codes[i], rows[i].FullName);
+
+        // Quản lý nằm trong cùng file: chặn vòng lặp (A quản lý B, B quản lý A…) như form sửa / sửa hàng loạt.
+        var managerInFileOf = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var i = 0; i < rows.Count; i++)
+            if (rows[i].ManagerCode is { } mc && !Eq(mc, codes[i]) && !managersInDb.Any(m => Eq(m.Code, mc)) && fileNames.ContainsKey(mc))
+                managerInFileOf.TryAdd(EmployeeImportSheet.Normalize(codes[i]), EmployeeImportSheet.Normalize(mc));
+        var inCycle = EmployeeImportSheet.CodesInManagerCycle(managerInFileOf);
 
         var dtos = new List<ImportRowDto>();
         var plan = new List<Planned>();
@@ -144,7 +153,12 @@ internal static class ImportEndpoints
             {
                 if (Eq(r.ManagerCode, code)) errors.Add("Không thể tự quản lý chính mình");
                 else if (managersInDb.FirstOrDefault(m => Eq(m.Code, r.ManagerCode)) is { } m) { managerId = m.Id; managerName = m.FullName; }
-                else if (fileNames.TryGetValue(r.ManagerCode, out var n)) { managerInFile = r.ManagerCode; managerName = n; }
+                else if (fileNames.TryGetValue(r.ManagerCode, out var n))
+                {
+                    managerInFile = r.ManagerCode; managerName = n;
+                    if (inCycle.Contains(EmployeeImportSheet.Normalize(code)))
+                        errors.Add($"Mã quản lý {r.ManagerCode} tạo vòng lặp quản lý trong file ({code} gián tiếp quản lý lại chính mình)");
+                }
                 else errors.Add($"Mã quản lý {r.ManagerCode} không có (trong hệ thống hoặc trong file)");
             }
 
