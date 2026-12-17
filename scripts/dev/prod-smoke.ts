@@ -1,10 +1,10 @@
 // Smoke test bản đã deploy — CHỈ ĐỌC, không ghi dữ liệu. Chạy sau mỗi lần deploy:
-//   BASE_URL=https://office.lokid.me bun scripts/dev/prod-smoke.ts
+//   BASE_URL=https://officehub.io.vn bun scripts/dev/prod-smoke.ts
 // Tuỳ chọn kiểm tra khi đã đăng nhập (dùng tài khoản thử nếu có trên production, KHÔNG dùng tài khoản thật):
 //   SMOKE_USER=… SMOKE_PASSWORD=… BASE_URL=… bun scripts/dev/prod-smoke.ts
 import { connect } from 'node:net';
 
-const BASE = (process.env.BASE_URL ?? 'https://office.lokid.me').replace(/\/$/, '');
+const BASE = (process.env.BASE_URL ?? 'https://officehub.io.vn').replace(/\/$/, '');
 const host = new URL(BASE).hostname;
 let pass = 0, fail = 0;
 const ok = (name: string, cond: boolean, extra?: unknown) => {

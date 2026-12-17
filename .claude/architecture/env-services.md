@@ -22,9 +22,9 @@
 
 ## S3 CORS (kho tài liệu)
 
-Kho tài liệu ([business/documents.md](../business/documents.md)) cho trình duyệt **PUT thẳng** lên bucket `S3__BucketFiles` bằng presigned URL → bucket cần CORS (không có: tải lên báo "Không gửi được file lên kho S3", `documents-e2e.ts` in ⚠). Xem / tải (GET) không cần CORS. **Chủ dự án đã bật CORS 2026-11-07.** JSON đã dùng (IAM user `OfficeHub` của app không có quyền `PutBucketCors`; sửa trong AWS Console → S3 → bucket → Permissions → CORS):
+Kho tài liệu ([business/documents.md](../business/documents.md)) cho trình duyệt **PUT thẳng** lên bucket `S3__BucketFiles` bằng presigned URL → bucket cần CORS (không có: tải lên báo "Không gửi được file lên kho S3", `documents-e2e.ts` in ⚠). Xem / tải (GET) không cần CORS. **Chủ dự án đã bật CORS 2026-11-07.** Đổi domain (2026-12-17: `office.lokid.me` → `officehub.io.vn`) → sửa `AllowedOrigins` trên bucket theo. JSON đã dùng (IAM user `OfficeHub` của app không có quyền `PutBucketCors`; sửa trong AWS Console → S3 → bucket → Permissions → CORS):
 
 ```json
-[{ "AllowedOrigins": ["https://office.lokid.me", "http://localhost:5173"], "AllowedMethods": ["PUT", "GET", "HEAD"],
+[{ "AllowedOrigins": ["https://officehub.io.vn", "http://localhost:5173"], "AllowedMethods": ["PUT", "GET", "HEAD"],
    "AllowedHeaders": ["*"], "ExposeHeaders": ["ETag"], "MaxAgeSeconds": 3600 }]
 ```
