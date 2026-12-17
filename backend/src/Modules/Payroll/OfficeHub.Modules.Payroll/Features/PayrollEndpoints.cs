@@ -104,10 +104,13 @@ internal static class PayrollEndpoints
         return TypedResults.Ok(paged.With(dtos));
     }
 
-    private static async Task<Results<NoContent, NotFound, ValidationProblem>> SaveProfileAsync(Guid employeeId, SaveProfileRequest req,
-        PayrollDbContext db, IEmployeeDirectory dir, TimeProvider clock, CancellationToken ct)
+    /// <summary>Tách nhiệm vụ (TEST-315, như khoản cộng trừ): HR không tự sửa hồ sơ thuế của chính mình (người phụ thuộc / đóng BH) — nhờ HR khác hoặc admin.</summary>
+    private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> SaveProfileAsync(Guid employeeId, SaveProfileRequest req,
+        ClaimsPrincipal user, PayrollDbContext db, IEmployeeDirectory dir, TimeProvider clock, CancellationToken ct)
     {
         if (await dir.GetAsync(employeeId, ct) is null) return TypedResults.NotFound();
+        if (await IsOwnByNonAdminAsync(user, employeeId, dir, ct))
+            return TypedResults.Problem("Không tự sửa hồ sơ thuế của chính mình — nhờ HR khác hoặc admin", statusCode: StatusCodes.Status403Forbidden);
         var v = new Validation().When(req.Dependents is < 0 or > 20, "dependents", "Số người phụ thuộc 0–20")
             .MaxLength(req.TaxCode, 20, "taxCode", "Mã số thuế").MaxLength(req.Note, 500, "note", "Ghi chú");
         if (v.Failed) return v.Problem();
