@@ -259,12 +259,16 @@ internal static class ContractEndpoints
         return TypedResults.Ok((await ToDtosAsync([c], dir, enc, Today(office, clock), ct))[0]);
     }
 
-    /// <summary>Xoá mềm (nhập nhầm). File trên S3 giữ lại.</summary>
+    /// <summary>
+    /// Xoá mềm (nhập nhầm). File trên S3 giữ lại. Yêu cầu ký đang chờ bị huỷ cùng (TEST-307); bản gốc / bản đã ký của các yêu cầu
+    /// vẫn tải được qua <c>/sign-requests/{rid}/document</c> (bằng chứng ký).
+    /// </summary>
     private static async Task<Results<NoContent, NotFound>> DeleteAsync(Guid id, ContractsDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var c = await db.Contracts.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (c is null) return TypedResults.NotFound();
         c.DeletedAt = clock.GetUtcNow();
+        SignRules.CancelPending(await db.SignRequests.Where(r => r.ContractId == id && r.Status == SignStatus.Pending).ToListAsync(ct));
         await db.SaveChangesAsync(ct);
         return TypedResults.NoContent();
     }

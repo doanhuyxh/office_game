@@ -134,7 +134,9 @@ internal static class SignEndpoints
         if (SignRules.CannotSendOtp(r, now) is { } why) return Problems.Conflict(why);
         var to = (await accounts.GetAsync(r.SignerUserId, ct))?.Email ?? (await dir.GetProfileAsync(r.EmployeeId, ct))?.Email;
         if (string.IsNullOrWhiteSpace(to)) return Problems.Conflict("Tài khoản chưa có email để nhận mã xác nhận — liên hệ HR");
-        var number = await db.Contracts.Where(c => c.Id == r.ContractId).Select(c => c.Number).FirstAsync(ct);
+        // Hợp đồng đã xoá mềm (query filter) → 409 thay vì 500 (TEST-307; xoá hợp đồng đã huỷ yêu cầu, đây là phòng thủ).
+        if (await db.Contracts.Where(c => c.Id == r.ContractId).Select(c => c.Number).FirstOrDefaultAsync(ct) is not { } number)
+            return Problems.Conflict(SignRules.ContractDeleted);
 
         var otp = SignRules.NewOtp();
         r.OtpHash = SignRules.HashOtp(r.Id, otp);
@@ -180,7 +182,7 @@ internal static class SignEndpoints
             return new Validation().Add("otp", r.OtpExpiresAt <= now ? "Mã đã hết hạn — gửi lại mã" : $"Mã không đúng (còn {SignRules.MaxOtpAttempts - r.OtpAttempts} lần thử)").Problem();
         }
 
-        var c = await db.Contracts.FirstAsync(x => x.Id == r.ContractId, ct);
+        if (await db.Contracts.FirstOrDefaultAsync(x => x.Id == r.ContractId, ct) is not { } c) return Problems.Conflict(SignRules.ContractDeleted);
         await using var src = await storage.OpenReadAsync(r.OriginalFileKey, ct);
         var original = src.ToArray();
         if (SignRules.Sha256(original) != r.OriginalSha256)

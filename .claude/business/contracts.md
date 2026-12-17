@@ -23,7 +23,7 @@
 - **Không trùng thời gian** giữa các hợp đồng (chưa xoá) của cùng nhân viên (theo `EffectiveEnd`) → `"Trùng thời gian với hợp đồng X (…)"`. Ký hợp đồng mới ngay hôm sau ngày kết thúc là hợp lệ.
 - **Phụ lục** (BLLĐ 2019 Điều 22): **không** đổi thời hạn; có số (duy nhất trong hợp đồng), ngày hiệu lực **trong thời hạn** hợp đồng, nội dung, lương / phụ cấp mới (trống = không đổi). Lương hiện tại = phụ lục mới nhất có đổi giá trị và hiệu lực ≤ hôm nay, không có thì lương trên hợp đồng (`EffectiveValue`).
 - **Chấm dứt** (`/terminate`): ngày làm việc cuối trong `[StartDate, EndDate]`, lý do bắt buộc; đã chấm dứt → 409. Hết hạn tự nhiên thì không cần chấm dứt.
-- **Xoá** = xoá mềm (`DeletedAt`), chỉ dùng khi nhập nhầm; file S3 giữ lại. Xoá phụ lục = xoá cứng.
+- **Xoá** = xoá mềm (`DeletedAt`), chỉ dùng khi nhập nhầm; file S3 giữ lại; yêu cầu ký đang chờ bị huỷ cùng (TEST-307, [contracts-esign.md](contracts-esign.md)). Xoá phụ lục = xoá cứng.
 - Sửa hợp đồng đổi `EndDate` → xoá mọi cờ đã nhắc (`Reminded30At/7At/3At`, `OverdueRemindedAt`) để nhắc lại theo hạn mới.
 - Không tự đổi trạng thái nhân viên (thử việc → chính thức) khi thêm hợp đồng.
 
@@ -41,7 +41,7 @@ Job `ContractReminderJob` (mỗi giờ): hợp đồng thường 30 / 7 ngày (`
 | GET | `/{id}` | HR hoặc chủ hợp đồng; khác → 403 `"Bạn không có quyền xem hợp đồng này"` |
 | POST / PUT | `/`, `/{id}` | HR — `{ employeeId, number, type, signedDate?, startDate, endDate?, jobTitle?, salary?, allowance?, note? }` |
 | POST | `/{id}/terminate` | HR — `{ terminatedOn, reason }` |
-| DELETE | `/{id}` | HR (xoá mềm) |
+| DELETE | `/{id}` | HR (xoá mềm + huỷ yêu cầu ký đang chờ) |
 | POST / DELETE | `/{id}/amendments`, `/{id}/amendments/{aid}` | HR — `{ number, effectiveDate, content, salary?, allowance? }` |
 | POST | `/{id}/file`, `/{id}/amendments/{aid}/file` | HR — multipart field `file`, PDF / JPG / PNG ≤ 10 MB (`DisableAntiforgery`, dựa SameSite=Lax) |
 | GET | `/{id}/file`, `/{id}/amendments/{aid}/file` | HR hoặc chủ → `{ url, name }` presigned (`S3__PresignMinutes`) |

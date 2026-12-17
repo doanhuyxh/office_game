@@ -17,6 +17,7 @@ Chủ dự án chốt 2026-11-06: **ký nội bộ** (không qua nhà cung cấp
 - OTP: 6 số ngẫu nhiên (`RandomNumberGenerator`), chỉ lưu `HashOtp(requestId, otp)`, sống 10 phút, gửi lại cách nhau ≥ 60 giây, tối đa 5 lần gửi, 5 lần nhập sai → phải gửi mã mới.
 - Chữ ký: data URL `image/png`, ≤ 300 KB.
 - Chỉ **người ký** gửi OTP / ký (HR gọi → 404); HR tạo / huỷ yêu cầu; xem tài liệu: người ký hoặc HR.
+- **Xoá hợp đồng** (`DELETE /api/contracts/{id}`, xoá mềm) → huỷ mọi yêu cầu `Pending` của hợp đồng (`SignRules.CancelPending`, bỏ OTP). Phòng thủ: yêu cầu trỏ tới hợp đồng đã xoá → gửi OTP / ký trả 409 `"Hợp đồng đã bị xoá — yêu cầu ký không còn hiệu lực"`. Bản gốc / bản đã ký vẫn tải được qua `document` (bằng chứng ký) — TEST-307.
 - Email OTP gửi **thẳng** qua `IEmailSender` (không qua hàng đợi thông báo, không áp `EmailPolicy`). Lỗi SMTP → 503.
 
 ## API (`Features/SignEndpoints.cs`, nhóm `/api/contracts`)

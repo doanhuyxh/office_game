@@ -52,4 +52,17 @@ public class SignRulesTests
         png.AsSpan(0, 8).CopyTo(big);
         Assert.Null(SignRules.ParseSignaturePng("data:image/png;base64," + Convert.ToBase64String(big)));
     }
+
+    [Fact]
+    public void Cancel_pending_only_touches_pending_and_clears_otp()
+    {
+        var pending = Req(); pending.OtpHash = "x";
+        var signed = Req(); signed.Status = SignStatus.Signed;
+        var cancelled = Req(); cancelled.Status = SignStatus.Cancelled;
+        Assert.Equal(1, SignRules.CancelPending([pending, signed, cancelled]));
+        Assert.Equal(SignStatus.Cancelled, pending.Status);
+        Assert.Null(pending.OtpHash);
+        Assert.Equal(SignStatus.Signed, signed.Status);
+        Assert.Equal(0, SignRules.CancelPending([]));
+    }
 }

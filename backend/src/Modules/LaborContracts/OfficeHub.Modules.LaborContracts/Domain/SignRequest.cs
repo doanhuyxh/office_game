@@ -60,6 +60,22 @@ public static class SignRules
         r.OtpHash is not null && r.OtpExpiresAt > now && otp is { Length: 6 } && otp.All(char.IsAsciiDigit)
         && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(r.OtpHash), Encoding.ASCII.GetBytes(HashOtp(r.Id, otp)));
 
+    /// <summary>Thông báo khi yêu cầu ký trỏ tới hợp đồng đã bị xoá mềm (TEST-307).</summary>
+    public const string ContractDeleted = "Hợp đồng đã bị xoá — yêu cầu ký không còn hiệu lực";
+
+    /// <summary>Huỷ các yêu cầu đang chờ ký (xoá hợp đồng — TEST-307): Pending → Cancelled, bỏ OTP. Trả số yêu cầu đã huỷ.</summary>
+    public static int CancelPending(IEnumerable<SignRequest> requests)
+    {
+        var n = 0;
+        foreach (var r in requests.Where(r => r.Status == SignStatus.Pending))
+        {
+            r.Status = SignStatus.Cancelled;
+            r.OtpHash = null;
+            n++;
+        }
+        return n;
+    }
+
     /// <summary>Lý do không gửi OTP được (null = được gửi).</summary>
     public static string? CannotSendOtp(SignRequest r, DateTimeOffset now) =>
         r.Status != SignStatus.Pending ? "Yêu cầu ký không còn hiệu lực"
