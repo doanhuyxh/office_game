@@ -85,6 +85,7 @@ function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) => void
 
   return (
     <div className="grid gap-1">
+      {/* Màu cứng có chủ đích (TEST-318): vùng ký nền trắng + chữ xám đậm cố định — chữ ký in lên PDF nền trắng, cần tương phản như bản in. */}
       <div className="relative rounded-md border border-dashed bg-white">
         <canvas ref={canvas} className="h-40 w-full touch-none" data-testid="signature-pad"
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up} />

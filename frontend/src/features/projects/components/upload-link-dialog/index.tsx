@@ -73,6 +73,7 @@ export function UploadLinkDialog({ taskId, taskCode, open, onClose }: { taskId: 
           </div>
         ) : (
           <div className="grid justify-items-center gap-3" data-testid="upload-link-created">
+            {/* Màu cứng có chủ đích (TEST-318): nền trắng cố định cho mã QR — máy quét cần tương phản, kể cả chế độ tối. */}
             <div className="rounded-lg bg-white p-3" data-testid="upload-link-qr">
               <QRCodeSVG value={url} size={192} marginSize={0} title={`Mã QR link tải lên ${taskCode}`} />
             </div>

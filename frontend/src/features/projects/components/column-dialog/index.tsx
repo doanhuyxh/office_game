@@ -151,6 +151,7 @@ export function ColumnDialog({ projectId, column, columns, members, onClose }: {
                     <button key={c} type="button" role="radio" aria-checked={f.color === c} aria-label={c} onClick={() => set('color', c)}
                       className="grid size-7 place-items-center rounded-full ring-offset-2 ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
                       style={{ backgroundColor: c }}>
+                      {/* Màu cứng có chủ đích (TEST-318): dấu tích trắng trên ô màu cột (màu cố định do người dùng chọn). */}
                       {f.color === c && <Check className="size-4 text-white" />}
                     </button>
                   ))}

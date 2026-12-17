@@ -52,6 +52,7 @@ export function ImageViewer({ images, index, onIndex, onDownload }: {
     try { await onDownload(cur); } finally { setDownloading(false); }
   };
 
+  // Màu cứng có chủ đích (TEST-318): trình xem ảnh luôn nền tối, chữ / nút trắng — không theo theme (SRS 11.8 mục 9).
   const iconBtn = 'size-9 shrink-0 text-white hover:bg-white/15 hover:text-white focus-visible:ring-white/50';
   // Bấm vào khoảng trống (không phải nút) ở thanh trên / cột hai bên → đóng
   const closeOnSelf = (e: MouseEvent) => { if (e.target === e.currentTarget) close(); };

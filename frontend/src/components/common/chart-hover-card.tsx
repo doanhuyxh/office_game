@@ -97,7 +97,7 @@ export function ChartHoverRows({ children }: { children: React.ReactNode }) {
   return <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 border-t pt-2">{children}</div>;
 }
 
-/** Một dòng: ô màu (class nền, vd `bg-violet-500` / `bg-primary`), nhãn, giá trị căn phải, % (tuỳ chọn). */
+/** Một dòng: ô màu (class nền, vd `bg-chart-1` / `bg-primary`), nhãn, giá trị căn phải, % (tuỳ chọn). */
 export function ChartHoverRow({ color, label, value, share }: { color: string; label: React.ReactNode; value: React.ReactNode; share?: React.ReactNode }) {
   return (
     <>

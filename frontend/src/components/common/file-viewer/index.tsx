@@ -278,6 +278,7 @@ function HtmlBody({ file, source }: { file: FileViewerItem; source: boolean }) {
         {q.isPending ? <PageSkeleton />
           : q.isError ? <ErrorState file={file} error={q.error} onRetry={() => void q.refetch()} />
           : source ? <TextPre text={raw.data ?? ''} testId="file-viewer-html-raw" />
+          // Màu cứng có chủ đích (TEST-318): HTML trong iframe luôn nền trắng (style trong srcDoc), khung khớp nền tài liệu.
           : <iframe sandbox="" srcDoc={srcDoc(clean.data?.html ?? '')} title={file.fileName} referrerPolicy="no-referrer" className="absolute inset-0 size-full border-0 bg-white" data-testid="file-viewer-html" />}
       </div>
     </div>

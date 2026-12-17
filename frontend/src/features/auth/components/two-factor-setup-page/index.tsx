@@ -90,6 +90,7 @@ export function TwoFactorSetupPage() {
           <p className="text-sm text-destructive">{errorMessage(setup.error)}</p>
         ) : setup.data && (
           <div className="grid justify-items-center gap-3">
+            {/* Màu cứng có chủ đích (TEST-318): nền trắng cố định cho mã QR — máy quét cần tương phản, kể cả chế độ tối. */}
             <div className="rounded-lg bg-white p-3" data-testid="totp-qr">
               <QRCodeSVG value={setup.data.authenticatorUri} size={168} marginSize={0} title="Mã QR thiết lập xác thực 2 lớp" />
             </div>

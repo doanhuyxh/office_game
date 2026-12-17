@@ -82,7 +82,11 @@ export function allBuckets(group: AiUsageGroupBy, from: string, to: string, firs
   return out;
 }
 
-/** Bảng màu cố định cho model (Tailwind, chạy cả sáng / tối): băm theo tên model → cùng model luôn cùng màu ở mọi bộ lọc / trang. */
+/**
+ * Bảng màu cố định cho model (Tailwind, chạy cả sáng / tối): băm theo tên model → cùng model luôn cùng màu ở mọi bộ lọc / trang.
+ * Giữ màu cứng có chủ đích (TEST-318): cần 10 màu phân biệt, theme chỉ có `--chart-1..5` (và chart không đổi theo bảng màu) —
+ * dùng 5 màu sẽ làm nhiều model trùng màu.
+ */
 const PALETTE = [
   'bg-violet-500', 'bg-sky-500', 'bg-amber-500', 'bg-emerald-500', 'bg-rose-500',
   'bg-indigo-500', 'bg-teal-500', 'bg-orange-500', 'bg-fuchsia-500', 'bg-lime-600',

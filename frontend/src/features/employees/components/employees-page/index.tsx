@@ -30,7 +30,7 @@ export function EmployeesPage() {
           <TabsTrigger value="departments">Phòng ban</TabsTrigger>
           <TabsTrigger value="positions">Chức vụ</TabsTrigger>
           {canEdit && <TabsTrigger value="chart">Sơ đồ tổ chức</TabsTrigger>}
-          {canEdit && <TabsTrigger value="requests">Yêu cầu cập nhật{pending > 0 && <span className="ms-1 rounded-full bg-destructive px-1.5 text-[10px] text-white" data-testid="requests-badge">{pending}</span>}</TabsTrigger>}
+          {canEdit && <TabsTrigger value="requests">Yêu cầu cập nhật{pending > 0 && <span className="ms-1 rounded-full bg-destructive px-1.5 text-[10px] text-destructive-foreground" data-testid="requests-badge">{pending}</span>}</TabsTrigger>}
         </TabsList>
         </PageToolbar>
         <TabsContent value="employees" className="mt-4"><EmployeeTable canEdit={canEdit} /></TabsContent>

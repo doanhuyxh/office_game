@@ -7,6 +7,7 @@ export function FacebookMediaThumb({ media }: { media: IFacebookMedia }) {
   const { data } = useFacebookMediaUrl(media.id);
   if (media.kind === 'Video') {
     return data ? (
+      // Màu cứng có chủ đích (TEST-318): nền đen cho video — không theo theme.
       <video src={data.url} controls preload="metadata" className="max-h-64 w-full rounded-md bg-black" />
     ) : (
       <div className="flex h-24 items-center justify-center gap-2 rounded-md bg-muted text-xs text-muted-foreground"><Film className="size-4" />{media.fileName}</div>

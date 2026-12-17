@@ -20,6 +20,7 @@ export function TaskMedia({ links }: { links: string[] }) {
         return (
           <div key={url} className="grid gap-1 overflow-hidden rounded-md border p-1.5">
             {m.kind === 'image' && <a href={url} target="_blank" rel="noopener noreferrer"><img src={url} alt="" loading="lazy" className="max-h-60 w-full rounded bg-muted object-contain" /></a>}
+            {/* Màu cứng có chủ đích (TEST-318): nền đen cho video / khung nhúng — không theo theme. */}
             {m.kind === 'video' && <video src={url} controls preload="metadata" className="max-h-60 w-full rounded bg-black" />}
             {m.kind === 'embed' && <iframe src={m.src} title={url} loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen
               referrerPolicy="strict-origin-when-cross-origin" className="aspect-video w-full rounded bg-black" />}

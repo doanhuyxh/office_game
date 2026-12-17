@@ -191,6 +191,7 @@ export function WikiShareDialog({ projectId, tree, pageId, open, onClose }: {
         ) : (
           <div className="grid justify-items-center gap-3" data-testid="wiki-share-created">
             <p className="w-full rounded-md bg-warning/15 px-3 py-2 text-sm text-warning">Link chỉ hiện <b>một lần</b> — sao chép hoặc quét mã QR ngay. Đóng hộp thoại là không xem lại được.</p>
+            {/* Màu cứng có chủ đích (TEST-318): nền trắng cố định cho mã QR — máy quét cần tương phản, kể cả chế độ tối. */}
             <div className="rounded-lg bg-white p-3" data-testid="wiki-share-qr">
               <QRCodeSVG value={url} size={176} marginSize={0} title="Mã QR link chia sẻ sổ tay" />
             </div>

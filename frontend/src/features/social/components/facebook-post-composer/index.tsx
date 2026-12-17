@@ -168,7 +168,7 @@ export function FacebookPostComposer({ pages, post, onDone }: { pages: IFacebook
                   : !u.file && u.media?.kind === 'Image' ? <FacebookMediaThumb media={u.media} />
                   : <div className="flex size-full flex-col items-center justify-center gap-1 p-1 text-center text-[10px] text-muted-foreground"><Film className="size-5" /><span className="line-clamp-2 break-all">{fileName(u)}</span></div>}
                 {!u.media && !u.error && <div className="absolute inset-0 flex items-center justify-center bg-background/60"><Loader2 className="size-5 animate-spin" /></div>}
-                {u.error && <div className="absolute inset-0 flex items-center justify-center bg-destructive/70 p-1 text-center text-[10px] text-white">{u.error}</div>}
+                {u.error && <div className="absolute inset-0 flex items-center justify-center bg-destructive/70 p-1 text-center text-[10px] text-destructive-foreground">{u.error}</div>}
                 <button type="button" onClick={() => remove(u.key)} aria-label="Bỏ tệp"
                   className="absolute top-1 right-1 rounded-full bg-background/80 p-0.5 action-hover hover:bg-background hover:text-destructive"><X className="size-3.5" /></button>
                 {uploads.length > 1 && (

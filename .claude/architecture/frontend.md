@@ -10,7 +10,7 @@ components/common/            # shadcn (tên file thường: button.tsx, dialog.
 components/feedback/          # Spinner, ComingSoon, NotFoundPage, Forbidden, error-page / maintenance-page / app-error-boundary → frontend-errors.md
 context/                      # theme-provider (sáng/tối), search-provider (Ctrl/⌘+K)
 components/layout/            # MainLayout, AppSidebar, Header (⌘K, chuông thông báo, theme, tài khoản), PageHeader, navigation.ts
-config/                       # env.ts, paths.ts (PATHS), roles.ts (ROLE), theme.ts
+config/                       # env.ts, paths.ts (PATHS), roles.ts (ROLE)
 features/<x>/                 # mỗi màn hình / nghiệp vụ một feature
 hooks/                        # hook dùng chung (useDebounce, useElementWidth cho biểu đồ SVG, use-mobile của sidebar shadcn)
 routes/                       # router.tsx, guards.ts

@@ -72,6 +72,7 @@ function EmbedDialog({ link, onClose }: { link: ISystemLink | null; onClose: () 
           )}
         </DialogHeader>
         <DialogDescription className="sr-only">Trang {link?.name} hiển thị trong OfficeHub</DialogDescription>
+        {/* Màu cứng có chủ đích (TEST-318): trang ngoài nhúng trong iframe tự quyết màu, nền trắng tránh nháy tối khi tải. */}
         {link?.url && <iframe src={link.url} title={link.name} className="min-h-0 w-full flex-1 rounded-md border bg-white" />}
         {link?.embeddable === null && (
           <p className="text-xs text-muted-foreground">Nếu khung trống / báo lỗi kết nối, trang đó không cho nhúng hoặc đang tắt — bấm "Mở tab mới".</p>

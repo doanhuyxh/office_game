@@ -207,6 +207,7 @@ export function UploadLinkPage() {
               <QrCode /> {showQr ? 'Ẩn mã QR' : 'Mở link này trên thiết bị khác (mã QR)'}
             </Button>
             {showQr && (
+              // Màu cứng có chủ đích (TEST-318): nền trắng cố định cho mã QR — máy quét cần tương phản, kể cả chế độ tối.
               <div className="rounded-lg bg-white p-3" data-testid="upload-link-self-qr">
                 <QRCodeSVG value={window.location.href} size={176} marginSize={0} title="Mã QR của link này" />
               </div>

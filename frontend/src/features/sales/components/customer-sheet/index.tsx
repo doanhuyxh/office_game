@@ -112,7 +112,7 @@ function Contacts({ d }: { d: ICustomerDetail }) {
       {d.contacts.length === 0 && !form && <p className="text-sm text-muted-foreground">Chưa có người liên hệ</p>}
       {d.contacts.map((x) => (
         <div key={x.id} className="flex items-center justify-between gap-2 rounded-lg border p-2 text-sm">
-          <span>{x.isPrimary && <Star className="mr-1 inline size-3.5 fill-amber-400 text-amber-400" aria-label="Liên hệ chính" />}<span className="font-medium">{x.name}</span>
+          <span>{x.isPrimary && <Star className="mr-1 inline size-3.5 fill-warning text-warning" aria-label="Liên hệ chính" />}<span className="font-medium">{x.name}</span>
             {x.title && <span className="text-muted-foreground"> · {x.title}</span>}<span className="block text-xs text-muted-foreground">{[x.phone, x.email].filter(Boolean).join(' · ') || '—'}</span></span>
           {d.canEdit && <span className="flex">
             <Button variant="ghost" size="icon" aria-label="Sửa" onClick={() => { save.reset(); setForm({ ...x, title: x.title ?? '', phone: x.phone ?? '', email: x.email ?? '' }); }}><Pencil /></Button>

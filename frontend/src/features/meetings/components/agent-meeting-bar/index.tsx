@@ -52,6 +52,7 @@ export function AgentMeetingBar({ roomId, onOpen, onChange, variant = 'web', cla
   const now = useTick(active);
   const hud = variant === 'hud';
   const box = cn('flex flex-wrap items-center gap-x-3 gap-y-1 text-xs',
+    // Màu cứng có chủ đích (TEST-318): chế độ HUD nổi trên cảnh 3D (không theo theme) — lớp nền đen mờ + chữ trắng.
     hud ? 'rounded-md bg-black/35 px-2 py-1.5 text-white' : 'border-b bg-info/10 px-3 py-2', className);
 
   if (!meetingRoom) return null;

@@ -19,7 +19,10 @@
 - Biến đã sinh được lưu ở `officehub:theme-vars` (`{ light, dark, meta }`) để `public/theme-init.js` áp trước khi React tải (không nháy
   màu) — script chỉ nhận khoá `--[a-z0-9-]+` và giá trị dạng oklch / rgb / rem. Đổi key → sửa cả `config/env.ts` (`STORAGE_KEY`) và script.
 - Màu tính bằng `utils/color.ts` (hex ↔ OKLCH ↔ sRGB, đưa về gam sRGB, tương phản WCAG). Cảnh 3D (`features/office/engine/palette.ts`) và
-  `config/theme.ts` không theo bảng màu.
+  minimap không theo bảng màu.
+- Component dùng token theme (`bg-primary`, `text-destructive-foreground`, `text-warning`…), không màu Tailwind cố định. Ngoại lệ có
+  chủ đích (chú thích `Màu cứng có chủ đích (TEST-318)` tại chỗ): trình xem ảnh nền tối, nền trắng mã QR / vùng ký / iframe, nền đen
+  video + lớp phủ trên ảnh, HUD họp trên cảnh 3D, dấu tích trên ô màu cột, 10 màu model ở Mức dùng AI (theme chỉ có `--chart-1..5`).
 
 ## Giao diện
 

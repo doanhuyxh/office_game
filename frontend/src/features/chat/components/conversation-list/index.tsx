@@ -31,7 +31,7 @@ export function ConversationIcon({ c, className }: { c: IConversation; className
 const when = (iso: string | null) => (!iso ? '' : toVnDate(iso) === todayVn() ? formatTime(iso) : formatDate(iso));
 
 const UnreadBadge = ({ c, className }: { c: IConversation; className?: string }) => (
-  <span className={cn('flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-white', className)} data-testid="chat-conversation-unread">
+  <span className={cn('flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground', className)} data-testid="chat-conversation-unread">
     {c.unread > 99 ? '99+' : c.unread}
   </span>
 );
