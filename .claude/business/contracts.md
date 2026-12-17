@@ -7,7 +7,7 @@
 | Câu hỏi | Quyết định |
 | --- | --- |
 | Ai xem | **HR / admin**: mọi hợp đồng, thêm / sửa / chấm dứt / xoá, phụ lục, file. **Nhân viên**: chỉ xem (kể cả lương, file) hợp đồng của chính mình. **Quản lý không** xem hợp đồng cấp dưới |
-| Lương | Lưu lương cơ bản + phụ cấp, **mã hoá AES-256-GCM** (`IFieldEncryptor`, khoá `Encryption__Key`). Mất / đổi khoá = mất lương đã lưu |
+| Lương | Lưu lương cơ bản + phụ cấp, **mã hoá AES-256-GCM** (`IFieldEncryptor`, khoá `Encryption__Key`). Xoay khoá được: khoá cũ để vào `Encryption__PreviousKeys`, `FieldReEncryptionJob` mã hoá lại ([ops.md](../architecture/ops.md#xoay-khoá-mã-hoá-trường)); chỉ mất lương khi mất hẳn khoá |
 | Nhắc hết hạn | **30 và 7 ngày** trước ngày kết thúc, gửi **HR** (không có HR → admin) + **quản lý trực tiếp** (email + chuông). Thử việc: nhắc riêng 7 / 3 ngày + quá hạn ([contracts-reminders.md](contracts-reminders.md)) |
 
 ## Quy tắc (`Domain/ContractRules.cs`, test `tests/OfficeHub.Modules.LaborContracts.Tests`)
@@ -46,7 +46,7 @@ Job `ContractReminderJob` (mỗi giờ): hợp đồng thường 30 / 7 ngày (`
 | POST | `/{id}/file`, `/{id}/amendments/{aid}/file` | HR — multipart field `file`, PDF / JPG / PNG ≤ 10 MB (`DisableAntiforgery`, dựa SameSite=Lax) |
 | GET | `/{id}/file`, `/{id}/amendments/{aid}/file` | HR hoặc chủ → `{ url, name }` presigned (`S3__PresignMinutes`) |
 
-File lưu `contracts/{employeeId}/{contractId}[/amendments/{aid}]/{uuid}.{ext}` (trong `{S3__KeyPrefix}files/`). Thay file: tải file mới trước, rồi xoá file cũ (best effort). Lương trả về đã giải mã; lưu dạng `v1:base64(nonce|cipher|tag)`.
+File lưu `contracts/{employeeId}/{contractId}[/amendments/{aid}]/{uuid}.{ext}` (trong `{S3__KeyPrefix}files/`). Thay file: tải file mới trước, rồi xoá file cũ (best effort). Lương trả về đã giải mã; lưu dạng `v2:{keyId}:base64(nonce|cipher|tag)` (keyId làm AAD; vẫn đọc được giá trị cũ `v1:…`).
 
 ## UI (`frontend/src/features/contracts/`)
 

@@ -36,14 +36,14 @@ Một dòng cho mỗi người nhận. Chỉ module Notification ghi; `EmailDisp
 
 | Bảng | Field chính | Ràng buộc / index |
 | --- | --- | --- |
-| `contracts` | `EmployeeId`, `Number` (≤50), `Type` (`Indefinite`/`Fixed`/`Probation`), `SignedDate`, `StartDate`, `EndDate` (null = vô thời hạn), `JobTitle`, `SalaryEncrypted` / `AllowanceEncrypted` (≤200, `v1:…` AES-GCM), `Note`, `TerminatedOn`, `TerminationReason`, `FileKey`/`FileName`/`FileContentType`/`FileSize` (owned `StoredFile`), `Reminded30At`, `Reminded7At`, `Reminded3At`, `OverdueRemindedAt` (nhắc thử việc, [business/contracts-reminders.md](../business/contracts-reminders.md)), `CreatedAt`, `UpdatedAt`, `DeletedAt` | `Number` unique lọc `DeletedAt IS NULL`; index (`EmployeeId`,`StartDate`); index `EndDate` lọc chưa xoá + chưa chấm dứt; query filter xoá mềm |
+| `contracts` | `EmployeeId`, `Number` (≤50), `Type` (`Indefinite`/`Fixed`/`Probation`), `SignedDate`, `StartDate`, `EndDate` (null = vô thời hạn), `JobTitle`, `SalaryEncrypted` / `AllowanceEncrypted` (≤200, `v2:{keyId}:…` AES-GCM), `Note`, `TerminatedOn`, `TerminationReason`, `FileKey`/`FileName`/`FileContentType`/`FileSize` (owned `StoredFile`), `Reminded30At`, `Reminded7At`, `Reminded3At`, `OverdueRemindedAt` (nhắc thử việc, [business/contracts-reminders.md](../business/contracts-reminders.md)), `CreatedAt`, `UpdatedAt`, `DeletedAt` | `Number` unique lọc `DeletedAt IS NULL`; index (`EmployeeId`,`StartDate`); index `EndDate` lọc chưa xoá + chưa chấm dứt; query filter xoá mềm |
 | `amendments` | `ContractId`, `Number`, `EffectiveDate`, `Content` (≤2000), `SalaryEncrypted`, `AllowanceEncrypted`, `File*` | FK cascade; index (`ContractId`,`EffectiveDate`) |
 
 `templates` (mẫu Word): `Name` ≤200, `ContractType?` (string), `Fields text[]`, file owned `StoredFile` (S3 `contract-templates/{id}.docx`), `CreatedAt`, `CreatedByName`; xoá cứng + xoá file S3.
 
 `sign_requests` [Audited] (ký điện tử, [business/contracts-esign.md](../business/contracts-esign.md)): `ContractId`, `EmployeeId`, `SignerUserId`, `OriginalFileKey` + `OriginalSha256`, `Status` (string ≤10), `ExpiresAt`, `OtpHash` (SHA-256, không lưu OTP), `OtpSentAt/ExpiresAt/Attempts/Sends`, `SignedAt`, `SignerIp`, `SignerUserAgent` ≤512, `SignedFileKey` + `SignedSha256`, `SignatureImageKey`; index `ContractId`, (`SignerUserId`,`Status`).
 
-Trạng thái hợp đồng tính lúc đọc. Không trùng thời gian / số phụ lục kiểm tra bằng code ([business/contracts.md](../business/contracts.md)). Cột `…Encrypted` cần `Encryption__Key` cũ để đọc.
+Trạng thái hợp đồng tính lúc đọc. Không trùng thời gian / số phụ lục kiểm tra bằng code ([business/contracts.md](../business/contracts.md)). Cột `…Encrypted` dạng `v2:{keyId}:…` (đọc được `v1:`): đổi khoá → khoá cũ vào `Encryption__PreviousKeys` cho tới khi `FieldReEncryptionJob` mã hoá lại xong ([ops.md](ops.md#xoay-khoá-mã-hoá-trường)).
 
 ## Chi tiết
 
