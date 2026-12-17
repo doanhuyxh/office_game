@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -42,7 +43,8 @@ internal static class BulkEndpoints
         .When(ids is null || ids.Length == 0, "ids", "Chưa chọn nhân viên nào")
         .When(ids is { Length: > EmployeeBulk.MaxIds }, "ids", $"Tối đa {EmployeeBulk.MaxIds} nhân viên mỗi lần");
 
-    private static async Task<Results<Ok<BulkResult>, ValidationProblem>> UpdateAsync(BulkUpdateRequest req, OrgDbContext db, CancellationToken ct)
+    private static async Task<Results<Ok<BulkResult>, ValidationProblem>> UpdateAsync(BulkUpdateRequest req, ClaimsPrincipal user, OrgDbContext db,
+        CancellationToken ct)
     {
         var v = CheckIds(req.Ids).When(!req.SetDepartment && !req.SetPosition && !req.SetManager, "fields", "Chưa chọn thông tin cần đổi");
         if (v.Failed) return v.Problem();
@@ -54,6 +56,8 @@ internal static class BulkEndpoints
             v.Add("departmentId", "Phòng ban không tồn tại");
         if (req.SetPosition && req.PositionId is { } pid && !await db.Positions.AnyAsync(p => p.Id == pid, ct))
             v.Add("positionId", "Chức vụ không tồn tại");
+        else if (req.SetPosition && await EmployeeEndpoints.SelfGrantsPrivilegedAsync(user, rows, req.PositionId, db, ct))
+            v.Add("positionId", PositionGrant.SelfGrantMessage);
         if (req.SetManager && req.ManagerId is { } mid)
         {
             if (!await db.Employees.AnyAsync(e => e.Id == mid && e.Status != EmployeeStatus.Resigned, ct))

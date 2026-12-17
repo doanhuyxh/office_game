@@ -121,7 +121,7 @@ internal static class EmployeeEndpoints
     }
 
     private static async Task<Results<Ok<EmployeeDetail>, NotFound, ValidationProblem>> UpdateAsync(
-        Guid id, UpsertEmployeeRequest req, OrgDbContext db, IAccountService accounts, CancellationToken ct)
+        Guid id, UpsertEmployeeRequest req, ClaimsPrincipal user, OrgDbContext db, IAccountService accounts, CancellationToken ct)
     {
         var e = await db.Employees.FindAsync([id], ct);
         if (e is null) return TypedResults.NotFound();
@@ -129,6 +129,7 @@ internal static class EmployeeEndpoints
         var v = await ValidateAsync(req with { Code = code }, id, db, ct);
         if (EmployeeStatusRules.ReactivatesViaForm(e.Status, req.Status))
             v.Add("status", "Nhân viên đã nghỉ việc — dùng chức năng 'Khôi phục' để đi làm lại");
+        if (await SelfGrantsPrivilegedAsync(user, [e], req.PositionId, db, ct)) v.Add("positionId", PositionGrant.SelfGrantMessage);
         if (v.Failed) return v.Problem();
         e.Code = code;
         Apply(e, req);
@@ -167,6 +168,18 @@ internal static class EmployeeEndpoints
     }
 
     // ---------------- Hỗ trợ ----------------
+
+    /// <summary>TEST-312: người gọi (không phải admin) đang tự gán cho chính mình (một trong <paramref name="targets"/>) chức vụ mang quyền đặc biệt.</summary>
+    internal static async Task<bool> SelfGrantsPrivilegedAsync(ClaimsPrincipal user, IEnumerable<Employee> targets, Guid? positionId,
+        OrgDbContext db, CancellationToken ct)
+    {
+        var me = user.GetUserId();
+        var self = targets.FirstOrDefault(t => t.UserId is { } u && u == me);
+        if (self is null || positionId is not { } pid || user.IsInRole(Roles.Admin)) return false;
+        var privileged = await db.Positions.Where(p => p.Id == pid)
+            .Select(p => p.FinancePermissions != 0 || p.ManageTaskColumns).FirstOrDefaultAsync(ct);
+        return PositionGrant.BlocksSelfGrant(true, false, self.PositionId, pid, privileged);
+    }
 
     internal static void Apply(Employee e, UpsertEmployeeRequest r)
     {
