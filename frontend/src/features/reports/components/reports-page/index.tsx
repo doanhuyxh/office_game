@@ -71,6 +71,12 @@ function OvertimePayTab() {
         </p>
         <div className="flex gap-2"><MonthPicker value={month} onChange={setMonth} /><ColumnsMenu state={cols} className="h-9" /><ExcelButton url={excelUrl.overtimePay(month)} /></div>
       </div>
+      {!!data?.missingSalaryRows && (
+        <div className="flex gap-2 rounded-md bg-warning/15 p-3 text-sm text-warning">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <span>Tổng tiền tháng <b>chưa gồm {data.missingSalaryRows} người</b> thiếu hợp đồng hoặc chưa nhập lương ở ngày tăng ca — xem ghi chú ở từng dòng.</span>
+        </div>
+      )}
       <div className="overflow-x-auto rounded-xl border bg-card">
         <Table>
           <TableHeader>
@@ -113,7 +119,7 @@ function OvertimePayTab() {
               <TableRow>
                 <TableCell colSpan={before}>Tổng tháng {month.slice(5)}/{month.slice(0, 4)}</TableCell>
                 {v('total') && <TableCell className="text-right font-mono">{hours(data.totalMinutes)}</TableCell>}
-                {v('amount') && <TableCell className="text-right">{formatMoney(data.totalAmount)}</TableCell>}
+                {v('amount') && <TableCell className="text-right">{formatMoney(data.totalAmount)}{data.missingSalaryRows > 0 && ' *'}</TableCell>}
               </TableRow>
             </TableFooter>
           )}

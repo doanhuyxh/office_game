@@ -8,6 +8,7 @@ using OfficeHub.Modules.LaborContracts.Contracts;
 using OfficeHub.Modules.Leave.Contracts;
 using OfficeHub.Modules.Organization.Contracts;
 using OfficeHub.Modules.Payroll.Contracts;
+using OfficeHub.Modules.Reporting.Domain;
 
 namespace OfficeHub.Modules.Reporting.Infrastructure;
 
@@ -21,7 +22,10 @@ public sealed record OvertimePayRow(EmployeeBrief Employee, string? ContractNumb
 public sealed record OvertimePayLine(Guid EmployeeId, DateOnly WorkDate, string StartTime, string EndTime, int Minutes, string Kind, int Percent,
     decimal? HourlyWage, decimal? Amount, string Reason);
 
-public sealed record OvertimePayReport(string Month, IReadOnlyList<OvertimePayRow> Rows, IReadOnlyList<OvertimePayLine> Lines, int TotalMinutes, decimal TotalAmount);
+/// <param name="TotalAmount">Chỉ cộng người quy ra tiền được.</param>
+/// <param name="MissingSalaryRows">Số người có giờ tăng ca nhưng thiếu hợp đồng / lương — KHÔNG nằm trong <paramref name="TotalAmount"/> (TEST-316).</param>
+public sealed record OvertimePayReport(string Month, IReadOnlyList<OvertimePayRow> Rows, IReadOnlyList<OvertimePayLine> Lines, int TotalMinutes, decimal TotalAmount,
+    int MissingSalaryRows);
 
 /// <param name="AsOf">Người đã nghỉ: ngày nghỉ việc; đang làm: hôm nay.</param>
 /// <param name="PayoutDue">true = đã nghỉ việc → số tiền phải trả; false = ước tính.</param>
@@ -114,7 +118,8 @@ internal sealed class ReportService(IEmployeeDirectory dir, IAttendanceReports a
         }).ToList();
 
         return new OvertimePayReport(month.ToString("yyyy-MM", CultureInfo.InvariantCulture), rows, lines,
-            rows.Sum(r => r.TotalMinutes), rows.Sum(r => r.TotalAmount ?? 0));
+            rows.Sum(r => r.TotalMinutes), rows.Sum(r => r.TotalAmount ?? 0),
+            OvertimeTotals.MissingSalaryRows(rows.Select(r => (r.TotalMinutes, r.TotalAmount))));
     }
 
     // ---------------- Phép năm → tiền khi nghỉ việc ----------------

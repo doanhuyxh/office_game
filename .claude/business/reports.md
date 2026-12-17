@@ -18,7 +18,7 @@ Module **không có DB**: đọc dữ liệu các module khác qua `*.Contracts`
 - **Ngày công chuẩn** = số ngày có ca theo lịch tuần trong tháng, **kể cả ngày lễ** (ngày lễ vẫn hưởng lương — Điều 112). Lương ngày = lương ÷ công chuẩn; lương giờ = lương ngày ÷ 8.
 - **Tiền tăng ca** = giờ × lương giờ × hệ số 150 / 200 / 300 % (chỉ đơn đã duyệt). Mỗi dòng dùng lương **tại ngày tăng ca** + công chuẩn của tháng đó. Hàng nhân viên: cột lương / lương giờ lấy tại **cuối tháng** (hoặc hôm nay nếu tháng chưa hết), thành tiền = tổng các dòng.
 - **Tiền phép năm chưa dùng: trả khi nghỉ việc** (Điều 113) = ngày còn lại × lương ngày tại ngày nghỉ việc (công chuẩn tháng nghỉ việc). Còn lại ≤ 0 → 0 đ (ghi chú "dùng vượt"). Người đang làm chỉ xem **ước tính** theo lương hôm nay. Quỹ phép vẫn cộng dồn, không hết hạn ([leave.md](leave.md)).
-- Làm tròn tới đồng ở số tiền cuối mỗi dòng. Thiếu hợp đồng / lương → tiền `null` + `warning` (không coi là 0). Hiện tại **tổng** (hàng nhân viên, tổng tháng, dòng tổng Excel) cộng dòng `null` như 0 và không có cảnh báo cấp tổng (`TotalAmount ?? 0`) — đang chờ chủ dự án quyết.
+- Làm tròn tới đồng ở số tiền cuối mỗi dòng. Thiếu hợp đồng / lương → tiền `null` + `warning` (không coi là 0). Hàng nhân viên có dòng `null` → thành tiền `null`. **Tổng tháng** chỉ cộng người quy ra tiền được, kèm `missingSalaryRows` = số người có giờ tăng ca mà tiền `null` (TEST-316, `Domain/OvertimeTotals`): trang hiện cảnh báo "Tổng tiền chưa gồm N người…" + dấu `*` ở dòng tổng; Excel ghi chú ở cột Ghi chú dòng Tổng.
 
 ## Endpoint (`/api/reports`, không có trong danh sách route của token AI)
 
@@ -26,7 +26,7 @@ Module **không có DB**: đọc dữ liệu các module khác qua `*.Contracts`
 | --- | --- | --- | --- |
 | GET | `/_status` | đăng nhập | Kiểm module sống |
 | GET | `/timesheet.xlsx?month=yyyy-MM` | Manager (HR: tất cả; quản lý: bản thân + cấp dưới) | 3 sheet: Tổng hợp · Lưới công (số giờ / P / ½P / L / V / Q / –) · Chi tiết (giờ vào / ra **đã đổi giờ VN**) |
-| GET | `/overtime-pay?month=` · `.xlsx` | HR | Theo nhân viên + từng đơn: lương, công chuẩn, lương giờ, giờ theo hệ số, thành tiền. Có `page` → `OvertimePayPage` (chỉ người có tăng ca, kèm tổng tháng) |
+| GET | `/overtime-pay?month=` · `.xlsx` | HR | Theo nhân viên + từng đơn: lương, công chuẩn, lương giờ, giờ theo hệ số, thành tiền. Có `page` → `OvertimePayPage` (chỉ người có tăng ca, kèm tổng tháng + `missingSalaryRows`) |
 | GET | `/leave-payout` · `.xlsx` | HR | Người đang làm + đã nghỉ trong năm: quỹ phép, lương ngày, tiền phép (`payoutDue` = đã nghỉ → phải trả). Có `page` → `LeavePayoutPage` (tính cho trang + `due` toàn bộ) |
 | GET | `/leave-payout/me` | đăng nhập (web) | Tiền phép ước tính của chính mình (trang Nghỉ phép); 404 nếu chưa có hồ sơ |
 

@@ -11,7 +11,8 @@ using OfficeHub.Modules.Reporting.Infrastructure;
 namespace OfficeHub.Modules.Reporting.Features;
 
 /// <summary>Trang tiền tăng ca: chỉ người có tăng ca; tổng tháng tính trên toàn bộ.</summary>
-public sealed record OvertimePayPage(IReadOnlyList<OvertimePayRow> Items, int Total, int Page, int PageSize, string Month, int TotalMinutes, decimal TotalAmount)
+public sealed record OvertimePayPage(IReadOnlyList<OvertimePayRow> Items, int Total, int Page, int PageSize, string Month, int TotalMinutes, decimal TotalAmount,
+    int MissingSalaryRows)
     : PagedResult<OvertimePayRow>(Items, Total, Page, PageSize);
 /// <summary>Trang phép năm → tiền; <c>Due</c> = người đã nghỉ việc trong năm còn phép phải trả (toàn bộ, không theo trang).</summary>
 public sealed record LeavePayoutPage(IReadOnlyList<LeavePayoutRow> Items, int Total, int Page, int PageSize, IReadOnlyList<LeavePayoutRow> Due)
@@ -52,7 +53,8 @@ internal static class ReportEndpoints
         var report = await svc.OvertimePayAsync(m, ct);
         if (page is not { } pg) return TypedResults.Ok(report);
         var paged = Paging.Of(report.Rows.Where(r => r.TotalMinutes > 0).ToList(), pg, pageSize);
-        return TypedResults.Ok(new OvertimePayPage(paged.Items, paged.Total, paged.Page, paged.PageSize, report.Month, report.TotalMinutes, report.TotalAmount));
+        return TypedResults.Ok(new OvertimePayPage(paged.Items, paged.Total, paged.Page, paged.PageSize, report.Month, report.TotalMinutes, report.TotalAmount,
+            report.MissingSalaryRows));
     }
 
     private static async Task<Results<FileContentHttpResult, ValidationProblem>> OvertimePayExcelAsync(string? month, ReportService svc, CancellationToken ct)

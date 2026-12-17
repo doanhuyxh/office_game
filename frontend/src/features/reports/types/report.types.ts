@@ -47,6 +47,8 @@ export interface IOvertimePayReport {
   lines: IOvertimePayLine[];
   totalMinutes: number;
   totalAmount: number;
+  /** Số người có giờ tăng ca nhưng thiếu hợp đồng / lương — không nằm trong `totalAmount` (TEST-316). */
+  missingSalaryRows: number;
 }
 
 /** Khớp LeavePayoutRow. payoutDue = đã nghỉ việc (phải trả); false = ước tính. */
@@ -74,6 +76,7 @@ export interface IOvertimePayPage extends IPaged<IOvertimePayRow> {
   month: string;
   totalMinutes: number;
   totalAmount: number;
+  missingSalaryRows: number;
 }
 
 /** Trang phép năm → tiền; `due` = người đã nghỉ việc trong năm còn phép phải trả (toàn bộ, không theo trang). */

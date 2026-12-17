@@ -1,6 +1,7 @@
 using ClosedXML.Excel;
 using OfficeHub.Modules.Attendance.Contracts;
 using OfficeHub.Modules.Organization.Contracts;
+using OfficeHub.Modules.Reporting.Domain;
 
 namespace OfficeHub.Modules.Reporting.Infrastructure;
 
@@ -136,6 +137,7 @@ internal static class ExcelExport
         s.Cell(r, 11).Value = H(report.TotalMinutes);
         s.Cell(r, 15).Value = report.TotalAmount;
         s.Cell(r, 15).Style.NumberFormat.Format = Money;
+        if (OvertimeTotals.TotalNote(report.MissingSalaryRows) is { } note) s.Cell(r, 16).Value = note; // TEST-316
         s.Row(r).Style.Font.SetBold();
         Finish(s, 3, r, head.Length);
 
