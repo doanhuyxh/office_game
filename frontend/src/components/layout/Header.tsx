@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ArrowRight, Building2, Check, KeyRound, Laptop, LogOut, Moon, SearchIcon, Share, Smartphone, Sun, UserRound } from 'lucide-react';
+import { ArrowRight, Building2, Check, KeyRound, Laptop, LogOut, Moon, Palette, SearchIcon, Share, Smartphone, Sun, UserRound } from 'lucide-react';
 import { Button } from '@/components/common/button';
 import {
   CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator,
@@ -22,6 +22,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useNavigation } from './useNavigation';
 import { PersonAvatar } from '@/components/common/PersonAvatar';
 import { useMyProfile } from '@/features/profile';
+import { AppearanceDialog } from '@/features/appearance';
 
 /** Theo dõi thay đổi dự án (bảng việc tự cập nhật + toast) — tải lazy để module Dự án không vào bundle chính. */
 const ProjectLiveUpdates = lazy(() => import('@/features/projects').then((m) => ({ default: m.ProjectLiveUpdates })));
@@ -50,8 +51,8 @@ function SearchButton() {
   );
 }
 
-/** Hộp tìm nhanh Ctrl/⌘ + K: nhảy tới màn hình, đổi theme. */
-function CommandMenu() {
+/** Hộp tìm nhanh Ctrl/⌘ + K: nhảy tới màn hình, đổi theme / mở "Màu giao diện". */
+function CommandMenu({ onCustomize }: { onCustomize: () => void }) {
   const { open, setOpen } = useSearch();
   const { setTheme } = useTheme();
   const navigate = useNavigate();
@@ -82,13 +83,16 @@ function CommandMenu() {
               <t.icon /> {t.label}
             </CommandItem>
           ))}
+          <CommandItem value="Giao diện Màu giao diện bảng màu tự chỉnh" onSelect={() => run(onCustomize)}>
+            <Palette /> Màu giao diện…
+          </CommandItem>
         </CommandGroup>
       </CommandList>
     </CommandDialog>
   );
 }
 
-function ThemeSwitch() {
+function ThemeSwitch({ onCustomize }: { onCustomize: () => void }) {
   const { theme, setTheme } = useTheme();
   return (
     <DropdownMenu modal={false}>
@@ -106,6 +110,10 @@ function ThemeSwitch() {
             <Check className={cn('ms-auto', theme !== t.value && 'invisible')} />
           </DropdownMenuItem>
         ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={onCustomize} data-testid="open-appearance">
+          <Palette /> Màu giao diện…
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -172,6 +180,8 @@ function ProfileDropdown() {
 /** Thanh trên cùng (dính khi cuộn): nút thu gọn sidebar, tìm nhanh, thông báo, theme, tài khoản. */
 export function Header() {
   const [scrolled, setScrolled] = useState(false);
+  const [appearance, setAppearance] = useState(false);
+  const openAppearance = () => setAppearance(true);
   useEffect(() => {
     const onScroll = () => setScrolled((document.body.scrollTop || document.documentElement.scrollTop) > 10);
     document.addEventListener('scroll', onScroll, { passive: true });
@@ -193,11 +203,12 @@ export function Header() {
           <ChatButton />
           <NotificationBell />
           <Suspense fallback={null}><ProjectLiveUpdates /></Suspense>
-          <ThemeSwitch />
+          <ThemeSwitch onCustomize={openAppearance} />
           <ProfileDropdown />
         </div>
       </div>
-      <CommandMenu />
+      <CommandMenu onCustomize={openAppearance} />
+      <AppearanceDialog open={appearance} onOpenChange={setAppearance} />
     </header>
   );
 }

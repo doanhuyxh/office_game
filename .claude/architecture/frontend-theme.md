@@ -1,0 +1,38 @@
+# Front-end: theme (chế độ, bảng màu, tự chỉnh)
+
+> Về [frontend-layout.md](frontend-layout.md) · [frontend.md](frontend.md). Chỉ là tuỳ chọn hiển thị, lưu localStorage của trình duyệt (giai đoạn 1 — chưa đồng bộ theo tài khoản).
+
+## Hai lựa chọn độc lập
+
+- **Chế độ** sáng / tối / theo hệ thống → class `dark` trên `<html>`, key `officehub:theme`. Các class `dark:` dùng chế độ này.
+- **Bảng màu** → key `officehub:palette` (id trong `PALETTE_PRESETS` của `utils/theme-palette.ts` hoặc `custom`). `default` = giữ nguyên biến
+  `:root` / `.dark` trong `global.css` (bảng TEST-264), không gắn gì thêm.
+
+## Cách áp màu
+
+- Mỗi bảng màu = vài **màu gốc** (`PaletteSeeds`): màu chủ đạo (hex), màu ám nền (chỉ lấy hue), mức ám 0..5, bo góc (rem).
+- `derivePalette(seeds)` sinh biến CSS cho cả sáng lẫn tối: các biến xám giữ đúng độ sáng của `global.css` (giữ tương phản chữ) và thêm
+  ám màu; `--primary` / `--primary-foreground` (trắng hoặc gần đen theo tương phản) / `--ring` / `--radius`; kèm `--<x>-rgb` cho Safari
+  cũ không có `color-mix` (như `scripts/legacy-color-fallback.ts`). Không đổi `--destructive`, màu trạng thái, chart, overlay.
+- `context/theme-provider.tsx` gắn biến **inline** lên `<html>` theo chế độ hiện tại (đè `:root` / `.dark`), gỡ mọi biến `--*` inline cũ
+  trước khi gắn; cập nhật `<meta name="theme-color">`.
+- Biến đã sinh được lưu ở `officehub:theme-vars` (`{ light, dark, meta }`) để `public/theme-init.js` áp trước khi React tải (không nháy
+  màu) — script chỉ nhận khoá `--[a-z0-9-]+` và giá trị dạng oklch / rgb / rem. Đổi key → sửa cả `config/env.ts` (`STORAGE_KEY`) và script.
+- Màu tính bằng `utils/color.ts` (hex ↔ OKLCH ↔ sRGB, đưa về gam sRGB, tương phản WCAG). Cảnh 3D (`features/office/engine/palette.ts`) và
+  `config/theme.ts` không theo bảng màu.
+
+## Giao diện
+
+- Hộp thoại **"Màu giao diện"** (`features/appearance`, `AppearanceDialog`): mở từ nút theme ở `Header` (mục cuối) hoặc Ctrl/⌘+K.
+  Gồm chế độ, lưới bảng màu (ô màu xem trước theo chế độ hiện tại), phần **Tự chỉnh** (2 ô màu + 2 thanh trượt, khung xem thử dùng biến của
+  bản nháp), cảnh báo khi chữ trên nút < 4,5:1 hoặc link trên nền < 3:1 (lấy giá trị thấp nhất giữa sáng / tối).
+- Chọn bảng có sẵn áp ngay; tự chỉnh chỉ áp khi bấm "Áp dụng tự chỉnh" (lưu `officehub:palette-custom` = `{ name, seeds }`, giữ lại cả khi
+  quay về bảng có sẵn — hiện thành ô "(tự chỉnh)").
+- Trang công khai (`/s/…` sổ tay chia sẻ, link tải lên) chỉ có nút sáng / tối, vẫn theo bảng màu đã lưu trên trình duyệt.
+
+## Xuất / nhập file
+
+- File `.json`: `{ "officehubTheme": 1, "name": "…", "seeds": { "primary": "#rrggbb", "surface": "#rrggbb", "tint": 0-5, "radius": 0-1.25 } }`.
+- Nhập (`parseThemeFile`): ≤ 16 KB, đúng JSON, `officehubTheme` là số không lớn hơn phiên bản hiện có; hex `#rrggbb`, số được kẹp vào khoảng
+  và làm tròn theo bước; khoá lạ bỏ qua; tên ≤ 60 ký tự, bỏ ký tự điều khiển. **Không bao giờ nhận CSS thô** (tránh `url()` / ẩn giao diện).
+  Nhập thành công → áp ngay như màu tự chỉnh.

@@ -27,6 +27,12 @@ export const REALTIME = {
 /** Key localStorage (chỉ cho tiện ích phía client, không lưu dữ liệu quan trọng). */
 export const STORAGE_KEY = {
   theme: 'officehub:theme',
+  /** Bảng màu đang chọn (id trong utils/theme-palette.ts hoặc 'custom'). */
+  palette: 'officehub:palette',
+  /** Màu gốc tự chỉnh: { name, seeds }. */
+  paletteCustom: 'officehub:palette-custom',
+  /** Biến CSS đã sinh cho bảng màu (public/theme-init.js đọc để áp trước khi React tải). */
+  themeVars: 'officehub:theme-vars',
   /** Tab Công việc của dự án: xem dạng Cột / Danh sách (TEST-192). */
   projectTaskView: 'officehub:projects.taskView',
 } as const;

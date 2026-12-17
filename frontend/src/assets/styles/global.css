@@ -5,6 +5,8 @@
  * Stylesheet toàn cục — theme shadcn/ui (slate) theo mẫu shadcn-admin, Tailwind v4.
  * - Đổi màu chủ đạo: sửa --primary / --ring (xanh than trầm, TEST-264). Font: Be Vietnam Pro (link ở index.html), Inter dự phòng.
  * - Dark mode: class "dark" trên <html>, do src/context/theme-provider.tsx bật (nút đổi theme ở header).
+ * - Bảng màu khác / tự chỉnh màu: utils/theme-palette.ts sinh biến từ vài màu gốc, theme-provider gắn inline lên <html> (đè :root / .dark).
+ *   Đổi độ sáng các biến xám ở đây → sửa cả NEUTRALS trong file đó (.claude/architecture/frontend-theme.md).
  * - Thêm component: `bun run ui:add <tên>` (KHÔNG dùng trực tiếp `bunx shadcn add`, xem scripts/ui-add.ts).
  * - Văn phòng 3D dùng CSS riêng trong .office-root, không phụ thuộc theme này.
  */

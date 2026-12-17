@@ -51,7 +51,8 @@
 | Form, bảng (nút "Cột"), modal, xác nhận, màu token, shadcn/ui | [frontend-ui.md](frontend-ui.md) |
 | shadcn/ui, modal, xác nhận, màu và theme token | [frontend-ui-modal-theme.md](frontend-ui-modal-theme.md) |
 | Biểu đồ vẽ bằng CSS + thẻ nổi (không thêm thư viện biểu đồ) | [frontend-charts.md](frontend-charts.md) |
-| Layout sidebar / header, theme sáng / tối, PWA, mobile | [frontend-layout.md](frontend-layout.md) |
+| Layout sidebar / header, PWA, mobile | [frontend-layout.md](frontend-layout.md) |
+| Theme: sáng / tối, bảng màu, tự chỉnh màu, xuất / nhập giao diện | [frontend-theme.md](frontend-theme.md) |
 | Trang lỗi, lỗi tải chunk sau deploy, trang bảo trì khi API tắt | [frontend-errors.md](frontend-errors.md) |
 | Nút gửi dữ liệu có `loading` (vòng xoay, `onConfirm`, kiểm tra trong build) | [frontend-buttons.md](frontend-buttons.md) |
 | Ảnh / video ngoài, trình xem ảnh toàn màn hình `ImageViewer` | [frontend-media.md](frontend-media.md) |
