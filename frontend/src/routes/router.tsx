@@ -191,6 +191,7 @@ const routeTree = root.addChildren([
       page(PATHS.socialFacebookPage, () => import('@/features/social/page'), 'FacebookPageDetailPage'),
       page(PATHS.socialZaloOa, () => import('@/features/social/page'), 'ZaloOaPage'),
       page(PATHS.socialTiktok, () => import('@/features/social/page'), 'TiktokPage'),
+      page(PATHS.socialYoutube, () => import('@/features/social/page'), 'YouTubeChannelsPage'),
       page(PATHS.finance, () => import('@/features/finance/page'), 'FinancePage'),
       page(PATHS.sales, () => import('@/features/sales/page'), 'SalesPage'),
       page(PATHS.projects, () => import('@/features/projects/page'), 'ProjectsPage'),

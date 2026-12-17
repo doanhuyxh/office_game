@@ -3,6 +3,10 @@ import { formatNumber } from '@/utils/number';
 /** Số đếm YouTube: null (chưa đồng bộ / bị ẩn) → "—". */
 export const ytCount = (n: number | null | undefined) => (n == null ? '—' : formatNumber(n, 0));
 
+const compactFmt = new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 1 });
+/** Số đếm YouTube viết gọn (TEST-300): 6.310 → "6,3 N", 2.636.053 → "2,6 Tr"; null → "—". Số đầy đủ dùng {@link ytCount} (tooltip). */
+export const ytCompact = (n: number | null | undefined) => (n == null ? '—' : compactFmt.format(n));
+
 /** Thời lượng video (giây) → "1:35" / "1:02:03"; null → "". */
 export function ytDuration(s: number | null | undefined) {
   if (s == null) return '';

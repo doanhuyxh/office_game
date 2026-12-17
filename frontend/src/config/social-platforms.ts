@@ -8,7 +8,7 @@ import { PATHS } from './paths';
  * Đọc từ đây: menu nhóm "Mạng xã hội" (`components/layout/navigation.ts`), sub-tab Tài sản → MXH (`?tab=social&platform=<key>`),
  * trang "Chưa hỗ trợ" (`features/social`). Làm Zalo OA / TikTok: đổi `supported` + `note` ở đây rồi thay trang / panel "Chưa hỗ trợ"
  * của nền tảng đó bằng trang thật — xem `.claude/business/assets-social.md` mục "Thêm nền tảng mới".
- * Nền tảng không có `path` (YouTube — TEST-297: chỉ quản lý ở Tài sản → MXH) không hiện ở menu "Mạng xã hội".
+ * Menu "Mạng xã hội" (TEST-300): nền tảng hỗ trợ trước (Facebook, YouTube), nền tảng chưa hỗ trợ sau — làm mờ + nhãn "Sắp có".
  */
 export type SocialPlatformKey = 'facebook' | 'zalo-oa' | 'tiktok' | 'youtube';
 export interface SocialPlatformInfo {
@@ -19,8 +19,8 @@ export interface SocialPlatformInfo {
   label: string;
   /** Nhãn sub-tab ở Tài sản → MXH. */
   tabLabel: string;
-  /** Trang đăng bài / xem trang của nền tảng; không có → không hiện ở menu "Mạng xã hội". */
-  path?: string;
+  /** Trang của nền tảng (menu "Mạng xã hội"). */
+  path: string;
   icon: LucideIcon;
   supported: boolean;
   note: string;
@@ -40,7 +40,7 @@ export const SOCIAL_PLATFORMS: readonly SocialPlatformInfo[] = [
     supported: false, note: 'Chưa kết nối.',
   },
   {
-    key: 'youtube', name: 'YouTube', label: 'Kênh YouTube', tabLabel: 'YouTube', icon: SquarePlay,
+    key: 'youtube', name: 'YouTube', label: 'Kênh YouTube', tabLabel: 'YouTube', path: PATHS.socialYoutube, icon: SquarePlay,
     supported: true, note: 'Ai giữ kênh nào, số liệu kênh và video công khai (đồng bộ từ YouTube Data API).',
   },
 ];
@@ -49,6 +49,6 @@ export const FACEBOOK_PLATFORM = SOCIAL_PLATFORMS[0];
 export const PLATFORM_UNSUPPORTED: { label: string; tone: StatusTone } = { label: 'Chưa hỗ trợ', tone: 'muted' };
 export const socialPlatform = (key: SocialPlatformKey) => SOCIAL_PLATFORMS.find((p) => p.key === key)!;
 /** Mọi đường dẫn trang MXH (menu ẩn / hiện cùng một điều kiện — `useNavigation`). */
-export const SOCIAL_PATHS: readonly string[] = SOCIAL_PLATFORMS.flatMap((p) => (p.path ? [p.path] : []));
-/** Nền tảng có trang riêng (menu "Mạng xã hội"). */
-export const SOCIAL_MENU_PLATFORMS = SOCIAL_PLATFORMS.filter((p): p is SocialPlatformInfo & { path: string } => !!p.path);
+export const SOCIAL_PATHS: readonly string[] = SOCIAL_PLATFORMS.map((p) => p.path);
+/** Thứ tự menu "Mạng xã hội" (TEST-300): nền tảng đã hỗ trợ trước, "Sắp có" sau. */
+export const SOCIAL_MENU_PLATFORMS = [...SOCIAL_PLATFORMS].sort((a, b) => Number(b.supported) - Number(a.supported));

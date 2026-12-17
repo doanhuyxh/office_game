@@ -4,7 +4,7 @@
 
 ## Nguồn duy nhất: `frontend/src/config/social-platforms.ts`
 
-`SOCIAL_PLATFORMS` (key `facebook` / `zalo-oa` / `tiktok` / `youtube`): `name` (menu, trang), `label` (tên tài khoản ở Tài sản, vd "Facebook Business Manager (BM)"), `tabLabel` (sub-tab), `path` (`PATHS.socialFacebook` …; **tuỳ chọn** — YouTube không có trang riêng nên không vào menu, TEST-297; menu dùng `SOCIAL_MENU_PLATFORMS`), `icon`, `supported`, `note` (dòng giải thích "Chưa hỗ trợ"). Kèm `FACEBOOK_PLATFORM`, `PLATFORM_UNSUPPORTED`, `socialPlatform(key)`, `SOCIAL_PATHS`. Đặt ở `config/` (không trong feature) vì menu (layout luôn tải), router, `features/assets`, `features/social` đều đọc.
+`SOCIAL_PLATFORMS` (key `facebook` / `zalo-oa` / `tiktok` / `youtube`): `name` (menu, trang), `label` (tên tài khoản ở Tài sản, vd "Facebook Business Manager (BM)"), `tabLabel` (sub-tab), `path` (`PATHS.socialFacebook` …, bắt buộc; menu dùng `SOCIAL_MENU_PLATFORMS` = nền tảng hỗ trợ trước, chưa hỗ trợ sau — TEST-300), `icon`, `supported`, `note` (dòng giải thích "Chưa hỗ trợ"). Kèm `FACEBOOK_PLATFORM`, `PLATFORM_UNSUPPORTED`, `socialPlatform(key)`, `SOCIAL_PATHS`. Đặt ở `config/` (không trong feature) vì menu (layout luôn tải), router, `features/assets`, `features/social` đều đọc.
 
 ## Trang (FE)
 
@@ -12,11 +12,12 @@
 | --- | --- | --- |
 | `/social` | — | Link cũ trong chuông / email: `redirect` (replace) sang `/social/facebook` (`routes/router.tsx`, `socialLegacy`) |
 | `/social/facebook` | `FacebookPostsPage` | Soạn bài + danh sách bài (trước là `/social`) |
+| `/social/youtube` | `YouTubeChannelsPage` (`features/social`, TEST-300) | Chỉ xem, mỗi kênh một thẻ: ảnh, tên, handle, mở trên YouTube, trạng thái / lỗi, giờ cập nhật, 3 số liệu viết gọn, 4 video mới nhất (bấm → `/assets/youtube/$id?video=`), người giữ. HR: mọi kênh + nút "Quản lý kênh" → sub-tab Tài sản; nhân viên: kênh mình giữ (BE lọc `GET …/youtube/channels`). Hook / avatar / `ytCompact` lấy qua barrel `@/features/assets` |
 | `/social/zalo-oa` · `/social/tiktok` | `ZaloOaPage` · `TiktokPage` (`unsupported-platform-page`) | "Chưa hỗ trợ" + `note`; HR có link sang sub-tab ở Tài sản. Không gọi API |
 | `/assets?tab=social&platform=<key>` | `SocialTab` (`features/assets`) | Sub-tab Facebook BM · Zalo OA · TikTok · YouTube; thiếu / lạ `platform` → Facebook (link cũ `?tab=social` vẫn đúng). Nút "Thêm BM Facebook" / "Thêm kênh YouTube" theo sub-tab. Đổi tab chính xoá `platform` (`useTabParam` tuỳ chọn `param` / `reset`) |
 | `/assets/youtube/$channelId` | `YouTubeChannelPage` (`features/assets`) | Chi tiết kênh YouTube + video (`?video=`) — [assets-social-youtube.md](assets-social-youtube.md) |
 
-Menu: nhóm **Mạng xã hội** (`navigation.ts`, dựng từ `SOCIAL_MENU_PLATFORMS` = nền tảng có `path`) — 3 mục (không có YouTube), chỉ HR / admin và người giữ tài khoản MXH thấy (`useNavigation`: hiện = có ít nhất một Fanpage Facebook; thêm nền tảng có tài khoản thì cộng điều kiện của nó). Menu chỉ là giao diện — quyền ở back-end.
+Menu: nhóm **Mạng xã hội** (`navigation.ts`, dựng từ `SOCIAL_MENU_PLATFORMS` = Facebook, YouTube, rồi Zalo OA / TikTok làm mờ + nhãn "Sắp có" — `NavItem.soon`, TEST-300), chỉ HR / admin và người giữ tài khoản MXH thấy (`useNavigation`: có ít nhất một Fanpage Facebook **hoặc** một kênh YouTube; thêm nền tảng có tài khoản thì cộng điều kiện của nó). Menu chỉ là giao diện — quyền ở back-end.
 
 Điều hướng thông báo (back-end, `NotificationTarget` — TEST-238): `SocialAccount(id, "posts")` (bàn giao / thu hồi BM → `/social/facebook`), `SocialPost(id)` (đăng bài lỗi), `SocialAccount(id)` (token BM hỏng → `/assets?tab=social&platform=facebook`); link do `NotificationLinkBuilder` sinh.
 

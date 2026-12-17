@@ -7,6 +7,8 @@ export interface NavItem {
   to: string;
   label: string;
   icon: LucideIcon;
+  /** Nền tảng chưa hỗ trợ (TEST-300): mục làm mờ + nhãn "Sắp có", vẫn bấm được (trang "Chưa hỗ trợ"). */
+  soon?: boolean;
 }
 // Vai trò được thấy mục nào: theo PAGE_ROLES (config/access.ts) — cùng nguồn với chặn route.
 
@@ -49,9 +51,9 @@ export const NAVIGATION: NavGroup[] = [
     ],
   },
   {
-    // Mỗi nền tảng có trang riêng một mục (TEST-207; YouTube không có trang → không có mục, TEST-297) — tên / đường dẫn / icon từ SOCIAL_PLATFORMS. Chỉ HR + người giữ tài khoản MXH thấy (useNavigation).
+    // Mỗi nền tảng có trang riêng một mục (TEST-207, YouTube TEST-300) — tên / đường dẫn / icon từ SOCIAL_PLATFORMS; chưa hỗ trợ → "Sắp có". Chỉ HR + người giữ tài khoản MXH thấy (useNavigation).
     title: 'Mạng xã hội',
-    items: SOCIAL_MENU_PLATFORMS.map((p) => ({ to: p.path, label: p.name, icon: p.icon })),
+    items: SOCIAL_MENU_PLATFORMS.map((p) => ({ to: p.path, label: p.name, icon: p.icon, soon: !p.supported })),
   },
   {
     title: 'Tổ chức',

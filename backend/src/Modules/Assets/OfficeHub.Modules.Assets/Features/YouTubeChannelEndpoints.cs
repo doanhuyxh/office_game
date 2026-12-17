@@ -14,7 +14,7 @@ using OfficeHub.Modules.Organization.Contracts;
 namespace OfficeHub.Modules.Assets.Features;
 
 /// <summary>
-/// Kênh YouTube (TEST-297) — <c>/api/assets/social/youtube</c>. HR: danh sách, thêm / sửa, bàn giao / thu hồi, ngừng dùng. HR + người đang giữ:
+/// Kênh YouTube (TEST-297) — <c>/api/assets/social/youtube</c>. Danh sách: HR → mọi kênh, người khác → kênh mình đang giữ (TEST-300). HR: thêm / sửa, bàn giao / thu hồi, ngừng dùng. HR + người đang giữ:
 /// chi tiết kênh, đồng bộ, danh sách / chi tiết video (người khác → 404). Chỉ đọc dữ liệu công khai bằng API key; không mở cho token AI.
 /// Bản ghi là <see cref="SocialAccount"/> có <c>Platform = YouTube</c>, <c>ExternalId</c> = ID kênh <c>UC…</c>.
 /// </summary>
@@ -26,13 +26,13 @@ internal static class YouTubeChannelEndpoints
     {
         var yt = g.MapGroup($"{YouTubeRules.ApiPrefix}/channels");
         var hr = yt.MapGroup("").RequireAuthorization(AuthPolicies.Hr);
-        hr.MapGet("", ListAsync);
         hr.MapPost("", CreateAsync);
         hr.MapPut("/{id:guid}", UpdateAsync);
         hr.MapPost("/{id:guid}/assign", AssignAsync);
         hr.MapPost("/{id:guid}/return", ReturnAsync);
         hr.MapPost("/{id:guid}/status", StatusAsync);
-        // HR + người giữ: kiểm tra trong handler (người khác → 404)
+        // HR + người giữ: kiểm tra trong handler (danh sách lọc theo người giữ; chi tiết của người khác → 404)
+        yt.MapGet("", ListAsync);
         yt.MapGet("/{id:guid}", GetAsync);
         yt.MapPost("/{id:guid}/sync", SyncAsync);
         yt.MapGet("/{id:guid}/videos", VideosAsync);
@@ -66,12 +66,17 @@ internal static class YouTubeChannelEndpoints
     private static async Task<Dictionary<Guid, DepartmentRef>> DeptsAsync(IEmployeeDirectory dir, CancellationToken ct) =>
         (await dir.ListDepartmentsAsync(ct)).ToDictionary(d => d.Id);
 
-    private static async Task<Ok<YouTubeChannelListDto>> ListAsync(AssetsDbContext db, AssetAccess access, IEmployeeDirectory dir, IYouTubeApi api,
-        CancellationToken ct)
+    /// <summary>HR → mọi kênh; người khác (menu Mạng xã hội → YouTube, TEST-300) → kênh mình đang giữ, không giữ kênh nào → rỗng.</summary>
+    private static async Task<Ok<YouTubeChannelListDto>> ListAsync(ClaimsPrincipal user, AssetsDbContext db, AssetAccess access, IEmployeeDirectory dir,
+        IYouTubeApi api, CancellationToken ct)
     {
+        var me = await access.ViewerAsync(user, ct);
+        if (!me.IsHr && me.Employee is null) return TypedResults.Ok(new YouTubeChannelListDto(api.HasKey, []));
+        var q = Channels(db).AsNoTracking();
+        if (!me.IsHr) q = q.Where(a => a.HolderEmployeeId == me.Employee!.Id);
+        var rows = await q.OrderBy(a => a.Status).ThenBy(a => a.Name).ToListAsync(ct);
         var emps = await access.EmployeesAsync(ct);
         var depts = await DeptsAsync(dir, ct);
-        var rows = await Channels(db).AsNoTracking().OrderBy(a => a.Status).ThenBy(a => a.Name).ToListAsync(ct);
         var ids = rows.Select(a => a.Id).ToList();
         var stats = await db.YouTubeChannels.AsNoTracking().Where(c => ids.Contains(c.AccountId)).ToDictionaryAsync(c => c.AccountId, ct);
         return TypedResults.Ok(new YouTubeChannelListDto(api.HasKey, [.. rows.Select(a => ToDto(a, stats.GetValueOrDefault(a.Id), emps, depts))]));

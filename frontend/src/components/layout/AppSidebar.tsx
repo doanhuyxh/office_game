@@ -44,11 +44,12 @@ function NavLink({ item, pathname, badge }: { item: NavItem; pathname: string; b
   return (
     <SidebarMenuItem>
       <SidebarMenuButton asChild isActive={isActive(pathname, item.to)} tooltip={item.label}>
-        <Link to={item.to} onClick={() => setOpenMobile(false)}>
+        <Link to={item.to} onClick={() => setOpenMobile(false)} className={item.soon ? 'text-muted-foreground' : undefined}>
           <item.icon />
           <span>{item.label}</span>
         </Link>
       </SidebarMenuButton>
+      {item.soon && <SidebarMenuBadge className="rounded-full border px-1.5 text-[11px] font-normal text-muted-foreground">Sắp có</SidebarMenuBadge>}
       {!!badge && <SidebarMenuBadge className="rounded-full bg-destructive text-destructive-foreground peer-hover/menu-button:text-destructive-foreground peer-data-[active=true]/menu-button:text-destructive-foreground" data-testid="inbox-badge">{badge}</SidebarMenuBadge>}
     </SidebarMenuItem>
   );

@@ -1,6 +1,6 @@
 # Kênh YouTube ở Tài sản → MXH (TEST-297)
 
-> Về [assets-social-platforms.md](assets-social-platforms.md) (nền tảng MXH) · [assets-social.md](assets-social.md) (Facebook BM, quy tắc bàn giao chung). Chốt với chủ dự án 2026-12-16: chỉ **đọc dữ liệu công khai** bằng API key (không OAuth, không đăng video); chỉ đặt ở Tài sản, **không** có mục menu Mạng xã hội; giao diện theo mẫu đã duyệt (bình luận đầu tiên của TEST-297).
+> Về [assets-social-platforms.md](assets-social-platforms.md) (nền tảng MXH) · [assets-social.md](assets-social.md) (Facebook BM, quy tắc bàn giao chung). Chốt với chủ dự án 2026-12-16: chỉ **đọc dữ liệu công khai** bằng API key (không OAuth, không đăng video); quản lý kênh ở Tài sản; TEST-300 (2026-12-17) thêm mục menu Mạng xã hội → YouTube chỉ xem — [assets-social-platforms.md](assets-social-platforms.md); giao diện theo mẫu đã duyệt (bình luận đầu tiên của TEST-297).
 
 ## Dữ liệu (schema `assets`, migration `AssetsYouTubeChannels`)
 
@@ -26,7 +26,8 @@
 
 | Endpoint | Quyền |
 | --- | --- |
-| `GET` (→ `{apiKeyConfigured, items}`) · `POST` · `PUT /{id}` | HR |
+| `GET` (→ `{apiKeyConfigured, items}`) | HR: mọi kênh; người khác: kênh mình đang giữ (TEST-300) |
+| `POST` · `PUT /{id}` | HR |
 | `POST /{id}/assign` · `/return` · `/status` | HR — quy tắc như BM (`SocialRules.CannotAssign` / `CannotDisable`: phải thu hồi trước khi ngừng dùng) |
 | `GET /{id}` · `POST /{id}/sync` | HR + người đang giữ |
 | `GET /{id}/videos?page&pageSize&search&sort=newest\|views` (`PagedResult`, tìm `ILIKE` tiêu đề) · `GET /{id}/videos/{videoId}` | HR + người đang giữ |
@@ -37,7 +38,7 @@ Thông báo: bàn giao / thu hồi kênh → `asset_assigned` / `asset_returned`
 
 ## Giao diện (`features/assets`)
 
-- Sub-tab **YouTube** (`?tab=social&platform=youtube`, `youtube-channels-panel`): nút "Thêm kênh YouTube"; cột kênh (ảnh, tên, handle — thiếu khoá thì ID), người giữ, đăng ký ("Ẩn"), lượt xem, video, phòng ban, trạng thái / "Đồng bộ lỗi"; hộp cảnh báo kênh đồng bộ lỗi / chưa có khoá (`youtube-no-key-alert`: admin có nút "Cấu hình khoá" → `/system?tab=config&section=youtube`, người khác thấy "Liên hệ quản trị viên"). `SOCIAL_PLATFORMS` có `youtube` **không có `path`** → không vào menu.
+- Sub-tab **YouTube** (`?tab=social&platform=youtube`, `youtube-channels-panel`): nút "Thêm kênh YouTube"; mô tả ở nút "i"; cột kênh (ảnh, tên, handle — thiếu khoá thì ID), người giữ (+ phòng ban; trống = "Chưa bàn giao"), số liệu gộp (viết gọn `ytCompact`, rê chuột ra số đầy đủ), cập nhật (lỗi chữ đỏ), trạng thái / "Đồng bộ lỗi"; hộp cảnh báo kênh đồng bộ lỗi / chưa có khoá (`youtube-no-key-alert`: admin có nút "Cấu hình khoá" → `/system?tab=config&section=youtube`, người khác thấy "Liên hệ quản trị viên"). Trang thẻ `/social/youtube`: [assets-social-platforms.md](assets-social-platforms.md).
 - Trang `/assets/youtube/$channelId` (`youtube-channel-page`): thông tin + số liệu + giờ đồng bộ + lỗi + link YouTube; danh sách video (`youtube-video-list`, tìm / sắp xếp / phân trang BE); cột phải `youtube-channel-side` (người giữ, bàn giao / thu hồi cho HR, thông tin quản lý, lịch sử giữ — HR). HR có Sửa (`youtube-channel-form-dialog`) / Ngừng dùng.
 - Chi tiết video: sheet `youtube-video-sheet`, nhớ trên `?video=`; trình phát `youtube-nocookie.com/embed` (CSP `frame-src` đã cho phép), mô tả chữ thuần, thẻ, link + sao chép link.
 - Người giữ vào kênh từ tab **Của tôi** (bấm dòng); nút "Đăng bài" ở đó chỉ hiện khi giữ BM Facebook. Hồ sơ nhân viên / tổng quan ghi "tài khoản MXH" thay "BM".

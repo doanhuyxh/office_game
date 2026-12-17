@@ -9,7 +9,7 @@ public sealed record YouTubeChannelDto(Guid Id, string Name, string ChannelId, s
     long? SubscriberCount, long? ViewCount, long? VideoCount, Guid? OwnerDepartmentId, string? OwnerDepartmentName, SocialAccountStatus Status,
     Guid? HolderEmployeeId, string? HolderName, string? HolderCode, DateTimeOffset? SyncedAt, string? SyncError);
 
-/// <summary>Danh sách kênh (HR) + cờ đã cấu hình khoá YouTube trên máy chủ chưa.</summary>
+/// <summary>Danh sách kênh (HR: mọi kênh; người khác: kênh mình giữ — TEST-300) + cờ đã cấu hình khoá YouTube trên máy chủ chưa.</summary>
 public sealed record YouTubeChannelListDto(bool ApiKeyConfigured, IReadOnlyList<YouTubeChannelDto> Items);
 
 /// <summary>

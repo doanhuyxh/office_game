@@ -21,6 +21,8 @@ export const PATHS = {
   socialFacebookPage: '/social/facebook/pages/$pageId',
   socialZaloOa: '/social/zalo-oa',
   socialTiktok: '/social/tiktok',
+  /** Kênh YouTube dạng thẻ (TEST-300) — HR: mọi kênh; nhân viên: kênh mình đang giữ. Quản lý kênh vẫn ở Tài sản → MXH → YouTube. */
+  socialYoutube: '/social/youtube',
   finance: '/finance',
   sales: '/sales',
   projects: '/projects',
