@@ -6,17 +6,17 @@
 
 | Bảng | Field chính | Ràng buộc / index |
 | --- | --- | --- |
-| `requests` | `Type`, `SubjectId`, `RequesterEmployeeId`, `Title`, `Summary`, `Status`, `CreatedAt`, `DecidedAt` | unique (`Type`,`SubjectId`); index (`RequesterEmployeeId`,`Status`) |
-| `steps` | `RequestId`, `Order`, `Kind` (`Manager`/`Hr`/`Finance` — Finance = quyền Duyệt chi, [business/approval.md](../business/approval.md)), `ApproverEmployeeId`, `Status` (`Waiting`/`Pending`/`Approved`/`Rejected`), `DecidedAt`, `DecidedByUserId`, `DecidedByName`, `Comment`, `OnBehalfOfEmployeeId?`/`OnBehalfOfName?` (duyệt thay) | FK cascade; unique (`RequestId`,`Order`) |
+| `requests` | `Type`, `SubjectId`, `RequesterEmployeeId`, `Title`, `Summary`, `Status`, `CreatedAt`, `DecidedAt` (`Type` ≤50, `Title` ≤200, `Summary` ≤1000) | unique (`Type`,`SubjectId`); index (`RequesterEmployeeId`,`Status`) |
+| `steps` | `RequestId`, `Order`, `Kind` (`Manager`/`Hr`/`Finance` — Finance = quyền Duyệt chi, [business/approval.md](../business/approval.md)), `ApproverEmployeeId`, `Status` (`Waiting`/`Pending`/`Approved`/`Rejected`), `DecidedAt`, `DecidedByUserId`, `DecidedByName`, `Comment` (≤1000; API chưa kiểm độ dài), `OnBehalfOfEmployeeId?`/`OnBehalfOfName?` (duyệt thay) | FK cascade; unique (`RequestId`,`Order`); index (`Status`,`Kind`,`ApproverEmployeeId`) |
 | `delegations` | `DelegatorEmployeeId`, `DelegateEmployeeId`, `FromDate`/`ToDate` (date, cả hai đầu), `Note` ≤500, `CreatedAt/ByUserId/ByName`, `RevokedAt/ByUserId/ByName` (thu hồi, không xoá) | index (`DelegatorEmployeeId`,`ToDate`), (`DelegateEmployeeId`,`ToDate`); chống trùng bằng code + advisory lock ([business/approval-delegation.md](../business/approval-delegation.md)) |
 
 ## Schema `leave` — `LeaveDbContext` (migration `InitialLeave`)
 
 | Bảng | Field chính | Ràng buộc / index |
 | --- | --- | --- |
-| `types` | `Code` (unique), `Name`, `IsPaid`, `UsesAnnualBalance`, `SortOrder`, `IsActive` | seed 4 loại |
-| `requests` | `EmployeeId`, `LeaveTypeId`, `StartDate`, `EndDate`, `Period`, `Days` numeric(6,2), `Reason`, `Status`, `ApprovalRequestId`, `RejectReason`, `DecidedAt` | FK type (Restrict); index (`EmployeeId`,`StartDate`), (`Status`,`StartDate`,`EndDate`); chống trùng ngày bằng code (không EXCLUDE) |
-| `adjustments` | `EmployeeId`, `Days` (±), `Reason`, `CreatedAt`, `CreatedByName` | chỉ thêm |
+| `types` [Audited] | `Code` (unique, ≤30), `Name` (≤100), `IsPaid`, `UsesAnnualBalance`, `SortOrder`, `IsActive` | seed 4 loại |
+| `requests` | `EmployeeId`, `LeaveTypeId`, `StartDate`, `EndDate`, `Period`, `Days` numeric(6,2), `Reason`, `Status`, `ApprovalRequestId`, `RejectReason`, `CreatedAt`, `DecidedAt` | FK type (Restrict); index (`EmployeeId`,`StartDate`), (`Status`,`StartDate`,`EndDate`); chống trùng ngày bằng code (không EXCLUDE). `Period` / `Status` lưu chuỗi ≤20, `Reason` ≤500, `RejectReason` ≤1000 |
+| `adjustments` [Audited] | `EmployeeId`, `Days` (±), `Reason` (≤500), `CreatedAt`, `CreatedByName` | chỉ thêm |
 
 Quỹ phép **không lưu**: tính khi đọc ([business/leave.md](../business/leave.md)).
 

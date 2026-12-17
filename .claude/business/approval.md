@@ -6,7 +6,7 @@ Luồng duyệt **dùng chung**. Module sở hữu đơn (Leave, Attendance) g�
 
 ## Gửi đơn (`IApprovalService.SubmitAsync`, project `Approval.Contracts`)
 
-`ApprovalSubmission { Type, SubjectId, RequesterEmployeeId, Title, Summary, Steps }`. `Type` ∈ `ApprovalTypes.Leave` (`"leave"`), `ApprovalTypes.AttendanceCorrection` (`"attendance_correction"`), `ApprovalTypes.Overtime` (`"overtime"`), `ApprovalTypes.DocumentPublish` (`"document_publish"`, ban hành tài liệu — bước `[Manager]`, [documents.md](documents.md)), `ApprovalTypes.ExpenseRequest` (`"expense_request"`, đề nghị chi — bước `[Manager, Finance]`, [finance.md](finance.md)). Mỗi (`Type`, `SubjectId`) chỉ một đơn (unique index).
+`ApprovalSubmission { Type, SubjectId, RequesterEmployeeId, Title, Summary, Steps }`. `Type` ∈ `ApprovalTypes.Leave` (`"leave"`), `ApprovalTypes.AttendanceCorrection` (`"attendance_correction"`), `ApprovalTypes.Overtime` (`"overtime"`), `ApprovalTypes.DocumentPublish` (`"document_publish"`, ban hành tài liệu — bước `[Manager]`, [documents.md](documents.md)), `ApprovalTypes.ExpenseRequest` (`"expense_request"`, đề nghị chi — bước `[Manager, Finance]`, [finance.md](finance.md)), `ApprovalTypes.QuoteDiscount` (`"quote_discount"`, xem dưới). Mỗi (`Type`, `SubjectId`) chỉ một đơn (unique index).
 
 - `quote_discount` (module Sales, [sales-quotes.md](sales-quotes.md)): `[Finance]` — báo giá chiết khấu vượt ngưỡng; SubjectId = mã vòng duyệt (mới mỗi lần gửi).
 
@@ -20,7 +20,7 @@ Tạo bước (`Infrastructure/ApprovalService.cs`):
 
 Nếu mọi bước bị bỏ qua thì luôn còn 1 bước `Hr`. Bước đầu `Pending`, các bước sau `Waiting`. Leave, giải trình và tăng ca đều gửi `[Manager, Hr]`.
 
-**Token AI** (`IsAccessToken`): đơn có bước `Finance` bị ẩn khỏi inbox / đơn của tôi / đếm, chi tiết → 404, duyệt / từ chối / huỷ → 403 (tiền chỉ thao tác trên web).
+**Token AI** (`IsAccessToken`): đơn có bước `Finance` bị ẩn khỏi inbox / đơn của tôi / đếm, chi tiết → 404, duyệt / từ chối / huỷ → 403 (tiền chỉ thao tác trên web). Đơn **không** có bước `Finance`: API hiện không chặn token AI duyệt / từ chối / huỷ — chỉ mô tả tool MCP (hỏi người dùng trước) và cảnh báo `bot_approval`.
 
 ## Ai được quyết định (`CanDecide`)
 
@@ -31,6 +31,7 @@ Nếu mọi bước bị bỏ qua thì luôn còn 1 bước `Hr`. Bước đầu
 | Người đã duyệt một bước trước của đơn (kể cả duyệt thay) | **Không** quyết bước sau (tách nhiệm vụ — vd quản lý kiêm HR không duyệt cả 2 bước), trừ admin. So `ApprovalStep.DecidedByUserId` (`ApprovalRules.DecidedEarlierStep`) |
 | Bước hiện tại `Manager` | Đúng nhân viên `ApproverEmployeeId`, **người được người đó uỷ quyền hôm nay** ("duyệt thay", [approval-delegation.md](approval-delegation.md)), hoặc **admin** |
 | Bước hiện tại `Hr` | Vai trò `hr` / `admin` (HR **không** duyệt thay bước quản lý; uỷ quyền không áp dụng) |
+| Bước hiện tại `Finance` | Người có quyền tài chính "Duyệt chi" (admin / HR không tự có; uỷ quyền không áp dụng) |
 
 Hàm thuần `Domain/ApprovalRules.cs` (`Right` → `Approver` / `Delegate` / `Admin` / `Hr` / `None`; test `tests/OfficeHub.Modules.Approval.Tests`).
 
@@ -40,7 +41,7 @@ Hàm thuần `Domain/ApprovalRules.cs` (`Right` → `Approver` / `Delegate` / `A
 | --- | --- | --- |
 | GET | `/inbox`, `/inbox/count` | Đơn tôi được quyết định ngay bây giờ |
 | GET | `/mine` | Đơn tôi gửi (200 dòng mới nhất) |
-| GET | `/{id}` | Người gửi, HR, người duyệt của một bước, người đã quyết định một bước, người đang được uỷ quyền của người duyệt; khác → 403 `"Bạn không có quyền xem đơn này"` |
+| GET | `/{id}` | Người gửi, HR, người có quyền Duyệt chi (đơn có bước `Finance`), người duyệt của một bước, người đã quyết định một bước, người đang được uỷ quyền của người duyệt; khác → 403 `"Bạn không có quyền xem đơn này"` |
 | POST | `/{id}/approve` | `{ comment? }` |
 | POST | `/{id}/reject` | `{ comment }`; trống → 400 `"Nhập lý do từ chối"` |
 | POST | `/{id}/cancel` | Chỉ người gửi, khi `Pending`. Khác → 403 `"Chỉ người gửi được huỷ đơn"` / 409 `"Chỉ huỷ được đơn đang chờ duyệt"` |

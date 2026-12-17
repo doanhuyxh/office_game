@@ -21,9 +21,9 @@ public sealed class LeaveTools
         Out(await api.GetAsync("/api/leave/balance", ct));
 
     [McpServerTool(Name = "list_my_leave_requests", Title = "Đơn nghỉ của tôi", ReadOnly = true, OpenWorld = false)]
-    [Description("Các đơn nghỉ phép của tôi trong một năm và trạng thái duyệt.")]
+    [Description("Các đơn nghỉ phép của tôi và trạng thái duyệt (lọc theo năm nếu có).")]
     public static async Task<string> ListMyLeaveRequests(OfficeHubApi api,
-        [Description("Năm; bỏ trống = năm hiện tại")] int? year = null, CancellationToken ct = default) =>
+        [Description("Năm — đơn có ngày bắt đầu hoặc kết thúc trong năm; bỏ trống = 200 đơn mới nhất mọi năm")] int? year = null, CancellationToken ct = default) =>
         Out(await api.GetAsync("/api/leave/requests/my" + (year is { } y ? $"?year={y}" : ""), ct));
 
     [McpServerTool(Name = "preview_leave", Title = "Xem trước số ngày nghỉ", ReadOnly = true, OpenWorld = false)]

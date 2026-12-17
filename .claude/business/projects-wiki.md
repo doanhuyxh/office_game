@@ -51,7 +51,7 @@ Chuyển sang [projects-wiki-api.md](projects-wiki-api.md) (bảng route, `PUT /
 
 ## Tool MCP (TEST-216)
 
-Chuyển sang [projects-wiki-mcp.md](projects-wiki-mcp.md) (6 tool đọc / ghi sổ tay, hồ sơ tool, `ServerInstructions`).
+Chuyển sang [projects-wiki-mcp.md](projects-wiki-mcp.md) (8 tool đọc / ghi sổ tay, hồ sơ tool, `ServerInstructions`).
 
 ## Kiểm thử
 

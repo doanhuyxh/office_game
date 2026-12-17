@@ -158,7 +158,8 @@ export const MCP_TOOL_GROUPS: McpToolGroup[] = [
       { name: 'get_leave_balance', title: 'Quỹ phép của tôi', kind: 'read', endpoint: 'GET /api/leave/balance',
         description: 'Quỹ phép năm của tôi: được hưởng năm nay, đã tích luỹ, chuyển từ năm trước, đã dùng, đang chờ duyệt, còn lại (available).', params: [] },
       { name: 'list_my_leave_requests', title: 'Đơn nghỉ của tôi', kind: 'read', endpoint: 'GET /api/leave/requests/my',
-        description: 'Các đơn nghỉ phép của tôi trong một năm và trạng thái duyệt.', params: [P.year] },
+        description: 'Các đơn nghỉ phép của tôi và trạng thái duyệt (lọc theo năm nếu có).',
+        params: [{ name: 'year', type: 'int', required: false, description: 'Năm — đơn có ngày bắt đầu hoặc kết thúc trong năm', default: '200 đơn mới nhất mọi năm' }] },
       { name: 'preview_leave', title: 'Xem trước số ngày nghỉ', kind: 'read', endpoint: 'GET /api/leave/preview',
         description: 'Tính số ngày công sẽ bị trừ cho khoảng nghỉ (bỏ cuối tuần, ngày lễ theo lịch làm việc của tôi).',
         params: [

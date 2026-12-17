@@ -440,9 +440,9 @@ root
 
 ### Văn phòng 3D
 
-- `OfficeScene` là Three.js thuần, không phụ thuộc React: sàn, các vùng, avatar dạng capsule có nhãn tên, đi bằng WASD, camera bám theo người chơi.
+- `OfficeScene` (`features/office/engine`) là Three.js thuần, không phụ thuộc React: mặt bằng thật (`officeMap.ts`), đồ đạc low-poly, avatar đi / ngồi, va chạm + A\* (`navGrid.ts`), camera chéo xoay 90°.
 - Các phần nối với nhau qua store Zustand:
-  - `OfficeView` (React) dựng HUD: tên, số người online, vùng hiện tại, chat, nút chấm công (đang tắt).
+  - `OfficeView` (React) dựng HUD: tên, số người online, vùng hiện tại, chat, voice, bản đồ nhỏ, joystick (mobile), chấm công ở máy / nút chấm công.
   - `officeHub.ts` lo kết nối SignalR.
 - CSS gói trong `.office-root` để không ảnh hưởng các trang nhân sự.
 - ✅ Đã viết mới avatar, đồ đạc, va chạm (`navGrid.ts`, A\*), ngồi (`sitSpots.ts`), joystick mobile (`components/joystick`), dựng theo mặt bằng thật (`officeMap.ts`) — chi tiết `.claude/business/` mảng văn phòng 3D.
@@ -521,7 +521,7 @@ Tăng ca tính theo giờ trên đơn đã duyệt (không đối chiếu chấm
   Đứng gần máy chấm công (< 1.8m) thì HUD hiện gợi ý "bấm E".
 - Không cần đăng ký làm từ xa. Server tự ghi `work_mode`.
 - Giờ lấy theo server (`Office__TimeZone`). Hai lần bấm cách nhau dưới 1 phút thì bỏ qua lần sau.
-- **Quên chấm ra:** ✅ hiện trạng thái "Thiếu giờ ra" và phiên đó không tính giờ. ✅ Giải trình: nhân viên khai giờ thực tế → quản lý → HR duyệt → hệ thống thêm sự kiện `Manual` (khoá chống trùng `correction:{id}`), bảng công tự đúng. ⏳ Gửi nhắc tự động. Thiết kế ban đầu: quản lý duyệt thì hệ thống sinh sự kiện `manual`, bảng công tự đúng lại.
+- **Quên chấm ra:** ✅ hiện trạng thái "Thiếu giờ ra" và phiên đó không tính giờ. ✅ Giải trình: nhân viên khai giờ thực tế → quản lý → HR duyệt → hệ thống thêm sự kiện `Manual` (khoá chống trùng `correction:{id}`), bảng công tự đúng. ✅ Gửi nhắc tự động (`CheckoutReminderJob`, [.claude/business/attendance-corrections.md](../.claude/business/attendance-corrections.md)). Thiết kế ban đầu: quản lý duyệt thì hệ thống sinh sự kiện `manual`, bảng công tự đúng lại.
 - Hoạt động trong 3D **không ảnh hưởng công**. Trạng thái "Vắng" (sau `Office__InactiveMinutes`) chỉ để đồng nghiệp thấy.
 
 ### 6.4 Webhook máy chấm công (giai đoạn 3)
