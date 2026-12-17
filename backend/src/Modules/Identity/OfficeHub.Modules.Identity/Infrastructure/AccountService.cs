@@ -76,6 +76,7 @@ internal sealed class AccountService(
         user.MustChangePassword = true;
         await users.UpdateAsync(user);
         await users.SetLockoutEndDateAsync(user, null);
+        await users.ResetAccessFailedCountAsync(user); // TEST-306: như quên mật khẩu
         await users.UpdateSecurityStampAsync(user); // đăng xuất mọi phiên cũ
         await AiAccessRevoker.RevokeAllAsync(db, authCache, user.Id, clock.GetUtcNow(), ct); // + token AI / ứng dụng OAuth
         return AccountResult.Ok(user.Id);

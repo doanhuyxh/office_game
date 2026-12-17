@@ -88,6 +88,7 @@ internal static class PasswordEndpoints
         user.MustChangePassword = false;
         await users.UpdateAsync(user);
         await users.SetLockoutEndDateAsync(user, null);
+        await users.ResetAccessFailedCountAsync(user); // mở khoá + xoá số lần sai (TEST-306): mật khẩu mới bắt đầu từ 0
         // ResetPasswordAsync đã đổi security stamp (đăng xuất mọi phiên); quên mật khẩu = có thể bị lộ → thu hồi luôn token AI.
         await AiAccessRevoker.RevokeAllAsync(db, cache, user.Id, clock.GetUtcNow(), ct);
         return TypedResults.NoContent();

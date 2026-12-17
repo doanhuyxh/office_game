@@ -9,7 +9,7 @@
 | HR cấp mật khẩu tạm | `CreateWithPasswordAsync` → `MustChangePassword = true` | Đăng nhập được, API khác 403 `password_change_required` ([auth-sessions.md](auth-sessions.md)), FE bắt sang `/change-password`. Đổi xong → cờ về false, `RefreshSignInAsync` cấp cookie mới |
 | HR mời qua email | `CreateInvitedAsync` (user **không có mật khẩu**) → bên gọi lưu liên kết → `SendInviteAsync` gửi link `{App__BaseUrl}/accept-invite?uid=&token=` | Không đăng nhập được tới khi đặt mật khẩu |
 | Quên mật khẩu | `/forgot-password`: chỉ gửi nếu user tồn tại, `IsActive`, có email; gửi nền qua `PasswordResetMailer` (lỗi SMTP → thử lại sau 1 / 5 / 15 phút, tối đa 4 lần — [auth-sessions.md](auth-sessions.md)) | Link `{App__BaseUrl}/reset-password?uid=&token=` |
-| Đặt mật khẩu qua link | `/reset-password` (dùng chung cho mời + quên) | `EmailConfirmed = true`, `MustChangePassword = false`, mở khoá |
+| Đặt mật khẩu qua link | `/reset-password` (dùng chung cho mời + quên) | `EmailConfirmed = true`, `MustChangePassword = false`, mở khoá + xoá số lần sai (TEST-306) |
 
 - Token sai / hết hạn / đã dùng, hoặc user bị khoá → 400 `"Link không hợp lệ hoặc đã hết hạn"`. Mật khẩu yếu → 400 ValidationProblem key `newPassword`.
 - Email gửi bằng `AccountService.SendLinkAsync` (HTML, nút "Đặt mật khẩu" / "Đặt lại mật khẩu", kèm tên đăng nhập). Tiêu đề: `"Lời mời tham gia {App__Name}"`, `"Đặt lại mật khẩu {App__Name}"`.
@@ -23,9 +23,9 @@ Module khác **chỉ** thao tác tài khoản qua interface này.
 | `CreateWithPasswordAsync(NewAccount, tempPassword)` | `"Tên đăng nhập '{x}' đã tồn tại"`, `"Email '{x}' đã có tài khoản"`, `"Vai trò không hợp lệ: …"`, lỗi mật khẩu Identity |
 | `CreateInvitedAsync(NewAccount)` | như trên + `"Cần email để gửi lời mời"`. **Không gửi email** |
 | `SendInviteAsync(userId)` (gửi / gửi lại) | `"Không tìm thấy tài khoản"`, `"Tài khoản đã đặt mật khẩu, không cần mời lại"`, `"Tài khoản không có email"`; SMTP lỗi → **không ném**, trả `Code = AccountErrors.EmailFailed` |
-| `ResetToTempPasswordAsync(userId, temp)` | đặt mật khẩu mới + `MustChangePassword`, mở khoá, **đổi security stamp**, thu hồi token AI |
+| `ResetToTempPasswordAsync(userId, temp)` | đặt mật khẩu mới + `MustChangePassword`, mở khoá + xoá số lần sai, **đổi security stamp**, thu hồi token AI |
 | `SetRolesAsync(userId, roles)` | thay toàn bộ vai trò, **đổi security stamp**, ghi lịch sử thay đổi `Roles` tay vào Audit (`user_roles` không gắn `[Audited]` được); không thu hồi token AI |
-| `ResetTwoFactorAsync(userId)` | tắt 2FA + xoá khoá / mã dự phòng, mở khoá, **đổi security stamp**, thu hồi token AI; `"Tài khoản chưa bật xác thực 2 lớp"` |
+| `ResetTwoFactorAsync(userId)` | tắt 2FA + xoá khoá / mã dự phòng, mở khoá + xoá số lần sai, **đổi security stamp**, thu hồi token AI; `"Tài khoản chưa bật xác thực 2 lớp"` |
 | `SetActiveAsync(userId, active)` | `false` → đổi security stamp + thu hồi token AI |
 | `SetBotAsync(userId, isBot)` | đánh dấu / bỏ đánh dấu tài khoản bot (hiện trong văn phòng 3D khi gọi MCP); `false` = không tìm thấy |
 | `SetFullNameAsync(userId, fullName)` | đổi họ tên theo hồ sơ nhân viên; **không** đổi security stamp (claim dựng lại mỗi request; ghi `users` tự xoá cache xác thực — [auth-cache.md](auth-cache.md)); `false` = không tìm thấy |
