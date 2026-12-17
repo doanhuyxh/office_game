@@ -82,8 +82,8 @@ internal static class BulkEndpoints
     }
 
     /// <summary>Như "Nghỉ việc" từng người: đổi trạng thái, gỡ khỏi vai trò quản lý / trưởng phòng, khoá tài khoản. Người đã nghỉ được bỏ qua.</summary>
-    private static async Task<Results<Ok<BulkResult>, ValidationProblem>> ResignAsync(BulkResignRequest req, OrgDbContext db,
-        IAccountService accounts, CancellationToken ct)
+    private static async Task<Results<Ok<BulkResult>, ValidationProblem, ProblemHttpResult>> ResignAsync(BulkResignRequest req,
+        ClaimsPrincipal user, OrgDbContext db, IAccountService accounts, CancellationToken ct)
     {
         var v = CheckIds(req.Ids).When(req.LeftAt == default, "leftAt", "Chưa chọn ngày nghỉ việc");
         if (v.Failed) return v.Problem();
@@ -92,6 +92,7 @@ internal static class BulkEndpoints
         var early = rows.Where(e => req.LeftAt < e.JoinedAt).Select(e => e.Code).Order().ToList();
         if (early.Count > 0) return v.Add("leftAt", $"Ngày nghỉ việc phải sau ngày vào làm: {string.Join(", ", early)}").Problem();
         if (rows.Count == 0) return TypedResults.Ok(new BulkResult(0));
+        if (await AccountEndpoints.ResignGuardAsync(user, rows, accounts, ct) is { } denied) return denied; // TEST-313: cả nhóm không đổi
 
         var resigning = rows.Select(e => e.Id).ToList();
         await using (var tx = await db.Database.BeginTransactionAsync(ct))

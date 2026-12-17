@@ -39,6 +39,12 @@
 | Admin tự gỡ vai trò admin | luôn | `"Không thể tự gỡ vai trò admin của chính mình"` |
 | Đặt lại 2FA của một admin | người gọi không phải admin | `"Chỉ admin được đặt lại xác thực 2 lớp của admin"` |
 | Tự đặt lại 2FA của chính mình | luôn (phiên bị chiếm không được tự gắn điện thoại khác) | `"Không thể tự đặt lại xác thực 2 lớp của chính mình — nhờ admin / HR khác"` |
+| Cho nghỉ việc (một người / hàng loạt) chính mình | luôn (TEST-313) | `"Không thể tự cho mình nghỉ việc — nhờ HR khác hoặc admin"` |
+| Cho nghỉ việc tài khoản admin | người gọi không phải admin (TEST-313) | `"Chỉ admin được cho tài khoản admin nghỉ việc"` |
+| Đánh dấu / bỏ bot cho tài khoản admin | người gọi không phải admin (TEST-313) | `"Chỉ admin được đánh dấu bot cho tài khoản admin"` |
+| Gỡ admin cuối cùng (đổi vai trò / cho nghỉ việc) | không còn admin đang hoạt động nào khác (TEST-313) | **409** `"Phải còn ít nhất 1 admin đang hoạt động"` |
+
+Luật thuần ở `Domain/AdminProtection.cs` (Organization; vai trò + danh sách admin hoạt động lấy qua `IAccountService`). Nghỉ việc hàng loạt: một người vi phạm → cả nhóm không đổi.
 
 Đổi vai trò có hiệu lực khi người đó đăng nhập lại (security stamp đổi); được cấp admin / hr mà chưa bật 2FA → bị buộc bật ([auth-2fa.md](auth-2fa.md)).
 

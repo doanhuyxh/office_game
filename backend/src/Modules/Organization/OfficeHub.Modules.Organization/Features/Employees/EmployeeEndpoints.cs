@@ -140,12 +140,13 @@ internal static class EmployeeEndpoints
     }
 
     /// <summary>Nghỉ việc: đổi trạng thái + khoá tài khoản đăng nhập. Dữ liệu được giữ lại.</summary>
-    private static async Task<Results<NoContent, NotFound, ValidationProblem>> ResignAsync(
-        Guid id, ResignRequest req, OrgDbContext db, IAccountService accounts, CancellationToken ct)
+    private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> ResignAsync(
+        Guid id, ResignRequest req, ClaimsPrincipal user, OrgDbContext db, IAccountService accounts, CancellationToken ct)
     {
         var e = await db.Employees.FindAsync([id], ct);
         if (e is null) return TypedResults.NotFound();
         if (req.LeftAt < e.JoinedAt) return new Validation().Add("leftAt", "Ngày nghỉ việc phải sau ngày vào làm").Problem();
+        if (await AccountEndpoints.ResignGuardAsync(user, [e], accounts, ct) is { } denied) return denied;
         e.Status = EmployeeStatus.Resigned;
         e.LeftAt = req.LeftAt;
         // Gỡ khỏi vai trò quản lý / trưởng phòng — qua entity được theo dõi để lịch sử sửa dữ liệu ([Audited]) ghi từng người / phòng (TEST-250)

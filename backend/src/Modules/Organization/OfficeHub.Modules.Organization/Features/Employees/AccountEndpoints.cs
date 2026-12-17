@@ -32,11 +32,14 @@ internal static class AccountEndpoints
     /// Đánh dấu tài khoản do bot / agent AI vận hành → bot hiện trong văn phòng 3D khi gọi MCP (không đổi quyền).
     /// Bàn giao tài khoản cho người thật → bỏ cờ.
     /// </summary>
-    private static async Task<Results<NoContent, NotFound>> SetBotAsync(
-        Guid id, SetBotRequest req, OrgDbContext db, IAccountService accounts, CancellationToken ct)
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> SetBotAsync(
+        Guid id, SetBotRequest req, ClaimsPrincipal user, OrgDbContext db, IAccountService accounts, CancellationToken ct)
     {
         var e = await db.Employees.FindAsync([id], ct);
-        if (e?.UserId is not { } uid || !await accounts.SetBotAsync(uid, req.IsBot, ct)) return TypedResults.NotFound();
+        if (e?.UserId is not { } uid) return TypedResults.NotFound();
+        var targetIsAdmin = (await accounts.GetAsync(uid, ct))?.Roles.Contains(Roles.Admin) == true;
+        if (ToProblem(AdminProtection.CanSetBot(user.IsInRole(Roles.Admin), targetIsAdmin)) is { } denied) return denied; // TEST-313
+        if (!await accounts.SetBotAsync(uid, req.IsBot, ct)) return TypedResults.NotFound();
         return TypedResults.NoContent();
     }
 
@@ -125,6 +128,12 @@ internal static class AccountEndpoints
         if (await IsAdminTargetByNonAdminAsync(user, uid, accounts, ct)) return Forbidden("Chỉ admin được đổi vai trò của admin");
         if (uid == user.GetUserId() && user.IsInRole(Roles.Admin) && !roles.Contains(Roles.Admin))
             return Forbidden("Không thể tự gỡ vai trò admin của chính mình");
+        // TEST-313: gỡ admin của tài khoản đang hoạt động → phải còn admin hoạt động khác
+        if (await accounts.GetAsync(uid, ct) is { IsActive: true } target && target.Roles.Contains(Roles.Admin) && !roles.Contains(Roles.Admin))
+        {
+            var admins = (await accounts.ListByRoleAsync(Roles.Admin, ct)).Select(a => a.Id).ToList();
+            if (ToProblem(AdminProtection.CanDropAdminRole(uid, true, false, admins)) is { } last) return last;
+        }
         var r = await accounts.SetRolesAsync(uid, roles, ct);
         return r.Succeeded ? TypedResults.NoContent() : Problems.Conflict(string.Join(" ", r.Errors));
     }
@@ -161,6 +170,24 @@ internal static class AccountEndpoints
         !user.IsInRole(Roles.Admin) && (await accounts.GetAsync(targetUserId, ct))?.Roles.Contains(Roles.Admin) == true;
 
     private static ProblemHttpResult Forbidden(string msg) => TypedResults.Problem(msg, statusCode: StatusCodes.Status403Forbidden);
+
+    internal static ProblemHttpResult? ToProblem(AdminProtection.Check c) =>
+        c.Forbidden is { } f ? Forbidden(f) : c.Conflict is { } x ? Problems.Conflict(x) : null;
+
+    /// <summary>
+    /// TEST-313: trước khi cho nghỉ việc (khoá đăng nhập) — không tự cho mình nghỉ, tài khoản admin chỉ admin cho nghỉ, còn ≥ 1 admin hoạt động.
+    /// 403 / 409 hoặc null = được.
+    /// </summary>
+    internal static async Task<ProblemHttpResult?> ResignGuardAsync(ClaimsPrincipal user, IEnumerable<Employee> rows, IAccountService accounts,
+        CancellationToken ct)
+    {
+        var uids = rows.Where(e => e.UserId != null).Select(e => e.UserId!.Value).Distinct().ToList();
+        if (uids.Count == 0) return null;
+        var infos = await accounts.GetManyAsync(uids, ct);
+        var targets = uids.Select(u => new AdminProtection.Target(u, infos.TryGetValue(u, out var a) && a.Roles.Contains(Roles.Admin))).ToList();
+        var admins = targets.Any(t => t.IsAdmin) ? (await accounts.ListByRoleAsync(Roles.Admin, ct)).Select(a => a.Id).ToList() : [];
+        return ToProblem(AdminProtection.CanResign(user.GetUserId(), user.IsInRole(Roles.Admin), targets, admins));
+    }
 
     /// <summary>
     /// Mật khẩu tạm: chữ thường + chữ hoa + số (bỏ ký tự dễ nhầm 0/O, 1/l/I), dài max(10, độ dài tối thiểu của chính sách);
