@@ -76,7 +76,7 @@ Danh mục **Mảng** (`finance.business_lines`): Outsource, Affiliate, Kênh MX
 | Sửa / huỷ | `[Audited]`; **không xoá** — huỷ kèm lý do (giữ dấu vết); tháng đã **khoá sổ** thì không sửa / huỷ / ghi lùi ngày |
 | Đối soát | Cuối tháng nhập số dư theo sao kê → báo chênh lệch. (Nhập sao kê CSV: giai đoạn sau) |
 | Đề nghị chi | **Ai cũng gửi**: số tiền, lý do, mảng, chứng từ → luồng duyệt `[Manager, Finance]` (**mọi khoản chi đều phải duyệt**, không có ngưỡng miễn) → người `finance.record` bấm "Đã chi" (chọn tài khoản) → sinh giao dịch chi |
-| Lương | Chốt kỳ lương (Payroll) → sinh **đề nghị ghi chi** tổng lương + BH phần công ty, chia theo mảng của phòng ban; kế toán xác nhận khi chuyển khoản |
+| Lương | Chốt kỳ lương (Payroll) → sinh **đề nghị ghi chi** tổng lương + BH phần công ty, chia theo mảng của phòng ban; kế toán xác nhận khi chuyển khoản. ⏳ Chưa làm: chốt kỳ lương hiện chỉ khoá kỳ + gửi chuông |
 | Dịch vụ phần mềm | Gia hạn ở module Tài sản → gợi ý tạo đề nghị chi (không tự ghi) |
 | Excel | Sổ thu chi theo kỳ, sổ quỹ từng tài khoản, tổng hợp theo danh mục / mảng |
 

@@ -39,7 +39,7 @@ public static class AccessTokenAuth
         authorizationHeader is not null && authorizationHeader.StartsWith("Bearer " + TokenPrefix, StringComparison.Ordinal);
 
     // Danh sách cho phép (method, tiền tố path). Mặc định CHẶN: route mới phải chủ động thêm vào đây.
-    // Cố ý không có: /api/contracts (hợp đồng, lương), /api/auth/* trừ /me (đổi mật khẩu, quản lý token),
+    // Cố ý không có: /api/contracts (hợp đồng, lương), /api/payroll, /api/reports (lương), /api/auth/* trừ /me (đổi mật khẩu, quản lý token),
     // ghi của /api/org (tạo nhân viên, cấp tài khoản, vai trò), ca / lịch / ngày lễ (HR), điều chỉnh phép (HR).
     private static readonly (string Method, string Path)[] Allowed =
     [

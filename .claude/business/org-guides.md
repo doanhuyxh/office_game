@@ -18,7 +18,7 @@ Nhân viên **không** có trường riêng: vai trò = chức danh + hướng d
 
 - Đọc: mọi người đăng nhập (web + token AI). Lương / hợp đồng không liên quan, vẫn bị chặn.
 - Sửa hướng dẫn **phòng ban**: HR **hoặc trưởng phòng đó** (`HeadEmployeeId` = hồ sơ của người gọi; không sửa được phòng cha / phòng khác). Sửa **chức vụ**: chỉ HR. Kiểm tra ở BE (`GuideEndpoints`), `canEditGuide` chỉ để FE ẩn nút.
-- Token AI: chỉ đọc (PUT `/guide` không có trong allowlist `AccessTokenAuth`; test `AccessTokenScopeTests`).
+- Token AI: đọc + `PUT …/departments/{id}/guide`, `PUT …/positions/{id}/guide` có trong allowlist `AccessTokenAuth` (tool MCP ghi ở `OrgGuideTools.cs`, quyền vẫn như web: HR / trưởng phòng đó; test `AccessTokenScopeTests`).
 
 ## API (`Features/Guides/GuideEndpoints.cs`)
 

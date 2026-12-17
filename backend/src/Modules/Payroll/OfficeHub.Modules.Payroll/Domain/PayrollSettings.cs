@@ -30,7 +30,7 @@ public sealed record PayrollRules
     public decimal DependentDeduction { get; init; } = 6_200_000m;
     public IReadOnlyList<TaxBracket> Brackets { get; init; } =
         [new(10_000_000m, 5m), new(30_000_000m, 10m), new(60_000_000m, 20m), new(100_000_000m, 30m), new(null, 35m)];
-    /// <summary>Hợp đồng thử việc (và HĐ dưới 3 tháng): khấu trừ thẳng FlatTaxRate % trên thu nhập chịu thuế từ FlatTaxThreshold.</summary>
+    /// <summary>Hợp đồng thử việc (`ContractType == "Probation"`): khấu trừ thẳng FlatTaxRate % trên thu nhập chịu thuế từ FlatTaxThreshold.</summary>
     public decimal FlatTaxRate { get; init; } = 10m;
     public decimal FlatTaxThreshold { get; init; } = 2_000_000m;
     /// <summary>Phần tiền tăng ca cao hơn lương giờ bình thường được miễn thuế TNCN.</summary>

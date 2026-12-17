@@ -17,7 +17,7 @@ Chủ dự án chốt 2026-11-06: **phòng ban mở rộng tự do** (cây nhi�
 | | Phòng ban (`/departments`) | Chức vụ (`/positions`) |
 | --- | --- | --- |
 | Đọc | `GET` (đăng nhập): kèm `employeeCount` (không tính Resigned), `headName` | `GET`: kèm `employeeCount` |
-| Ghi (HR) | `POST` → 201 Guid, `PUT /{id}` → 204, `DELETE /{id}` → 204 (xoá mềm) | tương tự, body `{ name, level, sortOrder? }`; `level` 1–99 bắt buộc; `GET` sắp theo `level` rồi tên |
+| Ghi (HR) | `POST` → 201 Guid, `PUT /{id}` → 204, `DELETE /{id}` → 204 (xoá mềm) | tương tự, body `{ name, level, sortOrder?, selfPublishDocuments?, financePermissions?, manageTaskColumns?, postNewsViaAi? }`; `level` 1–99 bắt buộc; `GET` sắp theo `level` rồi tên |
 | Trùng tên | `"Tên phòng ban đã tồn tại"` | `"Tên chức vụ đã tồn tại"` |
 | Ràng buộc khác | cha: `"Phòng ban cha không được là chính nó"`, `"Phòng ban cha không tồn tại"`, `"Không được chọn phòng ban con làm phòng ban cha"`; trưởng phòng: `"Trưởng phòng không tồn tại hoặc đã nghỉ việc"` | — |
 | Xoá bị chặn (409) | `"Phòng ban còn phòng ban con, hãy chuyển hoặc xoá phòng ban con trước"`, `"Phòng ban còn nhân viên, hãy chuyển nhân viên sang phòng ban khác trước"` | `"Chức vụ đang có nhân viên, hãy đổi chức vụ cho họ trước"` |
