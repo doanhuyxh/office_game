@@ -127,6 +127,8 @@ internal static class EmployeeEndpoints
         if (e is null) return TypedResults.NotFound();
         var code = string.IsNullOrWhiteSpace(req.Code) ? e.Code : req.Code.Trim().ToUpperInvariant();
         var v = await ValidateAsync(req with { Code = code }, id, db, ct);
+        if (EmployeeStatusRules.ReactivatesViaForm(e.Status, req.Status))
+            v.Add("status", "Nhân viên đã nghỉ việc — dùng chức năng 'Khôi phục' để đi làm lại");
         if (v.Failed) return v.Problem();
         e.Code = code;
         Apply(e, req);
@@ -178,7 +180,8 @@ internal static class EmployeeEndpoints
         e.ManagerId = r.ManagerId;
         e.JoinedAt = r.JoinedAt;
         e.Note = string.IsNullOrWhiteSpace(r.Note) ? null : r.Note.Trim();
-        if (Enum.TryParse<EmployeeStatus>(r.Status, true, out var st) && st != EmployeeStatus.Resigned) e.Status = st;
+        // Không đặt / gỡ Nghỉ việc qua form — có chức năng Nghỉ việc / Khôi phục riêng (khoá / mở tài khoản, ngày nghỉ).
+        if (e.Status != EmployeeStatus.Resigned && Enum.TryParse<EmployeeStatus>(r.Status, true, out var st) && st != EmployeeStatus.Resigned) e.Status = st;
     }
 
     internal static async Task<Validation> ValidateAsync(UpsertEmployeeRequest r, Guid? selfId, OrgDbContext db, CancellationToken ct)

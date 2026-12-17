@@ -28,7 +28,7 @@ UI `/employees`: tab **Nhân viên** chỉ người đang làm; tab **Đã ngh�
 | `code` | `"Mã nhân viên đã tồn tại"`, tối đa 30 |
 | `email` | `"Email không hợp lệ"`, `"Email đã được dùng cho nhân viên khác"` (so chữ thường) |
 | `joinedAt` | `"Ngày vào làm không được để trống"` |
-| `status` | `"Trạng thái không hợp lệ"`; gửi `Resigned` → `"Dùng chức năng 'Nghỉ việc' để chuyển trạng thái nghỉ việc"` |
+| `status` | `"Trạng thái không hợp lệ"`; gửi `Resigned` → `"Dùng chức năng 'Nghỉ việc' để chuyển trạng thái nghỉ việc"`; sửa người **đã nghỉ** mà gửi `Probation` / `Active` → `"Nhân viên đã nghỉ việc — dùng chức năng 'Khôi phục' để đi làm lại"` (`EmployeeStatusRules.ReactivatesViaForm`; gửi `null` thì vẫn sửa được trường khác) |
 | `departmentId` / `positionId` | `"Phòng ban không tồn tại"` / `"Chức vụ không tồn tại"` |
 | `managerId` | `"Không thể tự quản lý chính mình"`, `"Quản lý không tồn tại hoặc đã nghỉ việc"`, `"Người này đang là cấp dưới, không thể làm quản lý (vòng lặp)"` |
 
