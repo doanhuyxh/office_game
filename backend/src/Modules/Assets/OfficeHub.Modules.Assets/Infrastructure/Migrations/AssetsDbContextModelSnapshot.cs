@@ -1131,6 +1131,10 @@ namespace OfficeHub.Modules.Assets.Infrastructure.Migrations
                     b.Property<Guid>("AccountId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("BannerUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
                     b.Property<string>("Description")
                         .HasMaxLength(5000)
                         .HasColumnType("character varying(5000)");
@@ -1176,6 +1180,36 @@ namespace OfficeHub.Modules.Assets.Infrastructure.Migrations
                     b.HasKey("AccountId");
 
                     b.ToTable("social_youtube_channels", "assets");
+                });
+
+            modelBuilder.Entity("OfficeHub.Modules.Assets.Domain.SocialYouTubeChannelStat", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<long?>("SubscriberCount")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("VideoCount")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("ViewCount")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "Date")
+                        .IsUnique()
+                        .HasDatabaseName("ux_social_youtube_channel_stats_account_date");
+
+                    b.ToTable("social_youtube_channel_stats", "assets");
                 });
 
             modelBuilder.Entity("OfficeHub.Modules.Assets.Domain.SocialYouTubeVideo", b =>
@@ -1456,6 +1490,15 @@ namespace OfficeHub.Modules.Assets.Infrastructure.Migrations
                     b.HasOne("OfficeHub.Modules.Assets.Domain.SocialAccount", null)
                         .WithOne()
                         .HasForeignKey("OfficeHub.Modules.Assets.Domain.SocialYouTubeChannel", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OfficeHub.Modules.Assets.Domain.SocialYouTubeChannelStat", b =>
+                {
+                    b.HasOne("OfficeHub.Modules.Assets.Domain.SocialAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

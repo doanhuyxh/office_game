@@ -2,7 +2,7 @@ import { http, httpPost, pageQs } from '@/services/api-client';
 import type { IPaged, IPageQuery } from '@/types/api';
 import type { SocialAccountStatus } from '../types/asset.types';
 import type {
-  IYouTubeChannelDetail, IYouTubeChannelList, IYouTubeChannelRequest, IYouTubeVideo, IYouTubeVideoDetail, YouTubeVideoSort,
+  IYouTubeChannelDetail, IYouTubeChannelList, IYouTubeChannelRequest, IYouTubeChannelStat, IYouTubeVideo, IYouTubeVideoDetail, YouTubeVideoSort,
 } from '../types/youtube.types';
 import { base as assetsBase, json } from './asset.api';
 
@@ -17,6 +17,7 @@ export const youtubeKeys = {
   channel: (id: string) => ['assets', 'youtube-channel', id] as const,
   videos: (id: string, q: IYouTubeVideoQuery) => ['assets', 'youtube-channel', id, 'videos', q] as const,
   video: (id: string, videoId: string) => ['assets', 'youtube-channel', id, 'video', videoId] as const,
+  stats: (id: string, days: number) => ['assets', 'youtube-channel', id, 'stats', days] as const,
 };
 
 export const youtubeApi = {
@@ -35,4 +36,6 @@ export const youtubeApi = {
     return http<IPaged<IYouTubeVideo>>(`${base}/${id}/videos?${pageQs(q)}&${s}`);
   },
   video: (id: string, videoId: string) => http<IYouTubeVideoDetail>(`${base}/${id}/videos/${encodeURIComponent(videoId)}`),
+  /** Biểu đồ tăng trưởng (TEST-301): số liệu theo ngày, `days` ngày gần nhất (BE giới hạn 730). */
+  stats: (id: string, days: number) => http<IYouTubeChannelStat[]>(`${base}/${id}/stats?days=${days}`),
 };

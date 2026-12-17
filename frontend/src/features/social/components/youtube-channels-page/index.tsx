@@ -8,7 +8,7 @@ import { Spinner } from '@/components/feedback/Spinner';
 import { PATHS } from '@/config/paths';
 import { socialPlatform } from '@/config/social-platforms';
 import {
-  type IYouTubeChannel, type IYouTubeVideo, SOCIAL_STATUS, useYouTubeChannels, useYouTubeVideos, YouTubeChannelAvatar, YouTubeNoKeyAlert, ytCompact, ytCount, ytDuration,
+  type IYouTubeChannel, type IYouTubeVideo, SOCIAL_STATUS, useYouTubeChannels, useYouTubeVideos, YouTubeChannelAvatar, YouTubeNoKeyAlert, ytCompact, ytCount, ytDuration, ytGrowth,
 } from '@/features/assets';
 import { useMe } from '@/features/auth';
 import { formatDate, formatDateTime, formatTime, todayVn, toVnDate } from '@/utils/date';
@@ -36,13 +36,26 @@ function VideoThumb({ v }: { v: IYouTubeVideo }) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: number | null }) {
+/** Một ô số liệu: số viết gọn (rê chuột ra số đầy đủ) + mức tăng 7 ngày (TEST-301; chưa đủ lịch sử → không hiện). */
+function Stat({ label, value, growth }: { label: string; value: number | null; growth: number | null }) {
+  const g = ytGrowth(growth, true);
   return (
-    <div className="grid gap-0.5 rounded-lg bg-muted/50 px-4 py-3">
+    <div className="grid content-start gap-0.5 rounded-lg bg-muted/50 px-4 py-3">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="text-2xl font-semibold tabular-nums" title={value == null ? undefined : ytCount(value)}>{ytCompact(value)}</dd>
+      {g && (
+        <dd className={`text-xs tabular-nums ${growth! < 0 ? 'text-destructive' : growth! > 0 ? 'text-success' : 'text-muted-foreground'}`}
+          title={`${ytGrowth(growth)} trong 7 ngày`}>{g} trong 7 ngày</dd>
+      )}
     </div>
   );
+}
+
+/** Ảnh bìa kênh (TEST-301) — dải ngang cắt giữa ảnh; không có / lỗi tải → không hiện gì. */
+function Banner({ url }: { url: string | null }) {
+  const [broken, setBroken] = useState(false);
+  if (!url || broken) return null;
+  return <img src={url} alt="" referrerPolicy="no-referrer" loading="lazy" className="h-24 w-full object-cover sm:h-32" onError={() => setBroken(true)} />;
 }
 
 /** 4 video mới nhất của kênh — bấm mở sheet video ở trang chi tiết kênh (`?video=`). */
@@ -69,60 +82,63 @@ function LatestVideos({ channel }: { channel: IYouTubeChannel }) {
   );
 }
 
-/** Thẻ một kênh: đầu thẻ (ảnh, tên, handle, trạng thái, giờ cập nhật) · 3 chỉ số viết gọn · video mới nhất · người giữ. */
+/** Thẻ một kênh: ảnh bìa (TEST-301) · đầu thẻ (ảnh, tên, handle, trạng thái, giờ cập nhật) · 3 chỉ số viết gọn · video mới nhất · người giữ. */
 function ChannelCard({ c, noKey }: { c: IYouTubeChannel; noKey: boolean }) {
   const broken = !noKey && c.status === 'Active' && !!c.syncError;
   const detail = { to: PATHS.assetsYoutubeChannel, params: { channelId: c.id } } as const;
   return (
-    <article className="grid gap-5 rounded-xl border bg-card p-5" data-testid="youtube-card">
-      <header className="flex flex-wrap items-center gap-4">
-        <YouTubeChannelAvatar url={c.thumbnailUrl} name={c.title ?? c.name} className="size-14 text-lg" />
-        <div className="grid min-w-0 flex-1 basis-56 gap-0.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="truncate text-lg font-semibold"><Link {...detail} className="hover:underline">{c.name}</Link></h2>
-            {broken
-              ? <StatusBadge tone="danger">Đồng bộ lỗi</StatusBadge>
-              : <StatusBadge tone={SOCIAL_STATUS[c.status].tone}>{SOCIAL_STATUS[c.status].label}</StatusBadge>}
+    <article className="overflow-hidden rounded-xl border bg-card" data-testid="youtube-card">
+      {!noKey && <Banner url={c.bannerUrl} />}
+      <div className="grid gap-5 p-5">
+        <header className="flex flex-wrap items-center gap-4">
+          <YouTubeChannelAvatar url={c.thumbnailUrl} name={c.title ?? c.name} className="size-14 text-lg" />
+          <div className="grid min-w-0 flex-1 basis-56 gap-0.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="truncate text-lg font-semibold"><Link {...detail} className="hover:underline">{c.name}</Link></h2>
+              {broken
+                ? <StatusBadge tone="danger">Đồng bộ lỗi</StatusBadge>
+                : <StatusBadge tone={SOCIAL_STATUS[c.status].tone}>{SOCIAL_STATUS[c.status].label}</StatusBadge>}
+            </div>
+            <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+              <span className="truncate">{noKey || !c.handle ? `ID ${c.channelId}` : c.handle}</span>
+              <a href={`https://www.youtube.com/channel/${encodeURIComponent(c.channelId)}`} target="_blank" rel="noreferrer"
+                className="inline-flex items-center gap-1 text-primary hover:underline">Mở trên YouTube <ExternalLink className="size-3.5" /></a>
+            </p>
           </div>
-          <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-            <span className="truncate">{noKey || !c.handle ? `ID ${c.channelId}` : c.handle}</span>
-            <a href={`https://www.youtube.com/channel/${encodeURIComponent(c.channelId)}`} target="_blank" rel="noreferrer"
-              className="inline-flex items-center gap-1 text-primary hover:underline">Mở trên YouTube <ExternalLink className="size-3.5" /></a>
-          </p>
-        </div>
-        {c.syncedAt && (
-          <p className={broken ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'} title={c.syncError ?? undefined}>
-            {broken ? 'Lỗi · số liệu lúc ' : 'Cập nhật '}{syncedLabel(c.syncedAt)}
-          </p>
+          {c.syncedAt && (
+            <p className={broken ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'} title={c.syncError ?? undefined}>
+              {broken ? 'Lỗi · số liệu lúc ' : 'Cập nhật '}{syncedLabel(c.syncedAt)}
+            </p>
+          )}
+        </header>
+
+        {!noKey && (
+          <dl className="grid grid-cols-3 gap-3">
+            <Stat label="Người đăng ký" value={c.subscriberCount} growth={c.subscriberGrowth7d} />
+            <Stat label="Lượt xem" value={c.viewCount} growth={c.viewGrowth7d} />
+            <Stat label="Video" value={c.videoCount} growth={c.videoGrowth7d} />
+          </dl>
         )}
-      </header>
 
-      {!noKey && (
-        <dl className="grid grid-cols-3 gap-3">
-          <Stat label="Người đăng ký" value={c.subscriberCount} />
-          <Stat label="Lượt xem" value={c.viewCount} />
-          <Stat label="Video" value={c.videoCount} />
-        </dl>
-      )}
+        {!noKey && (
+          <section className="grid gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold">Video mới nhất</h3>
+              <Link {...detail} className="text-sm text-primary hover:underline">Xem tất cả{c.videoCount ? ` ${ytCount(c.videoCount)}` : ''} video →</Link>
+            </div>
+            <LatestVideos channel={c} />
+          </section>
+        )}
 
-      {!noKey && (
-        <section className="grid gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold">Video mới nhất</h3>
-            <Link {...detail} className="text-sm text-primary hover:underline">Xem tất cả{c.videoCount ? ` ${ytCount(c.videoCount)}` : ''} video →</Link>
-          </div>
-          <LatestVideos channel={c} />
-        </section>
-      )}
-
-      <footer className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm">
-        <p>
-          <span className="text-muted-foreground">Người giữ: </span>
-          {c.holderName ? <>{c.holderName}{c.ownerDepartmentName && <span className="text-muted-foreground"> · {c.ownerDepartmentName}</span>}</>
-            : <span className="text-muted-foreground">Chưa bàn giao</span>}
-        </p>
-        <Link {...detail} className="text-primary hover:underline">Chi tiết kênh →</Link>
-      </footer>
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm">
+          <p>
+            <span className="text-muted-foreground">Người giữ: </span>
+            {c.holderName ? <>{c.holderName}{c.ownerDepartmentName && <span className="text-muted-foreground"> · {c.ownerDepartmentName}</span>}</>
+              : <span className="text-muted-foreground">Chưa bàn giao</span>}
+          </p>
+          <Link {...detail} className="text-primary hover:underline">Chi tiết kênh →</Link>
+        </footer>
+      </div>
     </article>
   );
 }

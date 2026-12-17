@@ -4,10 +4,17 @@ namespace OfficeHub.Modules.Assets.Features;
 
 // Kênh YouTube (TEST-297) — /api/assets/social/youtube. Khoá YouTube không bao giờ có trong DTO, chỉ cờ ApiKeyConfigured.
 
-/// <summary>Một kênh: tên gọi nội bộ + số liệu YouTube (null = chưa đồng bộ / bị ẩn) + người giữ + lần đồng bộ.</summary>
+/// <summary>
+/// Một kênh: tên gọi nội bộ + số liệu YouTube (null = chưa đồng bộ / bị ẩn) + người giữ + lần đồng bộ. TEST-301: ảnh bìa + mức tăng 7 ngày
+/// (<c>…Growth7d</c>, null = chưa đủ lịch sử; có thể âm) — <see cref="Domain.YouTubeRules.GrowthBaselineDate"/>.
+/// </summary>
 public sealed record YouTubeChannelDto(Guid Id, string Name, string ChannelId, string? Title, string? Handle, string? ThumbnailUrl,
     long? SubscriberCount, long? ViewCount, long? VideoCount, Guid? OwnerDepartmentId, string? OwnerDepartmentName, SocialAccountStatus Status,
-    Guid? HolderEmployeeId, string? HolderName, string? HolderCode, DateTimeOffset? SyncedAt, string? SyncError);
+    Guid? HolderEmployeeId, string? HolderName, string? HolderCode, DateTimeOffset? SyncedAt, string? SyncError, string? BannerUrl,
+    long? SubscriberGrowth7d, long? ViewGrowth7d, long? VideoGrowth7d);
+
+/// <summary>Một ngày của biểu đồ tăng trưởng (TEST-301): số liệu lần đồng bộ thành công cuối của ngày (giờ VN). null = bị ẩn.</summary>
+public sealed record YouTubeChannelStatDto(DateOnly Date, long? SubscriberCount, long? ViewCount, long? VideoCount);
 
 /// <summary>Danh sách kênh (HR: mọi kênh; người khác: kênh mình giữ — TEST-300) + cờ đã cấu hình khoá YouTube trên máy chủ chưa.</summary>
 public sealed record YouTubeChannelListDto(bool ApiKeyConfigured, IReadOnlyList<YouTubeChannelDto> Items);

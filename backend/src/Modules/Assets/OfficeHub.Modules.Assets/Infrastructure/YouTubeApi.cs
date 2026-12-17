@@ -27,7 +27,7 @@ public sealed class YouTubeSettings
 internal sealed class YouTubeApiException(string message) : Exception(message);
 
 internal sealed record YtChannel(string Id, string? Title, string? Handle, string? Description, string? ThumbnailUrl, DateTimeOffset? PublishedAt,
-    long? SubscriberCount, long? ViewCount, long? VideoCount, string? UploadsPlaylistId);
+    long? SubscriberCount, long? ViewCount, long? VideoCount, string? UploadsPlaylistId, string? BannerUrl = null);
 
 internal sealed record YtVideo(string Id, string Title, string? Description, string? ThumbnailUrl, DateTimeOffset PublishedAt, int? DurationSeconds,
     long? ViewCount, long? LikeCount, long? CommentCount, List<string> Tags);
@@ -81,7 +81,7 @@ internal sealed class YouTubeApi(IHttpClientFactory factory, IOptions<YouTubeSet
             YouTubeRefKind.Handle => "forHandle",
             _ => "forUsername",
         };
-        using var doc = await GetAsync($"channels?part=snippet,statistics,contentDetails&{by}={Uri.EscapeDataString(r.Value)}", ct);
+        using var doc = await GetAsync($"channels?part=snippet,statistics,contentDetails,brandingSettings&{by}={Uri.EscapeDataString(r.Value)}", ct);
         if (!doc.RootElement.TryGetProperty("items", out var items) || items.GetArrayLength() == 0) return null;
         var c = items[0];
         var sn = c.TryGetProperty("snippet", out var s) ? s : default;
@@ -89,9 +89,12 @@ internal sealed class YouTubeApi(IHttpClientFactory factory, IOptions<YouTubeSet
         var hidden = st.ValueKind == JsonValueKind.Object && st.TryGetProperty("hiddenSubscriberCount", out var h) && h.ValueKind == JsonValueKind.True;
         string? uploads = null;
         if (c.TryGetProperty("contentDetails", out var cd) && cd.TryGetProperty("relatedPlaylists", out var rp)) uploads = Str(rp, "uploads");
+        // Ảnh bìa (TEST-301) — cùng lệnh channels.list nên không tốn thêm quota
+        string? banner = null;
+        if (c.TryGetProperty("brandingSettings", out var bs) && bs.TryGetProperty("image", out var img)) banner = Str(img, "bannerExternalUrl");
         return new(Str(c, "id") ?? r.Value, Str(sn, "title"), Str(sn, "customUrl") is { } cu ? (cu.StartsWith('@') ? cu : "@" + cu) : null,
             Str(sn, "description"), Thumb(sn), Date(sn, "publishedAt"), hidden ? null : Long(st, "subscriberCount"), Long(st, "viewCount"),
-            Long(st, "videoCount"), uploads);
+            Long(st, "videoCount"), uploads, YouTubeRules.IsHttpsUrl(banner) ? banner : null);
     }
 
     public async Task<YtPlaylistPage> PlaylistPageAsync(string playlistId, string? pageToken, CancellationToken ct)

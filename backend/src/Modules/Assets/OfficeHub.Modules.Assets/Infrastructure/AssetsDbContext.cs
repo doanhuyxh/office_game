@@ -34,6 +34,7 @@ public sealed class AssetsDbContext(DbContextOptions<AssetsDbContext> options) :
     public DbSet<SocialCommentReply> SocialCommentReplies => Set<SocialCommentReply>();
     public DbSet<SocialYouTubeChannel> YouTubeChannels => Set<SocialYouTubeChannel>();
     public DbSet<SocialYouTubeVideo> YouTubeVideos => Set<SocialYouTubeVideo>();
+    public DbSet<SocialYouTubeChannelStat> YouTubeChannelStats => Set<SocialYouTubeChannelStat>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -311,6 +312,7 @@ public sealed class AssetsDbContext(DbContextOptions<AssetsDbContext> options) :
             e.Property(x => x.Handle).HasMaxLength(100);
             e.Property(x => x.Description).HasMaxLength(5000);
             e.Property(x => x.ThumbnailUrl).HasMaxLength(1000);
+            e.Property(x => x.BannerUrl).HasMaxLength(1000);
             e.Property(x => x.UploadsPlaylistId).HasMaxLength(100);
             e.Property(x => x.SyncError).HasMaxLength(1000);
             e.HasOne<SocialAccount>().WithOne().HasForeignKey<SocialYouTubeChannel>(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
@@ -324,6 +326,12 @@ public sealed class AssetsDbContext(DbContextOptions<AssetsDbContext> options) :
             e.Property(x => x.ThumbnailUrl).HasMaxLength(1000);
             e.HasIndex(x => new { x.AccountId, x.VideoId }).IsUnique().HasDatabaseName("ux_social_youtube_videos_account_video");
             e.HasIndex(x => new { x.AccountId, x.PublishedAt }).HasDatabaseName("ix_social_youtube_videos_account_published");
+            e.HasOne<SocialAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade).IsRequired();
+        });
+        b.Entity<SocialYouTubeChannelStat>(e =>
+        {
+            e.ToTable("social_youtube_channel_stats");
+            e.HasIndex(x => new { x.AccountId, x.Date }).IsUnique().HasDatabaseName("ux_social_youtube_channel_stats_account_date");
             e.HasOne<SocialAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade).IsRequired();
         });
     }

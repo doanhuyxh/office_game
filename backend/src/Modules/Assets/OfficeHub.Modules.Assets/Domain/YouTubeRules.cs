@@ -122,6 +122,38 @@ public static partial class YouTubeRules
     };
 
     /// <summary>Link xem kênh / video trên YouTube.</summary>
+    /// <summary>Chỉ nhận link <c>https://</c> tuyệt đối (ảnh bìa từ YouTube — TEST-301) để FE không gắn <c>javascript:</c> / <c>http:</c> vào <c>img</c>.</summary>
+    public static bool IsHttpsUrl(string? s) =>
+        Uri.TryCreate(s, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps;
+
+    /// <summary>Mức tăng tính trên số liệu cách đây ít nhất <see cref="GrowthWindowDays"/> ngày (TEST-301).</summary>
+    public const int GrowthWindowDays = 7;
+    /// <summary>Mốc so sánh cũ quá <see cref="GrowthWindowDays"/> + số ngày này (kênh lâu không đồng bộ) → không tính mức tăng.</summary>
+    public const int GrowthBaselineSlackDays = 7;
+    /// <summary>Biểu đồ tăng trưởng: số ngày mặc định / tối đa (<c>GET …/stats?days=</c>).</summary>
+    public const int StatsDefaultDays = 90, StatsMaxDays = 730;
+
+    /// <summary>
+    /// Ngày làm mốc so sánh cho mức tăng 7 ngày (TEST-301). Số liệu hiện tại của kênh = dòng của ngày đồng bộ thành công cuối (<c>latest</c> = ngày
+    /// lớn nhất). Mốc = ngày MUỘN NHẤT trong [latest − 14, latest − 7] có dữ liệu; không có (kênh mới, hoặc lâu không đồng bộ) → null.
+    /// </summary>
+    public static DateOnly? GrowthBaselineDate(IEnumerable<DateOnly> dates)
+    {
+        var all = dates.ToList();
+        if (all.Count == 0) return null;
+        var latest = all.Max();
+        var from = latest.AddDays(-(GrowthWindowDays + GrowthBaselineSlackDays));
+        var to = latest.AddDays(-GrowthWindowDays);
+        var inRange = all.Where(d => d >= from && d <= to).ToList();
+        return inRange.Count == 0 ? null : inRange.Max();
+    }
+
+    /// <summary>Mức tăng = hiện tại − mốc; thiếu một trong hai (chưa đủ dữ liệu / bị ẩn) → null. Có thể âm (huỷ đăng ký, xoá video).</summary>
+    public static long? Growth(long? now, long? baseline) => now is { } n && baseline is { } b ? n - b : null;
+
+    /// <summary>Số ngày của biểu đồ: thiếu / ≤ 0 → mặc định; quá tối đa → tối đa.</summary>
+    public static int ClampStatsDays(int? days) => days is not > 0 ? StatsDefaultDays : Math.Min(days.Value, StatsMaxDays);
+
     public static string ChannelUrl(string channelId) => $"https://www.youtube.com/channel/{channelId}";
     public static string VideoUrl(string videoId) => $"https://www.youtube.com/watch?v={videoId}";
 

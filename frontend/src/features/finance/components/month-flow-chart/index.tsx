@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { formatMoney } from '@/utils/money';
-import { useElementWidth } from '../../hooks/useElementWidth';
+import { useElementWidth } from '@/hooks/useElementWidth';
 import type { IDashboardMonth } from '../../types/finance.types';
 import { niceScale } from '../../utils/chart';
 import { fmtMonth, fmtMonthShort, fmtMoneyShort } from '../../utils/labels';

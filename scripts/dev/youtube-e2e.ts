@@ -8,7 +8,10 @@
 // ngay (không khởi động lại), xoá → về .env, không lộ khoá ở API / DB (mã hoá) / lịch sử sửa, nút Kiểm tra (đúng / sai / hết quota / chưa có khoá).
 // TEST-299: nút Kiểm tra dò quyền hạn của khoá — Google giả /probe/{gemini|translate|places} (Api cần YouTube__ProbeUrl): chỉ YouTube → "không quyền thừa",
 // gọi được Gemini → cảnh báo, chưa bật API → không báo đã giới hạn, 500 / quá giờ → không xác định (API khác vẫn có kết quả), khoá sai → không dò.
-// Tuỳ chọn PG_CONTAINER (tên container Postgres tạm) để kiểm bí mật trong DB đã mã hoá.
+// TEST-300: danh sách kênh mở cho người giữ (chỉ kênh mình giữ), người ngoài → danh sách rỗng.
+// TEST-301: ảnh bìa (brandingSettings, chỉ nhận https), số liệu theo ngày (/stats, 1 dòng / ngày), mức tăng 7 ngày (cần PG_CONTAINER để chèn ngày cũ),
+// câu SQL khởi tạo lịch sử của migration AssetsYouTubeBannerStats.
+// Tuỳ chọn PG_CONTAINER (tên container Postgres tạm) để kiểm bí mật trong DB đã mã hoá + các mục TEST-301 cần sửa DB.
 // Có 2 lần đợi 61 giây (chặn bấm dồn) → cả script ~2,5 phút. CHỈ DB tạm:
 //   docker run -d --name e2e297-pg -e POSTGRES_DB=e2e -e POSTGRES_USER=e2e -e POSTGRES_PASSWORD=e2e -p 127.0.0.1:15497:5432 postgres:18-alpine
 //   Api (từ backend/): env ASPNETCORE_URLS=http://localhost:5297 'ConnectionStrings__Default=Host=127.0.0.1;Port=15497;Database=e2e;Username=e2e;Password=e2e'
@@ -47,6 +50,8 @@ const mkA = (n: number): FakeVideo => ({ id: vid('a', n), title: `Video số ${n
 const fake = {
   quota: false, extraA: false, removeB: false, calls: [] as string[], keyInUrl: 0, noHeader: 0,
   keys: new Set([KEY]), lastKey: '',
+  // TEST-301: ảnh bìa theo kênh (D = link javascript: → server phải bỏ)
+  banners: new Map<string, string>([[A, 'https://yt3.example/kenhmot/banner'], [D, 'javascript:alert(1)']]),
   channels: new Map<string, { title: string; handle: string; hidden: boolean; videos: () => FakeVideo[] }>([
     [A, { title: 'Studio Một', handle: '@kenhmot', hidden: false, videos: () => [
       ...(fake.extraA ? [{ ...mkA(600), id: vid('anew', 1), title: 'Video mới nhất' }] : []),
@@ -110,7 +115,8 @@ const server = Bun.serve({
         publishedAt: '2022-03-14T02:00:00Z', thumbnails: { default: { url: `https://yt3.example/${id}/s88` }, high: { url: `https://yt3.example/${id}/s800` } } },
         statistics: { viewCount: String(vs.reduce((s, v) => s + v.views, 0)), hiddenSubscriberCount: c.hidden, videoCount: String(vs.length),
           ...(c.hidden ? {} : { subscriberCount: '12400' }) },
-        contentDetails: { relatedPlaylists: { uploads: `UU${id!.slice(2)}` } } }] });
+        contentDetails: { relatedPlaylists: { uploads: `UU${id!.slice(2)}` } },
+        ...(fake.banners.has(id!) && q.get('part')?.includes('brandingSettings') ? { brandingSettings: { image: { bannerExternalUrl: fake.banners.get(id!) } } } : {}) }] });
     }
     if (p === 'playlistItems') {
       const id = `UC${(q.get('playlistId') ?? '').slice(2)}`;
@@ -277,8 +283,11 @@ ok('Người giữ xem video + chi tiết video', (await videos(holder.cookie, a
 ok('Người giữ bấm đồng bộ ngay sau khi thêm → 409 chặn bấm dồn', /thử lại sau \d+ giây/.test((await call(holder.cookie, 'POST', `${Y}/${a.id}/sync`)).body?.detail ?? ''));
 ok('Người giữ: kênh không giữ → 404', (await call(holder.cookie, 'GET', `${Y}/${b.id}`)).status === 404
   && (await videos(holder.cookie, b.id)).status === 404 && (await call(holder.cookie, 'POST', `${Y}/${b.id}/sync`)).status === 404);
-ok('Người giữ không vào được danh sách / sửa / bàn giao (HR) → 403', (await call(holder.cookie, 'GET', Y)).status === 403
-  && (await call(holder.cookie, 'PUT', `${Y}/${a.id}`, { channel: A, name: 'Đổi', loginHint: null, ownerDepartmentId: null, note: null })).status === 403
+const hList = await call(holder.cookie, 'GET', Y);
+const oList = await call(outsider.cookie, 'GET', Y);
+ok('[TEST-300] Người giữ xem danh sách → chỉ kênh mình giữ; người ngoài → rỗng', hList.status === 200
+  && hList.body.items.length === 1 && hList.body.items[0].id === a.id && oList.status === 200 && oList.body.items.length === 0, { h: hList.body, o: oList.body });
+ok('Người giữ không sửa / bàn giao được (HR) → 403', (await call(holder.cookie, 'PUT', `${Y}/${a.id}`, { channel: A, name: 'Đổi', loginHint: null, ownerDepartmentId: null, note: null })).status === 403
   && (await call(holder.cookie, 'POST', `${Y}/${a.id}/return`, { note: null })).status === 403);
 ok('Người khác → 404 (chi tiết, video, chi tiết video, đồng bộ)', (await call(outsider.cookie, 'GET', `${Y}/${a.id}`)).status === 404
   && (await videos(outsider.cookie, a.id)).status === 404 && (await call(outsider.cookie, 'GET', `${Y}/${a.id}/videos/${vid('a', 519)}`)).status === 404
@@ -350,6 +359,53 @@ const same = await call(H, 'PUT', `${Y}/${a.id}`, { channel: '@KenhMot', name: `
 ok('Sửa giữ nguyên kênh (handle hoa / thường) → không xoá video', same.status === 200 && (await videos(H, a.id)).body.total === 500, same.body);
 ok('Sửa sang ID kênh đang dùng ở kênh khác → 400', (await call(H, 'PUT', `${Y}/${a.id}`, { channel: D, name: 'x', loginHint: null, ownerDepartmentId: null,
   note: null })).status === 400);
+
+// ---------------- TEST-301: ảnh bìa + số liệu theo ngày + mức tăng 7 ngày ----------------
+const vnDay = (offset = 0) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+const today = vnDay();
+const l301 = (await call(H, 'GET', Y)).body.items;
+const a301 = l301.find((x: any) => x.id === a.id), b301 = l301.find((x: any) => x.id === b.id);
+ok('[TEST-301] Ảnh bìa https lưu từ brandingSettings; link javascript: bị bỏ', a301?.bannerUrl === 'https://yt3.example/kenhmot/banner'
+  && b301 && b301.bannerUrl === null, { a: a301?.bannerUrl, b: b301?.bannerUrl });
+ok('[TEST-301] channels.list gọi kèm brandingSettings (vẫn 1 lệnh)', fake.calls.some((c) => /channels\?part=snippet,statistics,contentDetails,brandingSettings&/.test(c)));
+const st1 = await call(H, 'GET', `${Y}/${a.id}/stats`);
+ok('[TEST-301] /stats: đồng bộ nhiều lần trong ngày → 1 dòng hôm nay, số liệu lần thành công cuối', st1.status === 200 && st1.body.length === 1
+  && st1.body[0].date === today && st1.body[0].subscriberCount === 12400 && st1.body[0].videoCount === 521, st1.body);
+ok('[TEST-301] Chưa đủ 7 ngày lịch sử → mức tăng null', a301?.subscriberGrowth7d === null && a301?.viewGrowth7d === null && a301?.videoGrowth7d === null, a301);
+ok('[TEST-301] /stats: người giữ xem được, người ngoài 404', (await call(holder.cookie, 'GET', `${Y}/${a.id}/stats`)).status === 200
+  && (await call(outsider.cookie, 'GET', `${Y}/${a.id}/stats`)).status === 404);
+const stB = (await call(H, 'GET', `${Y}/${b.id}/stats`)).body ?? [];
+ok('[TEST-301] Đổi sang kênh khác → lịch sử kênh cũ (ẩn số đăng ký) bị xoá, chỉ còn số liệu kênh mới', stB.length === 1 && stB[0].subscriberCount === 12400
+  && stB[0].videoCount === 1, stB);
+if (PG) {
+  const sql = (q: string) => $`docker exec ${PG} psql -U e2e -d e2e -tAc ${q}`.text();
+  const views = st1.body[0].viewCount as number;
+  const ins = (day: string, subs: number, v: number, vids: number) =>
+    sql(`insert into assets.social_youtube_channel_stats ("Id","AccountId","Date","SubscriberCount","ViewCount","VideoCount") values (gen_random_uuid(),'${a.id}','${day}',${subs},${v},${vids})`);
+  await ins(vnDay(-20), 11000, views - 5000, 500);
+  await ins(vnDay(-8), 12000, views - 1000, 515);
+  await ins(vnDay(-3), 12300, views - 200, 520);
+  const g = (await call(H, 'GET', Y)).body.items.find((x: any) => x.id === a.id);
+  ok('[TEST-301] Mức tăng 7 ngày = hiện tại − ngày muộn nhất cách ≥ 7 ngày (bỏ ngày −3, −20)', g?.subscriberGrowth7d === 400 && g?.viewGrowth7d === 1000
+    && g?.videoGrowth7d === 6, g);
+  const d = (await call(holder.cookie, 'GET', `${Y}/${a.id}`)).body?.channel;
+  ok('[TEST-301] Chi tiết kênh (người giữ) cũng có mức tăng', d?.subscriberGrowth7d === 400, d);
+  const s30 = (await call(H, 'GET', `${Y}/${a.id}/stats?days=30`)).body;
+  const s10 = (await call(H, 'GET', `${Y}/${a.id}/stats?days=10`)).body;
+  ok('[TEST-301] /stats?days=: tăng dần theo ngày, cắt đúng khoảng', s30.length === 4 && s30[0].date === vnDay(-20) && s30.at(-1).date === today
+    && s10.length === 3 && s10[0].date === vnDay(-8), { s30, s10 });
+  await sql(`delete from assets.social_youtube_channel_stats where "Date" = '${vnDay(-8)}' and "AccountId" = '${a.id}'`);
+  await sql(`update assets.social_youtube_channel_stats set "Date" = '${vnDay(-16)}' where "Date" = '${vnDay(-20)}' and "AccountId" = '${a.id}'`);
+  const g2 = (await call(H, 'GET', Y)).body.items.find((x: any) => x.id === a.id);
+  ok('[TEST-301] Mốc cũ hơn 14 ngày (kênh lâu không có dữ liệu) → không tính mức tăng', g2?.subscriberGrowth7d === null, g2);
+  // Câu SQL khởi tạo lịch sử trong migration AssetsYouTubeBannerStats (chạy lại trên kênh b sau khi xoá lịch sử của nó)
+  await sql(`delete from assets.social_youtube_channel_stats where "AccountId" = '${b.id}'`);
+  await sql(`INSERT INTO assets.social_youtube_channel_stats ("Id", "AccountId", "Date", "SubscriberCount", "ViewCount", "VideoCount")
+    SELECT gen_random_uuid(), c."AccountId", (c."SyncedAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date, c."SubscriberCount", c."ViewCount", c."VideoCount"
+    FROM assets.social_youtube_channels c WHERE c."SyncedAt" IS NOT NULL ON CONFLICT DO NOTHING`);
+  const seeded = (await sql(`select "Date" || '|' || "VideoCount" from assets.social_youtube_channel_stats where "AccountId" = '${b.id}'`)).trim();
+  ok('[TEST-301] SQL khởi tạo của migration: kênh đã đồng bộ → 1 dòng ngày giờ VN của lần đồng bộ, kênh đã có dòng không trùng', seeded === `${today}|1`, seeded);
+} else console.log('(bỏ qua mức tăng 7 ngày / SQL migration — đặt PG_CONTAINER)');
 
 // ---------------- Thu hồi / ngừng dùng ----------------
 const dis1 = await call(H, 'POST', `${Y}/${a.id}/status`, { status: 'Disabled' });

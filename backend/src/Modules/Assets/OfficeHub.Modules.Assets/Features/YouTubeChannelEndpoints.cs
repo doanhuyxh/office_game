@@ -36,6 +36,7 @@ internal static class YouTubeChannelEndpoints
         yt.MapGet("/{id:guid}", GetAsync);
         yt.MapPost("/{id:guid}/sync", SyncAsync);
         yt.MapGet("/{id:guid}/videos", VideosAsync);
+        yt.MapGet("/{id:guid}/stats", StatsAsync);
         yt.MapGet("/{id:guid}/videos/{videoId}", VideoAsync);
     }
 
@@ -54,13 +55,32 @@ internal static class YouTubeChannelEndpoints
         return (a, me);
     }
 
-    private static YouTubeChannelDto ToDto(SocialAccount a, SocialYouTubeChannel? c, IReadOnlyDictionary<Guid, EmployeeRef> emps,
-        IReadOnlyDictionary<Guid, DepartmentRef> depts)
+    private static YouTubeChannelDto ToDto(SocialAccount a, SocialYouTubeChannel? c, SocialYouTubeChannelStat? baseline,
+        IReadOnlyDictionary<Guid, EmployeeRef> emps, IReadOnlyDictionary<Guid, DepartmentRef> depts)
     {
         var h = a.HolderEmployeeId is { } id ? emps.GetValueOrDefault(id) : null;
         return new(a.Id, a.Name, a.ExternalId ?? "", c?.Title, c?.Handle, c?.ThumbnailUrl, c?.SubscriberCount, c?.ViewCount, c?.VideoCount,
             a.OwnerDepartmentId, a.OwnerDepartmentId is { } d ? depts.GetValueOrDefault(d)?.Name : null, a.Status, a.HolderEmployeeId, h?.FullName, h?.Code,
-            c?.SyncedAt, c?.SyncError);
+            c?.SyncedAt, c?.SyncError, c?.BannerUrl, YouTubeRules.Growth(c?.SubscriberCount, baseline?.SubscriberCount),
+            YouTubeRules.Growth(c?.ViewCount, baseline?.ViewCount), YouTubeRules.Growth(c?.VideoCount, baseline?.VideoCount));
+    }
+
+    /// <summary>
+    /// Mốc so sánh mức tăng 7 ngày của từng kênh (TEST-301): đọc lịch sử 21 ngày gần nhất tính từ ngày có dữ liệu cuối của kênh, chọn mốc bằng
+    /// <see cref="YouTubeRules.GrowthBaselineDate"/>. Kênh chưa đủ lịch sử → không có trong kết quả.
+    /// </summary>
+    private static async Task<Dictionary<Guid, SocialYouTubeChannelStat>> BaselinesAsync(AssetsDbContext db, List<Guid> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0) return [];
+        var latest = await db.YouTubeChannelStats.AsNoTracking().Where(s => ids.Contains(s.AccountId))
+            .GroupBy(s => s.AccountId).Select(g => new { g.Key, Max = g.Max(s => s.Date) }).ToListAsync(ct);
+        if (latest.Count == 0) return [];
+        var from = latest.Min(x => x.Max).AddDays(-(YouTubeRules.GrowthWindowDays + YouTubeRules.GrowthBaselineSlackDays));
+        var rows = await db.YouTubeChannelStats.AsNoTracking().Where(s => ids.Contains(s.AccountId) && s.Date >= from).ToListAsync(ct);
+        var result = new Dictionary<Guid, SocialYouTubeChannelStat>();
+        foreach (var g in rows.GroupBy(s => s.AccountId))
+            if (YouTubeRules.GrowthBaselineDate(g.Select(s => s.Date)) is { } d) result[g.Key] = g.First(s => s.Date == d);
+        return result;
     }
 
     private static async Task<Dictionary<Guid, DepartmentRef>> DeptsAsync(IEmployeeDirectory dir, CancellationToken ct) =>
@@ -79,7 +99,9 @@ internal static class YouTubeChannelEndpoints
         var depts = await DeptsAsync(dir, ct);
         var ids = rows.Select(a => a.Id).ToList();
         var stats = await db.YouTubeChannels.AsNoTracking().Where(c => ids.Contains(c.AccountId)).ToDictionaryAsync(c => c.AccountId, ct);
-        return TypedResults.Ok(new YouTubeChannelListDto(api.HasKey, [.. rows.Select(a => ToDto(a, stats.GetValueOrDefault(a.Id), emps, depts))]));
+        var baselines = await BaselinesAsync(db, ids, ct);
+        return TypedResults.Ok(new YouTubeChannelListDto(api.HasKey,
+            [.. rows.Select(a => ToDto(a, stats.GetValueOrDefault(a.Id), baselines.GetValueOrDefault(a.Id), emps, depts))]));
     }
 
     private static async Task<YouTubeChannelDetailDto> DetailAsync(SocialAccount a, Viewer me, AssetsDbContext db, AssetAccess access,
@@ -89,7 +111,8 @@ internal static class YouTubeChannelEndpoints
         var c = await db.YouTubeChannels.AsNoTracking().FirstOrDefaultAsync(x => x.AccountId == a.Id, ct);
         var history = await db.SocialAssignments.AsNoTracking().Where(x => x.AccountId == a.Id).OrderByDescending(x => x.AssignedAt).ToListAsync(ct);
         var since = a.HolderEmployeeId is null ? null : history.FirstOrDefault(x => x.ReturnedAt == null)?.AssignedAt;
-        return new(ToDto(a, c, emps, await DeptsAsync(dir, ct)), c?.Description, c?.PublishedAt, a.LoginHint, me.IsHr ? a.Note : null,
+        var baseline = (await BaselinesAsync(db, [a.Id], ct)).GetValueOrDefault(a.Id);
+        return new(ToDto(a, c, baseline, emps, await DeptsAsync(dir, ct)), c?.Description, c?.PublishedAt, a.LoginHint, me.IsHr ? a.Note : null,
             YouTubeRules.ChannelUrl(a.ExternalId ?? ""), c?.SyncAttemptedAt, YouTubeService.IsSyncing(a.Id), api.HasKey, me.IsHr,
             api.HasKey && a.Status == SocialAccountStatus.Active, since, a.CreatedAt,
             me.IsHr
@@ -204,6 +227,22 @@ internal static class YouTubeChannelEndpoints
             : q.OrderByDescending(v => v.PublishedAt).ThenBy(v => v.Id);
         var rows = await q.ToPagedAsync(page ?? 1, pageSize, ct);
         return TypedResults.Ok(rows.Map(ToDto));
+    }
+
+    /// <summary>
+    /// Biểu đồ tăng trưởng (TEST-301, HR + người giữ): số liệu theo ngày của <c>days</c> ngày gần nhất (mặc định 90, tối đa 730), tính từ ngày có
+    /// dữ liệu cuối của kênh; sắp tăng dần theo ngày. Ngày không đồng bộ được thì không có dòng (FE nối điểm liền kề).
+    /// </summary>
+    private static async Task<Results<Ok<List<YouTubeChannelStatDto>>, ProblemHttpResult>> StatsAsync(Guid id, int? days, ClaimsPrincipal user,
+        AssetsDbContext db, AssetAccess access, CancellationToken ct)
+    {
+        if (await FindAsync(id, user, db, access, ct) is not { } f) return Problems.NotFound(What);
+        var q = db.YouTubeChannelStats.AsNoTracking().Where(s => s.AccountId == f.Account.Id);
+        if (await q.OrderByDescending(s => s.Date).Select(s => (DateOnly?)s.Date).FirstOrDefaultAsync(ct) is not { } last) return TypedResults.Ok(new List<YouTubeChannelStatDto>());
+        var from = last.AddDays(-(YouTubeRules.ClampStatsDays(days) - 1));
+        var rows = await q.Where(s => s.Date >= from).OrderBy(s => s.Date)
+            .Select(s => new YouTubeChannelStatDto(s.Date, s.SubscriberCount, s.ViewCount, s.VideoCount)).ToListAsync(ct);
+        return TypedResults.Ok(rows);
     }
 
     private static YouTubeVideoDto ToDto(SocialYouTubeVideo v) =>

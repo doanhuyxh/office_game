@@ -92,12 +92,21 @@ internal sealed class YouTubeService(AssetsDbContext db, IYouTubeApi api, AssetC
         row.Handle = Cut(c.Handle, 100);
         row.Description = Cut(c.Description, 5000);
         row.ThumbnailUrl = Cut(c.ThumbnailUrl, 1000);
+        row.BannerUrl = c.BannerUrl is { Length: <= 1000 } b ? b : null;
         row.PublishedAt = c.PublishedAt;
         row.SubscriberCount = c.SubscriberCount;
         row.ViewCount = c.ViewCount;
         row.VideoCount = c.VideoCount;
         row.UploadsPlaylistId = Cut(c.UploadsPlaylistId, 100);
         row.SyncedAt = now;
+
+        // Số liệu theo ngày (TEST-301): một dòng / kênh / ngày giờ VN, lần đồng bộ sau trong ngày ghi đè
+        var today = clock.Today;
+        var stat = await db.YouTubeChannelStats.FirstOrDefaultAsync(s => s.AccountId == accountId && s.Date == today, ct);
+        if (stat is null) db.YouTubeChannelStats.Add(stat = new SocialYouTubeChannelStat { AccountId = accountId, Date = today });
+        stat.SubscriberCount = c.SubscriberCount;
+        stat.ViewCount = c.ViewCount;
+        stat.VideoCount = c.VideoCount;
 
         var existing = await db.YouTubeVideos.Where(v => v.AccountId == accountId).ToDictionaryAsync(v => v.VideoId, ct);
         var seen = new HashSet<string>();
@@ -123,10 +132,11 @@ internal sealed class YouTubeService(AssetsDbContext db, IYouTubeApi api, AssetC
         if (gone.Count > 0) log.LogInformation("Kênh {AccountId}: bỏ {Count} video không còn trên YouTube", accountId, gone.Count);
     }
 
-    /// <summary>Đổi sang kênh khác → xoá số liệu + video của kênh cũ (chưa lưu; người gọi SaveChanges rồi đồng bộ lại).</summary>
+    /// <summary>Đổi sang kênh khác → xoá số liệu (cả lịch sử theo ngày — TEST-301) + video của kênh cũ (chưa lưu; người gọi SaveChanges rồi đồng bộ lại).</summary>
     public async Task ClearAsync(Guid accountId, CancellationToken ct)
     {
         db.YouTubeVideos.RemoveRange(await db.YouTubeVideos.Where(v => v.AccountId == accountId).ToListAsync(ct));
+        db.YouTubeChannelStats.RemoveRange(await db.YouTubeChannelStats.Where(s => s.AccountId == accountId).ToListAsync(ct));
         if (await db.YouTubeChannels.FirstOrDefaultAsync(c => c.AccountId == accountId, ct) is { } row) db.YouTubeChannels.Remove(row);
     }
 

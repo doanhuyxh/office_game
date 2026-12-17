@@ -12,7 +12,7 @@ context/                      # theme-provider (sáng/tối), search-provider (C
 components/layout/            # MainLayout, AppSidebar, Header (⌘K, chuông thông báo, theme, tài khoản), PageHeader, navigation.ts
 config/                       # env.ts, paths.ts (PATHS), roles.ts (ROLE), theme.ts
 features/<x>/                 # mỗi màn hình / nghiệp vụ một feature
-hooks/                        # hook dùng chung (useDebounce, use-mobile của sidebar shadcn)
+hooks/                        # hook dùng chung (useDebounce, useElementWidth cho biểu đồ SVG, use-mobile của sidebar shadcn)
 routes/                       # router.tsx, guards.ts
 services/api-client.ts        # http(), httpPost(), ApiError
 types/                        # api.ts (ProblemDetails), generated/ (Orval)

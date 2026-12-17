@@ -107,4 +107,50 @@ public class YouTubeRulesTests
         Assert.True(YouTubeRules.IsValidSort("views"));
         Assert.False(YouTubeRules.IsValidSort("likes"));
     }
+
+    // ---------------- TEST-301: ảnh bìa + mức tăng 7 ngày + biểu đồ ----------------
+
+    private static DateOnly D(int day) => new(2026, 12, day);
+
+    [Fact]
+    public void Baseline_is_latest_day_between_7_and_14_days_before_last_data()
+    {
+        // dữ liệu cuối 17/12 → khoảng mốc [3/12, 10/12] → chọn 10/12 (muộn nhất), bỏ 11/12 (chưa đủ 7 ngày) và 2/12 (quá cũ)
+        Assert.Equal(D(10), YouTubeRules.GrowthBaselineDate([D(2), D(5), D(10), D(11), D(17)]));
+        Assert.Equal(D(3), YouTubeRules.GrowthBaselineDate([D(3), D(17)]));
+    }
+
+    [Fact]
+    public void Baseline_is_null_without_enough_history()
+    {
+        Assert.Null(YouTubeRules.GrowthBaselineDate([]));
+        Assert.Null(YouTubeRules.GrowthBaselineDate([D(17)]));
+        Assert.Null(YouTubeRules.GrowthBaselineDate([D(11), D(14), D(17)])); // mới 6 ngày
+        Assert.Null(YouTubeRules.GrowthBaselineDate([D(2), D(17)]));         // mốc cũ 15 ngày — kênh lâu không đồng bộ
+    }
+
+    [Theory]
+    [InlineData(6310L, 6190L, 120L)]
+    [InlineData(469L, 470L, -1L)] // xoá video → âm
+    [InlineData(null, 100L, null)] // ẩn số đăng ký
+    [InlineData(100L, null, null)] // mốc bị ẩn / chưa có
+    public void Growth_is_difference_or_null(long? now, long? baseline, long? expected) =>
+        Assert.Equal(expected, YouTubeRules.Growth(now, baseline));
+
+    [Theory]
+    [InlineData(null, 90)]
+    [InlineData(0, 90)]
+    [InlineData(-5, 90)]
+    [InlineData(30, 30)]
+    [InlineData(5000, 730)]
+    public void Stats_days_are_clamped(int? days, int expected) => Assert.Equal(expected, YouTubeRules.ClampStatsDays(days));
+
+    [Theory]
+    [InlineData("https://yt3.googleusercontent.com/abc=w1060", true)]
+    [InlineData("http://yt3.googleusercontent.com/abc", false)]
+    [InlineData("javascript:alert(1)", false)]
+    [InlineData("//yt3.googleusercontent.com/abc", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void Banner_must_be_absolute_https(string? url, bool ok) => Assert.Equal(ok, YouTubeRules.IsHttpsUrl(url));
 }

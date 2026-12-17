@@ -7,6 +7,13 @@ const compactFmt = new Intl.NumberFormat('vi-VN', { notation: 'compact', maximum
 /** Số đếm YouTube viết gọn (TEST-300): 6.310 → "6,3 N", 2.636.053 → "2,6 Tr"; null → "—". Số đầy đủ dùng {@link ytCount} (tooltip). */
 export const ytCompact = (n: number | null | undefined) => (n == null ? '—' : compactFmt.format(n));
 
+/** Mức tăng (TEST-301): 120 → "+120", −3 → "−3", 2.636.053 → "+2,6 Tr" khi `compact`; null → null (không hiện). */
+export function ytGrowth(n: number | null | undefined, compact = false): string | null {
+  if (n == null) return null;
+  const abs = compact ? ytCompact(Math.abs(n)) : formatNumber(Math.abs(n), 0);
+  return n > 0 ? `+${abs}` : n < 0 ? `−${abs}` : '0';
+}
+
 /** Thời lượng video (giây) → "1:35" / "1:02:03"; null → "". */
 export function ytDuration(s: number | null | undefined) {
   if (s == null) return '';

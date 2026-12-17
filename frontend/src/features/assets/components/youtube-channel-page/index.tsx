@@ -15,11 +15,12 @@ import { youtubeApi } from '../../api/youtube.api';
 import { useAssetMutation } from '../../hooks/useAssets';
 import { useYouTubeChannel } from '../../hooks/useYouTube';
 import { SOCIAL_STATUS } from '../../utils/labels';
-import { ytCount } from '../../utils/youtube';
+import { ytCount, ytGrowth } from '../../utils/youtube';
 import { YouTubeChannelAvatar } from '../youtube-channel-avatar';
 import { YouTubeChannelFormDialog } from '../youtube-channel-form-dialog';
 import { YouTubeChannelSide } from '../youtube-channel-side';
 import { YouTubeNoKeyAlert } from '../youtube-no-key-alert';
+import { YouTubeGrowthChart } from '../youtube-growth-chart';
 import { YouTubeVideoList } from '../youtube-video-list';
 import { YouTubeVideoSheet } from '../youtube-video-sheet';
 
@@ -123,17 +124,22 @@ export function YouTubeChannelPage() {
         {!noKey && (
           <dl className="grid grid-cols-2 border-t md:grid-cols-4 [&>div]:grid [&>div]:content-start [&>div]:gap-0.5 [&>div]:p-4" data-testid="youtube-channel-stats">
             <div className="border-r border-b md:border-b-0"><dt className="text-sm text-muted-foreground">Người đăng ký</dt>
-              <dd className="text-lg font-semibold tabular-nums">{c.subscriberCount == null && c.syncedAt ? 'Kênh ẩn' : ytCount(c.subscriberCount)}</dd></div>
+              <dd className="text-lg font-semibold tabular-nums">{c.subscriberCount == null && c.syncedAt ? 'Kênh ẩn' : ytCount(c.subscriberCount)}</dd>
+              <Growth n={c.subscriberGrowth7d} /></div>
             <div className="border-b md:border-r md:border-b-0"><dt className="text-sm text-muted-foreground">Tổng lượt xem</dt>
-              <dd className="text-lg font-semibold tabular-nums">{ytCount(c.viewCount)}</dd></div>
+              <dd className="text-lg font-semibold tabular-nums">{ytCount(c.viewCount)}</dd>
+              <Growth n={c.viewGrowth7d} /></div>
             <div className="border-r"><dt className="text-sm text-muted-foreground">Video</dt>
-              <dd className="text-lg font-semibold tabular-nums">{ytCount(c.videoCount)}</dd></div>
+              <dd className="text-lg font-semibold tabular-nums">{ytCount(c.videoCount)}</dd>
+              <Growth n={c.videoGrowth7d} /></div>
             <div><dt className="text-sm text-muted-foreground">Đồng bộ lúc</dt>
               <dd className="text-lg font-semibold tabular-nums">{c.syncedAt ? formatTime(c.syncedAt) : '—'}</dd>
               {c.syncedAt && <dd className="text-xs text-muted-foreground tabular-nums">{formatDate(c.syncedAt)}</dd>}</div>
           </dl>
         )}
       </section>
+
+      {!noKey && <YouTubeGrowthChart channelId={c.id} />}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <section className="grid min-w-0 content-start gap-3">
@@ -149,4 +155,11 @@ export function YouTubeChannelPage() {
       {hr && <YouTubeChannelFormDialog open={editing} onOpenChange={setEditing} detail={d} apiKeyConfigured={d.apiKeyConfigured} />}
     </div>
   );
+}
+
+/** Mức tăng 7 ngày dưới một ô số liệu (TEST-301); chưa đủ lịch sử → không hiện. */
+function Growth({ n }: { n: number | null }) {
+  const g = ytGrowth(n);
+  if (!g) return null;
+  return <dd className={`text-xs tabular-nums ${n! < 0 ? 'text-destructive' : n! > 0 ? 'text-success' : 'text-muted-foreground'}`}>{g} trong 7 ngày</dd>;
 }

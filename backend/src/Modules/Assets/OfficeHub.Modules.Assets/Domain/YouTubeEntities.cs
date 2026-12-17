@@ -14,6 +14,8 @@ public sealed class SocialYouTubeChannel
     public string? Handle { get; set; }
     public string? Description { get; set; }
     public string? ThumbnailUrl { get; set; }
+    /// <summary>Ảnh bìa kênh (<c>brandingSettings.image.bannerExternalUrl</c>, TEST-301); null = kênh không đặt ảnh bìa.</summary>
+    public string? BannerUrl { get; set; }
     /// <summary>Ngày tạo kênh trên YouTube (UTC).</summary>
     public DateTimeOffset? PublishedAt { get; set; }
     /// <summary>null = kênh ẩn số người đăng ký.</summary>
@@ -28,6 +30,21 @@ public sealed class SocialYouTubeChannel
     public DateTimeOffset? SyncAttemptedAt { get; set; }
     /// <summary>Lỗi lần đồng bộ gần nhất; null = lần gần nhất thành công.</summary>
     public string? SyncError { get; set; }
+}
+
+/// <summary>
+/// Số liệu kênh theo ngày (TEST-301) — mỗi kênh mỗi ngày (giờ VN) một dòng, ghi đè bằng lần đồng bộ thành công cuối của ngày. Giữ vĩnh viễn
+/// (chủ dự án chốt 2026-12-17). Nguồn của mức tăng 7 ngày và biểu đồ tăng trưởng. Duy nhất theo <c>(AccountId, Date)</c>.
+/// </summary>
+public sealed class SocialYouTubeChannelStat
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid AccountId { get; set; }
+    public DateOnly Date { get; set; }
+    /// <summary>null = kênh ẩn số người đăng ký.</summary>
+    public long? SubscriberCount { get; set; }
+    public long? ViewCount { get; set; }
+    public long? VideoCount { get; set; }
 }
 
 /// <summary>Video công khai của kênh (tối đa <see cref="YouTubeRules.MaxVideos"/> video mới nhất). Duy nhất theo <c>(AccountId, VideoId)</c>.</summary>

@@ -30,7 +30,7 @@
 | `POST` · `PUT /{id}` | HR |
 | `POST /{id}/assign` · `/return` · `/status` | HR — quy tắc như BM (`SocialRules.CannotAssign` / `CannotDisable`: phải thu hồi trước khi ngừng dùng) |
 | `GET /{id}` · `POST /{id}/sync` | HR + người đang giữ |
-| `GET /{id}/videos?page&pageSize&search&sort=newest\|views` (`PagedResult`, tìm `ILIKE` tiêu đề) · `GET /{id}/videos/{videoId}` | HR + người đang giữ |
+| `GET /{id}/videos?page&pageSize&search&sort=newest\|views` (`PagedResult`, tìm `ILIKE` tiêu đề) · `GET /{id}/videos/{videoId}` · `GET /{id}/stats?days=` (TEST-301) | HR + người đang giữ |
 
 Người khác → 404 (không lộ kênh có tồn tại). Chi tiết cho người giữ không có `note` / `history` (`canManage = false`). Mọi route `/social/facebook/*` (+ `PostableAccountIdsAsync`, job token) chỉ nhận BM Facebook → ID kênh YouTube qua route Facebook = 404.
 
@@ -47,4 +47,6 @@ Thông báo: bàn giao / thu hồi kênh → `asset_assigned` / `asset_returned`
 
 `YouTubeRulesTests` (link / handle / ID, ISO 8601, chặn bấm dồn, lỗi). `scripts/dev/youtube-e2e.ts` (máy chủ YouTube giả) — [e2e/business-2.md](../architecture/e2e/business-2.md).
 
-Không làm: đăng video, YouTube Analytics, nội dung bình luận, biểu đồ tăng trưởng, video riêng tư / không công khai.
+Ảnh bìa, lịch sử số liệu theo ngày, mức tăng 7 ngày, biểu đồ tăng trưởng (`GET /{id}/stats`): [assets-social-youtube-stats.md](assets-social-youtube-stats.md) (TEST-301).
+
+Không làm: đăng video, YouTube Analytics, nội dung bình luận, video riêng tư / không công khai.
