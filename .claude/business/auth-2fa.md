@@ -18,6 +18,7 @@ Chủ dự án chốt 2026-11-07: **ứng dụng TOTP** (Google / Microsoft Auth
 - `sharedKey`: base32 nhóm 4 ký tự thường; `authenticatorUri` = `otpauth://totp/{App__Name}:{email hoặc userName}?secret=…&issuer={App__Name}&digits=6`.
 - Mã người dùng gõ: bỏ khoảng trắng / gạch (TOTP); mã dự phòng (`XXXXX-XXXXX`) nhận chữ thường, thiếu gạch.
 - `enable` / `disable` / `recovery-codes` / `login/2fa` rate limit `RateLimits.Auth` (30 / phút / IP + path).
+- **Mã sai ở `enable` / `disable` / `recovery-codes` cũng cộng số lần sai** (TEST-305, `TwoFactorEndpoints.CheckCodeAsync`) như bước 2 đăng nhập — chống dò mã bằng cookie bị lộ từ nhiều IP. Đang khoá (hoặc lần sai này làm khoá) → **423**, kể cả mã đúng; khoá không đăng xuất phiên đang mở.
 
 ## Đăng nhập 2 bước
 

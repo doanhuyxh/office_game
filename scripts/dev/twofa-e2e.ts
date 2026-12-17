@@ -1,5 +1,6 @@
 // E2E: xác thực 2 lớp (TOTP) — bật / tắt, đăng nhập 2 bước, mã sai, mã dự phòng dùng 1 lần, admin / HR bị buộc bật (API bị chặn),
-// HR đặt lại 2FA (email qua Mailpit + chuông), bảo vệ admin, token AI, khoá sau 5 lần sai, lịch sử sửa.
+// HR đặt lại 2FA (email qua Mailpit + chuông), bảo vệ admin, token AI, khoá sau 5 lần sai (cả mã sai ở enable / recovery-codes / disable — TEST-305),
+// lịch sử sửa.
 // TẠO TÀI KHOẢN THẬT → CHỈ chạy trên DB tạm + Mailpit (admin seed của DB tạm CHƯA bật 2FA):
 //   docker run -d --name e2e-2fa-pg -e POSTGRES_DB=e2e -e POSTGRES_USER=e2e -e POSTGRES_PASSWORD=e2e -p 127.0.0.1:55441:5432 postgres:18-alpine
 //   docker run -d --name e2e-2fa-mail -p 127.0.0.1:11041:1025 -p 127.0.0.1:18041:8025 axllent/mailpit
@@ -66,7 +67,7 @@ async function mailTo(addr: string, subject: string) {
 }
 
 // ================= 1. Admin seed bị buộc bật 2FA =================
-const admin = new Client();
+let admin = new Client();
 const a1 = await admin.login(ADMIN_LOGIN, ADMIN_PASSWORD);
 ok('admin chưa bật 2FA: đăng nhập được, mustSetupTwoFactor=true', a1.status === 200 && a1.body.mustSetupTwoFactor === true && a1.body.twoFactorEnabled === false, a1);
 const blocked = await admin.get('/api/org/employees');
@@ -126,6 +127,8 @@ const a4 = new Client();
 await a4.login(ADMIN_LOGIN, ADMIN_PASSWORD);
 ok('dùng lại mã dự phòng cũ → 401', (await a4.code(adminCodes[0], true)).status === 401);
 ok('mã dự phòng khác vẫn dùng được', (await a4.code(adminCodes[1], true)).status === 200);
+// Mỗi lúc 1 thiết bị: các lần đăng nhập a2 / a3 / a4 đã làm chết cookie cũ của `admin` → dùng tiếp phiên mới nhất.
+admin = a4;
 
 // ================= 3. Nhân viên thường: tự bật / tạo lại mã / tắt =================
 const mkEmp = async (code: string, name: string, roles: string[]) => {
@@ -150,13 +153,16 @@ const nvOld = new Client();
 await nvOld.login(nv.user, PW);
 ok('mã dự phòng đợt cũ hết hiệu lực', (await nvOld.code(nvE.codes[2], true)).status === 401);
 ok('mã dự phòng đợt mới dùng được', (await nvOld.code(regen.body.recoveryCodes[0], true)).status === 200);
+nv.c = nvOld; // mỗi lúc 1 thiết bị: đăng nhập nvOld làm chết cookie cũ của nv.c
 const disBadPw = await nv.c.post('/api/auth/2fa/disable', { currentPassword: 'sai-mat-khau-1', code: totp(nvE.key) });
 ok('tắt: sai mật khẩu → 400 currentPassword', disBadPw.status === 400 && !!disBadPw.body?.errors?.currentPassword, disBadPw);
 const disBadCode = await nv.c.post('/api/auth/2fa/disable', { currentPassword: PW, code: wrongTotp(nvE.key) });
 ok('tắt: sai mã → 400 code', disBadCode.status === 400 && !!disBadCode.body?.errors?.code, disBadCode);
 const disOk = await nv.c.post('/api/auth/2fa/disable', { currentPassword: PW, code: totp(nvE.key) });
 ok('tắt đúng → 204, phiên hiện tại vẫn dùng được', disOk.status === 204 && (await nv.c.get('/api/auth/me')).body?.twoFactorEnabled === false, disOk);
-ok('đã tắt → đăng nhập 1 bước', (await new Client().login(nv.user, PW)).status === 200);
+const nvOne = new Client();
+ok('đã tắt → đăng nhập 1 bước', (await nvOne.login(nv.user, PW)).status === 200);
+nv.c = nvOne;
 
 // ================= 4. HR bị buộc bật; token AI =================
 const hr = await mkEmp(`HR2F${RUN}`.slice(0, 10), 'Nhân Sự Hai Lớp', ['hr']);
@@ -197,7 +203,7 @@ const fails: number[] = [];
 for (let i = 0; i < 5; i++) fails.push((await lock.code(wrongTotp(nvE2.key), i % 2 === 1)).status);
 ok('5 lần sai mã (TOTP + dự phòng) → khoá 423', fails.slice(0, 4).every((s) => s === 401) && fails[4] === 423, fails);
 ok('đang khoá: mã đúng cũng bị từ chối (423)', (await lock.code(totp(nvE2.key))).status === 423);
-ok('đang khoá: mật khẩu đúng → 423', (await new Client().login(nv.user, PW)).status === 423);
+ok('đang khoá: mật khẩu đúng → 401 chung (không lộ trạng thái khoá — TEST-20)', (await new Client().login(nv.user, PW)).status === 401);
 
 const reset = await hr.c.post(`/api/org/employees/${nv.id}/account/reset-2fa`);
 ok('HR đặt lại 2FA nhân viên → 204', reset.status === 204, reset);
@@ -217,13 +223,13 @@ ok('chuông: account_security', bell.body?.items?.some((n: any) => n.category ==
 const adminOnHr = await admin.post(`/api/org/employees/${hr.id}/account/reset-2fa`);
 ok('admin đặt lại 2FA của HR → 204', adminOnHr.status === 204, adminOnHr);
 const aiBlocked = await ai.get('/api/auth/me');
-ok('token AI của HR chưa bật lại → 401 (cần bật 2FA)', aiBlocked.status === 401 && /xác thực 2 lớp/.test(aiBlocked.body?.detail), aiBlocked);
+ok('đặt lại 2FA thu hồi token AI của HR (401 thu hồi)', aiBlocked.status === 401 && /thu hồi/.test(aiBlocked.body?.detail), aiBlocked);
 const hrC2 = new Client();
 const hrL2 = await hrC2.login(hr.user, PW);
 ok('HR đăng nhập lại: không hỏi mã, nhưng buộc bật lại', hrL2.status === 200 && hrL2.body.mustSetupTwoFactor === true
   && (await hrC2.get('/api/org/employees')).status === 403, hrL2);
 const hrE2 = await enroll(hrC2);
-ok('HR bật lại → token AI hoạt động lại', hrE2.enable.status === 200 && (await ai.get('/api/auth/me')).status === 200);
+ok('HR bật lại 2FA; token AI cũ vẫn bị thu hồi (phải tạo mới)', hrE2.enable.status === 200 && (await ai.get('/api/auth/me')).status === 401);
 
 // Admin thứ 2 đặt lại admin (admin seed không có hồ sơ → dùng admin thứ 2 làm đích, admin seed làm người gọi)
 ok('admin đặt lại 2FA của admin khác → 204', (await admin.post(`/api/org/employees/${adm2.id}/account/reset-2fa`)).status === 204);
@@ -235,6 +241,31 @@ await admin.put(`/api/org/employees/${mgr.id}/account/roles`, { roles: ['hr'] })
 ok('được cấp vai trò HR → phiên cũ hết hạn (401)', (await mgr.c.get('/api/org/employees')).status === 401);
 const mgrL = await new Client().login(mgr.user, PW);
 ok('đăng nhập lại với vai trò HR → buộc bật 2FA', mgrL.body?.mustSetupTwoFactor === true, mgrL.body);
+
+// ================= 6b. TEST-305: dò mã ở recovery-codes / enable / disable bị khoá như đăng nhập =================
+const probe = await mkEmp(`PB2F${RUN}`.slice(0, 10), 'Dò Mã Hai Lớp', ['employee']);
+const probeE = await enroll(probe.c);
+const probeRegen: number[] = [];
+for (let i = 0; i < 5; i++) probeRegen.push((await probe.c.post('/api/auth/2fa/recovery-codes', { code: wrongTotp(probeE.key) })).status);
+ok('recovery-codes: 4 lần sai → 400, lần 5 → khoá 423', probeRegen.slice(0, 4).every((s) => s === 400) && probeRegen[4] === 423, probeRegen);
+ok('đang khoá: recovery-codes mã đúng → 423', (await probe.c.post('/api/auth/2fa/recovery-codes', { code: totp(probeE.key) })).status === 423);
+ok('đang khoá: disable mã đúng → 423', (await probe.c.post('/api/auth/2fa/disable', { currentPassword: PW, code: totp(probeE.key) })).status === 423);
+ok('đang khoá: đăng nhập mật khẩu đúng → 401 chung', (await new Client().login(probe.user, PW)).status === 401);
+const probe2 = await mkEmp(`PE2F${RUN}`.slice(0, 10), 'Dò Mã Bật', ['employee']);
+const ps = await probe2.c.post('/api/auth/2fa/setup');
+const probeEn: number[] = [];
+for (let i = 0; i < 5; i++) probeEn.push((await probe2.c.post('/api/auth/2fa/enable', { code: wrongTotp(ps.body.sharedKey) })).status);
+ok('enable: 5 lần sai → lần 5 khoá 423', probeEn.slice(0, 4).every((s) => s === 400) && probeEn[4] === 423, probeEn);
+
+// TEST-306: đặt lại mật khẩu xoá số lần sai (4 lần sai mật khẩu hiện tại → HR cấp mật khẩu tạm → sai thêm 1 lần chưa bị khoá)
+const probe3 = await mkEmp(`PR2F${RUN}`.slice(0, 10), 'Đặt Lại Đếm Sai', ['employee']);
+for (let i = 0; i < 4; i++) await probe3.c.post('/api/auth/change-password', { currentPassword: 'sai-' + i, newPassword: 'E2e-Khac-2026' });
+const tmp = (await admin.post(`/api/org/employees/${probe3.id}/account/reset-password`)).body?.tempPassword;
+const p3 = new Client();
+await p3.login(probe3.user, tmp);
+const wrong1 = await p3.post('/api/auth/change-password', { currentPassword: 'sai-nua', newPassword: 'E2e-Khac-2026' });
+ok('sau đặt lại mật khẩu: sai 1 lần chưa bị khoá (không phải "Tạm khoá")', wrong1.status === 400 && !/Tạm khoá/.test(JSON.stringify(wrong1.body)), wrong1);
+ok('…và đổi được bằng mật khẩu tạm', (await p3.post('/api/auth/change-password', { currentPassword: tmp, newPassword: 'E2e-Khac-2026' })).status === 204);
 
 // ================= 7. Lịch sử sửa: ghi TwoFactorEnabled, không lộ khoá =================
 const changes = (await admin.get('/api/audit/changes?take=200')).body as any[];

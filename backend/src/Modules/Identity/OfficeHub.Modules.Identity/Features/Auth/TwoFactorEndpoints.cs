@@ -84,7 +84,11 @@ internal static class TwoFactorEndpoints
         if (user.TwoFactorEnabled) return Problems.Conflict("Xác thực 2 lớp đã bật");
         if (string.IsNullOrEmpty(await users.GetAuthenticatorKeyAsync(user)))
             return Problems.Conflict("Chưa tạo mã thiết lập, tải lại trang rồi quét mã QR");
-        if (!await VerifyTotpAsync(users, user, req.Code)) return CodeError();
+        switch (await CheckCodeAsync(users, user, req.Code))
+        {
+            case CodeCheck.Locked: return LockedOut(users);
+            case CodeCheck.Invalid: return CodeError();
+        }
 
         await users.SetTwoFactorEnabledAsync(user, true); // đổi security stamp: phiên khác của chính người này phải đăng nhập lại
         var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, TwoFactorRules.RecoveryCodeCount);
@@ -107,7 +111,11 @@ internal static class TwoFactorEndpoints
             await users.AccessFailedAsync(user); // sai mật khẩu tính vào khoá tài khoản
             return new Validation().Add("currentPassword", "Mật khẩu hiện tại không đúng").Problem();
         }
-        if (!await VerifyTotpAsync(users, user, req.Code)) return CodeError();
+        switch (await CheckCodeAsync(users, user, req.Code))
+        {
+            case CodeCheck.Locked: return LockedOut(users);
+            case CodeCheck.Invalid: return CodeError();
+        }
 
         await users.ClearTwoFactorAsync(user);
         await signIn.RefreshSignInAsync(user);
@@ -120,7 +128,11 @@ internal static class TwoFactorEndpoints
         var user = await users.GetUserAsync(principal);
         if (user is null) return TypedResults.Unauthorized();
         if (!user.TwoFactorEnabled) return Problems.Conflict("Xác thực 2 lớp chưa bật");
-        if (!await VerifyTotpAsync(users, user, req.Code)) return CodeError();
+        switch (await CheckCodeAsync(users, user, req.Code))
+        {
+            case CodeCheck.Locked: return LockedOut(users);
+            case CodeCheck.Invalid: return CodeError();
+        }
         var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, TwoFactorRules.RecoveryCodeCount); // mã cũ hết hiệu lực
         return TypedResults.Ok(new RecoveryCodesDto([.. codes ?? []]));
     }
@@ -181,6 +193,20 @@ internal static class TwoFactorEndpoints
         var code = TwoFactorRules.NormalizeCode(raw);
         return TwoFactorRules.IsTotpFormat(code)
             && await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, code);
+    }
+
+    private enum CodeCheck { Ok, Invalid, Locked }
+
+    /// <summary>
+    /// Kiểm mã TOTP ở bật / tắt 2FA / tạo lại mã dự phòng (TEST-305): đang khoá → <see cref="CodeCheck.Locked"/> (423, kể cả mã đúng);
+    /// mã sai cộng số lần sai như bước 2 đăng nhập → đủ ngưỡng thì khoá (chống dò mã bằng cookie bị lộ, rate limit theo IP không đủ).
+    /// </summary>
+    private static async Task<CodeCheck> CheckCodeAsync(UserManager<AppUser> users, AppUser user, string? raw)
+    {
+        if (await users.IsLockedOutAsync(user)) return CodeCheck.Locked;
+        if (await VerifyTotpAsync(users, user, raw)) return CodeCheck.Ok;
+        await users.AccessFailedAsync(user);
+        return await users.IsLockedOutAsync(user) ? CodeCheck.Locked : CodeCheck.Invalid;
     }
 
     private static ValidationProblem CodeError() => new Validation().Add("code", InvalidCode).Problem();
