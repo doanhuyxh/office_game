@@ -190,6 +190,8 @@ internal static class EmployeeEndpoints
             .Required(r.FullName, "fullName", "Họ tên").MaxLength(r.FullName, 200, "fullName", "Họ tên")
             .MaxLength(r.Code, 30, "code", "Mã nhân viên")
             .Email(r.Email, "email")
+            .MaxLength(r.Email?.Trim(), Employee.EmailMaxLength, "email", "Email") // TEST-311: quá cột varchar → 400 thay vì lỗi lưu
+            .MaxLength(r.Note?.Trim(), Employee.NoteMaxLength, "note", "Ghi chú")
             .MaxLength(r.Phone, 30, "phone", "Số điện thoại")
             .MaxLength(r.JobTitle, 150, "jobTitle", "Chức danh")
             .When(r.JoinedAt == default, "joinedAt", "Ngày vào làm không được để trống")

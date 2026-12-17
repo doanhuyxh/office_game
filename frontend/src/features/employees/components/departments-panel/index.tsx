@@ -49,14 +49,14 @@ function DepartmentDialog({ open, onOpenChange, dept, parentId }: { open: boolea
         <DialogHeader><DialogTitle>{dept ? 'Sửa phòng ban' : 'Thêm phòng ban'}</DialogTitle></DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
           <FormField id="d-name" label="Tên phòng ban *" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={errors.name} />
-          <FormField id="d-code" label="Mã" value={form.code ?? ''} onChange={(e) => setForm({ ...form, code: e.target.value })} />
+          <FormField id="d-code" label="Mã" value={form.code ?? ''} maxLength={30} onChange={(e) => setForm({ ...form, code: e.target.value })} error={errors.code} />
           <SelectField id="d-parent" label="Thuộc phòng ban" allowEmpty emptyLabel="— Cấp cao nhất —" value={form.parentId}
             onChange={(v) => setForm({ ...form, parentId: v })} error={errors.parentId}
             options={departmentOptions(departments, (d) => !!dept && (d.id === dept.id || descendantIds(departments, dept.id).has(d.id)))} />
           <SearchSelectField id="d-head" label="Trưởng phòng" allowEmpty value={form.headEmployeeId} onChange={(v) => setForm({ ...form, headEmployeeId: v })}
             error={errors.headEmployeeId} options={employees.map((e) => ({ value: e.id, label: `${e.code} · ${e.fullName}`, hint: e.departmentName ?? undefined }))} />
           <SelectField id="d-zone" label="Khu vực trong văn phòng 3D" allowEmpty value={form.mapZone} onChange={(v) => setForm({ ...form, mapZone: v })}
-            options={MAP_ZONES.map((z) => ({ value: z.id, label: z.name }))} />
+            error={errors.mapZone} options={MAP_ZONES.map((z) => ({ value: z.id, label: z.name }))} />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Huỷ</Button>
             <Button type="submit" loading={save.isPending} loadingText="Đang lưu…">Lưu</Button>

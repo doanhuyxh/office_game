@@ -81,10 +81,10 @@ export function EmployeeFormDialog({ open, onOpenChange, employee, note, dateOfB
           <DialogDescription>Thông tin hồ sơ. Tài khoản đăng nhập cấp riêng sau khi lưu.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-          <FormField id="code" label="Mã nhân viên" value={form.code ?? ''} onChange={(e) => set('code', e.target.value)}
+          <FormField id="code" label="Mã nhân viên" value={form.code ?? ''} maxLength={30} onChange={(e) => set('code', e.target.value)}
             placeholder={nextCode?.code} hint={isEdit ? undefined : `Để trống = tự sinh (${nextCode?.code ?? 'NV…'})`} error={errors.code} />
           <FormField id="fullName" label="Họ tên *" required value={form.fullName} onChange={(e) => set('fullName', e.target.value)} error={errors.fullName} />
-          <FormField id="email" label="Email cá nhân" type="email" value={form.email ?? ''} onChange={(e) => set('email', e.target.value)}
+          <FormField id="email" label="Email cá nhân" type="email" value={form.email ?? ''} maxLength={256} onChange={(e) => set('email', e.target.value)}
             hint="Dùng để gửi lời mời / đặt lại mật khẩu" error={errors.email} />
           <FormField id="phone" label="Số điện thoại" value={form.phone ?? ''} onChange={(e) => set('phone', e.target.value)} error={errors.phone} />
           <SelectField id="departmentId" label="Phòng ban" allowEmpty value={form.departmentId} onChange={changeDepartment}
@@ -111,7 +111,8 @@ export function EmployeeFormDialog({ open, onOpenChange, employee, note, dateOfB
           <FormField id="dateOfBirth" label="Ngày sinh" type="date" value={form.dateOfBirth ?? ''} onChange={(e) => set('dateOfBirth', e.target.value || null)} />
           <div className="grid gap-2 sm:col-span-2">
             <Label htmlFor="note">Ghi chú</Label>
-            <Textarea id="note" rows={2} value={form.note ?? ''} onChange={(e) => set('note', e.target.value)} />
+            <Textarea id="note" rows={2} maxLength={2000} value={form.note ?? ''} onChange={(e) => set('note', e.target.value)} aria-invalid={!!errors.note} />
+            {errors.note && <p className="text-sm text-destructive">{errors.note}</p>}
           </div>
           <DialogFooter className="sm:col-span-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Huỷ</Button>

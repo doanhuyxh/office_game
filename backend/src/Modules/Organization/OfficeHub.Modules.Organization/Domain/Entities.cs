@@ -13,6 +13,9 @@ public abstract class Entity
 [Audited]
 public sealed class Department : Entity
 {
+    /// <summary>Độ dài tối đa (cột varchar) — dùng chung cho HasMaxLength và validate (TEST-311).</summary>
+    public const int CodeMaxLength = 30, MapZoneMaxLength = 50;
+
     public required string Name { get; set; }
     public string? Code { get; set; }
     /// <summary>Phòng ban cha (cây nhiều cấp). Null = cấp cao nhất.</summary>
@@ -65,6 +68,9 @@ public enum EmployeeStatus
 [Audited]
 public sealed class Employee : Entity
 {
+    /// <summary>Độ dài tối đa (cột varchar) — dùng chung cho HasMaxLength và validate (TEST-311).</summary>
+    public const int EmailMaxLength = 256, NoteMaxLength = 2000;
+
     /// <summary>Mã nhân viên, duy nhất (NV001...). Dùng làm tên đăng nhập mặc định.</summary>
     public required string Code { get; set; }
     public required string FullName { get; set; }

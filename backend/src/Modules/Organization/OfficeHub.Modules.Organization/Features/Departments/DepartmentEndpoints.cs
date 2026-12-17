@@ -87,7 +87,9 @@ internal static class DepartmentEndpoints
 
     private static async Task<Validation> ValidateAsync(UpsertDepartmentRequest r, Guid? selfId, OrgDbContext db, CancellationToken ct)
     {
-        var v = new Validation().Required(r.Name, "name", "Tên phòng ban").MaxLength(r.Name, 150, "name", "Tên phòng ban");
+        var v = new Validation().Required(r.Name, "name", "Tên phòng ban").MaxLength(r.Name, 150, "name", "Tên phòng ban")
+            .MaxLength(r.Code?.Trim(), Department.CodeMaxLength, "code", "Mã phòng ban") // TEST-311: quá cột varchar → 400 thay vì lỗi lưu
+            .MaxLength(r.MapZone?.Trim(), Department.MapZoneMaxLength, "mapZone", "Khu vực trong văn phòng 3D");
         if (!string.IsNullOrWhiteSpace(r.Name) && await db.Departments.AnyAsync(x => x.Name == r.Name.Trim() && x.Id != selfId, ct))
             v.Add("name", "Tên phòng ban đã tồn tại");
         if (r.ParentId is { } pid)

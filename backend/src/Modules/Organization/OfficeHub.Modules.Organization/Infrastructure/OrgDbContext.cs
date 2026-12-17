@@ -28,8 +28,8 @@ public sealed class OrgDbContext(DbContextOptions<OrgDbContext> options, TimePro
             e.Property(x => x.Guide).HasMaxLength(OrgGuide.GuideMax);
             e.Property(x => x.GuideUpdatedByName).HasMaxLength(200);
             e.Property(x => x.Name).HasMaxLength(150);
-            e.Property(x => x.Code).HasMaxLength(30);
-            e.Property(x => x.MapZone).HasMaxLength(50);
+            e.Property(x => x.Code).HasMaxLength(Department.CodeMaxLength);
+            e.Property(x => x.MapZone).HasMaxLength(Department.MapZoneMaxLength);
             e.HasIndex(x => x.Name).IsUnique().HasFilter("\"DeletedAt\" IS NULL");
             e.HasQueryFilter(x => x.DeletedAt == null);
         });
@@ -51,7 +51,7 @@ public sealed class OrgDbContext(DbContextOptions<OrgDbContext> options, TimePro
             e.ToTable("employees");
             e.Property(x => x.Code).HasMaxLength(30);
             e.Property(x => x.FullName).HasMaxLength(200);
-            e.Property(x => x.Email).HasMaxLength(256);
+            e.Property(x => x.Email).HasMaxLength(Employee.EmailMaxLength);
             e.Property(x => x.Phone).HasMaxLength(30);
             e.Property(x => x.JobTitle).HasMaxLength(150);
             e.Property(x => x.CurrentAddress).HasMaxLength(PersonalProfile.AddressMax);
@@ -65,7 +65,7 @@ public sealed class OrgDbContext(DbContextOptions<OrgDbContext> options, TimePro
             e.Property(x => x.BankName).HasMaxLength(100);
             e.Property(x => x.BankAccountEncrypted).HasMaxLength(200);
             e.Property(x => x.BankAccountHolder).HasMaxLength(PersonalProfile.NameMax);
-            e.Property(x => x.Note).HasMaxLength(2000);
+            e.Property(x => x.Note).HasMaxLength(Employee.NoteMaxLength);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.HasIndex(x => x.Code).IsUnique().HasFilter("\"DeletedAt\" IS NULL");
             e.HasIndex(x => x.UserId).IsUnique().HasFilter("\"UserId\" IS NOT NULL");

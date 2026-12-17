@@ -26,7 +26,8 @@ UI `/employees`: tab **Nhân viên** chỉ người đang làm; tab **Đã ngh�
 | --- | --- |
 | `fullName` | `"Họ tên không được để trống"`, tối đa 200 |
 | `code` | `"Mã nhân viên đã tồn tại"`, tối đa 30 |
-| `email` | `"Email không hợp lệ"`, `"Email đã được dùng cho nhân viên khác"` (so chữ thường) |
+| `email` | `"Email không hợp lệ"`, `"Email đã được dùng cho nhân viên khác"` (so chữ thường), tối đa 256 |
+| `note` | tối đa 2000 (độ dài tính sau trim; nhập Excel dùng chung) |
 | `joinedAt` | `"Ngày vào làm không được để trống"` |
 | `status` | `"Trạng thái không hợp lệ"`; gửi `Resigned` → `"Dùng chức năng 'Nghỉ việc' để chuyển trạng thái nghỉ việc"`; sửa người **đã nghỉ** mà gửi `Probation` / `Active` → `"Nhân viên đã nghỉ việc — dùng chức năng 'Khôi phục' để đi làm lại"` (`EmployeeStatusRules.ReactivatesViaForm`; gửi `null` thì vẫn sửa được trường khác) |
 | `departmentId` / `positionId` | `"Phòng ban không tồn tại"` / `"Chức vụ không tồn tại"` |
