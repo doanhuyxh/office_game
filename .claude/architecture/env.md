@@ -20,7 +20,7 @@ Một file `.env` ở gốc repo cho BE + Docker Compose. `EnvLoader` dò ngư�
 | `Office__IpRanges` | – | CIDR, cách nhau dấu phẩy. Trống → mọi lần chấm công là "Remote". Ghi đè được trên trang Hệ thống → Cấu hình → IP văn phòng ([mục dưới](#cấu-hình-lưu-trong-db-test-41)) |
 | `Office__InactiveMinutes` | – | Khai báo nhưng **chưa được code dùng** |
 
-FE (`frontend/.env`, không có bí mật): `VITE_API_TARGET`, `VITE_RT_TARGET` (đích proxy khi dev), `VITE_SENTRY_DSN` (khai báo, chưa dùng).
+FE (`frontend/.env`, không có bí mật): `VITE_API_TARGET`, `VITE_RT_TARGET` (đích proxy khi dev), `VITE_SENTRY_DSN` (khai báo, chưa dùng). Không khai trong `.env`: `VITE_APP_COMMIT` / `VITE_APP_BUILD_TIME` do `frontend/Dockerfile` gán lúc build (`ARG GIT_SHA` / `BUILD_TIME`, `scripts/deploy.sh` truyền vào) — hiện ở Hệ thống → Vận hành ([ops.md](ops.md)).
 
 **Kiểm tra key đúng/sai:** `GET http://localhost:5080/health/ready` thử kết nối Postgres, S3 (list `{KeyPrefix}files/`), SMTP. `/health` chỉ báo còn sống.
 
