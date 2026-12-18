@@ -46,6 +46,9 @@ internal static class SystemEndpoints
         // Vận hành: phiên bản, sao lưu, hàng đợi email, job nền (OpsReport.cs)
         app.MapGet("/api/system/ops", (OpsReport report, IEmailOutbox outbox, CancellationToken ct) => report.GetAsync(outbox, ct))
             .RequireAuthorization(AuthPolicies.Admin).WithTags("System");
+        // Danh mục endpoint nhận dữ liệu từ bên ngoài (TEST-326, WebhookCatalog.cs — tĩnh, test kiến trúc giữ khớp code)
+        app.MapGet("/api/system/webhooks", () => TypedResults.Ok(WebhookCatalog.Dto))
+            .RequireAuthorization(AuthPolicies.Admin).WithTags("System");
         app.MapPost("/api/system/ops/email/retry", async (IEmailOutbox outbox, CancellationToken ct) => TypedResults.Ok(new { count = await outbox.RetryFailedAsync(ct) }))
             .RequireAuthorization(AuthPolicies.Admin).WithTags("System");
     }

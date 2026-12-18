@@ -11,6 +11,7 @@ export const PAGE_ROLES: Partial<Record<string, readonly Role[]>> = {
   [PATHS.reports]: [ROLE.admin, ROLE.hr, ROLE.manager], // quản lý: Bảng công + Trợ lý AI (tab HR ẩn)
   [PATHS.audit]: [ROLE.admin, ROLE.hr],
   [PATHS.system]: [ROLE.admin],
+  [PATHS.webhooks]: [ROLE.admin],
 };
 
 /** Người dùng (danh sách vai trò) có vào được trang `path` không. */

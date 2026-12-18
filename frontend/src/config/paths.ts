@@ -43,6 +43,7 @@ export const PATHS = {
   aiAccess: '/ai-access',
   mcpTools: '/mcp-tools',
   system: '/system',
+  webhooks: '/webhooks',
   oauthAuthorize: '/oauth/authorize',
   login: '/login',
   changePassword: '/change-password',

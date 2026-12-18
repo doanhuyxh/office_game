@@ -5,6 +5,7 @@
 | Khi sửa | Đọc |
 | --- | --- |
 | Kết nối AI (MCP): tool cho Claude / Cursor / Codex, số lượng tool | [mcp.md](mcp.md) · bảng tool theo nhóm [mcp-tools.md](mcp-tools.md) · chi tiết nhóm Dự án / Sổ tay / Tài liệu / Quản lý–HR: [mcp-tools-projects.md](mcp-tools-projects.md) · Code Mode `?codemode=1` (`search_tools` + `execute` sandbox JS chỉ gọi tool đọc, TEST-272): [mcp-codemode.md](mcp-codemode.md) |
+| Webhook nhận dữ liệu: danh mục endpoint nhận dữ liệu ngoài phiên đăng nhập (`AllowAnonymous`, `/internal`, `/rt/internal`, `/mcp/*`), màn hình `/webhooks` (chỉ admin), luật 10 (TEST-326) | [webhooks.md](webhooks.md) |
 | Token truy cập AI (`ohk_…`), xác thực, danh sách route cho phép `IsAllowed` | [mcp-tokens.md](mcp-tokens.md) |
 | Hồ sơ tool MCP theo loại phiên (`?profile=chat\|meeting\|task`, TEST-143) | [mcp-profiles.md](mcp-profiles.md) |
 | Kết nối AI: OAuth 2.1 (DCR, PKCE, refresh), nhật ký AI (Audit), HR thu hồi, giới hạn / công tắc tắt | [mcp-oauth.md](mcp-oauth.md) · thiết bị · IP của kết nối / nhật ký (User-Agent, TEST-290): [ai-device.md](ai-device.md) |

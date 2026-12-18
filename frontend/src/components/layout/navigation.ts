@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Banknote, BarChart3, FolderKanban, Handshake, Bell, Bot, MessageSquare, Newspaper, FolderOpen, Boxes, Building2, CalendarClock, CheckSquare, Clock, FileText, History, Landmark, Server, LayoutDashboard, FileSignature, FileSpreadsheet, Palmtree, ReceiptText, Target, UserRound, Users, Wallet, Wrench } from 'lucide-react';
+import { Banknote, BarChart3, FolderKanban, Handshake, Bell, Bot, MessageSquare, Newspaper, FolderOpen, Boxes, Building2, CalendarClock, CheckSquare, Clock, FileText, History, Landmark, Server, LayoutDashboard, FileSignature, FileSpreadsheet, Palmtree, ReceiptText, Target, UserRound, Users, Wallet, Webhook, Wrench } from 'lucide-react';
 import { PATHS } from '@/config/paths';
 import { SOCIAL_MENU_PLATFORMS } from '@/config/social-platforms';
 
@@ -79,6 +79,7 @@ export const NAVIGATION: NavGroup[] = [
     title: 'Quản trị',
     items: [
       { to: PATHS.system, label: 'Hệ thống', icon: Server }, // chỉ admin: tài liệu API, log, mail server, tình trạng dịch vụ
+      { to: PATHS.webhooks, label: 'Webhook nhận dữ liệu', icon: Webhook }, // chỉ admin: endpoint nhận dữ liệu từ bên ngoài + tham số (TEST-326)
     ],
   },
 ];

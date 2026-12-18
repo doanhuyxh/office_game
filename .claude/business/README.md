@@ -10,7 +10,7 @@ Mục lục chia theo mảng — mở file mảng, rồi CHỈ mở file module 
 
 | Mảng | File | Số dòng |
 | --- | --- | --- |
-| AI & bot: MCP, giám sát / mức dùng AI, bot trong 3D, họp agent, đội agent | [index-ai.md](index-ai.md) | 18 |
+| AI & bot: MCP, giám sát / mức dùng AI, bot trong 3D, họp agent, đội agent | [index-ai.md](index-ai.md) | 19 |
 | Bộ điều phối agent `agent-runner/`: worktree / in_place, nhiều repo, job follow, adapter CLI, dọn dẹp, transcript | [index-agent-runner.md](index-agent-runner.md) | 21 |
 | Dự án: thành viên, công việc, cột trạng thái, sổ tay, tài chính dự án, CR | [index-projects.md](index-projects.md) | 21 |
 | Kinh doanh & tài sản: kho tài liệu, tài sản / MXH, kinh doanh, báo giá, tài chính | [index-business.md](index-business.md) | 23 |
