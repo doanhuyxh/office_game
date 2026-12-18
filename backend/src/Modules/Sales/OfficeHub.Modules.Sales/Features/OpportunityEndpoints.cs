@@ -63,6 +63,7 @@ internal static class OpportunityEndpoints
         var c = await db.Customers.AsNoTracking().FirstOrDefaultAsync(x => x.Id == r.CustomerId, ct);
         if (c is null || !v.CanSee(c.OwnerEmployeeId)) return TypedResults.NotFound();
         if (!v.CanEdit(c.OwnerEmployeeId)) return CustomerEndpoints.Forbidden();
+        if (c.MergedIntoId is not null) return CustomerEndpoints.Merged();
         var val = Validate(r);
         var owner = r.OwnerEmployeeId ?? c.OwnerEmployeeId;
         if (owner != c.OwnerEmployeeId && await CustomerEndpoints.CheckOwnerAsync(owner, v, dir, ct) is { } err) val.Add("ownerEmployeeId", err);

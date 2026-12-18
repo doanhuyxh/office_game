@@ -124,6 +124,7 @@ internal static class ContractEndpoints
         var cust = await db.Customers.AsNoTracking().FirstOrDefaultAsync(x => x.Id == r.CustomerId, ct);
         if (cust is null || !v.CanSee(cust.OwnerEmployeeId)) return TypedResults.NotFound();
         if (!v.CanEdit(cust.OwnerEmployeeId)) return CustomerEndpoints.Forbidden();
+        if (cust.MergedIntoId is not null) return CustomerEndpoints.Merged();
         var val = new Validation().Required(r.Code, "code", "Số hợp đồng").MaxLength(r.Code, 50, "code", "Số hợp đồng")
             .Required(r.Title, "title", "Tên hợp đồng").MaxLength(r.Title, 300, "title", "Tên hợp đồng").MaxLength(r.Note, 2000, "note", "Ghi chú")
             .When(r.ValueBeforeTax < 1 || r.ValueBeforeTax > SalesRules.MaxAmount, "valueBeforeTax", "Giá trị hợp đồng không hợp lệ")

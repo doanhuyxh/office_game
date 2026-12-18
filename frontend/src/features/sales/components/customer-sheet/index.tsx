@@ -1,7 +1,7 @@
 import { confirmDialog } from '@/components/common/confirm-dialog';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Pencil, Plus, Star, Trash2 } from 'lucide-react';
+import { Merge, Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { Button } from '@/components/common/button';
 import { FormField } from '@/components/common/FormField';
 import { PhoneField } from '@/components/common/phone-field';
@@ -22,6 +22,7 @@ import { ACTIVITY_KIND, CHANNEL, CONTRACT_STATUS, CUSTOMER_KIND, STAGE } from '.
 import { ContractFormDialog } from '../contract-form-dialog';
 import { CustomerFormDialog } from '../customer-form-dialog';
 import { CustomerTouches } from '../customer-touches';
+import { MergeCustomerDialog } from '../merge-customer-dialog';
 import { OpportunityFormDialog } from '../opportunity-form-dialog';
 
 const onErr = (err: unknown) => !Object.keys(fieldErrors(err)).length && toast.error(errorMessage(err));
@@ -37,21 +38,24 @@ function Section({ title, action, children }: { title: string; action?: React.Re
 }
 
 /** Chi tiết khách hàng: thông tin, người liên hệ, nhật ký chăm sóc, cơ hội, hợp đồng. */
-export function CustomerSheet({ id, onClose, onOpenContract }: { id: string | null; onClose: () => void; onOpenContract: (id: string) => void }) {
+export function CustomerSheet({ id, onClose, onOpenContract, onOpenCustomer }: {
+  id: string | null; onClose: () => void; onOpenContract: (id: string) => void; onOpenCustomer: (id: string) => void;
+}) {
   const { data, isLoading, error } = useCustomer(id);
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-2xl" data-testid="customer-sheet">
         {isLoading && <div className="p-6"><Spinner /></div>}
         {error && <div className="p-6 text-sm text-destructive">{errorMessage(error)}</div>}
-        {data && <Detail key={data.customer.id} d={data} onOpenContract={onOpenContract} />}
+        {data && <Detail key={data.customer.id} d={data} onOpenContract={onOpenContract} onOpenCustomer={onOpenCustomer} />}
       </SheetContent>
     </Sheet>
   );
 }
 
-function Detail({ d, onOpenContract }: { d: ICustomerDetail; onOpenContract: (id: string) => void }) {
+function Detail({ d, onOpenContract, onOpenCustomer }: { d: ICustomerDetail; onOpenContract: (id: string) => void; onOpenCustomer: (id: string) => void }) {
   const c = d.customer;
+  const [merging, setMerging] = useState(false);
   const [editing, setEditing] = useState(false);
   const [opp, setOpp] = useState<IOpportunity | null | undefined>(undefined);
   const [contracting, setContracting] = useState(false);
@@ -64,6 +68,15 @@ function Detail({ d, onOpenContract }: { d: ICustomerDetail; onOpenContract: (id
         <SheetDescription>{CUSTOMER_KIND[c.kind]} · Phụ trách: {c.ownerName}{c.attribution && ` · ${CHANNEL[c.attribution.channel]}`}{c.source && ` · ${c.source}`}</SheetDescription>
       </SheetHeader>
       <div className="grid gap-6 px-4 pb-6">
+        {d.mergedInto && (
+          <p className="rounded-md bg-muted p-2 text-sm" data-testid="customer-merged">
+            Đã gộp vào{' '}
+            <button type="button" className="font-medium text-primary hover:underline" onClick={() => onOpenCustomer(d.mergedInto!.id)}>
+              {d.mergedInto.code} · {d.mergedInto.name}
+            </button>{' '}
+            — khách này chỉ còn để tra cứu.
+          </p>
+        )}
         <div className="grid gap-1 rounded-lg border p-3 text-sm">
           <div className="flex items-start justify-between gap-2">
             <div className="grid gap-1">
@@ -74,7 +87,10 @@ function Detail({ d, onOpenContract }: { d: ICustomerDetail; onOpenContract: (id
               {d.note && <div className="whitespace-pre-wrap text-muted-foreground">{d.note}</div>}
               {!c.taxCode && !c.phone && !c.email && !d.address && !d.note && <div className="text-muted-foreground">Chưa có thông tin liên lạc</div>}
             </div>
-            {d.canEdit && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil /> Sửa</Button>}
+            <div className="flex shrink-0 flex-wrap justify-end gap-2">
+              {d.canEdit && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil /> Sửa</Button>}
+              {d.canMerge && <Button size="sm" variant="outline" onClick={() => setMerging(true)}><Merge /> Gộp vào khách khác</Button>}
+            </div>
           </div>
         </div>
         {c.possibleDuplicate && d.duplicateReason && (
@@ -106,6 +122,7 @@ function Detail({ d, onOpenContract }: { d: ICustomerDetail; onOpenContract: (id
           ))}
         </Section>
       </div>
+      <MergeCustomerDialog open={merging} customer={c} onClose={() => setMerging(false)} onMerged={(tid) => { setMerging(false); onOpenCustomer(tid); }} />
       <CustomerFormDialog open={editing} detail={d} onClose={() => setEditing(false)} />
       <OpportunityFormDialog opportunity={opp} customerId={c.id} onClose={() => setOpp(undefined)} />
       <ContractFormDialog open={contracting} customerId={c.id} opportunities={d.opportunities} onClose={() => setContracting(false)} onCreated={onOpenContract} />

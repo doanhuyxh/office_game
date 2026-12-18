@@ -37,6 +37,7 @@ public sealed class SalesModule : IModule
         var g = api.MapGroup("/sales").WithTags("Sales").RequireAuthorization();
         CustomerEndpoints.Map(g);
         CustomerTouchEndpoints.Map(g);
+        CustomerMergeEndpoints.Map(g);
         OpportunityEndpoints.Map(g);
         ContractEndpoints.Map(g);
         AppendixEndpoints.Map(g);

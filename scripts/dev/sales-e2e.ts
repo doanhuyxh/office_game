@@ -82,7 +82,7 @@ const phone7 = String(Date.now()).slice(-7); // SĐT riêng mỗi lần chạy (
 
 // ---------- Khách hàng + quyền xem ----------
 const LP = `https://abc.vn/lp?utm_source=Facebook&utm_medium=CPC&utm_campaign=E2E_${stamp}&fbclid=FbX1`;
-const c1 = await json(S1.cookie, 'POST', '/api/sales/customers', { attribution: { channel: 'PaidAds', platform: 'facebook', landingUrl: LP }, name: `Cty Alpha ${stamp}`, kind: 'Company', taxCode: tax, phone: `090 ${phone7.slice(0, 3)} ${phone7.slice(3)}`, email: 'Contact@Alpha.vn', source: 'Giới thiệu' });
+const c1 = await json(S1.cookie, 'POST', '/api/sales/customers', { attribution: { channel: 'PaidAds', platform: 'facebook', landingUrl: LP }, name: `Cty Alpha ${stamp}`, kind: 'Company', taxCode: tax, phone: `090 ${phone7.slice(0, 3)} ${phone7.slice(3)}`, email: `Contact.${stamp}@Alpha.vn`, source: 'Giới thiệu' });
 const c2 = await json(S2.cookie, 'POST', '/api/sales/customers', { attribution: { channel: 'Other' }, name: `Cty Beta ${stamp}`, kind: 'Company' });
 ok('Sale tạo khách (201)', c1.status === 201 && c2.status === 201, [c1, c2]);
 const C1 = c1.body, C2 = c2.body;
@@ -104,7 +104,7 @@ ok('Quản lý thấy khách của cả 2 cấp dưới', (await listOf(M.cookie
 ok('Người ngoài không thấy gì', (await listOf(O.cookie)).length === 0);
 ok('Kế toán / giám đốc (quyền Xem tài chính) thấy tất cả', (await listOf(A.cookie)).includes(C2) && (await listOf(D.cookie)).includes(C1));
 const det = (await json(S1.cookie, 'GET', `/api/sales/customers/${C1}`)).body;
-ok('Chi tiết: mã KH, email chữ thường, SĐT E.164, canEdit', /^KH-\d{5}$/.test(det.customer.code) && det.customer.email === 'contact@alpha.vn'
+ok('Chi tiết: mã KH, email chữ thường, SĐT E.164, canEdit', /^KH-\d{5}$/.test(det.customer.code) && det.customer.email === `contact.${stamp}@alpha.vn`
   && det.customer.phone === `+8490${phone7}` && det.canEdit === true, det.customer);
 const at = det.customer.attribution;
 ok('Nguồn khách: JSON tách UTM + fbclid từ link landing, chữ thường, v=1, manual (TEST-321)', at?.v === 1 && at.channel === 'PaidAds' && at.platform === 'facebook'
@@ -119,16 +119,16 @@ ok('Tìm theo SĐT gõ 090… / +84 90… / 84 90… đều ra khách lưu +8490
 ok('Kế toán xem được nhưng không sửa (không phải người phụ trách)', (await json(A.cookie, 'GET', `/api/sales/customers/${C1}`)).body.canEdit === false
   && (await json(A.cookie, 'PUT', `/api/sales/customers/${C1}`, { name: 'x' })).status === 403);
 ok('Sale 1 giao khách cho Sale 2 (không phải cấp dưới) → 400', (await json(S1.cookie, 'PUT', `/api/sales/customers/${C1}`, { name: `Cty Alpha ${stamp}`, taxCode: tax, ownerEmployeeId: S2.e.id })).status === 400);
-ok('Sửa khách không gửi attribution → giữ nguyên nguồn (TEST-321)', (await json(S1.cookie, 'PUT', `/api/sales/customers/${C1}`, { name: `Cty Alpha ${stamp}`, taxCode: tax, email: 'contact@alpha.vn' })).status === 204
+ok('Sửa khách không gửi attribution → giữ nguyên nguồn (TEST-321)', (await json(S1.cookie, 'PUT', `/api/sales/customers/${C1}`, { name: `Cty Alpha ${stamp}`, taxCode: tax, email: `contact.${stamp}@alpha.vn` })).status === 204
   && (await json(S1.cookie, 'GET', `/api/sales/customers/${C1}`)).body.customer.attribution?.campaign === `e2e_${stamp}`);
 ok('Sửa nguồn → giữ thời điểm ghi nhận lần đầu', await (async () => {
-  const r = await json(S1.cookie, 'PUT', `/api/sales/customers/${C1}`, { name: `Cty Alpha ${stamp}`, taxCode: tax, email: 'contact@alpha.vn', attribution: { channel: 'Referral', referredBy: 'Anh A' } });
+  const r = await json(S1.cookie, 'PUT', `/api/sales/customers/${C1}`, { name: `Cty Alpha ${stamp}`, taxCode: tax, email: `contact.${stamp}@alpha.vn`, attribution: { channel: 'Referral', referredBy: 'Anh A' } });
   const a = (await json(S1.cookie, 'GET', `/api/sales/customers/${C1}`)).body.customer.attribution;
   return r.status === 204 && a.channel === 'Referral' && a.referredBy === 'Anh A' && a.capturedAt === at.capturedAt && !a.campaign;
 })());
 ok('Quản lý chuyển khách C1 sang Sale 2 rồi trả lại', (await json(M.cookie, 'PUT', `/api/sales/customers/${C1}`, { name: `Cty Alpha ${stamp}`, taxCode: tax, ownerEmployeeId: S2.e.id })).status === 204
   && (await json(S1.cookie, 'GET', `/api/sales/customers/${C1}`)).status === 404
-  && (await json(M.cookie, 'PUT', `/api/sales/customers/${C1}`, { name: `Cty Alpha ${stamp}`, taxCode: tax, email: 'contact@alpha.vn', ownerEmployeeId: S1.e.id })).status === 204);
+  && (await json(M.cookie, 'PUT', `/api/sales/customers/${C1}`, { name: `Cty Alpha ${stamp}`, taxCode: tax, email: `contact.${stamp}@alpha.vn`, ownerEmployeeId: S1.e.id })).status === 204);
 
 // ---------- Chống trùng + lượt đến (TEST-322) ----------
 const notifs = async (c: string) => ((await json(c, 'GET', '/api/notifications?take=50')).body?.items ?? []) as any[];
@@ -136,21 +136,21 @@ const returned = async () => (await notifs(S1.cookie)).filter((n) => n.category 
 const touches = async () => (await json(S1.cookie, 'GET', `/api/sales/customers/${C1}`)).body.touches as any[];
 ok('Tạo khách ghi lượt đến đầu tiên = nguồn lần đầu (TEST-322)', (await touches()).length === 1 && (await touches())[0].count === 1);
 const RET = { channel: 'Social', platform: 'zalo', campaign: `Ret_${stamp}` };
-const hid = await json(S2.cookie, 'POST', '/api/sales/customers', { name: 'Khách nhập lại', email: 'CONTACT@Alpha.vn', attribution: RET });
+const hid = await json(S2.cookie, 'POST', '/api/sales/customers', { name: 'Khách nhập lại', email: `CONTACT.${stamp}@Alpha.vn`, attribution: RET });
 ok('Sale 2 nhập trùng email khách của Sale 1 → 409, chỉ báo "đã có khách", không lộ mã / tên', hid.status === 409 && hid.body?.title === 'duplicate_customer'
   && hid.body.hidden === true && hid.body.duplicates?.length === 0 && !/KH-|Alpha/.test(hid.body.detail ?? ''), hid.body);
 ok('… BE tự ghi lượt quay lại vào khách cũ (người ghi = Sale 2) + báo Sale 1', await (async () => {
   const t = await touches();
   return t.length === 2 && t[0].attribution?.campaign === `ret_${stamp}` && t[0].createdByName === 'Sale Hai' && (await returned()) === 1;
 })());
-const again = await json(S2.cookie, 'POST', '/api/sales/customers', { name: 'Khách nhập lại', email: 'contact@alpha.vn', attribution: RET });
+const again = await json(S2.cookie, 'POST', '/api/sales/customers', { name: 'Khách nhập lại', email: `contact.${stamp}@alpha.vn`, attribution: RET });
 ok('Nhập lại cùng nguồn trong 24 giờ → gộp lượt (×2), không báo lại', again.status === 409 && (await touches()).length === 2 && (await touches())[0].count === 2 && (await returned()) === 1);
-const vis = await json(M.cookie, 'POST', '/api/sales/customers', { name: 'Bản sao Alpha', email: 'contact@alpha.vn', attribution: { channel: 'Other' } });
+const vis = await json(M.cookie, 'POST', '/api/sales/customers', { name: 'Bản sao Alpha', email: `contact.${stamp}@alpha.vn`, attribution: { channel: 'Other' } });
 ok('Quản lý (xem được khách) nhập trùng → 409 kèm mã khách', vis.status === 409 && vis.body.hidden === false && vis.body.duplicates?.[0]?.id === C1
   && /^KH-\d{5}$/.test(vis.body.duplicates[0].code) && vis.body.detail.includes(vis.body.duplicates[0].code), vis.body);
-ok('Vẫn tạo khách mới thiếu lý do → 400 forceReason', !!(await json(M.cookie, 'POST', '/api/sales/customers', { name: 'Bản sao Alpha', email: 'contact@alpha.vn', attribution: { channel: 'Other' }, forceCreate: true })).body?.errors?.forceReason);
+ok('Vẫn tạo khách mới thiếu lý do → 400 forceReason', !!(await json(M.cookie, 'POST', '/api/sales/customers', { name: 'Bản sao Alpha', email: `contact.${stamp}@alpha.vn`, attribution: { channel: 'Other' }, forceCreate: true })).body?.errors?.forceReason);
 ok('Vẫn tạo khách mới có lý do → 201, gắn "có thể trùng" + lý do', await (async () => {
-  const r = await json(M.cookie, 'POST', '/api/sales/customers', { name: 'Bản sao Alpha', email: 'contact@alpha.vn', attribution: { channel: 'Other' }, forceCreate: true, forceReason: 'Chi nhánh khác' });
+  const r = await json(M.cookie, 'POST', '/api/sales/customers', { name: 'Bản sao Alpha', email: `contact.${stamp}@alpha.vn`, attribution: { channel: 'Other' }, forceCreate: true, forceReason: 'Chi nhánh khác' });
   const d = r.status === 201 ? (await json(M.cookie, 'GET', `/api/sales/customers/${r.body}`)).body : null;
   return d?.customer.possibleDuplicate === true && d.duplicateReason === 'Chi nhánh khác';
 })());
@@ -322,6 +322,43 @@ if (process.env.MCP_URL) {
     && !(await call('list_quotes', {})).err && !(await call('list_sales_contracts', { search: stamp, status: 'completed' })).err);
   ok('MCP giai đoạn lạ → lỗi tiếng Việt', String((await call('list_opportunities', { stage: 'abc' })).j).includes('Giai đoạn'));
   ok('MCP người ngoài: get_sales_contract → lỗi', (await call('get_sales_contract', { contractId: K1 }, tO)).err);
+}
+
+// ---------- Gộp khách trùng (TEST-324) — cuối script để không đổi số liệu phía trên ----------
+{
+  const cp = await json(M.cookie, 'POST', '/api/sales/customers', { name: `Bản sao gộp ${stamp}`, phone: `097${phone7}`, email: `contact.${stamp}@alpha.vn`,
+    attribution: { channel: 'Event' }, forceCreate: true, forceReason: 'E2E gộp' });
+  const CP = cp.body;
+  const opM = await json(M.cookie, 'POST', '/api/sales/opportunities', { customerId: CP, title: `Cơ hội bản sao ${stamp}`, stage: 'Quoted', value: 5_000_000 });
+  const acM = await json(M.cookie, 'POST', `/api/sales/customers/${CP}/activities`, { kind: 'Call', content: 'Gọi bản sao' });
+  ok('Chuẩn bị khách bản sao (có cơ hội, chăm sóc)', cp.status === 201 && opM.status === 201 && acM.status === 201, [cp.body, opM.body, acM.body]);
+  const c1Phone = (await json(D.cookie, 'GET', `/api/sales/customers/${C1}`)).body.customer.phone;
+  const mg = (c: string, id: string, targetId: string, reason?: string) => json(c, 'POST', `/api/sales/customers/${id}/merge`, { targetId, reason });
+  ok('Gộp: sale không thấy khách → 404, quản lý (không Quản trị tài chính) → 403', (await mg(S1.cookie, CP, C1)).status === 404 && (await mg(M.cookie, CP, C1)).status === 403);
+  ok('Gộp vào chính nó → 400 targetId; detail canMerge cho giám đốc', !!(await mg(D.cookie, CP, CP)).body?.errors?.targetId
+    && (await json(D.cookie, 'GET', `/api/sales/customers/${CP}`)).body.canMerge === true);
+  const r = await mg(D.cookie, CP, C1, 'E2E trùng');
+  ok('Giám đốc gộp bản sao vào C1 → 200, đếm đúng', r.status === 200 && r.body.targetId === C1 && r.body.moved.opportunities === 1 && r.body.moved.activities === 1
+    && r.body.moved.touches === 1, r.body);
+  const src = (await json(D.cookie, 'GET', `/api/sales/customers/${CP}`)).body;
+  ok('Khách bị gộp: ngừng, trỏ khách giữ lại, chỉ đọc', src.customer.isActive === false && src.mergedInto?.id === C1 && src.canEdit === false && src.canMerge === false, src);
+  const dst = (await json(D.cookie, 'GET', `/api/sales/customers/${C1}`)).body;
+  ok('Khách giữ lại có cơ hội + lượt đến chuyển sang, ghi chú gộp kèm lý do, SĐT trống được lấy', dst.opportunities.some((o: any) => o.id === opM.body)
+    && dst.touches.some((t: any) => t.attribution?.channel === 'Event') && dst.activities.some((x: any) => /Gộp khách KH-\d{5}.*Lý do: E2E trùng/.test(x.content))
+    && dst.customer.phone === (c1Phone ?? `+8497${phone7}`), dst);
+  ok('Ghi vào khách đã gộp → 409 (sửa, chăm sóc, gộp lại)', (await json(M.cookie, 'PUT', `/api/sales/customers/${CP}`, { name: 'x' })).status === 409
+    && (await json(M.cookie, 'POST', `/api/sales/customers/${CP}/activities`, { kind: 'Call', content: 'x' })).status === 409
+    && !!(await mg(D.cookie, CP, C1)).body?.errors?.targetId);
+  const again = await json(D.cookie, 'POST', '/api/sales/customers', { name: 'Y', phone: `+84 97 ${phone7}`, attribution: { channel: 'Other' } });
+  ok('Gộp khách có MST vào khách chưa có MST → MST chuyển sang (unique, cùng giao dịch)', await (async () => {
+    const tax2 = String(Date.now() + 7).slice(-10);
+    const k = (await json(D.cookie, 'POST', '/api/sales/customers', { name: `Giữ ${stamp}`, attribution: { channel: 'Other' } })).body;
+    const s2 = (await json(D.cookie, 'POST', '/api/sales/customers', { name: `Gộp MST ${stamp}`, taxCode: tax2, attribution: { channel: 'Other' } })).body;
+    const m = await mg(D.cookie, s2, k);
+    const kd = (await json(D.cookie, 'GET', `/api/sales/customers/${k}`)).body, sd = (await json(D.cookie, 'GET', `/api/sales/customers/${s2}`)).body;
+    return m.status === 200 && kd.customer.taxCode === tax2 && sd.customer.taxCode === null;
+  })());
+  ok('Tra trùng theo SĐT của khách đã gộp → trỏ về khách giữ lại', again.status === 409 && again.body.duplicates?.length === 1 && again.body.duplicates[0].id === C1, again.body);
 }
 
 console.log(`\n${pass} đạt, ${fail} lỗi`);

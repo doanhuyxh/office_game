@@ -20,7 +20,8 @@ public sealed record ContactDto(Guid Id, string Name, string? Title, string? Pho
 public sealed record ActivityDto(Guid Id, Guid CustomerId, string? CustomerName, Guid? OpportunityId, ActivityKind Kind, DateTimeOffset At, string Content, string? NextAction,
     DateOnly? NextActionOn, string CreatedByName);
 public sealed record CustomerDetail(CustomerDto Customer, string? Address, string? Note, List<ContactDto> Contacts, List<ActivityDto> Activities,
-    List<OpportunityDto> Opportunities, List<ContractDto> Contracts, bool CanEdit, List<CustomerTouchDto>? Touches = null, string? DuplicateReason = null);
+    List<OpportunityDto> Opportunities, List<ContractDto> Contracts, bool CanEdit, List<CustomerTouchDto>? Touches = null, string? DuplicateReason = null,
+    DuplicateCustomerDto? MergedInto = null, bool CanMerge = false);
 public sealed record UpsertCustomer(string Name, CustomerKind Kind = CustomerKind.Company, string? TaxCode = null, string? Address = null, string? Phone = null,
     string? Email = null, string? Source = null, string? Note = null, Guid? OwnerEmployeeId = null, bool IsActive = true, AttributionInput? Attribution = null,
     bool ForceCreate = false, string? ForceReason = null);
@@ -42,6 +43,10 @@ internal static class CustomerEndpoints
         g.MapPost("/customers/{id:guid}/activities", AddActivityAsync);
         g.MapGet("/activities/upcoming", UpcomingAsync);
     }
+
+    /// <summary>Khách đã gộp vào khách khác (TEST-324) — chỉ đọc.</summary>
+    internal static ProblemHttpResult Merged() =>
+        TypedResults.Problem("Khách đã được gộp vào khách khác — thao tác trên khách giữ lại", statusCode: StatusCodes.Status409Conflict);
 
     internal static ProblemHttpResult Forbidden(string msg = "Bạn không phụ trách khách hàng này") => TypedResults.Problem(msg, statusCode: StatusCodes.Status403Forbidden);
 
@@ -92,6 +97,9 @@ internal static class CustomerEndpoints
         var acts = await db.Activities.AsNoTracking().Where(a => a.CustomerId == id).OrderByDescending(a => a.At).Take(100).ToListAsync(ct);
         var opps = await db.Opportunities.AsNoTracking().Where(o => o.CustomerId == id).OrderByDescending(o => o.CreatedAt).ToListAsync(ct);
         var touches = await db.CustomerTouches.AsNoTracking().Where(t => t.CustomerId == id).OrderByDescending(t => t.At).Take(50).ToListAsync(ct);
+        var mergedInto = c.MergedIntoId is { } mid
+            ? await db.Customers.AsNoTracking().Where(x => x.Id == mid).Select(x => new DuplicateCustomerDto(x.Id, SalesRules.CustomerCode(x.Number), x.Name)).FirstOrDefaultAsync(ct)
+            : null;
         var contracts = await db.Contracts.AsNoTracking().Include(x => x.Installments).ThenInclude(i => i.Collections).AsSplitQuery().Where(x => x.CustomerId == id)
             .OrderByDescending(x => x.SignedOn).ToListAsync(ct);
         return TypedResults.Ok(new CustomerDetail(dto, c.Address, c.Note,
@@ -99,7 +107,8 @@ internal static class CustomerEndpoints
             [.. acts.Select(a => ToDto(a, null))],
             await OpportunityEndpoints.ToDtosAsync(opps, db, access, ct),
             await ContractEndpoints.ToDtosAsync(contracts, db, access, calc, clock.Today, ct),
-            v.CanEdit(c.OwnerEmployeeId), [.. touches.Select(CustomerTouchEndpoints.ToDto)], c.DuplicateReason));
+            v.CanEdit(c.OwnerEmployeeId) && c.MergedIntoId is null, [.. touches.Select(CustomerTouchEndpoints.ToDto)], c.DuplicateReason,
+            mergedInto, c.MergedIntoId is null && v.Finance.Has(FinancePermission.Admin)));
     }
 
     internal static ActivityDto ToDto(Activity a, string? customerName) =>
@@ -196,6 +205,7 @@ internal static class CustomerEndpoints
         var c = await db.Customers.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (c is null || !v.CanSee(c.OwnerEmployeeId)) return TypedResults.NotFound();
         if (!v.CanEdit(c.OwnerEmployeeId)) return Forbidden();
+        if (c.MergedIntoId is not null) return Merged();
         var val = Validate(r);
         if (r.OwnerEmployeeId is { } o && o != c.OwnerEmployeeId && await CheckOwnerAsync(o, v, dir, ct) is { } err) val.Add("ownerEmployeeId", err);
         await CheckTaxCodeAsync(val, r.TaxCode, id, db, ct);
@@ -223,6 +233,7 @@ internal static class CustomerEndpoints
         var c = await db.Customers.Include(x => x.Contacts).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (c is null || !v.CanSee(c.OwnerEmployeeId)) return TypedResults.NotFound();
         if (!v.CanEdit(c.OwnerEmployeeId)) return Forbidden();
+        if (c.MergedIntoId is not null) return Merged();
         var val = Validate(r);
         if (val.Failed) return val.Problem();
         var isPrimary = r.IsPrimary || c.Contacts.Count == 0;
@@ -269,6 +280,7 @@ internal static class CustomerEndpoints
         var c = await db.Customers.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (c is null || !v.CanSee(c.OwnerEmployeeId)) return TypedResults.NotFound();
         if (!v.CanEdit(c.OwnerEmployeeId) || v.Employee is null) return Forbidden();
+        if (c.MergedIntoId is not null) return Merged();
         var val = new Validation().Required(r.Content, "content", "Nội dung").MaxLength(r.Content, 2000, "content", "Nội dung").MaxLength(r.NextAction, 300, "nextAction", "Việc tiếp theo")
             .When(r.NextActionOn is not null && string.IsNullOrWhiteSpace(r.NextAction), "nextAction", "Nhập việc tiếp theo cho ngày hẹn")
             .When(r.At is { } at && at > clock.Now.AddMinutes(5), "at", "Thời điểm chăm sóc không ở tương lai");

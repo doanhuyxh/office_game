@@ -52,6 +52,14 @@ export interface IContract {
 export interface ICustomerDetail {
   customer: ICustomer; address: string | null; note: string | null; contacts: IContact[]; activities: IActivity[]; opportunities: IOpportunity[]; contracts: IContract[]; canEdit: boolean;
   touches: ICustomerTouch[]; duplicateReason: string | null;
+  /** Khách đã gộp vào khách này (TEST-324) — chỉ đọc. */
+  mergedInto: IDuplicateCustomer | null;
+  /** Được gộp khách này vào khách khác (Quản trị tài chính, khách chưa gộp). */
+  canMerge: boolean;
+}
+export interface IMergeRequest { targetId: string; reason?: string | null }
+export interface IMergeResult {
+  targetId: string; targetCode: string; moved: { contacts: number; activities: number; touches: number; opportunities: number; quotes: number; contracts: number };
 }
 export interface ICollection { id: string; date: string; amount: number; active: boolean; createdByName: string; createdAt: string }
 export interface IInstallment {

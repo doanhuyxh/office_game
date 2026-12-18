@@ -44,7 +44,8 @@ function SalesSection({ section }: { section: Section }) {
       {section === 'quotes' && <QuotesTab creating={creating} onCreatedClose={done} onOpen={setQuoteId} />}
       {section === 'contracts' && <ContractsTab creating={creating} onCreatedClose={done} onOpen={setContractId} />}
       {section === 'receivables' && <ReceivablesTab onOpenContract={setContractId} />}
-      <CustomerSheet id={customerId} onClose={() => setCustomerId(null)} onOpenContract={(id) => { setCustomerId(null); setContractId(id); }} />
+      <CustomerSheet id={customerId} onClose={() => setCustomerId(null)} onOpenContract={(id) => { setCustomerId(null); setContractId(id); }}
+        onOpenCustomer={setCustomerId} />
       <QuoteSheet id={quoteId} onClose={() => setQuoteId(null)} onOpen={setQuoteId} onOpenContract={(id) => { setQuoteId(null); setContractId(id); }} />
       <ContractSheet id={contractId} onClose={() => setContractId(null)} onOpenCustomer={(id) => { setContractId(null); setCustomerId(id); }} />
     </div>

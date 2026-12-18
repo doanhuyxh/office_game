@@ -44,6 +44,7 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options) : D
             // Chống trùng khách theo SĐT (E.164) / email (chữ thường) — TEST-322
             e.HasIndex(x => x.Phone).HasDatabaseName("ix_customers_phone");
             e.HasIndex(x => x.Email).HasDatabaseName("ix_customers_email");
+            e.HasIndex(x => x.MergedIntoId).HasDatabaseName("ix_customers_merged_into").HasFilter("\"MergedIntoId\" IS NOT NULL");
             e.Property(x => x.Note).HasMaxLength(2000);
             e.HasIndex(x => x.TaxCode).IsUnique().HasFilter("\"TaxCode\" IS NOT NULL").HasDatabaseName("ux_customers_tax_code");
             e.HasIndex(x => x.OwnerEmployeeId).HasDatabaseName("ix_customers_owner");

@@ -45,6 +45,9 @@ public sealed class Customer
     public bool PossibleDuplicate { get; set; }
     /// <summary>Lý do người tạo ghi khi vẫn tạo khách trùng SĐT / email.</summary>
     public string? DuplicateReason { get; set; }
+    /// <summary>Đã gộp vào khách này (TEST-324) — khách ngừng, chỉ đọc; tra trùng đi theo về khách giữ lại.</summary>
+    public Guid? MergedIntoId { get; set; }
+    public DateTimeOffset? MergedAt { get; set; }
     public string? Note { get; set; }
     public Guid OwnerEmployeeId { get; set; }
     public bool IsActive { get; set; } = true;

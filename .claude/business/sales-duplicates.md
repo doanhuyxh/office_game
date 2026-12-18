@@ -21,7 +21,7 @@ Nguồn lần đầu vẫn ở `customers.Attribution` ([sales-attribution.md](s
 
 - **Vẫn tạo khách mới**: gửi lại với `forceCreate: true` + `forceReason` (bắt buộc, ≤ 500; thiếu → 400 `forceReason`). Khách mới mang
   `possibleDuplicate = true` + `duplicateReason` (nhãn "Có thể trùng" ở danh sách / sheet). Mặc định **ai tạo khách cũng được** (có lý do, có audit) —
-  chờ chủ dự án xác nhận trong TEST-322. Gộp khách trùng: TEST-324 (chưa làm).
+  chờ chủ dự án xác nhận trong TEST-322. Gộp khách trùng: xem mục dưới (TEST-324).
 
 ## Lượt đến (`customer_touches`)
 
@@ -38,9 +38,23 @@ Nguồn lần đầu vẫn ở `customers.Attribution` ([sales-attribution.md](s
 - Gửi **người phụ trách** khi lượt **mới** (không gộp) do người khác ghi, hoặc khi người khác nhập khách mới trùng SĐT / email. Chuông, không email;
   target `sales_customer` (mở sheet khách). Người phụ trách tự ghi → không báo.
 
+## Gộp khách trùng (TEST-324)
+
+- `POST /customers/{id}/merge` `{ targetId, reason? (≤ 500) }` — gộp khách `{id}` vào khách giữ lại. Chỉ **Quản trị tài chính** (gộp chuyển cả hợp đồng / công nợ)
+  và phải xem được cả hai khách: không thấy `{id}` → 404, không có quyền → 403, không thấy / khách giữ lại đã gộp / chính nó → 400 `targetId`.
+- Trong một giao dịch: chuyển liên hệ (khách giữ lại đã có liên hệ chính → liên hệ chuyển sang bỏ "chính"), chăm sóc, lượt đến, cơ hội, báo giá,
+  hợp đồng bán (đợt thu / lần thu / phụ lục đi theo hợp đồng). Người phụ trách từng cơ hội / báo giá / hợp đồng giữ nguyên.
+- Khách giữ lại: trường trống (SĐT, email, MST, địa chỉ, chi tiết nguồn) lấy từ khách bị gộp; **nguồn lần đầu** = nguồn của khách đến sớm hơn
+  (lượt đến đầu tiên, không có thì ngày tạo). Ghi một dòng chăm sóc "Ghi chú" liệt kê số bản ghi đã chuyển + lý do (`CustomerMergeRules`, test `CustomerMergeRulesTests`).
+- Khách bị gộp: `isActive = false`, `MergedIntoId` + `MergedAt` (audit qua `[Audited]`), **chỉ đọc** — sửa khách / thêm liên hệ, chăm sóc, lượt đến,
+  cơ hội, báo giá, hợp đồng → 409; chi tiết trả `mergedInto { id, code, name }`, `canEdit = false`. **Không gộp ngược**.
+- Tra trùng khi tạo khách đi theo chuỗi gộp về khách giữ lại (`CustomerMergeRules.Resolve`).
+- Sổ Finance **không** sửa (dòng thu giữ tên khách lúc thu — ranh giới module). Không gửi thông báo.
+- Giao diện: sheet khách có nút **Gộp vào khách khác** (`canMerge`), hộp thoại tìm sẵn theo SĐT / email; khách đã gộp hiện "Đã gộp vào KH-…" (bấm mở khách giữ lại).
+
 ## Khách trùng có sẵn (trước TEST-322)
 
-Chỉ báo cáo, không tự gộp — chạy tay trên DB khi cần (đọc, không sửa):
+Chỉ báo cáo, gộp bằng màn hình trên — liệt kê bằng tay trên DB khi cần (đọc, không sửa):
 
 ```sql
 SELECT "Phone" AS key, count(*), string_agg("Number"::text, ', ') FROM sales.customers

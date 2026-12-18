@@ -142,6 +142,7 @@ internal static class QuoteEndpoints
         var cust = await db.Customers.AsNoTracking().FirstOrDefaultAsync(x => x.Id == r.CustomerId, ct);
         if (cust is null || !v.CanSee(cust.OwnerEmployeeId)) return TypedResults.NotFound();
         if (!v.CanEdit(cust.OwnerEmployeeId)) return CustomerEndpoints.Forbidden();
+        if (cust.MergedIntoId is not null) return CustomerEndpoints.Merged();
         var issued = r.IssuedOn ?? clock.Today;
         var val = await ValidateAsync(r, issued, db, ct);
         if (val.Failed) return val.Problem();
