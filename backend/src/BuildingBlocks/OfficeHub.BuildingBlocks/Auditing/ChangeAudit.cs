@@ -2,10 +2,14 @@ using System.Collections;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Security.Claims;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using OfficeHub.BuildingBlocks.Auth;
 using OfficeHub.BuildingBlocks.Http;
@@ -19,6 +23,13 @@ public sealed class AuditedAttribute : Attribute;
 /// <summary>Trường bí mật: chỉ ghi "đã đổi", không ghi giá trị. Tên kết thúc bằng Encrypted / Hash tự động được che.</summary>
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class AuditMaskAttribute : Attribute;
+
+/// <summary>
+/// Trường kỹ thuật riêng của entity (vd mốc giờ đồng bộ / kiểm tra): DB vẫn cập nhật nhưng không lên nhật ký; bản sửa chỉ đổi các trường này thì không ghi.
+/// Dùng thay cho việc thêm tên vào danh sách bỏ qua chung của interceptor.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class AuditIgnoreAttribute : Attribute;
 
 public sealed record FieldChange(string Field, string? Old, string? New, bool Masked = false);
 
@@ -51,7 +62,8 @@ public static class AuditActor
 
 /// <summary>
 /// Bắt thay đổi của entity có [Audited] khi SaveChanges: chụp giá trị cũ / mới TRƯỚC khi lưu, chỉ gửi sang sink SAU khi lưu thành công.
-/// Bỏ qua entity owned (file đính kèm), các trường kỹ thuật (CreatedAt, UpdatedAt, …) và bản sửa chỉ đổi trường kỹ thuật.
+/// Bỏ qua entity owned (file đính kèm), các trường kỹ thuật (CreatedAt, UpdatedAt, … + trường có [AuditIgnore]) và bản sửa chỉ đổi trường kỹ thuật.
+/// Cột jsonb so theo nội dung (thứ tự khoá / khoảng trắng không tính là đổi; khi đó cũng không UPDATE cột).
 /// </summary>
 public sealed class AuditSaveChangesInterceptor(IServiceProvider sp, TimeProvider clock) : SaveChangesInterceptor
 {
@@ -125,7 +137,15 @@ public sealed class AuditSaveChangesInterceptor(IServiceProvider sp, TimeProvide
         foreach (var p in entry.Properties)
         {
             var name = p.Metadata.Name;
-            if (Ignored.Contains(name) || p.Metadata.IsShadowProperty() || p.Metadata.IsPrimaryKey()) continue;
+            if (Ignored.Contains(name) || p.Metadata.IsShadowProperty() || p.Metadata.IsPrimaryKey()
+                || p.Metadata.PropertyInfo?.IsDefined(typeof(AuditIgnoreAttribute), true) == true) continue;
+            // Cột jsonb: Postgres chuẩn hoá khi lưu (thứ tự khoá, khoảng trắng) → so theo nội dung; bằng nhau thì bỏ cả UPDATE (TEST-327)
+            if (entry.State == EntityState.Modified && p.IsModified && IsJsonColumn(p.Metadata) && JsonEquals(p.OriginalValue as string, p.CurrentValue as string))
+            {
+                p.CurrentValue = p.OriginalValue;
+                p.IsModified = false;
+                continue;
+            }
             var masked = name.EndsWith("Encrypted", StringComparison.Ordinal) || name.EndsWith("Hash", StringComparison.Ordinal)
                          || p.Metadata.PropertyInfo?.IsDefined(typeof(AuditMaskAttribute), true) == true;
             var (oldV, newV) = entry.State switch
@@ -139,6 +159,24 @@ public sealed class AuditSaveChangesInterceptor(IServiceProvider sp, TimeProvide
             result.Add(masked ? new FieldChange(name, oldV is null ? null : "•••", newV is null ? null : "•••", Masked: true) : new FieldChange(name, oldV, newV));
         }
         return result;
+    }
+
+    /// <summary>Cột json / jsonb (kiểu cột lấy từ metadata: <c>HasColumnType("jsonb")</c>).</summary>
+    private static bool IsJsonColumn(IReadOnlyProperty p)
+    {
+        if (p.ClrType != typeof(string)) return false;
+        // Cấu hình HasColumnType("jsonb") hoặc kiểu do provider quan hệ ánh xạ (vd Npgsql: JsonDocument / string → jsonb); provider khác (InMemory) → chỉ annotation
+        var type = p.FindAnnotation(RelationalAnnotationNames.ColumnType)?.Value as string ?? (p.FindTypeMapping() as RelationalTypeMapping)?.StoreType;
+        return string.Equals(type, "jsonb", StringComparison.OrdinalIgnoreCase) || string.Equals(type, "json", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Hai chuỗi JSON cùng nội dung (bỏ qua thứ tự khoá object, khoảng trắng). JSON hỏng → so chuỗi.</summary>
+    public static bool JsonEquals(string? a, string? b)
+    {
+        if (a == b) return true;
+        if (a is null || b is null) return false;
+        try { return JsonNode.DeepEquals(JsonNode.Parse(a), JsonNode.Parse(b)); }
+        catch (JsonException) { return false; }
     }
 
     internal static string? Format(object? v) => v switch

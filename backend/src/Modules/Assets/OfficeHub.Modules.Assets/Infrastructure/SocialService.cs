@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using System.Threading.Channels;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -60,7 +61,8 @@ internal sealed class SocialService(AssetsDbContext db, IFacebookGraph graph, IF
                 p.Category = Trim(fp.Category, 200);
                 p.Link = Trim(fp.Link, 500);
                 p.PictureUrl = Trim(fp.PictureUrl, 2000);
-                p.TokenEncrypted = string.IsNullOrEmpty(fp.AccessToken) ? null : enc.Encrypt(fp.AccessToken);
+                if (!SamePageToken(p.TokenEncrypted, fp.AccessToken))
+                    p.TokenEncrypted = string.IsNullOrEmpty(fp.AccessToken) ? null : enc.Encrypt(fp.AccessToken);
                 p.IsActive = true;
                 p.SyncedAt = now;
             }
@@ -264,7 +266,8 @@ internal sealed class SocialService(AssetsDbContext db, IFacebookGraph graph, IF
     {
         try
         {
-            a.TokenPermissions = SocialRules.SerializePermissions(await graph.PermissionsAsync(token, ct));
+            var fresh = SocialRules.SerializePermissions(await graph.PermissionsAsync(token, ct));
+            if (!SocialRules.SamePermissions(a.TokenPermissions, fresh)) a.TokenPermissions = fresh; // cùng nội dung → giữ chuỗi jsonb đang lưu
             a.TokenPermissionsError = null;
         }
         catch (Exception ex) when (ex is GraphException or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
@@ -484,6 +487,18 @@ internal sealed class SocialService(AssetsDbContext db, IFacebookGraph graph, IF
         var to = SocialRules.TokenAlertRecipients(holder, hr.Select(x => x.Id), admins.Select(x => x.Id));
         await ops.NotifyUsersAsync(to, NotificationCategories.SocialPost, $"Token BM \"{a.Name}\" không còn dùng được",
             $"{error} HR cần tạo token System User mới và cập nhật tại Tài sản → MXH.", email: true, target: NotificationTarget.SocialAccount(a.Id));
+    }
+
+    /// <summary>
+    /// Token trang đang lưu (mã hoá) giống token mới → không mã hoá lại (mỗi lần mã hoá ra chuỗi khác → UPDATE thừa, TEST-327).
+    /// Token cũ mã hoá bằng khoá cũ / không giải mã được → coi là khác để ghi lại bằng khoá hiện hành.
+    /// </summary>
+    private bool SamePageToken(string? stored, string? fresh)
+    {
+        if (string.IsNullOrEmpty(fresh)) return stored is null;
+        if (stored is null || !enc.IsCurrent(stored)) return false;
+        try { return enc.Decrypt(stored) == fresh; }
+        catch (CryptographicException) { return false; }
     }
 
     private static string? Trim(string? s, int max) => string.IsNullOrWhiteSpace(s) ? null : s.Length <= max ? s.Trim() : s[..max];

@@ -244,6 +244,20 @@ public class SocialRulesTests
     [InlineData("not json")]
     public void ParsePermissions_EmptyOrBroken_Null(string? json) => Assert.Null(SocialRules.ParsePermissions(json));
 
+    [Fact]
+    public void SamePermissions_ComparesContent_NotJsonbFormatting()
+    {
+        var fresh = SocialRules.SerializePermissions([P("pages_show_list"), P("ads_read", "declined")]);
+        // Postgres jsonb: khoá sắp lại (status trước permission) + dấu cách
+        const string stored = """[{"status": "declined", "permission": "ads_read"}, {"status": "granted", "permission": "pages_show_list"}]""";
+        Assert.True(SocialRules.SamePermissions(stored, fresh));
+        Assert.True(SocialRules.SamePermissions(fresh, fresh));
+        Assert.False(SocialRules.SamePermissions(stored, SocialRules.SerializePermissions([P("pages_show_list")])));
+        Assert.False(SocialRules.SamePermissions(stored, SocialRules.SerializePermissions([P("pages_show_list"), P("ads_read")])));
+        Assert.False(SocialRules.SamePermissions(null, fresh));
+        Assert.False(SocialRules.SamePermissions("hỏng", fresh));
+    }
+
     // ---------------- Kiểm tra token định kỳ (TEST-205) ----------------
 
     [Fact]

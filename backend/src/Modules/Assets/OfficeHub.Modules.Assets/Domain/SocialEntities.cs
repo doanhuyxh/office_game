@@ -48,6 +48,8 @@ public sealed class SocialAccount
     public string? TokenEncrypted { get; set; }
     public SocialTokenStatus TokenStatus { get; set; }
     public string? TokenError { get; set; }
+    /// <summary>Mốc kiểm tra token gần nhất — đổi ở mọi lần đồng bộ, không lên nhật ký (TEST-327).</summary>
+    [AuditIgnore]
     public DateTimeOffset? TokenCheckedAt { get; set; }
     /// <summary>Tên System User trên Facebook (lấy từ /me khi kiểm tra token).</summary>
     public string? TokenOwnerName { get; set; }
@@ -58,6 +60,8 @@ public sealed class SocialAccount
     public string? TokenPermissions { get; set; }
     /// <summary>Token hợp lệ nhưng không lấy được danh sách quyền (lý do).</summary>
     public string? TokenPermissionsError { get; set; }
+    /// <summary>Mốc đồng bộ trang gần nhất — không lên nhật ký (TEST-327).</summary>
+    [AuditIgnore]
     public DateTimeOffset? PagesSyncedAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }

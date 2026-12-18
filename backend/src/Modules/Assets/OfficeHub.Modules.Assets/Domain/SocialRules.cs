@@ -188,6 +188,13 @@ public static class SocialRules
             .Select(p => new SocialTokenPermission(p.Permission.Trim(), (p.Status ?? "").Trim().ToLowerInvariant()))
             .DistinctBy(p => p.Permission).OrderBy(p => p.Permission, StringComparer.Ordinal).ToList(), PermJson);
 
+    /// <summary>
+    /// Danh sách quyền đã lưu (<paramref name="stored"/>, có thể đã bị Postgres jsonb sắp lại khoá / thêm dấu cách) cùng nội dung với
+    /// <paramref name="fresh"/> (chuỗi từ <see cref="SerializePermissions"/>) → không gán lại, tránh UPDATE + dòng nhật ký thừa (TEST-327).
+    /// </summary>
+    public static bool SamePermissions(string? stored, string fresh) =>
+        ParsePermissions(stored) is { } old && SerializePermissions(old) == fresh;
+
     /// <summary>Đọc danh sách quyền đã lưu; null / hỏng → null (coi như chưa lấy được).</summary>
     public static List<SocialTokenPermission>? ParsePermissions(string? json)
     {
