@@ -21,6 +21,7 @@ import type { ActivityKind, IActivityRequest, IContactRequest, ICustomerDetail, 
 import { ACTIVITY_KIND, CHANNEL, CONTRACT_STATUS, CUSTOMER_KIND, STAGE } from '../../utils/labels';
 import { ContractFormDialog } from '../contract-form-dialog';
 import { CustomerFormDialog } from '../customer-form-dialog';
+import { CustomerTouches } from '../customer-touches';
 import { OpportunityFormDialog } from '../opportunity-form-dialog';
 
 const onErr = (err: unknown) => !Object.keys(fieldErrors(err)).length && toast.error(errorMessage(err));
@@ -58,7 +59,8 @@ function Detail({ d, onOpenContract }: { d: ICustomerDetail; onOpenContract: (id
     <>
       <SheetHeader>
         <SheetTitle className="flex flex-wrap items-center gap-2">{c.name} <span className="text-sm font-normal text-muted-foreground">{c.code}</span>
-          {!c.isActive && <StatusBadge tone="muted">Ngừng</StatusBadge>}</SheetTitle>
+          {!c.isActive && <StatusBadge tone="muted">Ngừng</StatusBadge>}
+          {c.possibleDuplicate && <StatusBadge tone="warning">Có thể trùng</StatusBadge>}</SheetTitle>
         <SheetDescription>{CUSTOMER_KIND[c.kind]} · Phụ trách: {c.ownerName}{c.attribution && ` · ${CHANNEL[c.attribution.channel]}`}{c.source && ` · ${c.source}`}</SheetDescription>
       </SheetHeader>
       <div className="grid gap-6 px-4 pb-6">
@@ -75,7 +77,11 @@ function Detail({ d, onOpenContract }: { d: ICustomerDetail; onOpenContract: (id
             {d.canEdit && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil /> Sửa</Button>}
           </div>
         </div>
-        <Section title="Nguồn khách"><AttributionSummary a={c.attribution} /></Section>
+        {c.possibleDuplicate && d.duplicateReason && (
+          <p className="rounded-md bg-warning/10 p-2 text-xs text-warning">Tạo dù trùng SĐT / email — lý do: {d.duplicateReason}</p>
+        )}
+        <Section title="Nguồn khách (lần đầu)"><AttributionSummary a={c.attribution} /></Section>
+        <CustomerTouches d={d} />
         <Contacts d={d} />
         <Activities d={d} />
         <Section title={`Cơ hội (${d.opportunities.length})`} action={d.canEdit && <Button size="sm" variant="outline" onClick={() => setOpp(null)}><Plus /> Thêm</Button>}>

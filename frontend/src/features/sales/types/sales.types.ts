@@ -25,7 +25,17 @@ export interface ICustomer {
   id: string; code: string; name: string; kind: CustomerKind; taxCode: string | null; phone: string | null; email: string | null; source: string | null;
   ownerEmployeeId: string; ownerName: string; isActive: boolean; createdAt: string; openOpportunities: number; activeContracts: number;
   attribution: ICustomerAttribution | null;
+  /** Đã "vẫn tạo khách mới" dù trùng SĐT / email (TEST-322). */
+  possibleDuplicate: boolean;
 }
+/** Lượt khách đến (nguồn lần đầu + mỗi lần quay lại); lượt cùng kênh / nguồn / chiến dịch trong 24 giờ gộp (count). */
+export interface ICustomerTouch {
+  id: string; at: string; lastAt: string; count: number; attribution: ICustomerAttribution | null; createdByName: string; note: string | null;
+}
+export interface ITouchRequest { attribution: IAttributionInput; note?: string | null }
+export interface ITouchResult { id: string; merged: boolean }
+/** Khách trùng mà người tạo được xem (409 duplicate_customer). */
+export interface IDuplicateCustomer { id: string; code: string; name: string }
 export interface IContact { id: string; name: string; title: string | null; phone: string | null; email: string | null; isPrimary: boolean }
 export interface IActivity {
   id: string; customerId: string; customerName: string | null; opportunityId: string | null; kind: ActivityKind; at: string; content: string;
@@ -41,6 +51,7 @@ export interface IContract {
 }
 export interface ICustomerDetail {
   customer: ICustomer; address: string | null; note: string | null; contacts: IContact[]; activities: IActivity[]; opportunities: IOpportunity[]; contracts: IContract[]; canEdit: boolean;
+  touches: ICustomerTouch[]; duplicateReason: string | null;
 }
 export interface ICollection { id: string; date: string; amount: number; active: boolean; createdByName: string; createdAt: string }
 export interface IInstallment {
@@ -72,6 +83,8 @@ export interface ICustomerRequest {
   ownerEmployeeId?: string | null; isActive?: boolean;
   /** Không gửi (undefined) khi sửa = giữ nguyên nguồn cũ. */
   attribution?: IAttributionInput;
+  /** Chỉ khi tạo: vẫn tạo dù trùng SĐT / email — bắt buộc lý do. */
+  forceCreate?: boolean; forceReason?: string | null;
 }
 export interface IContactRequest { name: string; title?: string | null; phone?: string | null; email?: string | null; isPrimary?: boolean }
 export interface IActivityRequest { kind: ActivityKind; content: string; opportunityId?: string | null; nextAction?: string | null; nextActionOn?: string | null }

@@ -12,6 +12,7 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options) : D
     public const string Schema = "sales";
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Contact> Contacts => Set<Contact>();
+    public DbSet<CustomerTouch> CustomerTouches => Set<CustomerTouch>();
     public DbSet<Activity> Activities => Set<Activity>();
     public DbSet<Opportunity> Opportunities => Set<Opportunity>();
     public DbSet<SalesContract> Contracts => Set<SalesContract>();
@@ -39,14 +40,29 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options) : D
             e.Property(x => x.Source).HasMaxLength(100);
             e.Property(x => x.Attribution).HasColumnType("jsonb");
             e.HasIndex(x => x.Attribution).HasMethod("gin").HasDatabaseName("ix_customers_attribution"); // lọc kênh / nền tảng / chiến dịch bằng @>
+            e.Property(x => x.DuplicateReason).HasMaxLength(500);
+            // Chống trùng khách theo SĐT (E.164) / email (chữ thường) — TEST-322
+            e.HasIndex(x => x.Phone).HasDatabaseName("ix_customers_phone");
+            e.HasIndex(x => x.Email).HasDatabaseName("ix_customers_email");
             e.Property(x => x.Note).HasMaxLength(2000);
             e.HasIndex(x => x.TaxCode).IsUnique().HasFilter("\"TaxCode\" IS NOT NULL").HasDatabaseName("ux_customers_tax_code");
             e.HasIndex(x => x.OwnerEmployeeId).HasDatabaseName("ix_customers_owner");
             e.HasMany(x => x.Contacts).WithOne().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Cascade);
         });
+        b.Entity<CustomerTouch>(e =>
+        {
+            e.ToTable("customer_touches");
+            e.Property(x => x.Attribution).HasColumnType("jsonb");
+            e.Property(x => x.CreatedByName).HasMaxLength(200);
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.HasIndex(x => new { x.CustomerId, x.At }).HasDatabaseName("ix_customer_touches_customer_at");
+            e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Cascade);
+        });
         b.Entity<Contact>(e =>
         {
             e.ToTable("contacts");
+            e.HasIndex(x => x.Phone).HasDatabaseName("ix_contacts_phone");
+            e.HasIndex(x => x.Email).HasDatabaseName("ix_contacts_email");
             e.Property(x => x.Name).HasMaxLength(200);
             e.Property(x => x.Title).HasMaxLength(100);
             e.Property(x => x.Phone).HasMaxLength(30);

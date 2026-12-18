@@ -141,6 +141,22 @@ public static class AttributionRules
         return e;
     }
 
+    /// <summary>Nhãn tiếng Việt của kênh (thông báo).</summary>
+    public static string ChannelLabel(AcquisitionChannel c) => c switch
+    {
+        AcquisitionChannel.Organic => "Website tự nhiên", AcquisitionChannel.PaidAds => "Quảng cáo trả phí", AcquisitionChannel.Social => "Mạng xã hội",
+        AcquisitionChannel.Referral => "Giới thiệu", AcquisitionChannel.Event => "Sự kiện / hội chợ", AcquisitionChannel.Outbound => "Chủ động tìm",
+        _ => "Khác",
+    };
+
+    /// <summary>Gộp cửa sổ lượt đến: cùng kênh + nguồn + chiến dịch trong khoảng này → tăng số lần của lượt gần nhất (TEST-322).</summary>
+    public static readonly TimeSpan MergeWindow = TimeSpan.FromHours(24);
+
+    /// <summary>Lượt mới có gộp vào lượt gần nhất không: trong <see cref="MergeWindow"/> kể từ lần gộp cuối và cùng kênh + nguồn + chiến dịch.</summary>
+    public static bool SameTouch(DateTimeOffset lastAt, CustomerAttribution? last, CustomerAttribution next, DateTimeOffset now) =>
+        last is not null && now - lastAt < MergeWindow && now >= lastAt
+        && last.Channel == next.Channel && last.Source == next.Source && last.Campaign == next.Campaign;
+
     private static bool IsHttpUrl(string s) => Uri.TryCreate(s, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps);
 
     private static System.Collections.Specialized.NameValueCollection? Query(string? url) =>

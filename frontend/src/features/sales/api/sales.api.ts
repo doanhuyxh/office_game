@@ -2,7 +2,7 @@ import { http, httpPost, httpUpload, pageQs } from '@/services/api-client';
 import type { IPaged, IPageQuery } from '@/types/api';
 import type {
   ContractStatus, IActivity, IAppendixRequest, IActivityRequest, ICollectRequest, IContactRequest, IContract, IContractDetail, IContractRequest, IContractUpdate, ICustomer,
-  ICustomerDetail, ICustomerFilters, ICustomerRequest, IInstallmentInput, IOpportunity, IOpportunityRequest, InstallmentState, IQuote, IQuoteDetail, IQuoteRequest, IReceivables, ISalesSettings,
+  ICustomerDetail, ICustomerFilters, ICustomerRequest, ITouchRequest, ITouchResult, IInstallmentInput, IOpportunity, IOpportunityRequest, InstallmentState, IQuote, IQuoteDetail, IQuoteRequest, IReceivables, ISalesSettings,
   QuoteStatus,
 } from '../types/sales.types';
 
@@ -33,6 +33,7 @@ export const salesApi = {
   addContact: (customerId: string, b: IContactRequest) => httpPost<string>(`${base}/customers/${customerId}/contacts`, b),
   updateContact: (id: string, b: IContactRequest) => send<void>('PUT', `${base}/contacts/${id}`, b),
   deleteContact: (id: string) => send<void>('DELETE', `${base}/contacts/${id}`),
+  addTouch: (customerId: string, b: ITouchRequest) => httpPost<ITouchResult>(`${base}/customers/${customerId}/touches`, b),
   addActivity: (customerId: string, b: IActivityRequest) => httpPost<string>(`${base}/customers/${customerId}/activities`, b),
   upcoming: () => http<IActivity[]>(`${base}/activities/upcoming`),
   opportunities: () => http<IOpportunity[]>(`${base}/opportunities`),

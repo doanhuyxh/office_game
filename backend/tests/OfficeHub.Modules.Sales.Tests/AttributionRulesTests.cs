@@ -120,4 +120,38 @@ public class AttributionRulesTests
         var errs = Errors(new AttributionInput(AcquisitionChannel.Other, Extra: extra));
         Assert.Contains(errs, e => e.Field == "attribution");
     }
+
+    // TEST-322: gộp lượt đến
+    private static CustomerAttribution A(AcquisitionChannel ch = AcquisitionChannel.PaidAds, string? source = "facebook", string? campaign = "tet") =>
+        AttributionRules.Build(new AttributionInput(ch, Source: source, Campaign: campaign), null, Now);
+
+    [Fact]
+    public void SameTouch_merges_same_channel_source_campaign_within_24h() =>
+        Assert.True(AttributionRules.SameTouch(Now.AddHours(-23), A(), A(), Now));
+
+    [Fact]
+    public void SameTouch_not_after_24h() => Assert.False(AttributionRules.SameTouch(Now.AddHours(-24), A(), A(), Now));
+
+    [Fact]
+    public void SameTouch_not_when_campaign_source_or_channel_differs()
+    {
+        Assert.False(AttributionRules.SameTouch(Now.AddHours(-1), A(), A(campaign: "he"), Now));
+        Assert.False(AttributionRules.SameTouch(Now.AddHours(-1), A(), A(source: "google"), Now));
+        Assert.False(AttributionRules.SameTouch(Now.AddHours(-1), A(), A(AcquisitionChannel.Social), Now));
+    }
+
+    [Fact]
+    public void SameTouch_case_insensitive_via_build() =>
+        Assert.True(AttributionRules.SameTouch(Now.AddHours(-1), A(source: "Facebook", campaign: "TET"), A(), Now));
+
+    [Fact]
+    public void SameTouch_false_without_previous_or_clock_skew()
+    {
+        Assert.False(AttributionRules.SameTouch(Now, null, A(), Now));
+        Assert.False(AttributionRules.SameTouch(Now.AddMinutes(5), A(), A(), Now));
+    }
+
+    [Fact]
+    public void ChannelLabel_every_channel_has_label() =>
+        Assert.All(Enum.GetValues<AcquisitionChannel>().Where(c => c != AcquisitionChannel.Other), c => Assert.NotEqual("Khác", AttributionRules.ChannelLabel(c)));
 }

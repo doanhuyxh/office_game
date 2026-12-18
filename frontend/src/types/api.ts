@@ -5,6 +5,8 @@ export interface IProblemDetails {
   status?: number;
   detail?: string;
   errors?: Record<string, string[]>;
+  /** Trường mở rộng của ProblemDetails (vd. `duplicates` khi trùng khách). */
+  [extension: string]: unknown;
 }
 
 /** Một trang danh sách (BE `PagedResult<T>`): endpoint danh sách trả dạng này khi gọi kèm `page` (`pageQs`). */

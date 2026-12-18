@@ -70,7 +70,7 @@ export function CustomersTab({ creating, onCreatedClose, onOpen }: { creating: b
             {data?.items.map((c) => (
               <TableRow key={c.id} className="cursor-pointer" onClick={() => onOpen(c.id)} data-testid="customer-row">
                 <TableCell className="whitespace-nowrap text-muted-foreground">{c.code}</TableCell>
-                <TableCell><div className="font-medium">{c.name}{!c.isActive && <StatusBadge tone="muted" className="ml-2">Ngừng</StatusBadge>}</div>
+                <TableCell><div className="font-medium">{c.name}{!c.isActive && <StatusBadge tone="muted" className="ml-2">Ngừng</StatusBadge>}{c.possibleDuplicate && <StatusBadge tone="warning" className="ml-2">Có thể trùng</StatusBadge>}</div>
                   <div className="text-xs text-muted-foreground">{CUSTOMER_KIND[c.kind]}{c.taxCode && ` · MST ${c.taxCode}`}
                     {c.attribution && ` · ${CHANNEL[c.attribution.channel]}${c.attribution.campaign ? ` / ${c.attribution.campaign}` : ''}`}</div></TableCell>
                 <TableCell className="text-sm">{c.phone || c.email ? <div className="grid">{c.phone && <PhoneText value={c.phone} />}{c.email && <span className="text-muted-foreground">{c.email}</span>}</div> : '—'}</TableCell>

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using OfficeHub.BuildingBlocks.Http;
 using OfficeHub.BuildingBlocks.Text;
+using OfficeHub.Modules.Notification.Contracts;
 using OfficeHub.Modules.Organization.Contracts;
 using OfficeHub.Modules.Sales.Domain;
 using OfficeHub.Modules.Sales.Infrastructure;
@@ -13,14 +14,16 @@ using OfficeHub.Modules.Sales.Infrastructure;
 namespace OfficeHub.Modules.Sales.Features;
 
 public sealed record CustomerDto(Guid Id, string Code, string Name, CustomerKind Kind, string? TaxCode, string? Phone, string? Email, string? Source,
-    Guid OwnerEmployeeId, string OwnerName, bool IsActive, DateTimeOffset CreatedAt, int OpenOpportunities, int ActiveContracts, CustomerAttribution? Attribution = null);
+    Guid OwnerEmployeeId, string OwnerName, bool IsActive, DateTimeOffset CreatedAt, int OpenOpportunities, int ActiveContracts, CustomerAttribution? Attribution = null,
+    bool PossibleDuplicate = false);
 public sealed record ContactDto(Guid Id, string Name, string? Title, string? Phone, string? Email, bool IsPrimary);
 public sealed record ActivityDto(Guid Id, Guid CustomerId, string? CustomerName, Guid? OpportunityId, ActivityKind Kind, DateTimeOffset At, string Content, string? NextAction,
     DateOnly? NextActionOn, string CreatedByName);
 public sealed record CustomerDetail(CustomerDto Customer, string? Address, string? Note, List<ContactDto> Contacts, List<ActivityDto> Activities,
-    List<OpportunityDto> Opportunities, List<ContractDto> Contracts, bool CanEdit);
+    List<OpportunityDto> Opportunities, List<ContractDto> Contracts, bool CanEdit, List<CustomerTouchDto>? Touches = null, string? DuplicateReason = null);
 public sealed record UpsertCustomer(string Name, CustomerKind Kind = CustomerKind.Company, string? TaxCode = null, string? Address = null, string? Phone = null,
-    string? Email = null, string? Source = null, string? Note = null, Guid? OwnerEmployeeId = null, bool IsActive = true, AttributionInput? Attribution = null);
+    string? Email = null, string? Source = null, string? Note = null, Guid? OwnerEmployeeId = null, bool IsActive = true, AttributionInput? Attribution = null,
+    bool ForceCreate = false, string? ForceReason = null);
 public sealed record UpsertContact(string Name, string? Title = null, string? Phone = null, string? Email = null, bool IsPrimary = false);
 public sealed record CreateActivity(ActivityKind Kind, string Content, DateTimeOffset? At = null, Guid? OpportunityId = null, string? NextAction = null, DateOnly? NextActionOn = null);
 
@@ -76,7 +79,7 @@ internal static class CustomerEndpoints
         var emps = await access.EmployeesAsync(ct);
         return rows.Select(c => new CustomerDto(c.Id, SalesRules.CustomerCode(c.Number), c.Name, c.Kind, c.TaxCode, c.Phone, c.Email, c.Source, c.OwnerEmployeeId,
             emps.TryGetValue(c.OwnerEmployeeId, out var e) ? e.FullName : "(không rõ)", c.IsActive, c.CreatedAt, opps.GetValueOrDefault(c.Id), cons.GetValueOrDefault(c.Id),
-            AttributionRules.Deserialize(c.Attribution))).ToList();
+            AttributionRules.Deserialize(c.Attribution), c.PossibleDuplicate)).ToList();
     }
 
     private static async Task<Results<Ok<CustomerDetail>, NotFound>> GetAsync(Guid id, ClaimsPrincipal user, SalesDbContext db, SalesAccess access, CollectedCalculator calc,
@@ -88,6 +91,7 @@ internal static class CustomerEndpoints
         var dto = (await ToDtosAsync([c], db, access, ct))[0];
         var acts = await db.Activities.AsNoTracking().Where(a => a.CustomerId == id).OrderByDescending(a => a.At).Take(100).ToListAsync(ct);
         var opps = await db.Opportunities.AsNoTracking().Where(o => o.CustomerId == id).OrderByDescending(o => o.CreatedAt).ToListAsync(ct);
+        var touches = await db.CustomerTouches.AsNoTracking().Where(t => t.CustomerId == id).OrderByDescending(t => t.At).Take(50).ToListAsync(ct);
         var contracts = await db.Contracts.AsNoTracking().Include(x => x.Installments).ThenInclude(i => i.Collections).AsSplitQuery().Where(x => x.CustomerId == id)
             .OrderByDescending(x => x.SignedOn).ToListAsync(ct);
         return TypedResults.Ok(new CustomerDetail(dto, c.Address, c.Note,
@@ -95,7 +99,7 @@ internal static class CustomerEndpoints
             [.. acts.Select(a => ToDto(a, null))],
             await OpportunityEndpoints.ToDtosAsync(opps, db, access, ct),
             await ContractEndpoints.ToDtosAsync(contracts, db, access, calc, clock.Today, ct),
-            v.CanEdit(c.OwnerEmployeeId)));
+            v.CanEdit(c.OwnerEmployeeId), [.. touches.Select(CustomerTouchEndpoints.ToDto)], c.DuplicateReason));
     }
 
     internal static ActivityDto ToDto(Activity a, string? customerName) =>
@@ -122,7 +126,7 @@ internal static class CustomerEndpoints
     }
 
     private static async Task<Results<Created<Guid>, ValidationProblem, ProblemHttpResult>> CreateAsync(UpsertCustomer r, ClaimsPrincipal user, SalesDbContext db,
-        SalesAccess access, IEmployeeDirectory dir, SalesClock clock, CancellationToken ct)
+        SalesAccess access, IEmployeeDirectory dir, INotifier notifier, SalesClock clock, CancellationToken ct)
     {
         var v = await access.ViewerAsync(user, ct);
         var owner = r.OwnerEmployeeId ?? v.Employee?.Id;
@@ -132,14 +136,40 @@ internal static class CustomerEndpoints
         await CheckTaxCodeAsync(val, r.TaxCode, null, db, ct);
         // Khách mới bắt buộc chọn kênh khách đến (TEST-321)
         var attribution = CheckAttribution(val, r.Attribution ?? new AttributionInput(), null, clock.Now);
+        if (r.ForceCreate) val.Required(r.ForceReason, "forceReason", "Lý do vẫn tạo khách mới").MaxLength(r.ForceReason, 500, "forceReason", "Lý do");
         if (val.Failed) return val.Problem();
+        // Chống trùng theo SĐT / email (TEST-322): trùng → 409, không tạo; khách người tạo không được xem → chỉ báo "đã có khách" + ghi lượt + báo người phụ trách.
+        var phone = Phone(r.Phone);
+        var email = Clean(r.Email)?.ToLowerInvariant();
+        var dups = await CustomerTouchEndpoints.FindDuplicatesAsync(db, phone, email, ct);
+        if (dups.Count > 0 && !r.ForceCreate)
+        {
+            var visible = dups.Where(d => v.CanSee(d.OwnerEmployeeId)).ToList();
+            foreach (var h in dups.Where(d => !v.CanSee(d.OwnerEmployeeId)))
+                await CustomerTouchEndpoints.RecordAsync(db, notifier, dir, h.Id, attribution, v, "Nhập trùng SĐT / email khi tạo khách mới", clock.Now, notify: true, ct);
+            await db.SaveChangesAsync(ct);
+            var detail = visible.Count > 0
+                ? $"SĐT / email đã có ở khách {string.Join(", ", visible.Select(d => $"{SalesRules.CustomerCode(d.Number)} ({d.Name})"))}"
+                : CustomerTouchEndpoints.HiddenDuplicate;
+            return TypedResults.Problem(detail, statusCode: StatusCodes.Status409Conflict, title: "duplicate_customer", extensions: new Dictionary<string, object?>
+            {
+                ["duplicates"] = visible.Select(d => new DuplicateCustomerDto(d.Id, SalesRules.CustomerCode(d.Number), d.Name)).ToList(),
+                ["hidden"] = visible.Count < dups.Count,
+            });
+        }
         var c = new Customer
         {
-            Name = r.Name.Trim(), Kind = r.Kind, TaxCode = Clean(r.TaxCode), Address = Clean(r.Address), Phone = Phone(r.Phone), Email = Clean(r.Email)?.ToLowerInvariant(),
+            Name = r.Name.Trim(), Kind = r.Kind, TaxCode = Clean(r.TaxCode), Address = Clean(r.Address), Phone = phone, Email = email,
+            PossibleDuplicate = dups.Count > 0, DuplicateReason = dups.Count > 0 ? r.ForceReason!.Trim() : null,
             Source = Clean(r.Source), Attribution = AttributionRules.Serialize(attribution), Note = Clean(r.Note), OwnerEmployeeId = owner.Value, IsActive = true,
             CreatedAt = clock.Now,
         };
         db.Customers.Add(c);
+        // Lượt đến đầu tiên = nguồn lần đầu (không báo — người tạo là người phụ trách hoặc quản lý giao khách)
+        db.CustomerTouches.Add(new CustomerTouch
+        {
+            CustomerId = c.Id, At = clock.Now, LastAt = clock.Now, Attribution = c.Attribution!, CreatedByEmployeeId = v.Employee?.Id, CreatedByName = v.Name,
+        });
         await db.SaveChangesAsync(ct);
         return TypedResults.Created($"/api/sales/customers/{c.Id}", c.Id);
     }
@@ -197,7 +227,7 @@ internal static class CustomerEndpoints
         if (val.Failed) return val.Problem();
         var isPrimary = r.IsPrimary || c.Contacts.Count == 0;
         if (isPrimary) foreach (var x in c.Contacts) x.IsPrimary = false;
-        var contact = new Contact { CustomerId = id, Name = r.Name.Trim(), Title = Clean(r.Title), Phone = Phone(r.Phone), Email = Clean(r.Email), IsPrimary = isPrimary };
+        var contact = new Contact { CustomerId = id, Name = r.Name.Trim(), Title = Clean(r.Title), Phone = Phone(r.Phone), Email = Clean(r.Email)?.ToLowerInvariant(), IsPrimary = isPrimary };
         db.Contacts.Add(contact);
         await db.SaveChangesAsync(ct);
         return TypedResults.Created($"/api/sales/contacts/{contact.Id}", contact.Id);
@@ -214,7 +244,7 @@ internal static class CustomerEndpoints
         var val = Validate(r);
         if (val.Failed) return val.Problem();
         if (r.IsPrimary) foreach (var x in c.Contacts) x.IsPrimary = x.Id == id;
-        contact.Name = r.Name.Trim(); contact.Title = Clean(r.Title); contact.Phone = Phone(r.Phone); contact.Email = Clean(r.Email);
+        contact.Name = r.Name.Trim(); contact.Title = Clean(r.Title); contact.Phone = Phone(r.Phone); contact.Email = Clean(r.Email)?.ToLowerInvariant();
         await db.SaveChangesAsync(ct);
         return TypedResults.NoContent();
     }

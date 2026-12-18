@@ -41,6 +41,10 @@ public sealed class Customer
     public string? Source { get; set; }
     /// <summary>Nguồn khách lần đầu — JSON <see cref="CustomerAttribution"/> (cột jsonb, TEST-321). Lưu chuỗi để [Audited] ghi được cũ / mới.</summary>
     public string? Attribution { get; set; }
+    /// <summary>Tạo bằng "Vẫn tạo khách mới" dù SĐT / email đã có ở khách khác (TEST-322) — nhãn "Có thể trùng".</summary>
+    public bool PossibleDuplicate { get; set; }
+    /// <summary>Lý do người tạo ghi khi vẫn tạo khách trùng SĐT / email.</summary>
+    public string? DuplicateReason { get; set; }
     public string? Note { get; set; }
     public Guid OwnerEmployeeId { get; set; }
     public bool IsActive { get; set; } = true;
@@ -57,6 +61,24 @@ public sealed class Contact
     public string? Phone { get; set; }
     public string? Email { get; set; }
     public bool IsPrimary { get; set; }
+}
+
+/// <summary>
+/// Một lượt khách đến (TEST-322): lần đầu (khi tạo khách) và mỗi lần quay lại qua kênh / chiến dịch nào. Nguồn = JSON
+/// <see cref="CustomerAttribution"/> (jsonb). Cùng kênh + nguồn + chiến dịch trong 24 giờ → gộp vào lượt gần nhất (<see cref="Count"/>++).
+/// </summary>
+public sealed class CustomerTouch
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid CustomerId { get; set; }
+    public DateTimeOffset At { get; set; }
+    /// <summary>Lần gần nhất được gộp vào lượt này.</summary>
+    public DateTimeOffset LastAt { get; set; }
+    public int Count { get; set; } = 1;
+    public required string Attribution { get; set; }
+    public Guid? CreatedByEmployeeId { get; set; }
+    public string CreatedByName { get; set; } = "";
+    public string? Note { get; set; }
 }
 
 /// <summary>Nhật ký chăm sóc khách (gọi, gặp, email…) + việc tiếp theo có hẹn ngày (nhắc chuông).</summary>

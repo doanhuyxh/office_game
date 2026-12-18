@@ -143,6 +143,12 @@ namespace OfficeHub.Modules.Sales.Infrastructure.Migrations
 
                     b.HasIndex("CustomerId");
 
+                    b.HasIndex("Email")
+                        .HasDatabaseName("ix_contacts_email");
+
+                    b.HasIndex("Phone")
+                        .HasDatabaseName("ix_contacts_phone");
+
                     b.ToTable("contacts", "sales");
                 });
 
@@ -226,6 +232,10 @@ namespace OfficeHub.Modules.Sales.Infrastructure.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DuplicateReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<string>("Email")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -260,6 +270,9 @@ namespace OfficeHub.Modules.Sales.Infrastructure.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
+                    b.Property<bool>("PossibleDuplicate")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Source")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -275,6 +288,9 @@ namespace OfficeHub.Modules.Sales.Infrastructure.Migrations
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Attribution"), "gin");
 
+                    b.HasIndex("Email")
+                        .HasDatabaseName("ix_customers_email");
+
                     b.HasIndex("Number")
                         .IsUnique()
                         .HasDatabaseName("ux_customers_number");
@@ -282,12 +298,57 @@ namespace OfficeHub.Modules.Sales.Infrastructure.Migrations
                     b.HasIndex("OwnerEmployeeId")
                         .HasDatabaseName("ix_customers_owner");
 
+                    b.HasIndex("Phone")
+                        .HasDatabaseName("ix_customers_phone");
+
                     b.HasIndex("TaxCode")
                         .IsUnique()
                         .HasDatabaseName("ux_customers_tax_code")
                         .HasFilter("\"TaxCode\" IS NOT NULL");
 
                     b.ToTable("customers", "sales");
+                });
+
+            modelBuilder.Entity("OfficeHub.Modules.Sales.Domain.CustomerTouch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Attribution")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("CreatedByEmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CreatedByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("LastAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId", "At")
+                        .HasDatabaseName("ix_customer_touches_customer_at");
+
+                    b.ToTable("customer_touches", "sales");
                 });
 
             modelBuilder.Entity("OfficeHub.Modules.Sales.Domain.Installment", b =>
@@ -702,6 +763,15 @@ namespace OfficeHub.Modules.Sales.Infrastructure.Migrations
                         .WithMany("Appendices")
                         .HasForeignKey("ContractId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OfficeHub.Modules.Sales.Domain.CustomerTouch", b =>
+                {
+                    b.HasOne("OfficeHub.Modules.Sales.Domain.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

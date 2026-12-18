@@ -14,7 +14,7 @@
 
 **FE**: trang Hệ thống → tab Kênh thông báo, dưới bảng kênh: `components/notification-events-card` — bảng theo nhóm, cột Chuông / Email / Push / Webhook AI / Telegram (✓ + ghi chú). Chỉ hiển thị.
 
-## Danh sách sự kiện (55, theo thứ tự `Groups`)
+## Danh sách sự kiện (56, theo thứ tự `Groups`)
 
 Mã đầy đủ = `nhóm.tên` (vd `projects.task_bot_blocked`). Kênh / email / Telegram từng sự kiện xem trong code hoặc trang Hệ thống → Kênh thông báo. Thêm / xoá sự kiện → sửa cả bảng này.
 
@@ -29,7 +29,7 @@ Mã đầy đủ = `nhóm.tên` (vd `projects.task_bot_blocked`). Kênh / email 
 | Tài liệu (`documents`) | `retention` Hạn lưu trữ tài liệu · `handover` Bàn giao tài liệu |
 | Tài sản (`assets`) | `assigned` Được cấp tài sản · `returned` Thu hồi tài sản · `expiring` Tài sản sắp hết hạn · `offboarding` Nghỉ việc còn giữ tài sản · `review` Rà soát quyền dịch vụ · `social_post` Mạng xã hội |
 | Bảng tin (`news`) | `published` Bài viết mới · `comment` Bình luận bảng tin · `mention` Được nhắc tên · `moderated` Bài bị ẩn / gỡ |
-| Kinh doanh (`sales`) | `receivable_due` Đợt thu đến hạn · `customer_follow_up` Chăm sóc khách hàng · `change_request_approved` Yêu cầu thay đổi được duyệt |
+| Kinh doanh (`sales`) | `receivable_due` Đợt thu đến hạn · `customer_follow_up` Chăm sóc khách hàng · `customer_returned` Khách quay lại · `change_request_approved` Yêu cầu thay đổi được duyệt |
 | Tài chính (`finance`) | `expense_ready` Đề nghị chi chờ chi · `expense_paid` Đã chi tiền |
 | Tin nhắn (`chat`) | `direct` Tin nhắn 1-1 · `room` Tin nhắn kênh phòng · `mention` Được nhắc trong tin nhắn |
 | Hệ thống (`system`) | `ai_alert` Cảnh báo trợ lý AI |

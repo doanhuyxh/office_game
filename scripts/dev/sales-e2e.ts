@@ -130,6 +130,46 @@ ok('Quản lý chuyển khách C1 sang Sale 2 rồi trả lại', (await json(M.
   && (await json(S1.cookie, 'GET', `/api/sales/customers/${C1}`)).status === 404
   && (await json(M.cookie, 'PUT', `/api/sales/customers/${C1}`, { name: `Cty Alpha ${stamp}`, taxCode: tax, email: 'contact@alpha.vn', ownerEmployeeId: S1.e.id })).status === 204);
 
+// ---------- Chống trùng + lượt đến (TEST-322) ----------
+const notifs = async (c: string) => ((await json(c, 'GET', '/api/notifications?take=50')).body?.items ?? []) as any[];
+const returned = async () => (await notifs(S1.cookie)).filter((n) => n.category === 'customer_returned').length;
+const touches = async () => (await json(S1.cookie, 'GET', `/api/sales/customers/${C1}`)).body.touches as any[];
+ok('Tạo khách ghi lượt đến đầu tiên = nguồn lần đầu (TEST-322)', (await touches()).length === 1 && (await touches())[0].count === 1);
+const RET = { channel: 'Social', platform: 'zalo', campaign: `Ret_${stamp}` };
+const hid = await json(S2.cookie, 'POST', '/api/sales/customers', { name: 'Khách nhập lại', email: 'CONTACT@Alpha.vn', attribution: RET });
+ok('Sale 2 nhập trùng email khách của Sale 1 → 409, chỉ báo "đã có khách", không lộ mã / tên', hid.status === 409 && hid.body?.title === 'duplicate_customer'
+  && hid.body.hidden === true && hid.body.duplicates?.length === 0 && !/KH-|Alpha/.test(hid.body.detail ?? ''), hid.body);
+ok('… BE tự ghi lượt quay lại vào khách cũ (người ghi = Sale 2) + báo Sale 1', await (async () => {
+  const t = await touches();
+  return t.length === 2 && t[0].attribution?.campaign === `ret_${stamp}` && t[0].createdByName === 'Sale Hai' && (await returned()) === 1;
+})());
+const again = await json(S2.cookie, 'POST', '/api/sales/customers', { name: 'Khách nhập lại', email: 'contact@alpha.vn', attribution: RET });
+ok('Nhập lại cùng nguồn trong 24 giờ → gộp lượt (×2), không báo lại', again.status === 409 && (await touches()).length === 2 && (await touches())[0].count === 2 && (await returned()) === 1);
+const vis = await json(M.cookie, 'POST', '/api/sales/customers', { name: 'Bản sao Alpha', email: 'contact@alpha.vn', attribution: { channel: 'Other' } });
+ok('Quản lý (xem được khách) nhập trùng → 409 kèm mã khách', vis.status === 409 && vis.body.hidden === false && vis.body.duplicates?.[0]?.id === C1
+  && /^KH-\d{5}$/.test(vis.body.duplicates[0].code) && vis.body.detail.includes(vis.body.duplicates[0].code), vis.body);
+ok('Vẫn tạo khách mới thiếu lý do → 400 forceReason', !!(await json(M.cookie, 'POST', '/api/sales/customers', { name: 'Bản sao Alpha', email: 'contact@alpha.vn', attribution: { channel: 'Other' }, forceCreate: true })).body?.errors?.forceReason);
+ok('Vẫn tạo khách mới có lý do → 201, gắn "có thể trùng" + lý do', await (async () => {
+  const r = await json(M.cookie, 'POST', '/api/sales/customers', { name: 'Bản sao Alpha', email: 'contact@alpha.vn', attribution: { channel: 'Other' }, forceCreate: true, forceReason: 'Chi nhánh khác' });
+  const d = r.status === 201 ? (await json(M.cookie, 'GET', `/api/sales/customers/${r.body}`)).body : null;
+  return d?.customer.possibleDuplicate === true && d.duplicateReason === 'Chi nhánh khác';
+})());
+ok('Trùng SĐT người liên hệ (+65…) cũng bị chặn', await (async () => {
+  await json(S1.cookie, 'POST', `/api/sales/customers/${C1}/contacts`, { name: `Liên hệ ${stamp}`, phone: `+65 8${phone7}` });
+  return (await json(S2.cookie, 'POST', '/api/sales/customers', { name: 'Y', phone: `+65 8${phone7}`, attribution: { channel: 'Other' } })).status === 409;
+})());
+const tp = (c: string, id = C1) => json(c, 'POST', `/api/sales/customers/${id}/touches`, { attribution: { channel: 'PaidAds', platform: 'google', source: 'google', campaign: `G_${stamp}` }, note: 'Điền form lần 2' });
+const bell0 = await returned();
+const t1 = await tp(S1.cookie), t2 = await tp(S1.cookie);
+ok('Ghi lượt quay lại: lượt mới rồi gộp (merged)', t1.status === 200 && t1.body.merged === false && t2.status === 200 && t2.body.merged === true, [t1.body, t2.body]);
+ok('Người phụ trách tự ghi → không tự báo mình', (await returned()) === bell0);
+ok('Lượt quay lại: người ngoài → 404, kế toán (xem không sửa) → 403, thiếu kênh → 400', (await tp(O.cookie)).status === 404 && (await tp(A.cookie)).status === 403
+  && !!(await json(S1.cookie, 'POST', `/api/sales/customers/${C1}/touches`, { attribution: {} })).body?.errors?.['attribution.channel']);
+ok('Quản lý ghi lượt (nguồn khác) → báo Sale 1', await (async () => {
+  const r = await json(M.cookie, 'POST', `/api/sales/customers/${C1}/touches`, { attribution: { channel: 'Event' } });
+  return r.status === 200 && r.body.merged === false && (await returned()) === bell0 + 1;
+})());
+
 // ---------- Liên hệ + chăm sóc ----------
 const k1 = await json(S1.cookie, 'POST', `/api/sales/customers/${C1}/contacts`, { name: 'Anh Nam', title: 'Giám đốc', phone: '+65 9123 4567' });
 const k2 = await json(S1.cookie, 'POST', `/api/sales/customers/${C1}/contacts`, { name: 'Chị Lan', title: 'Kế toán', isPrimary: true });
