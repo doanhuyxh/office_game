@@ -9,19 +9,20 @@ Danh mục mọi endpoint nhận dữ liệu **không qua phiên đăng nhập c
 - endpoint `AllowAnonymous` (trình duyệt tự gửi, người ngoài có link `/u/{token}`);
 - đường nội bộ giữa các host (`/api/*/internal/*`, `/rt/internal/*`) — chỉ mạng Docker, nginx (`frontend/nginx.conf`) trả 404 từ ngoài;
 - cửa của agent-runner trên host Mcp (`/mcp/presence`, `/mcp/activity`, `/mcp/usage`, `/mcp/transcripts`) — Bearer token AI, chỉ tài khoản bot;
-- sau này: webhook / callback của bên thứ ba (lead form, cổng thanh toán…) — hiện **chưa có** cái nào.
+- webhook của bên thứ ba: nhận khách hàng do nhân viên tự cài (`/api/sales/public/webhooks/{id}` — [sales-webhooks.md](sales-webhooks.md)); cổng thanh toán… chưa có.
 
 Không tính (mục "Không tính là webhook" trên màn hình, `WebhookCatalog.Excluded` kèm lý do): đăng nhập / 2FA / mật khẩu, OAuth,
 branding, trang sổ tay chia sẻ (chỉ đọc + mở khoá), giao thức `/mcp` + metadata OAuth, hub SignalR / voice / màn hình phòng (cookie),
 health check, và `/api/notifications/webhook` (cấu hình webhook **gửi ra** tới agent — [agent-team-webhook.md](agent-team-webhook.md)).
 
-## Số endpoint: 21
+## Số endpoint: 22
 
 | Nhóm | Endpoint |
 | --- | --- |
 | Công khai — trình duyệt / người có link (4) | `POST /api/csp-report` · `GET /api/projects/public/upload-links/{token}` + `POST …/uploads` + `POST …/comments` |
 | agent-runner → Mcp (5) | `POST /mcp/presence` · `POST /mcp/activity` · `POST /mcp/usage` · `POST` + `GET /mcp/transcripts` |
 | Mcp → Api / Realtime (9) | `POST /api/audit/internal/ai-usage` · `POST` + `GET /api/audit/internal/agent-transcripts` · `POST /rt/internal/bot-activity` · `chat-message` · `bot-move` · `GET office-places` · `POST bot-screen` · `bot-activity-feed` |
+| Hệ thống ngoài — webhook nhân viên tự cài (1) | `POST /api/sales/public/webhooks/{id}` (khoá `X-Webhook-Key` riêng từng kết nối, không phải biến `.env`) |
 | Realtime → Api (3) | `POST /api/chat/internal/rooms/{roomId}/members` · `POST /api/projects/internal/bot-waiting` · `GET /api/meetings/internal/live` |
 
 Mỗi mục ghi: host, method, đường dẫn, bên gọi, phạm vi (công khai / nội bộ), cách xác thực + header + **tên** biến `.env` chứa khoá

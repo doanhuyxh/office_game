@@ -28,6 +28,7 @@ public static class WebhookCatalog
     private const string RunnerGroup = "agent-runner → Mcp (token AI của bot)";
     private const string McpGroup = "Mcp → Api / Realtime (khoá nội bộ)";
     private const string RealtimeGroup = "Realtime → Api (khoá nội bộ)";
+    private const string ThirdPartyGroup = "Hệ thống ngoài — webhook nhân viên tự cài";
 
     private const string BrowserCaller = "Trình duyệt (tự gửi)";
     private const string LinkCaller = "Người ngoài có link /u/{token}";
@@ -127,6 +128,25 @@ public static class WebhookCatalog
             Response: "200 {fileCount} (tổng tệp đã gửi qua link); 400 ValidationProblem; 404; 410",
             Limits: "60 request / phút / (IP + đường dẫn); 5 tệp / bình luận; 50 tệp / link",
             Sources: ["Modules/Projects/OfficeHub.Modules.Projects/Features/UploadLinkEndpoints.cs", "Modules/Projects/OfficeHub.Modules.Projects/ProjectsModule.cs"]),
+        new(
+            Id: "sales-inbound-webhook", Group: ThirdPartyGroup, Host: "Api", Method: "POST", Path: "/api/sales/public/webhooks/{id}",
+            Title: "Nhận khách hàng từ hệ thống ngoài",
+            Description: "Zapier, Make, máy chủ website hay CRM khác đẩy một khách vào danh sách Khách hàng. Nhân viên tự tạo kết nối ở trang Webhook (/sales/webhooks): mỗi kết nối có URL + khoá riêng, kênh / nền tảng / nguồn / chiến dịch mặc định và người phụ trách khách mới. Dữ liệu đi đúng luồng tạo khách: trùng SĐT / email → ghi lượt quay lại cho khách có sẵn; khách mới → báo người phụ trách (customer_inbound). Mọi lần gọi ghi nhật ký 30 ngày.",
+            Caller: "Hệ thống ngoài do nhân viên cài (gọi từ máy chủ, không từ trình duyệt)", Exposure: Public,
+            Auth: "Không cookie (AllowAnonymous); khoá bí mật riêng từng kết nối (whk_…, 47 ký tự) trong header, DB lưu hash, so thời gian cố định", AuthHeader: "X-Webhook-Key", AuthSettings: [],
+            Params: [
+                new("id", "path", "Guid", true, "Id kết nối webhook"),
+                new("name", "body", "string", true, "Tên khách (≤ 200); trống thì lấy email / SĐT"),
+                new("phone | email", "body", "string", true, "Ít nhất một trong hai; SĐT chuẩn hoá E.164, email chữ thường — dùng chống trùng"),
+                new("externalId", "body", "string", false, "Mã bản ghi ở hệ thống gửi (≤ 200) — gửi lại cùng mã thì bỏ qua (replayed)"),
+                new("kind", "body", "Company | Individual", false, "Mặc định Individual"),
+                new("taxCode · address · note", "body", "string", false, "Như form tạo khách"),
+                new("attribution", "body", "object", false, "Nguồn khách: channel, platform, source, medium, campaign, campaignId, adGroup, ad, term, content, landingUrl (tự tách utm_* / gclid / fbclid), referrerUrl, gclid, fbclid, ttclid, extra; ô trống lấy mặc định của kết nối"),
+                new("(trường khác)", "body", "string | number | bool", false, "Trường lạ ở cấp gốc ghi vào ghi chú khách dạng \"khoá: giá trị\" (≤ 30 trường)")
+            ],
+            Response: "201 {status: created, reference}; 200 {status: duplicate | replayed, reference}; 400 ValidationProblem / JSON sai; 401 thiếu / sai khoá; 404 không có kết nối; 409 kết nối tạm dừng hoặc người phụ trách đã nghỉ; 413 body quá lớn; 429 vượt giới hạn",
+            Limits: "Body ≤ 32 KB; 60 request / phút / (IP + đường dẫn); không CORS",
+            Sources: ["Modules/Sales/OfficeHub.Modules.Sales/Features/InboundWebhookEndpoints.cs", "Modules/Sales/OfficeHub.Modules.Sales/SalesModule.cs"]),
         new(
             Id: "audit-internal-ai-usage", Group: McpGroup, Host: "Api", Method: "POST", Path: "/api/audit/internal/ai-usage",
             Title: "Ghi mức dùng AI theo phiên",

@@ -2,7 +2,7 @@
 
 > Phần của [sales.md](sales.md) — TEST-321. Code: `backend/src/Modules/Sales/OfficeHub.Modules.Sales/Domain/Attribution.cs` (`AttributionRules`, test `AttributionRulesTests`), `Features/CustomerEndpoints.cs`; FE `features/sales/components/attribution-fields`, `attribution-summary`.
 
-Mỗi khách có **một bản ghi JSON nguồn lần đầu** (first-touch) ở cột jsonb `sales.customers.Attribution` — khách đến từ kênh nào, nền tảng nào, chiến dịch nào. Chưa có kết nối tự động (Facebook Lead Ads, Google Ads, website): nhân viên nhập tay, `capturedBy = manual`. Mở rộng sau (hộp lead, kết nối, báo cáo chi phí): TEST-323; nhiều lần đến của cùng một khách: TEST-322.
+Mỗi khách có **một bản ghi JSON nguồn lần đầu** (first-touch) ở cột jsonb `sales.customers.Attribution` — khách đến từ kênh nào, nền tảng nào, chiến dịch nào. Nhân viên nhập tay → `capturedBy = manual`; khách nhận qua webhook ([sales-webhooks.md](sales-webhooks.md)) → `capturedBy = webhook`. Chưa có kết nối riêng Facebook Lead Ads / Google Ads. Mở rộng sau (hộp lead, kết nối, báo cáo chi phí): TEST-323; nhiều lần đến của cùng một khách: TEST-322.
 
 ## Bản ghi (`CustomerAttribution`)
 

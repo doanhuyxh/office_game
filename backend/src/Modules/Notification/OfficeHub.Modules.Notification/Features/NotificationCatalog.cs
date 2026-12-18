@@ -142,6 +142,8 @@ internal static class NotificationCatalog
         new("sales.customer_follow_up", "sales", "Chăm sóc khách hàng", "Người phụ trách khi việc chăm sóc khách đến ngày hẹn.", NotificationCategories.CustomerFollowUp),
         new("sales.customer_returned", "sales", "Khách quay lại", "Người phụ trách khi người khác ghi một lượt quay lại cho khách, hoặc nhập khách mới trùng SĐT / email (một lần mỗi lượt, lượt gộp trong 24 giờ không báo lại).",
             NotificationCategories.CustomerReturned, EmailMode.None),
+        new("sales.customer_inbound", "sales", "Khách mới qua webhook", "Người phụ trách của kết nối webhook khi hệ thống ngoài (Zapier, Make, form website…) đẩy vào một khách mới.",
+            NotificationCategories.CustomerInbound, EmailMode.None),
         new("sales.change_request_approved", "sales", "Yêu cầu thay đổi được duyệt", "Người phụ trách hợp đồng + kế toán khi khách đồng ý CR có tính tiền (lập phụ lục).",
             NotificationCategories.ChangeRequestApproved, EmailMode.Optional),
 
@@ -212,6 +214,7 @@ internal static class NotificationCatalog
         [NotificationCategories.ReceivableDue] = Set(NotificationTargetTypes.SalesReceivable),
         [NotificationCategories.CustomerFollowUp] = Set(NotificationTargetTypes.SalesCustomer),
         [NotificationCategories.CustomerReturned] = Set(NotificationTargetTypes.SalesCustomer),
+        [NotificationCategories.CustomerInbound] = Set(NotificationTargetTypes.SalesCustomer),
         [NotificationCategories.ProjectTask] = Set(NotificationTargetTypes.ProjectTask, NotificationTargetTypes.Project),
         [NotificationCategories.WikiShareViewed] = Set(NotificationTargetTypes.WikiShare),
         [NotificationCategories.ChangeRequestApproved] = Set(NotificationTargetTypes.SalesContract),

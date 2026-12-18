@@ -16,6 +16,9 @@ export const useQuotes = (search: string, status: QuoteStatus | undefined, custo
 export const useQuote = (id: string | null) => useQuery({ queryKey: salesKeys.quote(id ?? ''), queryFn: () => salesApi.quote(id!), enabled: !!id });
 export const useSalesSettings = () => useQuery({ queryKey: salesKeys.settings, queryFn: salesApi.settings });
 export const useQuoteFields = (enabled: boolean) => useQuery({ queryKey: ['sales', 'quote-fields'], queryFn: salesApi.quoteFields, enabled, staleTime: Infinity });
+export const useInboundWebhooks = () => useQuery({ queryKey: salesKeys.webhooks, queryFn: salesApi.webhooks });
+export const useInboundWebhookCalls = (id: string | null) =>
+  useQuery({ queryKey: salesKeys.webhookCalls(id ?? ''), queryFn: () => salesApi.webhookCalls(id!), enabled: !!id });
 export const useUpcoming = () => useQuery({ queryKey: salesKeys.upcoming, queryFn: salesApi.upcoming });
 
 /** Mọi ghi dữ liệu kinh doanh → làm mới ['sales'] + ['finance'] (ghi nhận thu sinh dòng sổ, đổi số dư quỹ). */

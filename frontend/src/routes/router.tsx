@@ -236,6 +236,7 @@ const routeTree = root.addChildren([
       projectDetail,
       page(PATHS.aiAccess, () => import('@/features/ai-access/page'), 'AiAccessPage'),
       page(PATHS.mcpTools, () => import('@/features/mcp-tools/page'), 'McpToolsPage'),
+      page(PATHS.salesWebhooks, () => import('@/features/sales/page'), 'SalesWebhooksPage'),
       page(PATHS.system, () => import('@/features/system/page'), 'SystemPage'),
       page(PATHS.webhooks, () => import('@/features/webhooks/page'), 'WebhooksPage'),
     ]),

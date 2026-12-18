@@ -117,9 +117,9 @@ internal static class CustomerEndpoints
     internal const string PhoneInvalid = "Số điện thoại không hợp lệ (ghi kèm mã quốc gia nếu là số nước ngoài, vd +65…)";
 
     /// <summary>SĐT lưu dạng E.164 (+84912345678) — TEST-320. Gọi sau khi đã validate.</summary>
-    private static string? Phone(string? raw) => PhoneFormat.Normalize(raw).E164;
+    internal static string? Phone(string? raw) => PhoneFormat.Normalize(raw).E164;
 
-    private static Validation Validate(UpsertCustomer r) => new Validation()
+    internal static Validation Validate(UpsertCustomer r) => new Validation()
         .Required(r.Name, "name", "Tên khách hàng").MaxLength(r.Name, 200, "name", "Tên khách hàng")
         .MaxLength(r.TaxCode, 20, "taxCode", "Mã số thuế").MaxLength(r.Address, 300, "address", "Địa chỉ").MaxLength(r.Phone, 30, "phone", "Điện thoại")
         .When(!PhoneFormat.Normalize(r.Phone).Valid, "phone", PhoneInvalid)
@@ -191,7 +191,7 @@ internal static class CustomerEndpoints
         return a;
     }
 
-    private static async Task CheckTaxCodeAsync(Validation v, string? taxCode, Guid? selfId, SalesDbContext db, CancellationToken ct)
+    internal static async Task CheckTaxCodeAsync(Validation v, string? taxCode, Guid? selfId, SalesDbContext db, CancellationToken ct)
     {
         if (Clean(taxCode) is not { } t) return;
         var other = await db.Customers.AsNoTracking().Where(c => c.TaxCode == t && c.Id != selfId).Select(c => new { c.Name, c.Number }).FirstOrDefaultAsync(ct);

@@ -13,6 +13,7 @@
 | POST | `/customers/{id}/touches` | `{ attribution, note? }` ghi lượt quay lại (quyền như sửa khách). Cùng kênh + nguồn + chiến dịch trong 24 giờ → gộp. Trả `{ id, merged }`; lượt mới do người khác ghi → báo người phụ trách `customer_returned` |
 | POST / PUT / DELETE | `/customers/{id}/contacts`, `/contacts/{id}` | `phone` chuẩn hoá E.164 như khách, email chữ thường. Liên hệ đầu tiên tự là chính; đặt `isPrimary` → bỏ chính ở người khác |
 | POST | `/customers/{id}/activities` | `{ kind: Call/Meeting/Email/Message/Note, content, at?, opportunityId?, nextAction?, nextActionOn? }` — hẹn ngày phải có việc |
+| GET / POST / PUT / DELETE | `/webhooks[/{id}]`, `/webhooks/{id}/secret`, `/webhooks/{id}/calls` | Kết nối webhook nhận khách + nhận công khai `POST /api/sales/public/webhooks/{id}` — [sales-webhooks.md](sales-webhooks.md) |
 | GET | `/activities/upcoming` | Việc tôi đã hẹn (từ 30 ngày trước) |
 | GET / POST / PUT | `/opportunities[/{id}]` | Tối đa 500, không phân trang. `probability` null = mặc định theo giai đoạn (Tiềm năng 10 · Đã liên hệ 20 · Đã báo giá 40 · Đàm phán 70 · Thắng 100 · Thua 0). **Thua cần `lostReason`**. Không đổi khách của cơ hội |
 | GET | `/contracts?customerId&status&search&page` | Kèm `scheduled` / `collected` / `outstanding` / `overdue` |

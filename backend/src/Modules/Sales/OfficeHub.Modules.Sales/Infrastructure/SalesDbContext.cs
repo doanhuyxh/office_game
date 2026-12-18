@@ -22,6 +22,8 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options) : D
     public DbSet<Quote> Quotes => Set<Quote>();
     public DbSet<QuoteLine> QuoteLines => Set<QuoteLine>();
     public DbSet<SalesSettings> Settings => Set<SalesSettings>();
+    public DbSet<InboundWebhook> InboundWebhooks => Set<InboundWebhook>();
+    public DbSet<InboundWebhookCall> InboundWebhookCalls => Set<InboundWebhookCall>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -167,6 +169,34 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options) : D
         {
             e.ToTable("collections");
             e.Property(x => x.CreatedByName).HasMaxLength(200);
+        });
+        // Webhook nhận khách hàng từ hệ thống ngoài
+        b.Entity<InboundWebhook>(e =>
+        {
+            e.ToTable("inbound_webhooks");
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.CreatedByName).HasMaxLength(200);
+            e.Property(x => x.Channel).HasConversion<string>().HasMaxLength(12);
+            e.Property(x => x.Platform).HasMaxLength(20);
+            e.Property(x => x.Source).HasMaxLength(100);
+            e.Property(x => x.Campaign).HasMaxLength(200);
+            e.Property(x => x.SecretHash).HasMaxLength(64);
+            e.Property(x => x.SecretHint).HasMaxLength(4);
+            e.HasIndex(x => x.OwnerEmployeeId).HasDatabaseName("ix_inbound_webhooks_owner");
+            e.HasIndex(x => x.CreatedByEmployeeId).HasDatabaseName("ix_inbound_webhooks_creator");
+        });
+        b.Entity<InboundWebhookCall>(e =>
+        {
+            e.ToTable("inbound_webhook_calls");
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(14);
+            e.Property(x => x.ExternalId).HasMaxLength(200);
+            e.Property(x => x.Ip).HasMaxLength(64);
+            e.Property(x => x.Message).HasMaxLength(1000);
+            e.Property(x => x.Payload).HasMaxLength(InboundWebhookRules.MaxPayloadLog);
+            e.HasIndex(x => new { x.WebhookId, x.At }).HasDatabaseName("ix_inbound_webhook_calls_webhook_at");
+            // Gửi lại cùng externalId → không tạo khách lần hai
+            e.HasIndex(x => new { x.WebhookId, x.ExternalId }).HasDatabaseName("ix_inbound_webhook_calls_external").HasFilter("\"ExternalId\" IS NOT NULL");
+            e.HasOne<InboundWebhook>().WithMany().HasForeignKey(x => x.WebhookId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

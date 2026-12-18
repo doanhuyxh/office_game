@@ -33,6 +33,7 @@ export const NAVIGATION: NavGroup[] = [
       { to: PATHS.chat, label: 'Tin nhắn', icon: MessageSquare },
       { to: PATHS.aiAccess, label: 'Kết nối AI', icon: Bot },
       { to: PATHS.mcpTools, label: 'Công cụ AI (MCP)', icon: Wrench }, // mọi nhân viên: danh mục tool của máy chủ MCP (tham chiếu; quyền thật Api kiểm tra)
+      { to: PATHS.salesWebhooks, label: 'Webhook khách hàng', icon: Webhook }, // mọi nhân viên: kết nối hệ thống ngoài đẩy khách vào Khách hàng (quyền kiểm ở back-end)
     ],
   },
   {

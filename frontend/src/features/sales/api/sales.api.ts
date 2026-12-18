@@ -2,7 +2,7 @@ import { http, httpPost, httpUpload, pageQs } from '@/services/api-client';
 import type { IPaged, IPageQuery } from '@/types/api';
 import type {
   ContractStatus, IActivity, IAppendixRequest, IActivityRequest, ICollectRequest, IContactRequest, IContract, IContractDetail, IContractRequest, IContractUpdate, ICustomer,
-  ICustomerDetail, ICustomerFilters, ICustomerRequest, ITouchRequest, ITouchResult, IMergeRequest, IMergeResult, IInstallmentInput, IOpportunity, IOpportunityRequest, InstallmentState, IQuote, IQuoteDetail, IQuoteRequest, IReceivables, ISalesSettings,
+  ICustomerDetail, ICustomerFilters, ICustomerRequest, IInboundWebhook, IInboundWebhookCall, IInboundWebhookRequest, IInboundWebhookSecret, ITouchRequest, ITouchResult, IMergeRequest, IMergeResult, IInstallmentInput, IOpportunity, IOpportunityRequest, InstallmentState, IQuote, IQuoteDetail, IQuoteRequest, IReceivables, ISalesSettings,
   QuoteStatus,
 } from '../types/sales.types';
 
@@ -23,9 +23,17 @@ export const salesKeys = {
   quotes: (search: string, status: QuoteStatus | undefined, customerId: string | undefined, q: IPageQuery) => ['sales', 'quotes', search, status, customerId, q] as const,
   quote: (id: string) => ['sales', 'quote', id] as const,
   settings: ['sales', 'settings'] as const,
+  webhooks: ['sales', 'webhooks'] as const,
+  webhookCalls: (id: string) => ['sales', 'webhooks', id, 'calls'] as const,
 };
 
 export const salesApi = {
+  webhooks: () => http<IInboundWebhook[]>(`${base}/webhooks`),
+  createWebhook: (b: IInboundWebhookRequest) => httpPost<IInboundWebhookSecret>(`${base}/webhooks`, b),
+  updateWebhook: (id: string, b: IInboundWebhookRequest) => send<IInboundWebhook>('PUT', `${base}/webhooks/${id}`, b),
+  deleteWebhook: (id: string) => send<void>('DELETE', `${base}/webhooks/${id}`),
+  rotateWebhookSecret: (id: string) => httpPost<IInboundWebhookSecret>(`${base}/webhooks/${id}/secret`, {}),
+  webhookCalls: (id: string) => http<IInboundWebhookCall[]>(`${base}/webhooks/${id}/calls`),
   customers: (search: string, inactive: boolean, q: IPageQuery, f?: ICustomerFilters) =>
     http<IPaged<ICustomer>>(`${base}/customers?${pageQs(q)}&${qs({ search, includeInactive: inactive || undefined, ...f })}`),
   customer: (id: string) => http<ICustomerDetail>(`${base}/customers/${id}`),

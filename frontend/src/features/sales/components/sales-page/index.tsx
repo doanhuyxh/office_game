@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { useSearch } from '@tanstack/react-router';
-import { Plus } from 'lucide-react';
+import { Link, useSearch } from '@tanstack/react-router';
+import { Plus, Webhook } from 'lucide-react';
 import { Button } from '@/components/common/button';
 import { PageHeader, PageToolbar } from '@/components/layout/PageHeader';
+import { PATHS } from '@/config/paths';
 import { ContractSheet } from '../contract-sheet';
 import { ContractsTab } from '../contracts-tab';
 import { CustomerSheet } from '../customer-sheet';
@@ -38,7 +39,14 @@ function SalesSection({ section }: { section: Section }) {
   return (
     <div className="grid grid-cols-1 gap-4">
       <PageHeader title={TITLE[section]} />
-      {addLabel && <PageToolbar actions={<Button size="sm" onClick={() => setCreating(true)}><Plus /> {addLabel}</Button>} />}
+      {addLabel && (
+        <PageToolbar actions={
+          <>
+            {section === 'customers' && <Button size="sm" variant="outline" asChild><Link to={PATHS.salesWebhooks}><Webhook /> Webhook</Link></Button>}
+            <Button size="sm" onClick={() => setCreating(true)}><Plus /> {addLabel}</Button>
+          </>
+        } />
+      )}
       {section === 'customers' && <CustomersTab creating={creating} onCreatedClose={done} onOpen={setCustomerId} />}
       {section === 'opportunities' && <OpportunitiesTab creating={creating} onCreatedClose={done} />}
       {section === 'quotes' && <QuotesTab creating={creating} onCreatedClose={done} onOpen={setQuoteId} />}

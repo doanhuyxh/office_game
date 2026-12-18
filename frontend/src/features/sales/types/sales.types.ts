@@ -128,3 +128,20 @@ export interface IQuoteRequest {
 export interface ISalesSettings {
   quoteDiscountLimitPercent: number; quoteTemplateName: string | null; canEditLimit: boolean; canEditTemplate: boolean; updatedAt: string | null; updatedByName: string | null;
 }
+
+/** Webhook nhận khách hàng từ hệ thống ngoài — khớp `InboundWebhookDto` (`GET /api/sales/webhooks`). */
+export interface IInboundWebhook {
+  id: string; name: string; ownerEmployeeId: string; ownerName: string; createdByName: string; channel: AcquisitionChannel;
+  platform: string | null; source: string | null; campaign: string | null; secretHint: string; isActive: boolean; createdAt: string;
+  lastCalledAt: string | null; createdCount: number; duplicateCount: number; failedCount: number; canEdit: boolean;
+}
+/** Khoá chỉ trả MỘT lần (tạo / cấp lại). */
+export interface IInboundWebhookSecret { webhook: IInboundWebhook; secret: string }
+export interface IInboundWebhookRequest {
+  name: string; channel: AcquisitionChannel | null; ownerEmployeeId?: string | null; platform?: string | null; source?: string | null; campaign?: string | null; isActive: boolean;
+}
+export type InboundCallStatus = 'Created' | 'Duplicate' | 'Replayed' | 'Invalid' | 'Unauthorized' | 'Paused' | 'Failed';
+export interface IInboundWebhookCall {
+  id: string; at: string; status: InboundCallStatus; httpStatus: number; customerId: string | null; customerCode: string | null;
+  externalId: string | null; ip: string | null; message: string | null; payload: string | null;
+}

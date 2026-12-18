@@ -30,6 +30,7 @@ public sealed class SalesModule : IModule
         services.AddScoped<OfficeHub.Modules.Sales.Contracts.ISalesOutlook, SalesOutlook>();
         services.AddHostedService<SalesMigrator>();
         services.AddHostedService<SalesReminderJob>();
+        InboundWebhookEndpoints.AddRateLimit(services); // webhook nhận khách hàng — endpoint công khai theo IP
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)
@@ -42,5 +43,10 @@ public sealed class SalesModule : IModule
         ContractEndpoints.Map(g);
         AppendixEndpoints.Map(g);
         QuoteEndpoints.Map(g);
+        InboundWebhookEndpoints.Map(g); // /webhooks — kết nối webhook nhận khách hàng (quản lý trên web)
+        // Hệ thống ngoài đẩy khách vào: không cookie, khoá trong header X-Webhook-Key; giới hạn theo IP + body ≤ 32 KB
+        InboundWebhookEndpoints.MapPublic(api.MapGroup("/sales/public/webhooks").WithTags("Sales").AllowAnonymous()
+            .RequireRateLimiting(InboundWebhookEndpoints.RateLimitPolicy)
+            .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(Domain.InboundWebhookRules.MaxBodyBytes)));
     }
 }

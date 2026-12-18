@@ -32,6 +32,8 @@ export const PATHS = {
   salesQuotes: '/sales/quotes',
   salesContracts: '/sales/contracts',
   salesReceivables: '/sales/receivables',
+  /** Webhook nhận khách hàng từ hệ thống ngoài — menu Chung, dưới "Công cụ AI (MCP)". */
+  salesWebhooks: '/sales/webhooks',
   projects: '/projects',
   audit: '/audit',
   payroll: '/payroll',
