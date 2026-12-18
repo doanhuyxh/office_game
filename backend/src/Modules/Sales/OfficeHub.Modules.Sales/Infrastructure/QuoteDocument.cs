@@ -38,7 +38,7 @@ internal static class QuoteDocument
         new Dictionary<string, string>
         {
             ["SoBaoGia"] = QuoteRules.Code(q.Number, q.Version), ["NgayBaoGia"] = $"{q.IssuedOn:dd/MM/yyyy}", ["HieuLucDen"] = $"{q.ValidUntil:dd/MM/yyyy}",
-            ["TieuDe"] = q.Title, ["KhachHang"] = c.Name, ["MaSoThue"] = c.TaxCode ?? "", ["DiaChiKhach"] = c.Address ?? "", ["DienThoaiKhach"] = c.Phone ?? "",
+            ["TieuDe"] = q.Title, ["KhachHang"] = c.Name, ["MaSoThue"] = c.TaxCode ?? "", ["DiaChiKhach"] = c.Address ?? "", ["DienThoaiKhach"] = OfficeHub.BuildingBlocks.Text.PhoneFormat.Display(c.Phone),
             ["EmailKhach"] = c.Email ?? "", ["NguoiLienHe"] = contact is null ? "" : contact.Title is { Length: > 0 } t ? $"{contact.Name} ({t})" : contact.Name,
             ["NguoiPhuTrach"] = ownerName, ["TongTien"] = QuoteRules.Money(q.Subtotal), ["TyLeChietKhau"] = QuoteRules.Qty(q.DiscountPercent),
             ["ChietKhau"] = QuoteRules.Money(q.Discount), ["TruocThue"] = QuoteRules.Money(q.BeforeTax), ["ThueSuat"] = q.VatRate.ToString(),

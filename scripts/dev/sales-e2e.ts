@@ -78,14 +78,17 @@ ok('6 nhân viên đăng nhập', [D, A, M, S1, S2, O].every((x) => !!x.cookie))
 const cash = (await json(D.cookie, 'POST', '/api/finance/accounts', { name: `Quỹ KD ${stamp}`, kind: 'Cash', openingBalance: 0, openingDate: '2026-01-01' })).body;
 const catIn = ((await json(A.cookie, 'GET', '/api/finance/categories')).body as any[]).find((c) => c.kind === 'Income').id;
 const tax = String(Date.now()).slice(-10);
+const phone7 = String(Date.now()).slice(-7); // SĐT riêng mỗi lần chạy (TEST-320)
 
 // ---------- Khách hàng + quyền xem ----------
-const c1 = await json(S1.cookie, 'POST', '/api/sales/customers', { name: `Cty Alpha ${stamp}`, kind: 'Company', taxCode: tax, phone: '0901', email: 'Contact@Alpha.vn', source: 'Giới thiệu' });
+const c1 = await json(S1.cookie, 'POST', '/api/sales/customers', { name: `Cty Alpha ${stamp}`, kind: 'Company', taxCode: tax, phone: `090 ${phone7.slice(0, 3)} ${phone7.slice(3)}`, email: 'Contact@Alpha.vn', source: 'Giới thiệu' });
 const c2 = await json(S2.cookie, 'POST', '/api/sales/customers', { name: `Cty Beta ${stamp}`, kind: 'Company' });
 ok('Sale tạo khách (201)', c1.status === 201 && c2.status === 201, [c1, c2]);
 const C1 = c1.body, C2 = c2.body;
 const dup = await json(S2.cookie, 'POST', '/api/sales/customers', { name: 'Trùng MST', taxCode: tax });
 ok('MST trùng → 400 kèm mã khách cũ', dup.status === 400 && /KH-\d{5}/.test(dup.body?.errors?.taxCode?.[0] ?? ''), dup.body);
+ok('SĐT sai (quá ngắn / có chữ) → 400 phone (TEST-320)', (await json(S1.cookie, 'POST', '/api/sales/customers', { name: 'X', phone: '0901' })).body?.errors?.phone?.length === 1
+  && (await json(S1.cookie, 'POST', '/api/sales/customers', { name: 'X', phone: 'abc0901234567' })).status === 400);
 ok('Thiếu tên / email sai → 400', (await json(S1.cookie, 'POST', '/api/sales/customers', { name: ' ', email: 'abc' })).status === 400);
 ok('Admin seed (không hồ sơ) không tạo được khách → 403', (await json(admin, 'POST', '/api/sales/customers', { name: 'X' })).status === 403);
 const listOf = async (c: string) => ((await json(c, 'GET', `/api/sales/customers?page=1&pageSize=200&search=${stamp}`)).body.items as any[]).map((x) => x.id);
@@ -95,7 +98,11 @@ ok('Quản lý thấy khách của cả 2 cấp dưới', (await listOf(M.cookie
 ok('Người ngoài không thấy gì', (await listOf(O.cookie)).length === 0);
 ok('Kế toán / giám đốc (quyền Xem tài chính) thấy tất cả', (await listOf(A.cookie)).includes(C2) && (await listOf(D.cookie)).includes(C1));
 const det = (await json(S1.cookie, 'GET', `/api/sales/customers/${C1}`)).body;
-ok('Chi tiết: mã KH, email chữ thường, canEdit', /^KH-\d{5}$/.test(det.customer.code) && det.customer.email === 'contact@alpha.vn' && det.canEdit === true, det.customer);
+ok('Chi tiết: mã KH, email chữ thường, SĐT E.164, canEdit', /^KH-\d{5}$/.test(det.customer.code) && det.customer.email === 'contact@alpha.vn'
+  && det.customer.phone === `+8490${phone7}` && det.canEdit === true, det.customer);
+const byPhone = async (term: string) => ((await json(S1.cookie, 'GET', `/api/sales/customers?page=1&search=${encodeURIComponent(term)}`)).body.items as any[]).map((x) => x.id);
+ok('Tìm theo SĐT gõ 090… / +84 90… / 84 90… đều ra khách lưu +8490… (TEST-320)', (await byPhone(`090${phone7}`)).includes(C1)
+  && (await byPhone(`+84 90 ${phone7}`)).includes(C1) && (await byPhone(`8490${phone7}`)).includes(C1));
 ok('Kế toán xem được nhưng không sửa (không phải người phụ trách)', (await json(A.cookie, 'GET', `/api/sales/customers/${C1}`)).body.canEdit === false
   && (await json(A.cookie, 'PUT', `/api/sales/customers/${C1}`, { name: 'x' })).status === 403);
 ok('Sale 1 giao khách cho Sale 2 (không phải cấp dưới) → 400', (await json(S1.cookie, 'PUT', `/api/sales/customers/${C1}`, { name: `Cty Alpha ${stamp}`, taxCode: tax, ownerEmployeeId: S2.e.id })).status === 400);
@@ -104,9 +111,10 @@ ok('Quản lý chuyển khách C1 sang Sale 2 rồi trả lại', (await json(M.
   && (await json(M.cookie, 'PUT', `/api/sales/customers/${C1}`, { name: `Cty Alpha ${stamp}`, taxCode: tax, email: 'contact@alpha.vn', ownerEmployeeId: S1.e.id })).status === 204);
 
 // ---------- Liên hệ + chăm sóc ----------
-const k1 = await json(S1.cookie, 'POST', `/api/sales/customers/${C1}/contacts`, { name: 'Anh Nam', title: 'Giám đốc', phone: '0912' });
+const k1 = await json(S1.cookie, 'POST', `/api/sales/customers/${C1}/contacts`, { name: 'Anh Nam', title: 'Giám đốc', phone: '+65 9123 4567' });
 const k2 = await json(S1.cookie, 'POST', `/api/sales/customers/${C1}/contacts`, { name: 'Chị Lan', title: 'Kế toán', isPrimary: true });
 const contacts = (await json(S1.cookie, 'GET', `/api/sales/customers/${C1}`)).body.contacts as any[];
+ok('Liên hệ: SĐT nước ngoài lưu E.164 +6591234567', contacts.find((x) => x.name === 'Anh Nam')?.phone === '+6591234567', contacts);
 ok('Liên hệ đầu tiên tự là chính; đặt người khác làm chính → bỏ người cũ', k1.status === 201 && k2.status === 201
   && contacts.filter((x) => x.isPrimary).length === 1 && contacts.find((x) => x.isPrimary).name === 'Chị Lan');
 ok('Sale 2 sửa liên hệ của khách Sale 1 → 404', (await json(S2.cookie, 'PUT', `/api/sales/contacts/${k1.body}`, { name: 'x' })).status === 404);

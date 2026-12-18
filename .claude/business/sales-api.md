@@ -8,8 +8,8 @@
 | --- | --- | --- |
 | GET | `/customers?search&ownerId&includeInactive&page` | Luôn phân trang. `search` ILIKE tên / MST / điện thoại / email / tên + điện thoại người liên hệ. Kèm số cơ hội mở, HĐ hiệu lực |
 | GET | `/customers/{id}` | Khách + liên hệ + 100 chăm sóc gần nhất + cơ hội + hợp đồng (có số đã thu) + `canEdit` |
-| POST / PUT | `/customers[/{id}]` | `{ name, kind: Company/Individual, taxCode?, address?, phone?, email?, source?, note?, ownerEmployeeId?, isActive }`. Mã `KH-00001` (identity). **MST trùng → 400** kèm mã khách cũ. Email lưu chữ thường. Không xoá — `isActive = false` |
-| POST / PUT / DELETE | `/customers/{id}/contacts`, `/contacts/{id}` | Liên hệ đầu tiên tự là chính; đặt `isPrimary` → bỏ chính ở người khác |
+| POST / PUT | `/customers[/{id}]` | `{ name, kind: Company/Individual, taxCode?, address?, phone?, email?, source?, note?, ownerEmployeeId?, isActive }`. Mã `KH-00001` (identity). **MST trùng → 400** kèm mã khách cũ. Email lưu chữ thường. **`phone` lưu E.164** (`+84912345678`, TEST-320): BE chuẩn hoá bằng `PhoneFormat` (BuildingBlocks, libphonenumber) — nhận `0912 345 678`, `84…`, `0084…`, `+65 …`; số `0…` hiểu là VN; sai → 400 `phone`. Tìm `search` dạng số bỏ tiền tố `0` / `00` / `84` nên `0912…` khớp `+84912…` Không xoá — `isActive = false` |
+| POST / PUT / DELETE | `/customers/{id}/contacts`, `/contacts/{id}` | `phone` chuẩn hoá E.164 như khách. Liên hệ đầu tiên tự là chính; đặt `isPrimary` → bỏ chính ở người khác |
 | POST | `/customers/{id}/activities` | `{ kind: Call/Meeting/Email/Message/Note, content, at?, opportunityId?, nextAction?, nextActionOn? }` — hẹn ngày phải có việc |
 | GET | `/activities/upcoming` | Việc tôi đã hẹn (từ 30 ngày trước) |
 | GET / POST / PUT | `/opportunities[/{id}]` | Tối đa 500, không phân trang. `probability` null = mặc định theo giai đoạn (Tiềm năng 10 · Đã liên hệ 20 · Đã báo giá 40 · Đàm phán 70 · Thắng 100 · Thua 0). **Thua cần `lostReason`**. Không đổi khách của cơ hội |

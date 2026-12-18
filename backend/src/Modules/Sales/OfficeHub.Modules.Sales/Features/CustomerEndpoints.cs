@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using OfficeHub.BuildingBlocks.Http;
+using OfficeHub.BuildingBlocks.Text;
 using OfficeHub.Modules.Organization.Contracts;
 using OfficeHub.Modules.Sales.Domain;
 using OfficeHub.Modules.Sales.Infrastructure;
@@ -52,8 +53,10 @@ internal static class CustomerEndpoints
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = Like.Contains(search);
-            q = q.Where(c => EF.Functions.ILike(c.Name, s) || EF.Functions.ILike(c.TaxCode ?? "", s) || EF.Functions.ILike(c.Phone ?? "", s) || EF.Functions.ILike(c.Email ?? "", s)
-                             || c.Contacts.Any(x => EF.Functions.ILike(x.Name, s) || EF.Functions.ILike(x.Phone ?? "", s)));
+            // SĐT lưu E.164 (TEST-320): gõ 0912… / +84 912… / 912… đều khớp +84912… — so phần chữ số đã bỏ tiền tố 0 / 00 / 84.
+            var p = PhoneFormat.SearchDigits(search) is { } d ? Like.Contains(d) : s;
+            q = q.Where(c => EF.Functions.ILike(c.Name, s) || EF.Functions.ILike(c.TaxCode ?? "", s) || EF.Functions.ILike(c.Phone ?? "", p) || EF.Functions.ILike(c.Email ?? "", s)
+                             || c.Contacts.Any(x => EF.Functions.ILike(x.Name, s) || EF.Functions.ILike(x.Phone ?? "", p)));
         }
         var paged = await q.OrderByDescending(c => c.CreatedAt).ThenBy(c => c.Id).ToPagedAsync(page < 1 ? 1 : page, pageSize, ct);
         return TypedResults.Ok(paged.With(await ToDtosAsync(paged.Items, db, access, ct)));
@@ -93,9 +96,15 @@ internal static class CustomerEndpoints
     internal static ActivityDto ToDto(Activity a, string? customerName) =>
         new(a.Id, a.CustomerId, customerName, a.OpportunityId, a.Kind, a.At, a.Content, a.NextAction, a.NextActionOn, a.CreatedByName);
 
+    internal const string PhoneInvalid = "Số điện thoại không hợp lệ (ghi kèm mã quốc gia nếu là số nước ngoài, vd +65…)";
+
+    /// <summary>SĐT lưu dạng E.164 (+84912345678) — TEST-320. Gọi sau khi đã validate.</summary>
+    private static string? Phone(string? raw) => PhoneFormat.Normalize(raw).E164;
+
     private static Validation Validate(UpsertCustomer r) => new Validation()
         .Required(r.Name, "name", "Tên khách hàng").MaxLength(r.Name, 200, "name", "Tên khách hàng")
         .MaxLength(r.TaxCode, 20, "taxCode", "Mã số thuế").MaxLength(r.Address, 300, "address", "Địa chỉ").MaxLength(r.Phone, 30, "phone", "Điện thoại")
+        .When(!PhoneFormat.Normalize(r.Phone).Valid, "phone", PhoneInvalid)
         .MaxLength(r.Source, 100, "source", "Nguồn khách").MaxLength(r.Note, 2000, "note", "Ghi chú")
         .When(!string.IsNullOrWhiteSpace(r.Email) && !r.Email.Contains('@'), "email", "Email không hợp lệ")
         .When(r.TaxCode is { Length: > 0 } t && !t.Trim().All(ch => char.IsDigit(ch) || ch == '-'), "taxCode", "Mã số thuế chỉ gồm số và dấu gạch");
@@ -119,7 +128,7 @@ internal static class CustomerEndpoints
         if (val.Failed) return val.Problem();
         var c = new Customer
         {
-            Name = r.Name.Trim(), Kind = r.Kind, TaxCode = Clean(r.TaxCode), Address = Clean(r.Address), Phone = Clean(r.Phone), Email = Clean(r.Email)?.ToLowerInvariant(),
+            Name = r.Name.Trim(), Kind = r.Kind, TaxCode = Clean(r.TaxCode), Address = Clean(r.Address), Phone = Phone(r.Phone), Email = Clean(r.Email)?.ToLowerInvariant(),
             Source = Clean(r.Source), Note = Clean(r.Note), OwnerEmployeeId = owner.Value, IsActive = true, CreatedAt = clock.Now,
         };
         db.Customers.Add(c);
@@ -145,7 +154,7 @@ internal static class CustomerEndpoints
         if (r.OwnerEmployeeId is { } o && o != c.OwnerEmployeeId && await CheckOwnerAsync(o, v, dir, ct) is { } err) val.Add("ownerEmployeeId", err);
         await CheckTaxCodeAsync(val, r.TaxCode, id, db, ct);
         if (val.Failed) return val.Problem();
-        c.Name = r.Name.Trim(); c.Kind = r.Kind; c.TaxCode = Clean(r.TaxCode); c.Address = Clean(r.Address); c.Phone = Clean(r.Phone); c.Email = Clean(r.Email)?.ToLowerInvariant();
+        c.Name = r.Name.Trim(); c.Kind = r.Kind; c.TaxCode = Clean(r.TaxCode); c.Address = Clean(r.Address); c.Phone = Phone(r.Phone); c.Email = Clean(r.Email)?.ToLowerInvariant();
         c.Source = Clean(r.Source); c.Note = Clean(r.Note); c.IsActive = r.IsActive;
         if (r.OwnerEmployeeId is { } newOwner) c.OwnerEmployeeId = newOwner;
         await db.SaveChangesAsync(ct);
@@ -155,6 +164,7 @@ internal static class CustomerEndpoints
     // ---------- Người liên hệ ----------
     private static Validation Validate(UpsertContact r) => new Validation().Required(r.Name, "name", "Tên người liên hệ").MaxLength(r.Name, 200, "name", "Tên người liên hệ")
         .MaxLength(r.Title, 100, "title", "Chức vụ").MaxLength(r.Phone, 30, "phone", "Điện thoại").MaxLength(r.Email, 200, "email", "Email")
+        .When(!PhoneFormat.Normalize(r.Phone).Valid, "phone", PhoneInvalid)
         .When(!string.IsNullOrWhiteSpace(r.Email) && !r.Email.Contains('@'), "email", "Email không hợp lệ");
 
     private static async Task<Results<Created<Guid>, NotFound, ValidationProblem, ProblemHttpResult>> AddContactAsync(Guid id, UpsertContact r, ClaimsPrincipal user,
@@ -168,7 +178,7 @@ internal static class CustomerEndpoints
         if (val.Failed) return val.Problem();
         var isPrimary = r.IsPrimary || c.Contacts.Count == 0;
         if (isPrimary) foreach (var x in c.Contacts) x.IsPrimary = false;
-        var contact = new Contact { CustomerId = id, Name = r.Name.Trim(), Title = Clean(r.Title), Phone = Clean(r.Phone), Email = Clean(r.Email), IsPrimary = isPrimary };
+        var contact = new Contact { CustomerId = id, Name = r.Name.Trim(), Title = Clean(r.Title), Phone = Phone(r.Phone), Email = Clean(r.Email), IsPrimary = isPrimary };
         db.Contacts.Add(contact);
         await db.SaveChangesAsync(ct);
         return TypedResults.Created($"/api/sales/contacts/{contact.Id}", contact.Id);
@@ -185,7 +195,7 @@ internal static class CustomerEndpoints
         var val = Validate(r);
         if (val.Failed) return val.Problem();
         if (r.IsPrimary) foreach (var x in c.Contacts) x.IsPrimary = x.Id == id;
-        contact.Name = r.Name.Trim(); contact.Title = Clean(r.Title); contact.Phone = Clean(r.Phone); contact.Email = Clean(r.Email);
+        contact.Name = r.Name.Trim(); contact.Title = Clean(r.Title); contact.Phone = Phone(r.Phone); contact.Email = Clean(r.Email);
         await db.SaveChangesAsync(ct);
         return TypedResults.NoContent();
     }

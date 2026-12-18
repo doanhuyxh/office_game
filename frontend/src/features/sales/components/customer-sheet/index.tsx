@@ -4,6 +4,8 @@ import { toast } from 'sonner';
 import { Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { Button } from '@/components/common/button';
 import { FormField } from '@/components/common/FormField';
+import { PhoneField } from '@/components/common/phone-field';
+import { PhoneText } from '@/components/common/phone-text';
 import { SelectField } from '@/components/common/SelectField';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
 import { StatusBadge } from '@/components/common/StatusBadge';
@@ -63,7 +65,8 @@ function Detail({ d, onOpenContract }: { d: ICustomerDetail; onOpenContract: (id
           <div className="flex items-start justify-between gap-2">
             <div className="grid gap-1">
               {c.taxCode && <div>MST: {c.taxCode}</div>}
-              {(c.phone || c.email) && <div>{[c.phone, c.email].filter(Boolean).join(' · ')}</div>}
+              {c.phone && <div><PhoneText value={c.phone} zalo /></div>}
+              {c.email && <div><a href={`mailto:${c.email}`} className="hover:underline">{c.email}</a></div>}
               {d.address && <div>{d.address}</div>}
               {d.note && <div className="whitespace-pre-wrap text-muted-foreground">{d.note}</div>}
               {!c.taxCode && !c.phone && !c.email && !d.address && !d.note && <div className="text-muted-foreground">Chưa có thông tin liên lạc</div>}
@@ -113,7 +116,7 @@ function Contacts({ d }: { d: ICustomerDetail }) {
       {d.contacts.map((x) => (
         <div key={x.id} className="flex items-center justify-between gap-2 rounded-lg border p-2 text-sm">
           <span>{x.isPrimary && <Star className="mr-1 inline size-3.5 fill-warning text-warning" aria-label="Liên hệ chính" />}<span className="font-medium">{x.name}</span>
-            {x.title && <span className="text-muted-foreground"> · {x.title}</span>}<span className="block text-xs text-muted-foreground">{[x.phone, x.email].filter(Boolean).join(' · ') || '—'}</span></span>
+            {x.title && <span className="text-muted-foreground"> · {x.title}</span>}<span className="block text-xs text-muted-foreground">{x.phone || x.email ? <>{x.phone && <PhoneText value={x.phone} zalo />}{x.phone && x.email && ' · '}{x.email}</> : '—'}</span></span>
           {d.canEdit && <span className="flex">
             <Button variant="ghost" size="icon" aria-label="Sửa" onClick={() => { save.reset(); setForm({ ...x, title: x.title ?? '', phone: x.phone ?? '', email: x.email ?? '' }); }}><Pencil /></Button>
             <Button variant="ghost" size="icon" aria-label="Xoá" onClick={async () => await confirmDialog({ title: `Xoá liên hệ ${x.name}?`, confirmText: 'Xoá', destructive: true, onConfirm: () => remove.mutateAsync(x.id) })}><Trash2 /></Button>
@@ -122,10 +125,10 @@ function Contacts({ d }: { d: ICustomerDetail }) {
       ))}
       {form && (
         <form className="grid gap-2 rounded-lg border p-3" onSubmit={(e) => { e.preventDefault(); save.mutate(form, { onSuccess: () => setForm(null), onError: onErr }); }}>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             <FormField id="ct-name" label="Họ tên *" required autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={errors.name} />
             <FormField id="ct-title" label="Chức vụ" value={form.title ?? ''} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-            <FormField id="ct-phone" label="Điện thoại" value={form.phone ?? ''} onChange={(e) => setForm({ ...form, phone: e.target.value })} error={errors.phone} />
+            <PhoneField id="ct-phone" label="Điện thoại" value={form.phone} onValueChange={(v) => setForm({ ...form, phone: v })} error={errors.phone} />
             <FormField id="ct-email" label="Email" value={form.email ?? ''} onChange={(e) => setForm({ ...form, email: e.target.value })} error={errors.email} />
           </div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!form.isPrimary} onChange={(e) => setForm({ ...form, isPrimary: e.target.checked })} /> Liên hệ chính</label>

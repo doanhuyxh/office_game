@@ -4,6 +4,7 @@ import { Button } from '@/components/common/button';
 import { Checkbox } from '@/components/common/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
+import { PhoneField } from '@/components/common/phone-field';
 import { SelectField } from '@/components/common/SelectField';
 import { useEmployees } from '@/features/employees';
 import { errorMessage, fieldErrors } from '@/utils/errors';
@@ -49,8 +50,8 @@ export function CustomerFormDialog({ open, detail, onClose, onCreated }: { open:
               options={(Object.keys(CUSTOMER_KIND) as CustomerKind[]).map((k) => ({ value: k, label: CUSTOMER_KIND[k] }))} />
             <FormField id="cu-tax" label="Mã số thuế" maxLength={20} value={f.taxCode ?? ''} onChange={(e) => set('taxCode', e.target.value)} error={errors.taxCode} />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <FormField id="cu-phone" label="Điện thoại" maxLength={30} value={f.phone ?? ''} onChange={(e) => set('phone', e.target.value)} error={errors.phone} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <PhoneField id="cu-phone" label="Điện thoại" value={f.phone} onValueChange={(v) => set('phone', v)} error={errors.phone} />
             <FormField id="cu-email" label="Email" type="email" maxLength={200} value={f.email ?? ''} onChange={(e) => set('email', e.target.value)} error={errors.email} />
           </div>
           <FormField id="cu-addr" label="Địa chỉ" maxLength={300} value={f.address ?? ''} onChange={(e) => set('address', e.target.value)} error={errors.address} />

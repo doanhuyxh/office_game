@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Checkbox } from '@/components/common/checkbox';
 import { Input } from '@/components/common/input';
+import { PhoneText } from '@/components/common/phone-text';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/common/table';
 import { TablePagination, usePageState } from '@/components/common/pagination';
@@ -52,7 +53,7 @@ export function CustomersTab({ creating, onCreatedClose, onOpen }: { creating: b
                 <TableCell className="whitespace-nowrap text-muted-foreground">{c.code}</TableCell>
                 <TableCell><div className="font-medium">{c.name}{!c.isActive && <StatusBadge tone="muted" className="ml-2">Ngừng</StatusBadge>}</div>
                   <div className="text-xs text-muted-foreground">{CUSTOMER_KIND[c.kind]}{c.taxCode && ` · MST ${c.taxCode}`}</div></TableCell>
-                <TableCell className="text-sm">{[c.phone, c.email].filter(Boolean).join(' · ') || '—'}</TableCell>
+                <TableCell className="text-sm">{c.phone || c.email ? <div className="grid">{c.phone && <PhoneText value={c.phone} />}{c.email && <span className="text-muted-foreground">{c.email}</span>}</div> : '—'}</TableCell>
                 <TableCell className="text-sm">{c.ownerName}</TableCell>
                 <TableCell className="text-right tabular-nums">{c.openOpportunities || '—'}</TableCell>
                 <TableCell className="text-right tabular-nums">{c.activeContracts || '—'}</TableCell>

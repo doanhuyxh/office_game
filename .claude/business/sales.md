@@ -38,7 +38,7 @@ Không thấy → **404** (không lộ sự tồn tại). Thấy nhưng không s
 
 ## UI (nhóm menu "Kinh doanh", mỗi màn một trang — TEST-319)
 
-`/sales/customers` Khách hàng (việc hẹn sắp tới / quá hẹn, tìm, sheet chi tiết: liên hệ, chăm sóc, cơ hội, hợp đồng) · `/sales/opportunities` Cơ hội (4 cột giai đoạn mở + tổng có trọng số, đã đóng gần đây) · `/sales/quotes` Báo giá · `/sales/contracts` Hợp đồng bán (sheet: thẻ giá trị / đã thu / còn nợ, đợt thu + lịch sử thu, Thu tiền, huỷ / thêm đợt, đổi trạng thái) · `/sales/receivables` Công nợ (tổng + tuổi nợ, lọc). `?customer=<id>` mở thẳng khách ở mọi trang con (link thông báo). Link cũ `/sales?tab=x` → `/sales/x`, `/sales?customer=` → `/sales/customers?customer=` (redirect trong `routes/router.tsx`).
+`/sales/customers` Khách hàng (việc hẹn sắp tới / quá hẹn, tìm, sheet chi tiết: liên hệ, chăm sóc, cơ hội, hợp đồng) · `/sales/opportunities` Cơ hội (4 cột giai đoạn mở + tổng có trọng số, đã đóng gần đây) · `/sales/quotes` Báo giá · `/sales/contracts` Hợp đồng bán (sheet: thẻ giá trị / đã thu / còn nợ, đợt thu + lịch sử thu, Thu tiền, huỷ / thêm đợt, đổi trạng thái) · `/sales/receivables` Công nợ (tổng + tuổi nợ, lọc). SĐT (khách, người liên hệ) lưu E.164 — ô nhập chọn mã quốc gia (mặc định +84), hiển thị `+84 912 345 678` bấm gọi + link Zalo (số VN); số cũ chưa chuẩn có nhãn "SĐT chưa chuẩn" (`components/common/phone-field`, `phone-text`, `utils/phone.ts`; TEST-320). `?customer=<id>` mở thẳng khách ở mọi trang con (link thông báo). Link cũ `/sales?tab=x` → `/sales/x`, `/sales?customer=` → `/sales/customers?customer=` (redirect trong `routes/router.tsx`).
 
 ## Chi tiết
 
