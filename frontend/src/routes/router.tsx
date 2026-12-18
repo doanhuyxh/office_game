@@ -172,6 +172,21 @@ const socialLegacy = createRoute({
   beforeLoad: () => { throw redirect({ to: PATHS.socialFacebook, replace: true }); },
 });
 
+// Link cũ /sales?tab=x (chuông / email / thẻ Tài chính trước TEST-319) → /sales/x; /sales?customer=id → Khách hàng + mở sheet khách.
+const SALES_TABS: Record<string, string> = {
+  customers: PATHS.salesCustomers, opportunities: PATHS.salesOpportunities, quotes: PATHS.salesQuotes,
+  contracts: PATHS.salesContracts, receivables: PATHS.salesReceivables,
+};
+const salesLegacy = createRoute({
+  getParentRoute: () => main,
+  path: PATHS.sales,
+  validateSearch: (s: Record<string, unknown>): { tab?: string; customer?: string } => ({ tab: str(s.tab), customer: str(s.customer) }),
+  beforeLoad: ({ search }) => {
+    const to = (search.tab && SALES_TABS[search.tab]) || PATHS.salesCustomers;
+    throw redirect({ to, search: (search.customer ? { customer: search.customer } : {}) as never, replace: true });
+  },
+});
+
 const routeTree = root.addChildren([
   login,
   changePassword,
@@ -200,7 +215,12 @@ const routeTree = root.addChildren([
       page(PATHS.socialTiktok, () => import('@/features/social/page'), 'TiktokPage'),
       page(PATHS.socialYoutube, () => import('@/features/social/page'), 'YouTubeChannelsPage'),
       page(PATHS.finance, () => import('@/features/finance/page'), 'FinancePage'),
-      page(PATHS.sales, () => import('@/features/sales/page'), 'SalesPage'),
+      salesLegacy,
+      page(PATHS.salesCustomers, () => import('@/features/sales/page'), 'SalesCustomersPage'),
+      page(PATHS.salesOpportunities, () => import('@/features/sales/page'), 'SalesOpportunitiesPage'),
+      page(PATHS.salesQuotes, () => import('@/features/sales/page'), 'SalesQuotesPage'),
+      page(PATHS.salesContracts, () => import('@/features/sales/page'), 'SalesContractsPage'),
+      page(PATHS.salesReceivables, () => import('@/features/sales/page'), 'SalesReceivablesPage'),
       page(PATHS.projects, () => import('@/features/projects/page'), 'ProjectsPage'),
       page(PATHS.employees, () => import('@/features/employees/page'), 'EmployeesPage'),
       page(PATHS.contracts, () => import('@/features/contracts/page'), 'ContractsPage'),

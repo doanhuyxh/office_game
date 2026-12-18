@@ -135,7 +135,7 @@ const clipAudit = () => br.evalJs(`(() => {
 })()`) as Promise<{ btn: string; over: number; box: string }[]>;
 
 const PAGES: [string, string][] = [
-  ['du-an', '/projects'], ['bang-viec', `/projects/${st.P}`], ['nhan-su', '/employees'], ['chat', '/chat'], ['sales', '/sales'], ['bang-tin', '/news'],
+  ['du-an', '/projects'], ['bang-viec', `/projects/${st.P}`], ['nhan-su', '/employees'], ['chat', '/chat'], ['sales', '/sales/customers'], ['bang-tin', '/news'],
 ];
 
 try {

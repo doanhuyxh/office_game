@@ -40,9 +40,9 @@ public class NotificationTargetTests
             { Build(NotificationTarget.YoutubeChannel(X)), $"/assets/youtube/{X}" },
             { Build(NotificationTarget.DocumentAsset(X)), $"/documents?asset={X}" },
             { Build(NotificationTarget.ExpenseRequest(X)), "/finance" },
-            { Build(NotificationTarget.SalesCustomer(X)), $"/sales?customer={X}" },
-            { Build(NotificationTarget.SalesContract(X, C)), $"/sales?customer={C}" },
-            { Build(NotificationTarget.SalesReceivable(X, C)), "/sales?tab=receivables" },
+            { Build(NotificationTarget.SalesCustomer(X)), $"/sales/customers?customer={X}" },
+            { Build(NotificationTarget.SalesContract(X, C)), $"/sales/customers?customer={C}" },
+            { Build(NotificationTarget.SalesReceivable(X, C)), "/sales/receivables" },
             { Build(NotificationTarget.ProfileChangeRequest(X)), "/employees" },
             { Build(NotificationTarget.ProfileChangeRequest(X, "profile")), "/profile" },
             { Build(NotificationTarget.Page("attendance")), "/attendance" },
@@ -91,6 +91,7 @@ public class NotificationTargetTests
         { $"/news/{X}?comment={C}", NotificationTargetTypes.NewsPost, X, $"{{\"commentId\":\"{C}\"}}" },
         { $"/documents?asset={X}", NotificationTargetTypes.DocumentAsset, X, null },
         { $"/sales?customer={X}", NotificationTargetTypes.SalesCustomer, X, null },
+        { $"/sales/customers?customer={X}", NotificationTargetTypes.SalesCustomer, X, null }, // TEST-319
         // không khớp mẫu → page + key từ path (+ query)
         { "/approvals", NotificationTargetTypes.Page, null, "{\"key\":\"approvals\"}" },
         { "/reports?tab=ai", NotificationTargetTypes.Page, null, "{\"key\":\"reports\",\"tab\":\"ai\"}" },
@@ -124,7 +125,7 @@ public class NotificationTargetTests
     public void Backfilled_objects_rebuild_same_link()
     {
         foreach (var link in new[] { $"/projects/{P}?task={T}&comment={C}", $"/projects/{P}?tab=guide", $"/projects/{P}?tab=wiki&page={C}", $"/chat?c={X}",
-                     $"/news/{X}?comment={C}", $"/documents?asset={X}", $"/sales?customer={X}" })
+                     $"/news/{X}?comment={C}", $"/documents?asset={X}", $"/sales/customers?customer={X}" })
             Assert.Equal(link, NotificationLinkBuilder.Build(NotificationTargets.FromLink(link)));
     }
 

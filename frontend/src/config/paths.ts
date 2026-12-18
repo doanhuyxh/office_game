@@ -24,7 +24,14 @@ export const PATHS = {
   /** Kênh YouTube dạng thẻ (TEST-300) — HR: mọi kênh; nhân viên: kênh mình đang giữ. Quản lý kênh vẫn ở Tài sản → MXH → YouTube. */
   socialYoutube: '/social/youtube',
   finance: '/finance',
+  /** Link cũ (chuông / email trước TEST-319): `?tab=x` → `/sales/x`, `?customer=id` → `salesCustomers`. */
   sales: '/sales',
+  /** Kinh doanh — mỗi màn một trang (TEST-319), nhóm menu "Kinh doanh". `?customer=<id>` mở thẳng sheet khách (mọi trang con). */
+  salesCustomers: '/sales/customers',
+  salesOpportunities: '/sales/opportunities',
+  salesQuotes: '/sales/quotes',
+  salesContracts: '/sales/contracts',
+  salesReceivables: '/sales/receivables',
   projects: '/projects',
   audit: '/audit',
   payroll: '/payroll',

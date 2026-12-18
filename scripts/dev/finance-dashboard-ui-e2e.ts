@@ -214,15 +214,15 @@ try {
   const mine = alertLinks.find((a) => a.t.toLowerCase().includes(`tu-${stamp}`));
   ok('Dự án cần chú ý: đủ số dòng API, dự án lỗ có nhãn "Lỗ", link → tab Tài chính dự án', alertLinks.length === alerts.length && !!mine?.t.includes('Lỗ')
     && mine?.href === `/projects/${projId}?tab=finance`, { alertLinks, n: alerts.length });
-  ok('Link công nợ / pipeline: /sales?tab=receivables, /sales?tab=opportunities', (await brD.evalJs(`${q('receivables-link')}.getAttribute('href')`)) === '/sales?tab=receivables'
-    && (await brD.evalJs(`${q('pipeline-link')}.getAttribute('href')`)) === '/sales?tab=opportunities');
+  ok('Link công nợ / pipeline: /sales/receivables, /sales/opportunities (TEST-319)', (await brD.evalJs(`${q('receivables-link')}.getAttribute('href')`)) === '/sales/receivables'
+    && (await brD.evalJs(`${q('pipeline-link')}.getAttribute('href')`)) === '/sales/opportunities');
   await brD.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 });
   await brD.evalJs(`window.scrollTo(0, 0)`);
   await brD.sleep(300);
   await brD.shot(`${SHOTS}/1-tong-quan-sang.png`);
   await click(brD, q('receivables-link'), 2500);
-  ok('Bấm "Xem công nợ" → /sales tab Công nợ', (await brD.evalJs(`location.pathname + location.search`)) === '/sales?tab=receivables'
-    && (await brD.evalJs(`document.querySelector('[role="tab"][data-state="active"]')?.innerText`)) === 'Công nợ');
+  ok('Bấm "Xem công nợ" → trang Công nợ /sales/receivables', (await brD.evalJs(`location.pathname + location.search`)) === '/sales/receivables'
+    && (await brD.evalJs(`document.querySelector('h1')?.innerText`)) === 'Công nợ');
   await theme(brD, 'dark', URL_FIN);
   ok('Theme tối: Tổng quan', await brD.evalJs(`document.documentElement.classList.contains('dark')`) && await has(brD, 'month-flow-card'));
   await brD.shot(`${SHOTS}/2-tong-quan-toi.png`);
@@ -245,7 +245,7 @@ try {
   await clickAt(brD, q(`forecast-cell-Installment-${inst.week}`));
   const sheet = await text(brD, q('forecast-cell-sheet'));
   ok('Bấm ô → sheet liệt kê đúng khoản (tên, ngày, tiền, link khách)', !!sheet?.includes('Đợt thu sắp đến hạn') && digits(sheet).includes('12000000') && !!sheet?.includes(inst.name)
-    && (await brD.evalJs(`[...document.querySelectorAll('[data-testid="forecast-item-customer"]')].some((a) => a.getAttribute('href') === '/sales?customer=${cust}')`)), sheet);
+    && (await brD.evalJs(`[...document.querySelectorAll('[data-testid="forecast-item-customer"]')].some((a) => a.getAttribute('href') === '/sales/customers?customer=${cust}')`)), sheet);
   await brD.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' });
   await brD.sleep(500);
   await clickAt(brD, q('forecast-cell-Overdue-1'));

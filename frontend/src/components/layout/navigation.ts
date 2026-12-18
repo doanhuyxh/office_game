@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Banknote, BarChart3, FolderKanban, Handshake, Bell, Bot, MessageSquare, Newspaper, FolderOpen, Boxes, Building2, CalendarClock, CheckSquare, Clock, FileText, History, Landmark, Server, LayoutDashboard, Palmtree, UserRound, Users, Wallet, Wrench } from 'lucide-react';
+import { Banknote, BarChart3, FolderKanban, Handshake, Bell, Bot, MessageSquare, Newspaper, FolderOpen, Boxes, Building2, CalendarClock, CheckSquare, Clock, FileText, History, Landmark, Server, LayoutDashboard, FileSignature, FileSpreadsheet, Palmtree, ReceiptText, Target, UserRound, Users, Wallet, Wrench } from 'lucide-react';
 import { PATHS } from '@/config/paths';
 import { SOCIAL_MENU_PLATFORMS } from '@/config/social-platforms';
 
@@ -45,9 +45,19 @@ export const NAVIGATION: NavGroup[] = [
       { to: PATHS.documents, label: 'Tài liệu', icon: FolderOpen },
       { to: PATHS.assets, label: 'Tài sản', icon: Boxes }, // HR: quản lý thiết bị / dịch vụ; người khác: tài sản của mình
       { to: PATHS.projects, label: 'Dự án', icon: FolderKanban }, // thành viên + quản lý; HR / Ban giám đốc thấy tất cả (back-end)
-      { to: PATHS.sales, label: 'Kinh doanh', icon: Handshake }, // khách, cơ hội, hợp đồng bán, công nợ — thấy theo người phụ trách (back-end)
       { to: PATHS.finance, label: 'Tài chính', icon: Banknote }, // mọi người: đề nghị chi; quyền tài chính theo chức vụ: sổ thu chi (kiểm tra ở back-end)
       { to: PATHS.payslips, label: 'Phiếu lương', icon: Wallet },
+    ],
+  },
+  {
+    // Mỗi màn một trang (TEST-319). Ai cũng vào được; dữ liệu thấy theo người phụ trách + cấp dưới / quyền tài chính (kiểm tra ở back-end).
+    title: 'Kinh doanh',
+    items: [
+      { to: PATHS.salesCustomers, label: 'Khách hàng', icon: Handshake },
+      { to: PATHS.salesOpportunities, label: 'Cơ hội', icon: Target },
+      { to: PATHS.salesQuotes, label: 'Báo giá', icon: FileSpreadsheet },
+      { to: PATHS.salesContracts, label: 'Hợp đồng bán', icon: FileSignature },
+      { to: PATHS.salesReceivables, label: 'Công nợ', icon: ReceiptText },
     ],
   },
   {

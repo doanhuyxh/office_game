@@ -11,7 +11,7 @@ export function ReceivablesCard({ data }: { data: IDashboard['receivables'] }) {
   return (
     <BlockCard testId="receivables-card" title="Công nợ quá hạn"
       hint={`Còn phải thu ${formatMoney(data.outstanding)} · đến hạn trong 7 ngày ${formatMoney(data.dueSoon)}`}
-      action={<Link to={PATHS.sales} search={{ tab: 'receivables' } as never} className="text-sm text-primary hover:underline" data-testid="receivables-link">Xem công nợ</Link>}>
+      action={<Link to={PATHS.salesReceivables} className="text-sm text-primary hover:underline" data-testid="receivables-link">Xem công nợ</Link>}>
       <div className="grid gap-3 p-4">
         <div className="flex items-baseline gap-2">
           <span className={`text-2xl font-semibold tabular-nums ${data.overdue > 0 ? 'text-destructive' : ''}`} data-testid="receivables-overdue">{formatMoney(data.overdue)}</span>

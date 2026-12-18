@@ -15,15 +15,15 @@ function ItemLinks({ item }: { item: IForecastItem }) {
     case 'Overdue':
       return (
         <span className="flex flex-wrap gap-x-3">
-          {item.customerId && <Link to={PATHS.sales} search={{ customer: item.customerId } as never} className={linkCls} data-testid="forecast-item-customer">Khách hàng</Link>}
-          {item.refCode && <Link to={PATHS.sales} search={{ tab: 'contracts' } as never} className={linkCls}>Hợp đồng {item.refCode}</Link>}
+          {item.customerId && <Link to={PATHS.salesCustomers} search={{ customer: item.customerId } as never} className={linkCls} data-testid="forecast-item-customer">Khách hàng</Link>}
+          {item.refCode && <Link to={PATHS.salesContracts} className={linkCls}>Hợp đồng {item.refCode}</Link>}
         </span>
       );
     case 'Pipeline':
       return (
         <span className="flex flex-wrap gap-x-3">
-          {item.customerId && <Link to={PATHS.sales} search={{ customer: item.customerId } as never} className={linkCls}>Khách hàng</Link>}
-          <Link to={PATHS.sales} search={{ tab: 'opportunities' } as never} className={linkCls}>Cơ hội</Link>
+          {item.customerId && <Link to={PATHS.salesCustomers} search={{ customer: item.customerId } as never} className={linkCls}>Khách hàng</Link>}
+          <Link to={PATHS.salesOpportunities} className={linkCls}>Cơ hội</Link>
         </span>
       );
     case 'Renewal':

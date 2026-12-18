@@ -10,7 +10,7 @@ import { BlockCard } from '../block-card';
 export function PipelineCard({ data }: { data: IDashboard['pipeline'] }) {
   return (
     <BlockCard testId="pipeline-card" title="Pipeline cơ hội" hint={`${data.openCount} cơ hội đang mở · tổng giá trị ${formatMoney(data.openValue)}`}
-      action={<Link to={PATHS.sales} search={{ tab: 'opportunities' } as never} className="text-sm text-primary hover:underline" data-testid="pipeline-link">Xem cơ hội</Link>}>
+      action={<Link to={PATHS.salesOpportunities} className="text-sm text-primary hover:underline" data-testid="pipeline-link">Xem cơ hội</Link>}>
       <div className="px-4 pt-3">
         <span className="text-2xl font-semibold tabular-nums" data-testid="pipeline-weighted">{formatMoney(data.weighted)}</span>
         <span className="ms-2 text-sm text-muted-foreground">có trọng số</span>

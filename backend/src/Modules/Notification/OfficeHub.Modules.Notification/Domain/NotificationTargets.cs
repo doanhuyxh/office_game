@@ -46,7 +46,7 @@ internal static partial class NotificationTargets
         if (path == "/chat" && G(Q("c")) is { } conv) return NotificationTarget.ChatConversation(conv);
         if (NewsPath().Match(path) is { Success: true } nm && G(nm.Groups[1].Value) is { } post) return NotificationTarget.NewsPost(post, G(Q("comment")));
         if (path == "/documents" && G(Q("asset")) is { } asset) return NotificationTarget.DocumentAsset(asset);
-        if (path == "/sales" && G(Q("customer")) is { } customer) return NotificationTarget.SalesCustomer(customer);
+        if (path is "/sales" or "/sales/customers" && G(Q("customer")) is { } customer) return NotificationTarget.SalesCustomer(customer);
 
         var key = path.TrimStart('/').ToLowerInvariant();
         return NotificationTarget.Page(NotificationLinkBuilder.IsPageKey(key) ? key : "", [.. query]);

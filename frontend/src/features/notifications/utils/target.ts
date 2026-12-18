@@ -62,11 +62,11 @@ export function targetToRoute(t: INotificationTarget | null | undefined): IRoute
     case 'expense_request':
       return { to: PATHS.finance };
     case 'sales_customer':
-      return id ? { to: PATHS.sales, search: { customer: id } } : null;
+      return id ? { to: PATHS.salesCustomers, search: { customer: id } } : null;
     case 'sales_contract':
-      return p.customerId ? { to: PATHS.sales, search: { customer: p.customerId } } : null;
+      return p.customerId ? { to: PATHS.salesCustomers, search: { customer: p.customerId } } : null;
     case 'sales_receivable':
-      return { to: PATHS.sales, search: { tab: 'receivables' } };
+      return { to: PATHS.salesReceivables };
     case 'profile_change_request':
       return { to: p.view === 'profile' ? PATHS.profile : PATHS.employees };
     case 'page': {

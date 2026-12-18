@@ -30,15 +30,15 @@ Không thấy → **404** (không lộ sự tồn tại). Thấy nhưng không s
 
 ## Nhắc (`SalesReminderJob`, mỗi giờ, sau 40 s khởi động)
 
-Đợt chưa thu đủ của HĐ Active → người phụ trách HĐ + người có quyền Ghi sổ, category `receivable_due`, link `/sales?tab=receivables`: **sắp đến hạn** (≤ 7 ngày, một lần, chỉ chuông) · **đến hạn hôm nay** (một lần, + email) · **quá hạn** (lần đầu phát hiện, sau đó mỗi thứ Hai; + email). Mốc đã nhắc lưu trên đợt (`RemindedSoonAt`, `RemindedDueAt`, `LastOverdueRemindOn`). Việc chăm sóc đến hẹn → người ghi, `customer_follow_up`, chỉ chuông, một lần.
+Đợt chưa thu đủ của HĐ Active → người phụ trách HĐ + người có quyền Ghi sổ, category `receivable_due`, link `/sales/receivables`: **sắp đến hạn** (≤ 7 ngày, một lần, chỉ chuông) · **đến hạn hôm nay** (một lần, + email) · **quá hạn** (lần đầu phát hiện, sau đó mỗi thứ Hai; + email). Mốc đã nhắc lưu trên đợt (`RemindedSoonAt`, `RemindedDueAt`, `LastOverdueRemindOn`). Việc chăm sóc đến hẹn → người ghi, `customer_follow_up`, chỉ chuông, một lần.
 
 ## Schema `sales` (`SalesDbContext`, migration `InitialSales`)
 
 `customers` (`Number` identity unique, `TaxCode` unique khi có, index owner), `contacts` (cascade theo khách), `activities` (index khách + thời điểm, ngày hẹn), `opportunities`, `contracts` (`Code` unique, index khách / owner), `installments` (index hạn), `collections` (`LedgerEntryId` = Id dòng sổ ở schema `finance` — không FK chéo schema). Không `[Audited]` trên số tiền (màn "Lịch sử thay đổi" HR cũng xem); chỉ `Customer` có audit.
 
-## UI (`/sales`, menu "Kinh doanh")
+## UI (nhóm menu "Kinh doanh", mỗi màn một trang — TEST-319)
 
-`SalesPage`: Khách hàng (việc hẹn sắp tới / quá hẹn, tìm, sheet chi tiết: liên hệ, chăm sóc, cơ hội, hợp đồng) · Cơ hội (4 cột giai đoạn mở + tổng có trọng số, đã đóng gần đây) · Hợp đồng (sheet: thẻ giá trị / đã thu / còn nợ, đợt thu + lịch sử thu, Thu tiền, huỷ / thêm đợt, đổi trạng thái) · Công nợ (tổng + tuổi nợ, lọc). `?customer=<id>` mở thẳng khách (link thông báo).
+`/sales/customers` Khách hàng (việc hẹn sắp tới / quá hẹn, tìm, sheet chi tiết: liên hệ, chăm sóc, cơ hội, hợp đồng) · `/sales/opportunities` Cơ hội (4 cột giai đoạn mở + tổng có trọng số, đã đóng gần đây) · `/sales/quotes` Báo giá · `/sales/contracts` Hợp đồng bán (sheet: thẻ giá trị / đã thu / còn nợ, đợt thu + lịch sử thu, Thu tiền, huỷ / thêm đợt, đổi trạng thái) · `/sales/receivables` Công nợ (tổng + tuổi nợ, lọc). `?customer=<id>` mở thẳng khách ở mọi trang con (link thông báo). Link cũ `/sales?tab=x` → `/sales/x`, `/sales?customer=` → `/sales/customers?customer=` (redirect trong `routes/router.tsx`).
 
 ## Chi tiết
 
