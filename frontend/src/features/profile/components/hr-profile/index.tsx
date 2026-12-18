@@ -3,6 +3,7 @@ import { Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { PhoneField } from '@/components/common/phone-field';
 import { FormField } from '@/components/common/FormField';
 import { Label } from '@/components/common/label';
 import { Textarea } from '@/components/common/textarea';
@@ -68,8 +69,8 @@ export function ProfileRequestsPanel() {
   );
 }
 
-const C_FIELDS: { key: keyof IContact; label: string; wide?: boolean }[] = [
-  { key: 'phone', label: 'Số điện thoại' }, { key: 'emergencyContactPhone', label: 'SĐT liên hệ khẩn cấp' },
+const C_FIELDS: { key: keyof IContact; label: string; wide?: boolean; phone?: boolean }[] = [
+  { key: 'phone', label: 'Số điện thoại', phone: true }, { key: 'emergencyContactPhone', label: 'SĐT liên hệ khẩn cấp', phone: true },
   { key: 'currentAddress', label: 'Địa chỉ hiện tại', wide: true }, { key: 'permanentAddress', label: 'Địa chỉ thường trú', wide: true },
   { key: 'emergencyContactName', label: 'Người liên hệ khẩn cấp' }, { key: 'emergencyContactRelation', label: 'Quan hệ' },
 ];
@@ -102,7 +103,9 @@ export function EmployeePrivateDialog({ employeeId, name, onClose }: { employeeI
           }); }}>
             <div className="text-xs font-semibold uppercase text-muted-foreground sm:col-span-2">Liên hệ</div>
             {C_FIELDS.map((f) => <div key={f.key} className={f.wide ? 'sm:col-span-2' : undefined}>
-              <FormField id={`hp-${f.key}`} label={f.label} value={c[f.key] ?? ''} error={errors[f.key]} onChange={(e) => setC({ ...c, [f.key]: e.target.value || null })} /></div>)}
+              {f.phone
+                ? <PhoneField id={`hp-${f.key}`} label={f.label} value={c[f.key]} error={errors[f.key]} onValueChange={(v) => setC((x) => x && ({ ...x, [f.key]: v || null }))} />
+                : <FormField id={`hp-${f.key}`} label={f.label} value={c[f.key] ?? ''} error={errors[f.key]} onChange={(e) => setC({ ...c, [f.key]: e.target.value || null })} />}</div>)}
             <div className="pt-2 text-xs font-semibold uppercase text-muted-foreground sm:col-span-2">Giấy tờ & ngân hàng</div>
             {S_FIELDS.map((f) => <div key={f.key} className={f.wide ? 'sm:col-span-2' : undefined}>
               <FormField id={`hp-${f.key}`} label={f.label} type={f.type} value={s[f.key] ?? ''} error={errors[f.key]} onChange={(e) => setS({ ...s, [f.key]: e.target.value || null })} /></div>)}

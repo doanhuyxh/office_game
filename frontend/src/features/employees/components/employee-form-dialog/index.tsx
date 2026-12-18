@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { PhoneField } from '@/components/common/phone-field';
 import { FormField } from '@/components/common/FormField';
 import { Label } from '@/components/common/label';
 import { SelectField } from '@/components/common/SelectField';
@@ -86,7 +87,7 @@ export function EmployeeFormDialog({ open, onOpenChange, employee, note, dateOfB
           <FormField id="fullName" label="Họ tên *" required value={form.fullName} onChange={(e) => set('fullName', e.target.value)} error={errors.fullName} />
           <FormField id="email" label="Email cá nhân" type="email" value={form.email ?? ''} maxLength={256} onChange={(e) => set('email', e.target.value)}
             hint="Dùng để gửi lời mời / đặt lại mật khẩu" error={errors.email} />
-          <FormField id="phone" label="Số điện thoại" value={form.phone ?? ''} onChange={(e) => set('phone', e.target.value)} error={errors.phone} />
+          <PhoneField id="phone" label="Số điện thoại" value={form.phone} onValueChange={(v) => set('phone', v)} error={errors.phone} />
           <SelectField id="departmentId" label="Phòng ban" allowEmpty value={form.departmentId} onChange={changeDepartment}
             options={departmentOptions(departments)} error={errors.departmentId} />
           <SelectField id="positionId" label="Chức vụ" allowEmpty value={form.positionId} onChange={(v) => set('positionId', v)}

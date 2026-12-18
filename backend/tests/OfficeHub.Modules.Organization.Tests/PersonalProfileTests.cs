@@ -12,7 +12,17 @@ public class PersonalProfileTests
     [InlineData("+84 901-234-567", true)]
     [InlineData("12345", false)]
     [InlineData("090abc4567", false)]
+    [InlineData("0901 23", false)]                // quá ngắn theo quy tắc VN (TEST-325)
+    [InlineData("+65 9123 4567", true)]           // số nước ngoài có mã quốc gia
     public void Phone(string? s, bool ok) => Assert.Equal(ok, PersonalProfile.ValidPhone(s));
+
+    [Theory]
+    [InlineData("0901 234 567", "+84901234567")]
+    [InlineData("+84 901-234-567", "+84901234567")]
+    [InlineData("0084901234567", "+84901234567")]
+    [InlineData("+65 9123 4567", "+6591234567")]
+    [InlineData("  ", null)]
+    public void NormalizePhone_stores_E164(string s, string? e164) => Assert.Equal(e164, PersonalProfile.NormalizePhone(s));
 
     [Theory]
     [InlineData("079095001234", true)]

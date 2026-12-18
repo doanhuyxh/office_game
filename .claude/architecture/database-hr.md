@@ -2,7 +2,7 @@
 
 > Phần của [database.md](database.md) — schema `org`, `attendance`. Schema `identity`: [database-identity.md](database-identity.md).
 
-## Schema `org` — `OrgDbContext` (migration `InitialOrganization` … `PositionPostNewsViaAi` — danh sách: thư mục `Infrastructure/Migrations`)
+## Schema `org` — `OrgDbContext` (migration `InitialOrganization` … `NormalizeEmployeePhoneE164` (TEST-325, chỉ dữ liệu: SĐT về E.164) — danh sách: thư mục `Infrastructure/Migrations`)
 
 Mọi entity kế thừa `Entity` (`Id`, `CreatedAt`, `UpdatedAt`, `DeletedAt`). `SaveChangesAsync` tự điền `CreatedAt/UpdatedAt`. **Xoá mềm** (`DeletedAt`) + `HasQueryFilter(x => x.DeletedAt == null)` cho cả 3 bảng.
 

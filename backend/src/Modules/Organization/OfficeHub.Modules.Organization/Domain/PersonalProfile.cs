@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using OfficeHub.BuildingBlocks.Text;
 
 namespace OfficeHub.Modules.Organization.Domain;
 
@@ -28,14 +29,19 @@ public static partial class PersonalProfile
         ["image/jpeg"] = "jpg", ["image/png"] = "png", ["image/webp"] = "webp",
     };
 
-    [GeneratedRegex(@"^\+?[0-9 .\-()]{8,20}$")] private static partial Regex PhoneRx();
     [GeneratedRegex(@"^[0-9]{12}$")] private static partial Regex IdRx();          // CCCD gắn chip: 12 số
     [GeneratedRegex(@"^[0-9]{6,20}$")] private static partial Regex BankAccountRx();
 
     /// <summary>Bỏ khoảng trắng / dấu chấm / gạch (người dùng hay gõ "0123 456 789").</summary>
     public static string Digits(string s) => new(s.Where(char.IsDigit).ToArray());
 
-    public static bool ValidPhone(string? s) => string.IsNullOrWhiteSpace(s) || PhoneRx().IsMatch(s.Trim());
+    public const string PhoneInvalid = "Số điện thoại không hợp lệ (ghi kèm mã quốc gia nếu là số nước ngoài, vd +65…)";
+
+    /// <summary>SĐT hợp lệ theo quốc gia (libphonenumber, mặc định VN) — TEST-325; trống = hợp lệ.</summary>
+    public static bool ValidPhone(string? s) => PhoneFormat.Normalize(s).Valid;
+
+    /// <summary>SĐT lưu dạng E.164 (+84912345678); gọi sau khi đã kiểm hợp lệ. Trống → null.</summary>
+    public static string? NormalizePhone(string? s) => PhoneFormat.Normalize(s).E164;
     public static bool ValidIdNumber(string? s) => string.IsNullOrEmpty(s) || IdRx().IsMatch(Digits(s));
     public static bool ValidBankAccount(string? s) => string.IsNullOrEmpty(s) || BankAccountRx().IsMatch(Digits(s));
 

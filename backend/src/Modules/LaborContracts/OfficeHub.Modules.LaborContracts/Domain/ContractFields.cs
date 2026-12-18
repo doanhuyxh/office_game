@@ -1,5 +1,6 @@
 using System.Globalization;
 using OfficeHub.BuildingBlocks.Documents;
+using OfficeHub.BuildingBlocks.Text;
 
 namespace OfficeHub.Modules.LaborContracts.Domain;
 
@@ -58,7 +59,7 @@ public static class ContractFields
             ["MaNhanVien"] = s.Code,
             ["NgaySinh"] = D(s.DateOfBirth),
             ["Email"] = s.Email ?? "",
-            ["SoDienThoai"] = s.Phone ?? "",
+            ["SoDienThoai"] = PhoneFormat.Display(s.Phone), // E.164 → "+84 912 345 678" (TEST-325)
             ["SoCCCD"] = s.IdNumber ?? "",
             ["NgayCapCCCD"] = D(s.IdIssuedOn),
             ["NoiCapCCCD"] = s.IdIssuedPlace ?? "",

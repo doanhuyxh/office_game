@@ -11,6 +11,10 @@ Chủ dự án chốt 2026-11-06. Về [organization.md](organization.md).
 
 - CCCD / số tài khoản mã hoá AES-GCM (`IFieldEncryptor`, `Encryption__Key`); lịch sử sửa tự che (tên cột kết thúc `Encrypted`). Quy tắc thuần: `Domain/PersonalProfile.cs` (`Validate`, `Normalize` — bỏ ký tự không phải số, chủ TK viết hoa; `Mask`), test `PersonalProfileTests`.
 - Yêu cầu: bảng `org.profile_change_requests` [Audited] (`DataEncrypted` = JSON `SensitiveChange`: null = không đổi, `""` = xoá). Mỗi nhân viên tối đa 1 Pending (409). Không đổi gì / giống hiện tại → 400. Duyệt: áp vào hồ sơ; từ chối: bắt buộc lý do. Chuông: `profile_change_requested` (HR) · `profile_change_approved` / `rejected` (nhân viên), không email.
+- **SĐT lưu E.164** (`+84912345678`, TEST-325) cho `Phone` + `EmergencyContactPhone`, mọi đường ghi (tự sửa, HR sửa thẳng, form nhân viên, nhập Excel):
+  kiểm hợp lệ theo quốc gia bằng `PhoneFormat` (BuildingBlocks, libphonenumber — như khách hàng TEST-320, [sales.md](sales.md)); `0912…` hiểu là VN, số nước
+  ngoài ghi `+65…`; sai → 400 `phone` / `emergencyContactPhone`. Migration `NormalizeEmployeePhoneE164` đổi dữ liệu cũ dạng chắc chắn; số không nhận ra
+  giữ nguyên — ô nhập (`PhoneField`, chọn mã quốc gia) báo "SĐT cũ chưa chuẩn". Mẫu hợp đồng lao động in `SoDienThoai` dạng `+84 912 345 678`.
 - Danh bạ: điện thoại hiện cho mọi người; địa chỉ, liên hệ khẩn cấp, CCCD, ngân hàng **không** có trong `/api/org/employees`. `EmployeeListItem.avatarUrl`.
 
 ## API `/api/org/profile` — CỐ Ý ngoài allowlist token AI (`AccessTokenAuth`): CCCD / ngân hàng không bao giờ ra MCP
@@ -18,7 +22,7 @@ Chủ dự án chốt 2026-11-06. Về [organization.md](organization.md).
 | Method | Path | Quyền |
 | --- | --- | --- |
 | GET | `/me` | chính chủ → `MyProfileDto` (công việc chỉ xem, `contact`, `sensitive` giải mã, `pending`, `lastDecided`); 404 `no_employee_profile` |
-| PUT | `/me/contact` | chính chủ (validate SĐT, độ dài) |
+| PUT | `/me/contact` | chính chủ (SĐT hợp lệ theo quốc gia → lưu E.164; độ dài) |
 | POST / DELETE | `/me/avatar` | chính chủ (multipart `file`; ảnh cũ xoá best-effort) |
 | POST | `/me/requests` | `{ change: SensitiveChange, note }` |
 | DELETE | `/me/requests/{id}` | huỷ yêu cầu Pending của mình |

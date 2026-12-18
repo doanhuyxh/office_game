@@ -3,7 +3,7 @@ import type { CountryCode } from 'libphonenumber-js';
 import { Input } from '@/components/common/input';
 import { Label } from '@/components/common/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/common/select';
-import { joinPhone, PHONE_COUNTRIES, splitPhone } from '@/utils/phone';
+import { isStandardPhone, joinPhone, PHONE_COUNTRIES, splitPhone } from '@/utils/phone';
 
 /**
  * Label + chọn quốc gia (mặc định 🇻🇳 +84) + ô số điện thoại (TEST-320). Gõ / dán kiểu nào cũng được (`0912 345 678`, `+65 9123 4567`…);
@@ -22,10 +22,13 @@ export function PhoneField({ id, label, value, onValueChange, error, hint }: {
   const [country, setCountry] = useState<CountryCode>(init.country);
   const [national, setNational] = useState(init.national);
   const [prev, setPrev] = useState(value);
+  // Giá trị nạp từ bản ghi (không phải do gõ) — số cũ chưa chuẩn thì nhắc nhập lại (TEST-325)
+  const [loaded, setLoaded] = useState(value);
   // Giá trị đổi từ ngoài (mở bản ghi khác, reset form) → tách lại; đổi do chính ô này gõ thì giữ nguyên chữ đang gõ.
   if (value !== prev) {
     setPrev(value);
     if (joinPhone(country, national) !== (value ?? '')) {
+      setLoaded(value);
       const s = splitPhone(value);
       setCountry(s.country);
       setNational(s.national);
@@ -50,7 +53,9 @@ export function PhoneField({ id, label, value, onValueChange, error, hint }: {
         <Input id={id} type="tel" inputMode="tel" autoComplete="tel" maxLength={30} placeholder={country === 'VN' ? '0912 345 678' : ''}
           aria-invalid={!!error} value={national} onChange={(e) => { setNational(e.target.value); emit(country, e.target.value); }} />
       </div>
-      {error ? <p className="text-xs text-destructive">{error}</p> : hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+      {error ? <p className="text-xs text-destructive">{error}</p>
+        : value && value === loaded && !isStandardPhone(value) ? <p className="text-xs text-warning">SĐT cũ chưa chuẩn — nhập lại kèm mã quốc gia</p>
+        : hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }

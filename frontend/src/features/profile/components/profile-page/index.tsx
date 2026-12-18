@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/common/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { PhoneField } from '@/components/common/phone-field';
 import { FormField } from '@/components/common/FormField';
 import { Label } from '@/components/common/label';
 import { PersonAvatar } from '@/components/common/PersonAvatar';
@@ -67,13 +68,13 @@ function Overview({ p }: { p: IMyProfile }) {
 
 // ---------------- Liên hệ (tự sửa) ----------------
 
-const CONTACT_FIELDS: { key: keyof IContact; label: string; placeholder?: string; wide?: boolean }[] = [
-  { key: 'phone', label: 'Số điện thoại', placeholder: '0901 234 567' },
+const CONTACT_FIELDS: { key: keyof IContact; label: string; placeholder?: string; wide?: boolean; phone?: boolean }[] = [
+  { key: 'phone', label: 'Số điện thoại', phone: true },
   { key: 'currentAddress', label: 'Địa chỉ hiện tại', wide: true },
   { key: 'permanentAddress', label: 'Địa chỉ thường trú', wide: true },
   { key: 'emergencyContactName', label: 'Người liên hệ khẩn cấp' },
   { key: 'emergencyContactRelation', label: 'Quan hệ', placeholder: 'Vd: Bố, Mẹ, Vợ, Chồng' },
-  { key: 'emergencyContactPhone', label: 'SĐT người liên hệ' },
+  { key: 'emergencyContactPhone', label: 'SĐT người liên hệ', phone: true },
 ];
 
 export function ContactForm({ value, onSave, saving, error }: { value: IContact; onSave: (c: IContact) => void; saving: boolean; error: unknown }) {
@@ -85,8 +86,10 @@ export function ContactForm({ value, onSave, saving, error }: { value: IContact;
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); onSave(form); }}>
       {CONTACT_FIELDS.map((f) => (
         <div key={f.key} className={f.wide ? 'sm:col-span-2' : undefined}>
-          <FormField id={`c-${f.key}`} label={f.label} value={form[f.key] ?? ''} placeholder={f.placeholder} error={errors[f.key]}
-            onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} />
+          {f.phone
+            ? <PhoneField id={`c-${f.key}`} label={f.label} value={form[f.key]} error={errors[f.key]} onValueChange={(v) => setForm((x) => ({ ...x, [f.key]: v }))} />
+            : <FormField id={`c-${f.key}`} label={f.label} value={form[f.key] ?? ''} placeholder={f.placeholder} error={errors[f.key]}
+              onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} />}
         </div>
       ))}
       <div className="sm:col-span-2"><Button type="submit" loading={saving} disabled={!dirty} loadingText="Đang lưu…">Lưu thông tin liên hệ</Button></div>

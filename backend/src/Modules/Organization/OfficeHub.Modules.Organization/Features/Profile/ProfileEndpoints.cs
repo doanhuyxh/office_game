@@ -89,8 +89,8 @@ internal static class ProfileEndpoints
         new(e.DateOfBirth, Dec(enc, e.IdNumberEncrypted), e.IdIssuedOn, e.IdIssuedPlace, e.BankName, Dec(enc, e.BankAccountEncrypted), e.BankAccountHolder);
 
     private static Validation ValidateContact(ContactDto c) => new Validation()
-        .When(!PersonalProfile.ValidPhone(c.Phone), "phone", "Số điện thoại không hợp lệ")
-        .When(!PersonalProfile.ValidPhone(c.EmergencyContactPhone), "emergencyContactPhone", "Số điện thoại không hợp lệ")
+        .When(!PersonalProfile.ValidPhone(c.Phone), "phone", PersonalProfile.PhoneInvalid)
+        .When(!PersonalProfile.ValidPhone(c.EmergencyContactPhone), "emergencyContactPhone", PersonalProfile.PhoneInvalid)
         .MaxLength(c.CurrentAddress, PersonalProfile.AddressMax, "currentAddress", "Địa chỉ hiện tại")
         .MaxLength(c.PermanentAddress, PersonalProfile.AddressMax, "permanentAddress", "Địa chỉ thường trú")
         .MaxLength(c.EmergencyContactName, PersonalProfile.NameMax, "emergencyContactName", "Người liên hệ")
@@ -98,12 +98,12 @@ internal static class ProfileEndpoints
 
     private static void ApplyContact(Employee e, ContactDto c)
     {
-        e.Phone = Clean(c.Phone, 30);
+        e.Phone = PersonalProfile.NormalizePhone(c.Phone);
         e.CurrentAddress = Clean(c.CurrentAddress, PersonalProfile.AddressMax);
         e.PermanentAddress = Clean(c.PermanentAddress, PersonalProfile.AddressMax);
         e.EmergencyContactName = Clean(c.EmergencyContactName, PersonalProfile.NameMax);
         e.EmergencyContactRelation = Clean(c.EmergencyContactRelation, PersonalProfile.RelationMax);
-        e.EmergencyContactPhone = Clean(c.EmergencyContactPhone, 30);
+        e.EmergencyContactPhone = PersonalProfile.NormalizePhone(c.EmergencyContactPhone);
     }
 
     /// <summary>Áp yêu cầu đã duyệt: null = giữ nguyên; chuỗi rỗng = xoá.</summary>

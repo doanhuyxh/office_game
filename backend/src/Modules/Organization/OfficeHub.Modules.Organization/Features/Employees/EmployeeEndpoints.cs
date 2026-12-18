@@ -186,7 +186,7 @@ internal static class EmployeeEndpoints
     {
         e.FullName = r.FullName.Trim();
         e.Email = string.IsNullOrWhiteSpace(r.Email) ? null : r.Email.Trim().ToLowerInvariant();
-        e.Phone = string.IsNullOrWhiteSpace(r.Phone) ? null : r.Phone.Trim();
+        e.Phone = PersonalProfile.NormalizePhone(r.Phone);
         e.DateOfBirth = r.DateOfBirth;
         e.DepartmentId = r.DepartmentId;
         e.PositionId = r.PositionId;
@@ -207,6 +207,7 @@ internal static class EmployeeEndpoints
             .MaxLength(r.Email?.Trim(), Employee.EmailMaxLength, "email", "Email") // TEST-311: quá cột varchar → 400 thay vì lỗi lưu
             .MaxLength(r.Note?.Trim(), Employee.NoteMaxLength, "note", "Ghi chú")
             .MaxLength(r.Phone, 30, "phone", "Số điện thoại")
+            .When(!PersonalProfile.ValidPhone(r.Phone), "phone", PersonalProfile.PhoneInvalid)
             .MaxLength(r.JobTitle, 150, "jobTitle", "Chức danh")
             .When(r.JoinedAt == default, "joinedAt", "Ngày vào làm không được để trống")
             .When(r.Status is not null && !Enum.TryParse<EmployeeStatus>(r.Status, true, out _), "status", "Trạng thái không hợp lệ")

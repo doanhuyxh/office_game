@@ -92,7 +92,7 @@ ok('HR token xem hồ sơ cơ bản S: đúng trường', hs.status === 200 && h
 ok('Phản hồi CHỈ gồm tập trường đã chốt (không email / điện thoại / ngày sinh / ghi chú / tài khoản / CCCD / ngân hàng / địa chỉ / lương)',
   JSON.stringify(Object.keys(hs.body ?? {}).sort()) === JSON.stringify([...KEYS].sort()), Object.keys(hs.body ?? {}));
 const raw = JSON.stringify(hs.body);
-ok('Không lộ giá trị nhạy cảm trong JSON', !raw.includes('1990-01-02') && !raw.includes('ghi chú riêng') && !raw.includes('0900000000') && !raw.includes('@e2e.test'));
+ok('Không lộ giá trị nhạy cảm trong JSON', !raw.includes('1990-01-02') && !raw.includes('ghi chú riêng') && !raw.includes('0900000000') && !raw.includes('+84900000000') && !raw.includes('@e2e.test'));
 ok('HR token xem người ngoài O → 200', (await sum(H, O.e.id)).status === 200);
 ok('Quản lý M: bản thân, cấp dưới trực tiếp S, gián tiếp S2 → 200', [(await sum(M, M.e.id)).status, (await sum(M, S.e.id)).status, (await sum(M, S2.e.id)).status].every((x) => x === 200));
 ok('Quản lý M xem O (không phải cấp dưới) → 403', (await sum(M, O.e.id)).status === 403);

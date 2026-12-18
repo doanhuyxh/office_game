@@ -42,7 +42,9 @@ ok('SĐT sai → 400', bad.status === 400 && bad.body.errors?.phone, bad.body);
 const contact = { phone: '0901 234 567', currentAddress: '34 Nguyễn Trãi, Q.5', permanentAddress: '12 Lê Lợi, Q.1', emergencyContactName: 'Nguyễn Thị Mẹ', emergencyContactRelation: 'Mẹ', emergencyContactPhone: '0912345678' };
 const saved = await json(nv.c, 'PUT', '/api/org/profile/me/contact', contact);
 ok('tự sửa liên hệ — có hiệu lực ngay', saved.status === 200 && saved.body.contact.emergencyContactName === 'Nguyễn Thị Mẹ', saved.body);
-ok('SĐT mới hiện trong danh bạ', (await json(hr.c, 'GET', '/api/org/employees')).body.find((x: any) => x.code === 'NV971')?.phone === '0901 234 567');
+ok('SĐT lưu E.164 (TEST-325), hiện trong danh bạ', (await json(hr.c, 'GET', '/api/org/employees')).body.find((x: any) => x.code === 'NV971')?.phone === '+84901234567'
+  && saved.body.contact.phone === '+84901234567' && saved.body.contact.emergencyContactPhone === '+84912345678', saved.body.contact);
+ok('SĐT quá ngắn theo quy tắc VN → 400 (TEST-325)', !!(await json(nv.c, 'PUT', '/api/org/profile/me/contact', { ...contact, emergencyContactPhone: '0901 23' })).body?.errors?.emergencyContactPhone);
 
 // ---------- Ảnh đại diện ----------
 const { deflateSync } = await import('node:zlib');
