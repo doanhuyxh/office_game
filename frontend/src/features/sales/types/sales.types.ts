@@ -6,9 +6,25 @@ export type BillingKind = 'Milestone' | 'Monthly' | 'OneTime';
 export type ContractStatus = 'Active' | 'Completed' | 'Cancelled';
 export type InstallmentState = 'Upcoming' | 'DueSoon' | 'Overdue' | 'Partial' | 'Paid' | 'Cancelled';
 
+/** Kênh khách đến (TEST-321) — khớp enum `AcquisitionChannel` ở BE. */
+export type AcquisitionChannel = 'Organic' | 'PaidAds' | 'Social' | 'Referral' | 'Event' | 'Outbound' | 'Other';
+/** Nguồn khách lần đầu — bản ghi JSON (`CustomerAttribution` ở BE); trường trống không có trong JSON. */
+export interface ICustomerAttribution {
+  v: number; channel: AcquisitionChannel; platform?: string; source?: string; medium?: string; campaign?: string; campaignId?: string; adGroup?: string; ad?: string;
+  term?: string; content?: string; landingUrl?: string; referrerUrl?: string; referredBy?: string;
+  clickIds?: { gclid?: string; fbclid?: string; ttclid?: string }; capturedAt: string; capturedBy: string; extra?: Record<string, string>;
+}
+/** Dữ liệu nguồn khách gửi lên (BE chuẩn hoá + tách UTM từ `landingUrl`). */
+export interface IAttributionInput {
+  channel?: AcquisitionChannel | null; platform?: string | null; source?: string | null; medium?: string | null; campaign?: string | null; campaignId?: string | null;
+  adGroup?: string | null; ad?: string | null; term?: string | null; content?: string | null; landingUrl?: string | null; referrerUrl?: string | null;
+  referredBy?: string | null; gclid?: string | null; fbclid?: string | null; ttclid?: string | null; extra?: Record<string, string> | null;
+}
+export interface ICustomerFilters { channel?: AcquisitionChannel; platform?: string; campaign?: string }
 export interface ICustomer {
   id: string; code: string; name: string; kind: CustomerKind; taxCode: string | null; phone: string | null; email: string | null; source: string | null;
   ownerEmployeeId: string; ownerName: string; isActive: boolean; createdAt: string; openOpportunities: number; activeContracts: number;
+  attribution: ICustomerAttribution | null;
 }
 export interface IContact { id: string; name: string; title: string | null; phone: string | null; email: string | null; isPrimary: boolean }
 export interface IActivity {
@@ -54,6 +70,8 @@ export interface IReceivables { outstanding: number; overdue: number; dueSoon: n
 export interface ICustomerRequest {
   name: string; kind: CustomerKind; taxCode?: string | null; address?: string | null; phone?: string | null; email?: string | null; source?: string | null; note?: string | null;
   ownerEmployeeId?: string | null; isActive?: boolean;
+  /** Không gửi (undefined) khi sửa = giữ nguyên nguồn cũ. */
+  attribution?: IAttributionInput;
 }
 export interface IContactRequest { name: string; title?: string | null; phone?: string | null; email?: string | null; isPrimary?: boolean }
 export interface IActivityRequest { kind: ActivityKind; content: string; opportunityId?: string | null; nextAction?: string | null; nextActionOn?: string | null }

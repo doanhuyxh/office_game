@@ -75,7 +75,7 @@ const Dev1 = await mkEmp('d1', `R1${stamp}`, 'Dev CR', pPlain, PM.e.id, ['employ
 const O = await mkEmp('out', `RO${stamp}`, 'Người Ngoài CR', pPlain, null, ['employee']);
 ok('5 nhân viên đăng nhập', [D, A, PM, Dev1, O].every((x) => !!x.cookie));
 
-const cust = (await json(PM.cookie, 'POST', '/api/sales/customers', { name: `Khách CR ${stamp}` })).body;
+const cust = (await json(PM.cookie, 'POST', '/api/sales/customers', { attribution: { channel: 'Other' }, name: `Khách CR ${stamp}` })).body;
 const kc = await json(PM.cookie, 'POST', '/api/sales/contracts', { code: `HD-R-${stamp}`, customerId: cust, title: 'App CR', valueBeforeTax: 100_000_000, vatRate: 10,
   signedOn: today, billing: 'Milestone', installments: [{ title: 'Trọn gói', dueOn: addDays(30), amount: 110_000_000 }] });
 ok('Hợp đồng bán 100tr + VAT 10 %', kc.status === 201, kc);

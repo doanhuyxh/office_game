@@ -72,7 +72,7 @@ const S = await mkEmp('sale', 'Sale BG', pPlain, M.e.id, ['employee']);
 const O = await mkEmp('out', 'Người Ngoài BG', pPlain, null, ['employee']);
 ok('4 nhân viên đăng nhập', [D, M, S, O].every((x) => !!x.cookie));
 
-const cust = (await json(S.cookie, 'POST', '/api/sales/customers', { name: `Khách BG ${stamp}`, taxCode: `03${Date.now().toString().slice(-8)}`, address: '12 Lê Lợi' })).body;
+const cust = (await json(S.cookie, 'POST', '/api/sales/customers', { attribution: { channel: 'Other' }, name: `Khách BG ${stamp}`, taxCode: `03${Date.now().toString().slice(-8)}`, address: '12 Lê Lợi' })).body;
 await json(S.cookie, 'POST', `/api/sales/customers/${cust}/contacts`, { name: 'Nguyễn Liên Hệ', title: 'Giám đốc', isPrimary: true });
 
 // ---------- Cấu hình ----------

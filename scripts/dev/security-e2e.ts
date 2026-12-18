@@ -278,7 +278,7 @@ const delTwin = await json(X2.cookie, 'DELETE', `/api/projects/tasks/${tk.body}`
 ok('X2 trùng HỌ TÊN với người tạo xoá việc → 403', delTwin.status === 403, delTwin);
 ok('X1 (người tạo) xoá việc của mình → 204', (await json(X1.cookie, 'DELETE', `/api/projects/tasks/${tk.body}`)).status === 204);
 
-const cust = (await json(S.cookie, 'POST', '/api/sales/customers', { name: `Khách bảo mật ${stamp}` })).body;
+const cust = (await json(S.cookie, 'POST', '/api/sales/customers', { attribution: { channel: 'Other' }, name: `Khách bảo mật ${stamp}` })).body;
 const kc = await json(S.cookie, 'POST', '/api/sales/contracts', { code: `HD-SEC-${stamp}`, customerId: cust, title: 'HĐ bảo mật', valueBeforeTax: 10_000_000, vatRate: 0,
   signedOn: today2, billing: 'Milestone', installments: [{ title: 'Một đợt', dueOn: today2, amount: 10_000_000 }] });
 ok('nhân viên S tạo hợp đồng bán (S phụ trách)', kc.status === 201, kc);

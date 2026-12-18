@@ -10,7 +10,8 @@ import { useEmployees } from '@/features/employees';
 import { errorMessage, fieldErrors } from '@/utils/errors';
 import { salesApi } from '../../api/sales.api';
 import { useSalesMutation } from '../../hooks/useSales';
-import type { CustomerKind, ICustomerDetail, ICustomerRequest } from '../../types/sales.types';
+import type { CustomerKind, IAttributionInput, ICustomerDetail, ICustomerRequest } from '../../types/sales.types';
+import { AttributionFields, attributionToInput, hasAttributionInput } from '../attribution-fields';
 import { CUSTOMER_KIND } from '../../utils/labels';
 
 const empty: ICustomerRequest = { name: '', kind: 'Company', taxCode: '', address: '', phone: '', email: '', source: '', note: '', ownerEmployeeId: null, isActive: true };
@@ -18,6 +19,7 @@ const empty: ICustomerRequest = { name: '', kind: 'Company', taxCode: '', addres
 /** Thêm / sửa khách hàng. Người phụ trách mặc định = tôi; giao cho người khác chỉ được nếu là cấp dưới (back-end kiểm tra). */
 export function CustomerFormDialog({ open, detail, onClose, onCreated }: { open: boolean; detail?: ICustomerDetail | null; onClose: () => void; onCreated?: (id: string) => void }) {
   const [f, setF] = useState<ICustomerRequest>(empty);
+  const [attr, setAttr] = useState<IAttributionInput>({});
   const employees = useEmployees().data ?? [];
   const save = useSalesMutation((b: ICustomerRequest) => salesApi.saveCustomer(detail?.customer.id, b));
   useEffect(() => {
@@ -26,20 +28,23 @@ export function CustomerFormDialog({ open, detail, onClose, onCreated }: { open:
     const c = detail?.customer;
     setF(c ? { name: c.name, kind: c.kind, taxCode: c.taxCode ?? '', address: detail?.address ?? '', phone: c.phone ?? '', email: c.email ?? '', source: c.source ?? '',
       note: detail?.note ?? '', ownerEmployeeId: c.ownerEmployeeId, isActive: c.isActive } : empty);
+    setAttr(attributionToInput(c?.attribution));
     /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [open, detail?.customer.id]);
   const errors = fieldErrors(save.error);
   const set = <K extends keyof ICustomerRequest>(k: K, v: ICustomerRequest[K]) => setF((x) => ({ ...x, [k]: v }));
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{detail ? `Sửa khách ${detail.customer.code}` : 'Thêm khách hàng'}</DialogTitle>
           <DialogDescription>Khách chỉ hiện với người phụ trách, quản lý của họ và Ban giám đốc / kế toán.</DialogDescription>
         </DialogHeader>
         <form className="grid gap-3" onSubmit={(e) => {
           e.preventDefault();
-          save.mutate({ ...f, ownerEmployeeId: f.ownerEmployeeId || null }, {
+          // Khách mới luôn gửi nguồn (BE bắt buộc kênh); sửa khách: chưa nhập gì → không gửi, BE giữ nguyên.
+          const attribution = !detail || hasAttributionInput(attr) ? attr : undefined;
+          save.mutate({ ...f, ownerEmployeeId: f.ownerEmployeeId || null, attribution }, {
             onSuccess: (id) => { toast.success('Đã lưu khách hàng'); onClose(); if (!detail && typeof id === 'string') onCreated?.(id); },
             onError: (err) => !Object.keys(fieldErrors(err)).length && toast.error(errorMessage(err)),
           });
@@ -56,10 +61,11 @@ export function CustomerFormDialog({ open, detail, onClose, onCreated }: { open:
           </div>
           <FormField id="cu-addr" label="Địa chỉ" maxLength={300} value={f.address ?? ''} onChange={(e) => set('address', e.target.value)} error={errors.address} />
           <div className="grid grid-cols-2 gap-3">
-            <FormField id="cu-src" label="Nguồn khách" placeholder="Giới thiệu, website…" maxLength={100} value={f.source ?? ''} onChange={(e) => set('source', e.target.value)} error={errors.source} />
+            <FormField id="cu-src" label="Chi tiết nguồn" placeholder="Ghi chú thêm về nguồn…" maxLength={100} value={f.source ?? ''} onChange={(e) => set('source', e.target.value)} error={errors.source} />
             <SelectField id="cu-owner" label="Người phụ trách" allowEmpty emptyLabel="— Tôi —" value={f.ownerEmployeeId ?? null} onChange={(v) => set('ownerEmployeeId', v)}
               options={employees.map((e) => ({ value: e.id, label: `${e.fullName} (${e.code})` }))} error={errors.ownerEmployeeId} />
           </div>
+          <AttributionFields value={attr} onChange={setAttr} errors={errors} required={!detail} />
           <FormField id="cu-note" label="Ghi chú" maxLength={2000} value={f.note ?? ''} onChange={(e) => set('note', e.target.value)} error={errors.note} />
           {detail && <label className="flex items-center gap-2 text-sm"><Checkbox checked={f.isActive ?? true} onCheckedChange={(c) => set('isActive', c === true)} /> Đang giao dịch (bỏ chọn = ngừng, ẩn khỏi danh sách)</label>}
           <DialogFooter><Button type="button" variant="outline" onClick={onClose}>Huỷ</Button><Button type="submit" loading={save.isPending} loadingText="Đang lưu…">Lưu</Button></DialogFooter>

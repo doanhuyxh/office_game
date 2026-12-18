@@ -94,7 +94,7 @@ if (phase === 'a') {
   for (const x of [Dev1, Dev2, PM]) await json(x.cookie, 'POST', '/api/attendance/check', { source: 'web' });
 
   // Hai hợp đồng bán: K1 100tr VAT 10 % (2 đợt), K2 50tr VAT 8 % (1 đợt)
-  const cust = (await json(PM.cookie, 'POST', '/api/sales/customers', { name: `Khách CP ${stamp}` })).body;
+  const cust = (await json(PM.cookie, 'POST', '/api/sales/customers', { attribution: { channel: 'Other' }, name: `Khách CP ${stamp}` })).body;
   const mkK = async (code: string, before: number, vat: number, installments: object[]) =>
     json(PM.cookie, 'POST', '/api/sales/contracts', { code, customerId: cust, title: code, valueBeforeTax: before, vatRate: vat, signedOn: today, billing: 'Milestone', installments });
   const k1 = await mkK(`HD-C1-${stamp}`, 100_000_000, 10, [{ title: 'Đợt 1', dueOn: today, amount: 40_000_000 }, { title: 'Đợt 2', dueOn: addDays(60), amount: 70_000_000 }]);

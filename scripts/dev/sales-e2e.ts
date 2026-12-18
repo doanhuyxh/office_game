@@ -81,16 +81,22 @@ const tax = String(Date.now()).slice(-10);
 const phone7 = String(Date.now()).slice(-7); // SĐT riêng mỗi lần chạy (TEST-320)
 
 // ---------- Khách hàng + quyền xem ----------
-const c1 = await json(S1.cookie, 'POST', '/api/sales/customers', { name: `Cty Alpha ${stamp}`, kind: 'Company', taxCode: tax, phone: `090 ${phone7.slice(0, 3)} ${phone7.slice(3)}`, email: 'Contact@Alpha.vn', source: 'Giới thiệu' });
-const c2 = await json(S2.cookie, 'POST', '/api/sales/customers', { name: `Cty Beta ${stamp}`, kind: 'Company' });
+const LP = `https://abc.vn/lp?utm_source=Facebook&utm_medium=CPC&utm_campaign=E2E_${stamp}&fbclid=FbX1`;
+const c1 = await json(S1.cookie, 'POST', '/api/sales/customers', { attribution: { channel: 'PaidAds', platform: 'facebook', landingUrl: LP }, name: `Cty Alpha ${stamp}`, kind: 'Company', taxCode: tax, phone: `090 ${phone7.slice(0, 3)} ${phone7.slice(3)}`, email: 'Contact@Alpha.vn', source: 'Giới thiệu' });
+const c2 = await json(S2.cookie, 'POST', '/api/sales/customers', { attribution: { channel: 'Other' }, name: `Cty Beta ${stamp}`, kind: 'Company' });
 ok('Sale tạo khách (201)', c1.status === 201 && c2.status === 201, [c1, c2]);
 const C1 = c1.body, C2 = c2.body;
-const dup = await json(S2.cookie, 'POST', '/api/sales/customers', { name: 'Trùng MST', taxCode: tax });
+const dup = await json(S2.cookie, 'POST', '/api/sales/customers', { attribution: { channel: 'Other' }, name: 'Trùng MST', taxCode: tax });
 ok('MST trùng → 400 kèm mã khách cũ', dup.status === 400 && /KH-\d{5}/.test(dup.body?.errors?.taxCode?.[0] ?? ''), dup.body);
-ok('SĐT sai (quá ngắn / có chữ) → 400 phone (TEST-320)', (await json(S1.cookie, 'POST', '/api/sales/customers', { name: 'X', phone: '0901' })).body?.errors?.phone?.length === 1
-  && (await json(S1.cookie, 'POST', '/api/sales/customers', { name: 'X', phone: 'abc0901234567' })).status === 400);
-ok('Thiếu tên / email sai → 400', (await json(S1.cookie, 'POST', '/api/sales/customers', { name: ' ', email: 'abc' })).status === 400);
-ok('Admin seed (không hồ sơ) không tạo được khách → 403', (await json(admin, 'POST', '/api/sales/customers', { name: 'X' })).status === 403);
+ok('SĐT sai (quá ngắn / có chữ) → 400 phone (TEST-320)', (await json(S1.cookie, 'POST', '/api/sales/customers', { attribution: { channel: 'Other' }, name: 'X', phone: '0901' })).body?.errors?.phone?.length === 1
+  && (await json(S1.cookie, 'POST', '/api/sales/customers', { attribution: { channel: 'Other' }, name: 'X', phone: 'abc0901234567' })).status === 400);
+ok('Khách mới thiếu kênh → 400 attribution.channel (TEST-321)', !!(await json(S1.cookie, 'POST', '/api/sales/customers', { name: 'X' })).body?.errors?.['attribution.channel']);
+ok('Nguồn sai: nền tảng lạ / link không http → 400 theo field (TEST-321)', (await (async () => {
+  const r = await json(S1.cookie, 'POST', '/api/sales/customers', { name: 'X', attribution: { channel: 'Other', platform: 'myspace', landingUrl: 'abc.vn' } });
+  return !!r.body?.errors?.['attribution.platform'] && !!r.body?.errors?.['attribution.landingUrl'];
+})()));
+ok('Thiếu tên / email sai → 400', (await json(S1.cookie, 'POST', '/api/sales/customers', { attribution: { channel: 'Other' }, name: ' ', email: 'abc' })).status === 400);
+ok('Admin seed (không hồ sơ) không tạo được khách → 403', (await json(admin, 'POST', '/api/sales/customers', { attribution: { channel: 'Other' }, name: 'X' })).status === 403);
 const listOf = async (c: string) => ((await json(c, 'GET', `/api/sales/customers?page=1&pageSize=200&search=${stamp}`)).body.items as any[]).map((x) => x.id);
 ok('Sale 1 chỉ thấy khách của mình', (await listOf(S1.cookie)).includes(C1) && !(await listOf(S1.cookie)).includes(C2));
 ok('Sale 1 mở khách của Sale 2 → 404', (await json(S1.cookie, 'GET', `/api/sales/customers/${C2}`)).status === 404);
@@ -100,12 +106,26 @@ ok('Kế toán / giám đốc (quyền Xem tài chính) thấy tất cả', (awa
 const det = (await json(S1.cookie, 'GET', `/api/sales/customers/${C1}`)).body;
 ok('Chi tiết: mã KH, email chữ thường, SĐT E.164, canEdit', /^KH-\d{5}$/.test(det.customer.code) && det.customer.email === 'contact@alpha.vn'
   && det.customer.phone === `+8490${phone7}` && det.canEdit === true, det.customer);
+const at = det.customer.attribution;
+ok('Nguồn khách: JSON tách UTM + fbclid từ link landing, chữ thường, v=1, manual (TEST-321)', at?.v === 1 && at.channel === 'PaidAds' && at.platform === 'facebook'
+  && at.source === 'facebook' && at.medium === 'cpc' && at.campaign === `e2e_${stamp}` && at.clickIds?.fbclid === 'FbX1' && at.landingUrl === LP && at.capturedBy === 'manual', at);
+const byFilter = async (f: string) => ((await json(M.cookie, 'GET', `/api/sales/customers?page=1&pageSize=200&${f}`)).body.items as any[]).map((x) => x.id);
+ok('Lọc theo chiến dịch (hoa thường bất kỳ) / kênh / nền tảng ra đúng khách (TEST-321)', (await byFilter(`campaign=E2E_${stamp}`)).join() === C1
+  && (await byFilter('channel=PaidAds')).includes(C1) && !(await byFilter('channel=PaidAds')).includes(C2)
+  && (await byFilter('platform=facebook')).includes(C1) && !(await byFilter(`campaign=khac_${stamp}`)).length);
 const byPhone = async (term: string) => ((await json(S1.cookie, 'GET', `/api/sales/customers?page=1&search=${encodeURIComponent(term)}`)).body.items as any[]).map((x) => x.id);
 ok('Tìm theo SĐT gõ 090… / +84 90… / 84 90… đều ra khách lưu +8490… (TEST-320)', (await byPhone(`090${phone7}`)).includes(C1)
   && (await byPhone(`+84 90 ${phone7}`)).includes(C1) && (await byPhone(`8490${phone7}`)).includes(C1));
 ok('Kế toán xem được nhưng không sửa (không phải người phụ trách)', (await json(A.cookie, 'GET', `/api/sales/customers/${C1}`)).body.canEdit === false
   && (await json(A.cookie, 'PUT', `/api/sales/customers/${C1}`, { name: 'x' })).status === 403);
 ok('Sale 1 giao khách cho Sale 2 (không phải cấp dưới) → 400', (await json(S1.cookie, 'PUT', `/api/sales/customers/${C1}`, { name: `Cty Alpha ${stamp}`, taxCode: tax, ownerEmployeeId: S2.e.id })).status === 400);
+ok('Sửa khách không gửi attribution → giữ nguyên nguồn (TEST-321)', (await json(S1.cookie, 'PUT', `/api/sales/customers/${C1}`, { name: `Cty Alpha ${stamp}`, taxCode: tax, email: 'contact@alpha.vn' })).status === 204
+  && (await json(S1.cookie, 'GET', `/api/sales/customers/${C1}`)).body.customer.attribution?.campaign === `e2e_${stamp}`);
+ok('Sửa nguồn → giữ thời điểm ghi nhận lần đầu', await (async () => {
+  const r = await json(S1.cookie, 'PUT', `/api/sales/customers/${C1}`, { name: `Cty Alpha ${stamp}`, taxCode: tax, email: 'contact@alpha.vn', attribution: { channel: 'Referral', referredBy: 'Anh A' } });
+  const a = (await json(S1.cookie, 'GET', `/api/sales/customers/${C1}`)).body.customer.attribution;
+  return r.status === 204 && a.channel === 'Referral' && a.referredBy === 'Anh A' && a.capturedAt === at.capturedAt && !a.campaign;
+})());
 ok('Quản lý chuyển khách C1 sang Sale 2 rồi trả lại', (await json(M.cookie, 'PUT', `/api/sales/customers/${C1}`, { name: `Cty Alpha ${stamp}`, taxCode: tax, ownerEmployeeId: S2.e.id })).status === 204
   && (await json(S1.cookie, 'GET', `/api/sales/customers/${C1}`)).status === 404
   && (await json(M.cookie, 'PUT', `/api/sales/customers/${C1}`, { name: `Cty Alpha ${stamp}`, taxCode: tax, email: 'contact@alpha.vn', ownerEmployeeId: S1.e.id })).status === 204);

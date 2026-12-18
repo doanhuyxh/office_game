@@ -37,6 +37,8 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options) : D
             e.Property(x => x.Phone).HasMaxLength(30);
             e.Property(x => x.Email).HasMaxLength(200);
             e.Property(x => x.Source).HasMaxLength(100);
+            e.Property(x => x.Attribution).HasColumnType("jsonb");
+            e.HasIndex(x => x.Attribution).HasMethod("gin").HasDatabaseName("ix_customers_attribution"); // lọc kênh / nền tảng / chiến dịch bằng @>
             e.Property(x => x.Note).HasMaxLength(2000);
             e.HasIndex(x => x.TaxCode).IsUnique().HasFilter("\"TaxCode\" IS NOT NULL").HasDatabaseName("ux_customers_tax_code");
             e.HasIndex(x => x.OwnerEmployeeId).HasDatabaseName("ix_customers_owner");

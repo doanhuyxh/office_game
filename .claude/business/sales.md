@@ -42,4 +42,5 @@ Không thấy → **404** (không lộ sự tồn tại). Thấy nhưng không s
 
 ## Chi tiết
 
+- [sales-attribution.md](sales-attribution.md) — nguồn khách hàng (kênh, nền tảng, UTM, chiến dịch) dạng bản ghi JSON (TEST-321).
 - [sales-api.md](sales-api.md) — endpoint `/api/sales`.

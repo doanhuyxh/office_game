@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { IPageQuery } from '@/types/api';
 import { salesApi, salesKeys } from '../api/sales.api';
-import type { ContractStatus, InstallmentState, QuoteStatus } from '../types/sales.types';
+import type { ContractStatus, ICustomerFilters, InstallmentState, QuoteStatus } from '../types/sales.types';
 
-export const useCustomers = (search: string, inactive: boolean, q: IPageQuery) =>
-  useQuery({ queryKey: salesKeys.customers(search, inactive, q), queryFn: () => salesApi.customers(search, inactive, q), placeholderData: (prev) => prev });
+export const useCustomers = (search: string, inactive: boolean, q: IPageQuery, f?: ICustomerFilters) =>
+  useQuery({ queryKey: salesKeys.customers(search, inactive, q, f), queryFn: () => salesApi.customers(search, inactive, q, f), placeholderData: (prev) => prev });
 export const useCustomer = (id: string | null) => useQuery({ queryKey: salesKeys.customer(id ?? ''), queryFn: () => salesApi.customer(id!), enabled: !!id });
 export const useOpportunities = () => useQuery({ queryKey: salesKeys.opportunities, queryFn: salesApi.opportunities });
 export const useContracts = (search: string, status: ContractStatus | undefined, q: IPageQuery) =>

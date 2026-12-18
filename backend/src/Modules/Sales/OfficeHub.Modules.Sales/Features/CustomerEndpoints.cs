@@ -13,14 +13,14 @@ using OfficeHub.Modules.Sales.Infrastructure;
 namespace OfficeHub.Modules.Sales.Features;
 
 public sealed record CustomerDto(Guid Id, string Code, string Name, CustomerKind Kind, string? TaxCode, string? Phone, string? Email, string? Source,
-    Guid OwnerEmployeeId, string OwnerName, bool IsActive, DateTimeOffset CreatedAt, int OpenOpportunities, int ActiveContracts);
+    Guid OwnerEmployeeId, string OwnerName, bool IsActive, DateTimeOffset CreatedAt, int OpenOpportunities, int ActiveContracts, CustomerAttribution? Attribution = null);
 public sealed record ContactDto(Guid Id, string Name, string? Title, string? Phone, string? Email, bool IsPrimary);
 public sealed record ActivityDto(Guid Id, Guid CustomerId, string? CustomerName, Guid? OpportunityId, ActivityKind Kind, DateTimeOffset At, string Content, string? NextAction,
     DateOnly? NextActionOn, string CreatedByName);
 public sealed record CustomerDetail(CustomerDto Customer, string? Address, string? Note, List<ContactDto> Contacts, List<ActivityDto> Activities,
     List<OpportunityDto> Opportunities, List<ContractDto> Contracts, bool CanEdit);
 public sealed record UpsertCustomer(string Name, CustomerKind Kind = CustomerKind.Company, string? TaxCode = null, string? Address = null, string? Phone = null,
-    string? Email = null, string? Source = null, string? Note = null, Guid? OwnerEmployeeId = null, bool IsActive = true);
+    string? Email = null, string? Source = null, string? Note = null, Guid? OwnerEmployeeId = null, bool IsActive = true, AttributionInput? Attribution = null);
 public sealed record UpsertContact(string Name, string? Title = null, string? Phone = null, string? Email = null, bool IsPrimary = false);
 public sealed record CreateActivity(ActivityKind Kind, string Content, DateTimeOffset? At = null, Guid? OpportunityId = null, string? NextAction = null, DateOnly? NextActionOn = null);
 
@@ -43,13 +43,17 @@ internal static class CustomerEndpoints
     internal static ProblemHttpResult Forbidden(string msg = "Bạn không phụ trách khách hàng này") => TypedResults.Problem(msg, statusCode: StatusCodes.Status403Forbidden);
 
     private static async Task<Ok<PagedResult<CustomerDto>>> ListAsync(ClaimsPrincipal user, SalesDbContext db, SalesAccess access, string? search, Guid? ownerId,
-        bool? includeInactive, int page, int? pageSize, CancellationToken ct)
+        bool? includeInactive, int page, int? pageSize, CancellationToken ct, AcquisitionChannel? channel = null, string? platform = null, string? campaign = null)
     {
         var v = await access.ViewerAsync(user, ct);
         var q = db.Customers.AsNoTracking().AsQueryable();
         if (!v.SeeAll) { var owners = v.Owners.ToList(); q = q.Where(c => owners.Contains(c.OwnerEmployeeId)); }
         if (ownerId is { } o) q = q.Where(c => c.OwnerEmployeeId == o);
         if (includeInactive != true) q = q.Where(c => c.IsActive);
+        // Nguồn khách (TEST-321): jsonb @> — giá trị nền tảng / chiến dịch lưu chữ thường nên so khớp chính xác sau khi hạ chữ.
+        if (channel is { } ch) { var j = AttributionRules.ContainsJson("channel", ch.ToString()); q = q.Where(c => EF.Functions.JsonContains(c.Attribution!, j)); }
+        if (!string.IsNullOrWhiteSpace(platform)) { var j = AttributionRules.ContainsJson("platform", platform.Trim().ToLowerInvariant()); q = q.Where(c => EF.Functions.JsonContains(c.Attribution!, j)); }
+        if (!string.IsNullOrWhiteSpace(campaign)) { var j = AttributionRules.ContainsJson("campaign", campaign.Trim().ToLowerInvariant()); q = q.Where(c => EF.Functions.JsonContains(c.Attribution!, j)); }
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = Like.Contains(search);
@@ -71,7 +75,8 @@ internal static class CustomerEndpoints
             .GroupBy(c => c.CustomerId).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, ct);
         var emps = await access.EmployeesAsync(ct);
         return rows.Select(c => new CustomerDto(c.Id, SalesRules.CustomerCode(c.Number), c.Name, c.Kind, c.TaxCode, c.Phone, c.Email, c.Source, c.OwnerEmployeeId,
-            emps.TryGetValue(c.OwnerEmployeeId, out var e) ? e.FullName : "(không rõ)", c.IsActive, c.CreatedAt, opps.GetValueOrDefault(c.Id), cons.GetValueOrDefault(c.Id))).ToList();
+            emps.TryGetValue(c.OwnerEmployeeId, out var e) ? e.FullName : "(không rõ)", c.IsActive, c.CreatedAt, opps.GetValueOrDefault(c.Id), cons.GetValueOrDefault(c.Id),
+            AttributionRules.Deserialize(c.Attribution))).ToList();
     }
 
     private static async Task<Results<Ok<CustomerDetail>, NotFound>> GetAsync(Guid id, ClaimsPrincipal user, SalesDbContext db, SalesAccess access, CollectedCalculator calc,
@@ -125,15 +130,26 @@ internal static class CustomerEndpoints
         var val = Validate(r);
         if (await CheckOwnerAsync(owner.Value, v, dir, ct) is { } err) val.Add("ownerEmployeeId", err);
         await CheckTaxCodeAsync(val, r.TaxCode, null, db, ct);
+        // Khách mới bắt buộc chọn kênh khách đến (TEST-321)
+        var attribution = CheckAttribution(val, r.Attribution ?? new AttributionInput(), null, clock.Now);
         if (val.Failed) return val.Problem();
         var c = new Customer
         {
             Name = r.Name.Trim(), Kind = r.Kind, TaxCode = Clean(r.TaxCode), Address = Clean(r.Address), Phone = Phone(r.Phone), Email = Clean(r.Email)?.ToLowerInvariant(),
-            Source = Clean(r.Source), Note = Clean(r.Note), OwnerEmployeeId = owner.Value, IsActive = true, CreatedAt = clock.Now,
+            Source = Clean(r.Source), Attribution = AttributionRules.Serialize(attribution), Note = Clean(r.Note), OwnerEmployeeId = owner.Value, IsActive = true,
+            CreatedAt = clock.Now,
         };
         db.Customers.Add(c);
         await db.SaveChangesAsync(ct);
         return TypedResults.Created($"/api/sales/customers/{c.Id}", c.Id);
+    }
+
+    /// <summary>Dựng + kiểm nguồn khách; lỗi thêm vào <paramref name="val"/> (key <c>attribution.*</c>).</summary>
+    private static CustomerAttribution CheckAttribution(Validation val, AttributionInput input, string? existingJson, DateTimeOffset now)
+    {
+        var a = AttributionRules.Build(input, AttributionRules.Deserialize(existingJson), now);
+        foreach (var (field, msg) in AttributionRules.Validate(input, a)) val.Add(field, msg);
+        return a;
     }
 
     private static async Task CheckTaxCodeAsync(Validation v, string? taxCode, Guid? selfId, SalesDbContext db, CancellationToken ct)
@@ -144,7 +160,7 @@ internal static class CustomerEndpoints
     }
 
     private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> UpdateAsync(Guid id, UpsertCustomer r, ClaimsPrincipal user, SalesDbContext db,
-        SalesAccess access, IEmployeeDirectory dir, CancellationToken ct)
+        SalesAccess access, IEmployeeDirectory dir, SalesClock clock, CancellationToken ct)
     {
         var v = await access.ViewerAsync(user, ct);
         var c = await db.Customers.FirstOrDefaultAsync(x => x.Id == id, ct);
@@ -153,7 +169,10 @@ internal static class CustomerEndpoints
         var val = Validate(r);
         if (r.OwnerEmployeeId is { } o && o != c.OwnerEmployeeId && await CheckOwnerAsync(o, v, dir, ct) is { } err) val.Add("ownerEmployeeId", err);
         await CheckTaxCodeAsync(val, r.TaxCode, id, db, ct);
+        // Không gửi attribution → giữ nguyên; gửi → thay (giữ thời điểm ghi nhận lần đầu). Khách cũ chưa có nguồn: sửa không bắt buộc chọn kênh.
+        var attribution = r.Attribution is { } ai ? CheckAttribution(val, ai, c.Attribution, clock.Now) : null;
         if (val.Failed) return val.Problem();
+        if (attribution is not null) c.Attribution = AttributionRules.Serialize(attribution);
         c.Name = r.Name.Trim(); c.Kind = r.Kind; c.TaxCode = Clean(r.TaxCode); c.Address = Clean(r.Address); c.Phone = Phone(r.Phone); c.Email = Clean(r.Email)?.ToLowerInvariant();
         c.Source = Clean(r.Source); c.Note = Clean(r.Note); c.IsActive = r.IsActive;
         if (r.OwnerEmployeeId is { } newOwner) c.OwnerEmployeeId = newOwner;

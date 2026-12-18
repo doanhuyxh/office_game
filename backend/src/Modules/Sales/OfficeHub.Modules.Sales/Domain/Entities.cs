@@ -39,6 +39,8 @@ public sealed class Customer
     public string? Email { get; set; }
     /// <summary>Nguồn khách (giới thiệu, website, hội chợ…) — chữ tự do.</summary>
     public string? Source { get; set; }
+    /// <summary>Nguồn khách lần đầu — JSON <see cref="CustomerAttribution"/> (cột jsonb, TEST-321). Lưu chuỗi để [Audited] ghi được cũ / mới.</summary>
+    public string? Attribution { get; set; }
     public string? Note { get; set; }
     public Guid OwnerEmployeeId { get; set; }
     public bool IsActive { get; set; } = true;

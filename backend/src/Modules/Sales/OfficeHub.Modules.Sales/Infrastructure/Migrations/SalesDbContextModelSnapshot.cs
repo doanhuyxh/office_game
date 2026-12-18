@@ -220,6 +220,9 @@ namespace OfficeHub.Modules.Sales.Infrastructure.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<string>("Attribution")
+                        .HasColumnType("jsonb");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -266,6 +269,11 @@ namespace OfficeHub.Modules.Sales.Infrastructure.Migrations
                         .HasColumnType("character varying(20)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Attribution")
+                        .HasDatabaseName("ix_customers_attribution");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Attribution"), "gin");
 
                     b.HasIndex("Number")
                         .IsUnique()

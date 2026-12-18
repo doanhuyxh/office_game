@@ -75,7 +75,7 @@ const Dev2 = await mkEmp(`P2${stamp}`, 'Dev Hai', pPlain, PM.e.id, `e2e.prj.d2.$
 const O = await mkEmp(`PO${stamp}`, 'Người Ngoài DA', pPlain, null, `e2e.prj.out.${stamp}`, ['employee']);
 ok('6 nhân viên đăng nhập', [D, A, PM, Dev1, Dev2, O].every((x) => !!x.cookie));
 // Hợp đồng bán có 2 đợt (Sale = PM để có quyền tạo; kế toán thấy hết)
-const cust = (await json(PM.cookie, 'POST', '/api/sales/customers', { name: `Khách DA ${stamp}` })).body;
+const cust = (await json(PM.cookie, 'POST', '/api/sales/customers', { attribution: { channel: 'Other' }, name: `Khách DA ${stamp}` })).body;
 const kcode = `HD-P-${stamp}`;
 const kc = await json(PM.cookie, 'POST', '/api/sales/contracts', { code: kcode, customerId: cust, title: 'App đặt lịch', valueBeforeTax: 100_000_000, vatRate: 0, signedOn: today,
   billing: 'Milestone', installments: [{ title: 'Tạm ứng', dueOn: today, amount: 30_000_000 }, { title: 'Nghiệm thu MVP', dueOn: addDays(60), amount: 70_000_000 }] });

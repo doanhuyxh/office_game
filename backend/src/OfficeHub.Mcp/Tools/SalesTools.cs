@@ -20,24 +20,30 @@ public sealed class SalesTools
     [McpServerTool(Name = "search_customers", Title = "Tìm khách hàng", ReadOnly = true, OpenWorld = false)]
     [Description("(Chỉ đọc) Danh sách khách hàng kinh doanh, mới tạo trước. Tìm theo tên, mã số thuế, điện thoại, email, tên / SĐT người liên hệ." + Scope +
                  " Trả trang { items, total, page, pageSize }: id, mã (KH-…), tên, loại (Company / Individual), MST, điện thoại, email, nguồn, người phụ trách, " +
-                 "đang hoạt động, số cơ hội đang mở, số HĐ đang hiệu lực.")]
+                 "đang hoạt động, số cơ hội đang mở, số HĐ đang hiệu lực, attribution = nguồn khách lần đầu (kênh, nền tảng, nguồn / phương tiện / chiến dịch UTM, quảng cáo, link landing).")]
     public static async Task<string> SearchCustomers(OfficeHubApi api,
         [Description("Từ khoá (tuỳ chọn)")] string? search = null,
         [Description("Id người phụ trách (từ search_colleagues)")] Guid? ownerId = null,
         [Description("Gồm cả khách đã ngừng")] bool includeInactive = false,
         [Description("Trang (từ 1)")] int page = 1,
         [Description("Số dòng mỗi trang 1–50")] int pageSize = 20,
+        [Description("Kênh khách đến: Organic / PaidAds / Social / Referral / Event / Outbound / Other")] string? channel = null,
+        [Description("Nền tảng: facebook / google / tiktok / zalo / youtube / linkedin / website / other")] string? platform = null,
+        [Description("Tên chiến dịch (utm_campaign, khớp chính xác, không phân biệt hoa thường)")] string? campaign = null,
         CancellationToken ct = default)
     {
         var qs = Paging(page, pageSize);
         if (!string.IsNullOrWhiteSpace(search)) qs.Add("search=" + Q(search.Trim()));
+        if (!string.IsNullOrWhiteSpace(channel)) qs.Add("channel=" + Q(channel.Trim()));
+        if (!string.IsNullOrWhiteSpace(platform)) qs.Add("platform=" + Q(platform.Trim()));
+        if (!string.IsNullOrWhiteSpace(campaign)) qs.Add("campaign=" + Q(campaign.Trim()));
         if (ownerId is { } o) qs.Add("ownerId=" + o);
         if (includeInactive) qs.Add("includeInactive=true");
         return Out(await api.GetAsync("/api/sales/customers?" + string.Join('&', qs), ct));
     }
 
     [McpServerTool(Name = "get_customer", Title = "Chi tiết khách hàng", ReadOnly = true, OpenWorld = false)]
-    [Description("(Chỉ đọc) Một khách hàng: thông tin chung, địa chỉ, ghi chú, người liên hệ, nhật ký chăm sóc (100 lần gần nhất), cơ hội, hợp đồng bán (đã thu / còn nợ). " +
+    [Description("(Chỉ đọc) Một khách hàng: thông tin chung (kèm nguồn khách — attribution), địa chỉ, ghi chú, người liên hệ, nhật ký chăm sóc (100 lần gần nhất), cơ hội, hợp đồng bán (đã thu / còn nợ). " +
                  "Không thấy khách → lỗi không tìm thấy." + DataNote)]
     public static async Task<string> GetCustomer(OfficeHubApi api, [Description("Id khách hàng (từ search_customers)")] Guid customerId, CancellationToken ct)
     {

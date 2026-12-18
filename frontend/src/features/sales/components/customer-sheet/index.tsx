@@ -6,6 +6,7 @@ import { Button } from '@/components/common/button';
 import { FormField } from '@/components/common/FormField';
 import { PhoneField } from '@/components/common/phone-field';
 import { PhoneText } from '@/components/common/phone-text';
+import { AttributionSummary } from '../attribution-summary';
 import { SelectField } from '@/components/common/SelectField';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
 import { StatusBadge } from '@/components/common/StatusBadge';
@@ -17,7 +18,7 @@ import { formatMoney } from '@/utils/money';
 import { salesApi } from '../../api/sales.api';
 import { useCustomer, useSalesMutation } from '../../hooks/useSales';
 import type { ActivityKind, IActivityRequest, IContactRequest, ICustomerDetail, IOpportunity } from '../../types/sales.types';
-import { ACTIVITY_KIND, CONTRACT_STATUS, CUSTOMER_KIND, STAGE } from '../../utils/labels';
+import { ACTIVITY_KIND, CHANNEL, CONTRACT_STATUS, CUSTOMER_KIND, STAGE } from '../../utils/labels';
 import { ContractFormDialog } from '../contract-form-dialog';
 import { CustomerFormDialog } from '../customer-form-dialog';
 import { OpportunityFormDialog } from '../opportunity-form-dialog';
@@ -58,7 +59,7 @@ function Detail({ d, onOpenContract }: { d: ICustomerDetail; onOpenContract: (id
       <SheetHeader>
         <SheetTitle className="flex flex-wrap items-center gap-2">{c.name} <span className="text-sm font-normal text-muted-foreground">{c.code}</span>
           {!c.isActive && <StatusBadge tone="muted">Ngừng</StatusBadge>}</SheetTitle>
-        <SheetDescription>{CUSTOMER_KIND[c.kind]} · Phụ trách: {c.ownerName}{c.source && ` · Nguồn: ${c.source}`}</SheetDescription>
+        <SheetDescription>{CUSTOMER_KIND[c.kind]} · Phụ trách: {c.ownerName}{c.attribution && ` · ${CHANNEL[c.attribution.channel]}`}{c.source && ` · ${c.source}`}</SheetDescription>
       </SheetHeader>
       <div className="grid gap-6 px-4 pb-6">
         <div className="grid gap-1 rounded-lg border p-3 text-sm">
@@ -74,6 +75,7 @@ function Detail({ d, onOpenContract }: { d: ICustomerDetail; onOpenContract: (id
             {d.canEdit && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil /> Sửa</Button>}
           </div>
         </div>
+        <Section title="Nguồn khách"><AttributionSummary a={c.attribution} /></Section>
         <Contacts d={d} />
         <Activities d={d} />
         <Section title={`Cơ hội (${d.opportunities.length})`} action={d.canEdit && <Button size="sm" variant="outline" onClick={() => setOpp(null)}><Plus /> Thêm</Button>}>

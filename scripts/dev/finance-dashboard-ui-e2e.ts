@@ -156,7 +156,7 @@ try {
   const es = [await entry({ kind: 'Income', amount: 30_000_000, date: today, businessLineId: L1 }), await entry({ kind: 'Expense', amount: 12_000_000, date: today, businessLineId: L2 }),
     await entry({ kind: 'Income', amount: 20_000_000, date: `${monthStart(2).slice(0, 8)}10`, businessLineId: L1 }), await entry({ kind: 'Expense', amount: 5_000_000, date: `${monthStart(1).slice(0, 8)}12` })];
   ok('dữ liệu: 2 mảng, quỹ 1 tỷ, 4 dòng sổ (3 tháng)', !!L1 && !!L2 && !!cash && es.every((x) => x.status === 201), es);
-  const cust = (await json(PM.cookie, 'POST', '/api/sales/customers', { name: `Khách UI ${stamp}` })).body;
+  const cust = (await json(PM.cookie, 'POST', '/api/sales/customers', { attribution: { channel: 'Other' }, name: `Khách UI ${stamp}` })).body;
   const k = await json(PM.cookie, 'POST', '/api/sales/contracts', { code: `HD-UI-${stamp}`, customerId: cust, title: 'HĐ giao diện', valueBeforeTax: 33_000_000, vatRate: 0,
     signedOn: addDays(-100), billing: 'Milestone', installments: [{ title: 'Đợt quá hạn 40', dueOn: addDays(-40), amount: 15_000_000 },
       { title: 'Đợt quá hạn 5', dueOn: addDays(-5), amount: 6_000_000 }, { title: 'Đợt sắp tới', dueOn: addDays(10), amount: 12_000_000 }] });

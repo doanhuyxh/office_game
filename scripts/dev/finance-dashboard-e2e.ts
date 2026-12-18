@@ -159,7 +159,7 @@ const ov = (await json(V.cookie, 'GET', '/api/finance/overview')).body;
 ok('/finance/overview giữ nguyên DTO', ov && 'monthIncome' in ov && 'byLine' in ov && !('monthly' in ov), ov);
 
 // ---------- Công nợ + pipeline ----------
-const cust = (await json(PM.cookie, 'POST', '/api/sales/customers', { name: `Khách TQ ${stamp}` })).body;
+const cust = (await json(PM.cookie, 'POST', '/api/sales/customers', { attribution: { channel: 'Other' }, name: `Khách TQ ${stamp}` })).body;
 const k = await json(PM.cookie, 'POST', '/api/sales/contracts', { code: `HD-TQ-${stamp}`, customerId: cust, title: 'HĐ tổng quan', valueBeforeTax: 20_000_000, vatRate: 0,
   signedOn: addDays(-100), billing: 'Milestone', installments: [
     { title: 'Đợt >90', dueOn: addDays(-95), amount: 10_000_000 }, { title: 'Đợt 31-60', dueOn: addDays(-40), amount: 5_000_000 },

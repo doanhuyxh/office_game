@@ -2,7 +2,7 @@ import { http, httpPost, httpUpload, pageQs } from '@/services/api-client';
 import type { IPaged, IPageQuery } from '@/types/api';
 import type {
   ContractStatus, IActivity, IAppendixRequest, IActivityRequest, ICollectRequest, IContactRequest, IContract, IContractDetail, IContractRequest, IContractUpdate, ICustomer,
-  ICustomerDetail, ICustomerRequest, IInstallmentInput, IOpportunity, IOpportunityRequest, InstallmentState, IQuote, IQuoteDetail, IQuoteRequest, IReceivables, ISalesSettings,
+  ICustomerDetail, ICustomerFilters, ICustomerRequest, IInstallmentInput, IOpportunity, IOpportunityRequest, InstallmentState, IQuote, IQuoteDetail, IQuoteRequest, IReceivables, ISalesSettings,
   QuoteStatus,
 } from '../types/sales.types';
 
@@ -13,7 +13,7 @@ const qs = (o: Record<string, string | number | boolean | undefined | null>) =>
 
 export const salesKeys = {
   all: ['sales'] as const,
-  customers: (search: string, inactive: boolean, q: IPageQuery) => ['sales', 'customers', search, inactive, q] as const,
+  customers: (search: string, inactive: boolean, q: IPageQuery, f?: ICustomerFilters) => ['sales', 'customers', search, inactive, q, f ?? {}] as const,
   customer: (id: string) => ['sales', 'customer', id] as const,
   opportunities: ['sales', 'opportunities'] as const,
   contracts: (search: string, status: ContractStatus | undefined, q: IPageQuery) => ['sales', 'contracts', search, status, q] as const,
@@ -26,7 +26,8 @@ export const salesKeys = {
 };
 
 export const salesApi = {
-  customers: (search: string, inactive: boolean, q: IPageQuery) => http<IPaged<ICustomer>>(`${base}/customers?${pageQs(q)}&${qs({ search, includeInactive: inactive || undefined })}`),
+  customers: (search: string, inactive: boolean, q: IPageQuery, f?: ICustomerFilters) =>
+    http<IPaged<ICustomer>>(`${base}/customers?${pageQs(q)}&${qs({ search, includeInactive: inactive || undefined, ...f })}`),
   customer: (id: string) => http<ICustomerDetail>(`${base}/customers/${id}`),
   saveCustomer: (id: string | undefined, b: ICustomerRequest): Promise<unknown> => (id ? send('PUT', `${base}/customers/${id}`, b) : httpPost<string>(`${base}/customers`, b)),
   addContact: (customerId: string, b: IContactRequest) => httpPost<string>(`${base}/customers/${customerId}/contacts`, b),

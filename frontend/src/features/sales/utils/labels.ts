@@ -1,6 +1,14 @@
 import type { StatusTone } from '@/components/common/StatusBadge';
-import type { ActivityKind, BillingKind, ContractStatus, CustomerKind, InstallmentState, OpportunityStage, QuoteStatus } from '../types/sales.types';
+import type { AcquisitionChannel, ActivityKind, BillingKind, ContractStatus, CustomerKind, InstallmentState, OpportunityStage, QuoteStatus } from '../types/sales.types';
 
+/** Kênh khách đến (TEST-321). */
+export const CHANNEL: Record<AcquisitionChannel, string> = {
+  Organic: 'Website tự nhiên', PaidAds: 'Quảng cáo trả phí', Social: 'Mạng xã hội', Referral: 'Giới thiệu', Event: 'Sự kiện / hội chợ', Outbound: 'Chủ động tìm (outbound)', Other: 'Khác',
+};
+/** Nền tảng — khớp `AttributionRules.Platforms` ở BE. */
+export const PLATFORM: Record<string, string> = {
+  facebook: 'Facebook', google: 'Google', tiktok: 'TikTok', zalo: 'Zalo', youtube: 'YouTube', linkedin: 'LinkedIn', website: 'Website', other: 'Khác',
+};
 export const CUSTOMER_KIND: Record<CustomerKind, string> = { Company: 'Doanh nghiệp', Individual: 'Cá nhân' };
 export const ACTIVITY_KIND: Record<ActivityKind, string> = { Call: 'Gọi điện', Meeting: 'Gặp mặt', Email: 'Email', Message: 'Nhắn tin', Note: 'Ghi chú' };
 export const OPEN_STAGES: OpportunityStage[] = ['Lead', 'Contacted', 'Quoted', 'Negotiating'];

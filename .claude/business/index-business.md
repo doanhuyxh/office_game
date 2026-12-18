@@ -20,6 +20,7 @@
 | Báo giá: hạng mục, chiết khấu (vượt ngưỡng → duyệt `quote_discount`), phiên bản, Word theo mẫu, lập hợp đồng từ báo giá | [sales-quotes.md](sales-quotes.md) |
 | Kinh doanh: khách hàng, cơ hội, hợp đồng bán, lịch thu, công nợ, ghi nhận thu (→ `IFinanceLedger`), nhắc hạn thu | [sales.md](sales.md) |
 | Kinh doanh: API `/api/sales` | [sales-api.md](sales-api.md) |
+| Kinh doanh: nguồn khách hàng (kênh, nền tảng, UTM, chiến dịch, link landing) — bản ghi JSON `customers.Attribution` | [sales-attribution.md](sales-attribution.md) |
 | Tài chính: quyền theo chức vụ (`IFinanceAccess`), quỹ, sổ thu chi, khoá sổ, đề nghị chi qua bước duyệt `Finance` | [finance.md](finance.md) |
 | Tài chính: API `/api/finance` | [finance-api.md](finance-api.md) |
 | Tổng quan giám đốc (back-end + giao diện tab Tổng quan / Dự báo ở `/finance`): thu / chi / lãi 12 tháng theo mảng, công nợ quá hạn + tuổi nợ, pipeline có trọng số (`ISalesOutlook`), dự án lỗ / sắp vượt ngân sách ngày công | [finance-dashboard.md](finance-dashboard.md) |
