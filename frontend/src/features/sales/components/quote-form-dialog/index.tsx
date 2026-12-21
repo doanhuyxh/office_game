@@ -45,7 +45,7 @@ export function QuoteFormDialog({ open, quote, customerId, onClose, onCreated }:
   const groups = [...new Set(f.lines.map((l) => l.group?.trim()).filter((g): g is string => !!g))];
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92dvh] sm:max-w-3xl">
+      <DialogContent className="max-h-[92dvh] w-[96vw] sm:max-w-[min(96vw,80rem)]">
         <DialogHeader>
           <DialogTitle>{quote ? `Sửa báo giá ${quote.quote.code}` : 'Báo giá mới'}</DialogTitle>
           <DialogDescription>Lưu là nháp; bấm "Chốt" ở chi tiết báo giá để gửi khách (chiết khấu trên {limit}% cần duyệt).</DialogDescription>
@@ -70,19 +70,19 @@ export function QuoteFormDialog({ open, quote, customerId, onClose, onCreated }:
               hint={f.discountPercent > limit ? `Vượt ngưỡng ${limit}% — cần duyệt` : undefined} />
           </div>
           <div className="grid gap-2 rounded-lg border p-3">
-            <div className="grid grid-cols-[1fr_6rem_5.5rem_8.5rem_8rem_auto] gap-2 text-xs font-medium text-muted-foreground"><span>Hạng mục</span><span>ĐVT</span><span>SL</span><span>Đơn giá</span><span className="text-right">Thành tiền</span><span /></div>
+            <div className="grid grid-cols-[1fr_6rem_5.5rem_8.5rem_8rem_auto] gap-2 px-2.75 text-xs font-medium text-muted-foreground"><span>Hạng mục</span><span>ĐVT</span><span>SL</span><span>Đơn giá</span><span className="text-right">Thành tiền</span><span /></div>
             <datalist id="q-groups">{groups.map((g) => <option key={g} value={g} />)}</datalist>
             {f.lines.map((l, i) => (
-              <div key={i} className="grid gap-2 border-b pb-2 last:border-b-0" data-testid="quote-line">
+              <div key={i} className="grid gap-2 rounded-md border bg-muted/40 p-2.5" data-testid="quote-line">
               <div className="grid grid-cols-[1fr_6rem_5.5rem_8.5rem_8rem_auto] items-center gap-2">
                 <Input aria-label="Hạng mục" required maxLength={500} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} />
                 <Input aria-label="Đơn vị" maxLength={30} value={l.unit ?? ''} onChange={(e) => setLine(i, { unit: e.target.value })} />
                 <Input aria-label="Số lượng" type="number" min={0.01} step="0.01" value={l.quantity || ''} onChange={(e) => setLine(i, { quantity: Number(e.target.value) })} />
                 <Input aria-label="Đơn giá" inputMode="numeric" value={groupDigits(l.unitPrice)} onChange={(e) => setLine(i, { unitPrice: parseMoney(e.target.value) })} />
                 <span className="text-right text-sm tabular-nums">{formatMoney(Math.round(l.quantity * l.unitPrice))}</span>
-                <Button type="button" variant="ghost" size="icon" aria-label="Bỏ hạng mục" disabled={f.lines.length === 1} onClick={() => set('lines', f.lines.filter((_, j) => j !== i))}><Trash2 /></Button>
+                <Button type="button" variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10 hover:text-destructive" aria-label="Bỏ hạng mục" disabled={f.lines.length === 1} onClick={() => set('lines', f.lines.filter((_, j) => j !== i))}><Trash2 /></Button>
               </div>
-              <div className="grid grid-cols-[12rem_1fr] items-start gap-2 pr-11 sm:grid-cols-[14rem_1fr]">
+              <div className="grid grid-cols-[12rem_1fr] items-start gap-2 pr-11 sm:grid-cols-[14rem_1fr] lg:grid-cols-[18rem_1fr]">
                 <Input aria-label="Nhóm" list="q-groups" maxLength={200} placeholder="Nhóm (vd Thiết kế)" value={l.group ?? ''} onChange={(e) => setLine(i, { group: e.target.value })} />
                 <Textarea aria-label="Mô tả chi tiết" rows={1} maxLength={2000} placeholder="Mô tả chi tiết (không bắt buộc)" className="min-h-9"
                   value={l.detail ?? ''} onChange={(e) => setLine(i, { detail: e.target.value })} />
