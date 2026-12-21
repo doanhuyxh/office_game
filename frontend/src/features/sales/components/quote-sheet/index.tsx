@@ -1,8 +1,8 @@
 import { confirmDialog, promptDialog } from '@/components/common/confirm-dialog';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { toast } from 'sonner';
-import { Ban, CheckCircle2, CopyPlus, FileDown, FileSignature, Pencil, Send, XCircle } from 'lucide-react';
+import { Ban, CheckCircle2, CopyPlus, FileDown, FileSignature, FileSpreadsheet, Pencil, Send, XCircle } from 'lucide-react';
 import { Button } from '@/components/common/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
 import { StatusBadge } from '@/components/common/StatusBadge';
@@ -23,7 +23,7 @@ const onErr = (err: unknown) => toast.error(errorMessage(err));
 
 /**
  * Chi tiết báo giá: hạng mục, tổng, phiên bản; hành động theo trạng thái (sửa nháp → chốt / gửi duyệt chiết khấu → đã gửi → khách đồng ý / từ chối,
- * phiên bản mới, huỷ), tải Word theo mẫu, lập hợp đồng bán từ báo giá đã được đồng ý.
+ * phiên bản mới, huỷ), tải Word theo mẫu / Excel (bố cục mẫu công ty, mục theo nhóm), lập hợp đồng bán từ báo giá đã được đồng ý.
  */
 export function QuoteSheet({ id, onClose, onOpen, onOpenContract }: { id: string | null; onClose: () => void; onOpen: (id: string) => void; onOpenContract: (id: string) => void }) {
   const { data, isLoading, error } = useQuote(id);
@@ -62,6 +62,7 @@ function Detail({ d, onOpen, onOpenContract }: { d: IQuoteDetail; onOpen: (id: s
           người có quyền Duyệt chi. <Link to={PATHS.approvals} className="underline">Xem luồng duyệt</Link></p>}
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" onClick={() => downloadUrl(salesApi.quoteDocxUrl(q.id))}><FileDown /> Tải Word</Button>
+          <Button size="sm" variant="outline" onClick={() => downloadUrl(salesApi.quoteXlsxUrl(q.id))}><FileSpreadsheet /> Tải Excel</Button>
           {can && s === 'Draft' && <>
             <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil /> Sửa</Button>
             <Button size="sm" loading={submit.isPending} onClick={() => submit.mutate(undefined, {
@@ -84,10 +85,17 @@ function Detail({ d, onOpen, onOpenContract }: { d: IQuoteDetail; onOpen: (id: s
             <TableHeader><TableRow><TableHead className="w-10">#</TableHead><TableHead>Hạng mục</TableHead><TableHead>ĐVT</TableHead><TableHead className="text-right">SL</TableHead>
               <TableHead className="text-right">Đơn giá</TableHead><TableHead className="text-right">Thành tiền</TableHead></TableRow></TableHeader>
             <TableBody>
-              {d.lines.map((l) => (
-                <TableRow key={l.id}><TableCell>{l.order}</TableCell><TableCell className="text-sm">{l.description}</TableCell><TableCell>{l.unit ?? ''}</TableCell>
+              {d.lines.map((l, i) => (
+                <Fragment key={l.id}>
+                {l.group && l.group !== d.lines[i - 1]?.group && (
+                  <TableRow className="bg-muted/50 hover:bg-muted/50"><TableCell colSpan={6} className="text-sm font-semibold">{l.group}</TableCell></TableRow>
+                )}
+                <TableRow><TableCell>{l.order}</TableCell>
+                  <TableCell className="text-sm">{l.description}{l.detail && <p className="whitespace-pre-wrap text-xs text-muted-foreground">{l.detail}</p>}</TableCell>
+                  <TableCell>{l.unit ?? ''}</TableCell>
                   <TableCell className="text-right tabular-nums">{l.quantity.toLocaleString('vi-VN')}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatMoney(l.unitPrice)}</TableCell><TableCell className="text-right tabular-nums">{formatMoney(l.amount)}</TableCell></TableRow>
+                </Fragment>
               ))}
             </TableBody>
           </Table>

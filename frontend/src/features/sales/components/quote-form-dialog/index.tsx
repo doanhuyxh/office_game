@@ -26,7 +26,7 @@ export function QuoteFormDialog({ open, quote, customerId, onClose, onCreated }:
   const customers = useCustomers('', false, { page: 1, pageSize: 200 }).data?.items ?? [];
   const limit = useSalesSettings().data?.quoteDiscountLimitPercent ?? 15;
   const blank = (): IQuoteRequest => ({ customerId: customerId ?? '', title: '', issuedOn: todayVn(), validUntil: plusDays(todayVn(), 30), vatRate: 10, discountPercent: 0,
-    lines: [{ description: '', unit: '', quantity: 1, unitPrice: 0 }], terms: '', note: '' });
+    lines: [{ description: '', unit: '', quantity: 1, unitPrice: 0, group: '', detail: '' }], terms: '', note: '' });
   const [f, setF] = useState<IQuoteRequest>(blank);
   const save = useSalesMutation((b: IQuoteRequest) => salesApi.saveQuote(quote?.quote.id, b));
   useEffect(() => {
@@ -35,13 +35,14 @@ export function QuoteFormDialog({ open, quote, customerId, onClose, onCreated }:
     const q = quote;
     setF(q ? { customerId: q.quote.customerId, title: q.quote.title, issuedOn: q.quote.issuedOn, validUntil: q.quote.validUntil, vatRate: q.quote.vatRate,
       discountPercent: q.quote.discountPercent, opportunityId: q.quote.opportunityId, businessLineId: q.businessLineId, terms: q.terms ?? '', note: q.note ?? '',
-      lines: q.lines.map((l) => ({ description: l.description, unit: l.unit ?? '', quantity: l.quantity, unitPrice: l.unitPrice })) } : blank());
+      lines: q.lines.map((l) => ({ description: l.description, unit: l.unit ?? '', quantity: l.quantity, unitPrice: l.unitPrice, group: l.group ?? '', detail: l.detail ?? '' })) } : blank());
     /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [open, quote?.quote.id]);
   const errors = fieldErrors(save.error);
   const set = <K extends keyof IQuoteRequest>(k: K, v: IQuoteRequest[K]) => setF((x) => ({ ...x, [k]: v }));
   const setLine = (i: number, patch: Partial<IQuoteRequest['lines'][number]>) => set('lines', f.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const t = quoteTotals(f.lines, f.discountPercent || 0, f.vatRate);
+  const groups = [...new Set(f.lines.map((l) => l.group?.trim()).filter((g): g is string => !!g))];
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
@@ -51,7 +52,7 @@ export function QuoteFormDialog({ open, quote, customerId, onClose, onCreated }:
         </DialogHeader>
         <form className="grid gap-3" onSubmit={(e) => {
           e.preventDefault();
-          save.mutate({ ...f, terms: f.terms || null, note: f.note || null, lines: f.lines.map((l) => ({ ...l, unit: l.unit || null })) }, {
+          save.mutate({ ...f, terms: f.terms || null, note: f.note || null, lines: f.lines.map((l) => ({ ...l, unit: l.unit || null, group: l.group?.trim() || null, detail: l.detail?.trim() || null })) }, {
             onSuccess: (id) => { toast.success('Đã lưu báo giá'); onClose(); if (!quote && typeof id === 'string') onCreated?.(id); },
             onError: (err) => !Object.keys(fieldErrors(err)).length && toast.error(errorMessage(err)),
           });
@@ -69,8 +70,10 @@ export function QuoteFormDialog({ open, quote, customerId, onClose, onCreated }:
           </div>
           <div className="grid gap-2 rounded-lg border p-3">
             <div className="grid grid-cols-[1fr_6rem_5.5rem_8.5rem_8rem_auto] gap-2 text-xs font-medium text-muted-foreground"><span>Hạng mục</span><span>ĐVT</span><span>SL</span><span>Đơn giá</span><span className="text-right">Thành tiền</span><span /></div>
+            <datalist id="q-groups">{groups.map((g) => <option key={g} value={g} />)}</datalist>
             {f.lines.map((l, i) => (
-              <div key={i} className="grid grid-cols-[1fr_6rem_5.5rem_8.5rem_8rem_auto] items-center gap-2" data-testid="quote-line">
+              <div key={i} className="grid gap-2 border-b pb-2 last:border-b-0" data-testid="quote-line">
+              <div className="grid grid-cols-[1fr_6rem_5.5rem_8.5rem_8rem_auto] items-center gap-2">
                 <Input aria-label="Hạng mục" required maxLength={500} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} />
                 <Input aria-label="Đơn vị" maxLength={30} value={l.unit ?? ''} onChange={(e) => setLine(i, { unit: e.target.value })} />
                 <Input aria-label="Số lượng" type="number" min={0.01} step="0.01" value={l.quantity || ''} onChange={(e) => setLine(i, { quantity: Number(e.target.value) })} />
@@ -78,8 +81,15 @@ export function QuoteFormDialog({ open, quote, customerId, onClose, onCreated }:
                 <span className="text-right text-sm tabular-nums">{formatMoney(Math.round(l.quantity * l.unitPrice))}</span>
                 <Button type="button" variant="ghost" size="icon" aria-label="Bỏ hạng mục" disabled={f.lines.length === 1} onClick={() => set('lines', f.lines.filter((_, j) => j !== i))}><Trash2 /></Button>
               </div>
+              <div className="grid grid-cols-[12rem_1fr] items-start gap-2 pr-11 sm:grid-cols-[14rem_1fr]">
+                <Input aria-label="Nhóm" list="q-groups" maxLength={200} placeholder="Nhóm (vd Thiết kế)" value={l.group ?? ''} onChange={(e) => setLine(i, { group: e.target.value })} />
+                <Textarea aria-label="Mô tả chi tiết" rows={1} maxLength={2000} placeholder="Mô tả chi tiết (không bắt buộc)" className="min-h-9"
+                  value={l.detail ?? ''} onChange={(e) => setLine(i, { detail: e.target.value })} />
+              </div>
+              </div>
             ))}
-            <Button type="button" size="sm" variant="outline" className="justify-self-start" onClick={() => set('lines', [...f.lines, { description: '', unit: '', quantity: 1, unitPrice: 0 }])}><Plus /> Thêm hạng mục</Button>
+            <Button type="button" size="sm" variant="outline" className="justify-self-start" onClick={() => set('lines', [...f.lines, { description: '', unit: '', quantity: 1, unitPrice: 0, group: f.lines.at(-1)?.group ?? '', detail: '' }])}><Plus /> Thêm hạng mục</Button>
+            <p className="text-xs text-muted-foreground">Các hạng mục cùng nhóm được xếp liền nhau khi lưu; file Excel chia mục A, B, C… theo nhóm, có dòng cộng từng mục.</p>
             {errors.lines && <p className="text-xs text-destructive">{errors.lines}</p>}
             <div className="grid justify-end gap-0.5 text-right text-sm tabular-nums">
               <span>Cộng: {formatMoney(t.subtotal)}</span>

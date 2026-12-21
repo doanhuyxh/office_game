@@ -134,6 +134,8 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options) : D
             e.Property(x => x.Description).HasMaxLength(500);
             e.Property(x => x.Unit).HasMaxLength(30);
             e.Property(x => x.Quantity).HasPrecision(12, 2);
+            e.Property(x => x.Group).HasMaxLength(QuoteRules.MaxGroupLength);
+            e.Property(x => x.Detail).HasMaxLength(QuoteRules.MaxDetailLength);
         });
         b.Entity<SalesSettings>(e =>
         {

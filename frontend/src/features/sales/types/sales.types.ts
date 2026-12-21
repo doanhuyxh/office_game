@@ -109,7 +109,8 @@ export interface IContractUpdate { title: string; status: ContractStatus; endOn?
 export interface ICollectRequest { amount: number; date: string; accountId: string; categoryId?: string | null; invoiceNumber?: string | null }
 
 export type QuoteStatus = 'Draft' | 'PendingApproval' | 'Ready' | 'Sent' | 'Accepted' | 'Rejected' | 'Superseded' | 'Cancelled';
-export interface IQuoteLineInput { description: string; unit: string | null; quantity: number; unitPrice: number }
+/** `group`: nhóm hạng mục (BE xếp các dòng cùng nhóm liền nhau, Excel thành mục A, B…); `detail`: mô tả chi tiết. */
+export interface IQuoteLineInput { description: string; unit: string | null; quantity: number; unitPrice: number; group: string | null; detail: string | null }
 export interface IQuoteLine extends IQuoteLineInput { id: string; order: number; amount: number }
 export interface IQuote {
   id: string; code: string; number: number; version: number; customerId: string; customerName: string; opportunityId: string | null; title: string; issuedOn: string;

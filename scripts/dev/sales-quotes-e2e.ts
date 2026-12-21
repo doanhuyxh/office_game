@@ -96,9 +96,13 @@ let d = (await get(S.cookie, Q1)).body;
 ok('Tổng: 90tr − CK 10 % = 81tr + VAT 8 % = 87,48tr; mã BG-xxxxx', d.quote.subtotal === 90_000_000 && d.quote.discount === 9_000_000 && d.quote.beforeTax === 81_000_000
   && d.quote.vat === 6_480_000 && d.quote.total === 87_480_000 && /^BG-\d{5}$/.test(d.quote.code) && d.lines.length === 2 && d.needsApproval === false, d.quote);
 ok('Quản lý của sale xem được; người ngoài 404', (await get(M.cookie, Q1)).status === 200 && (await get(O.cookie, Q1)).status === 404);
-ok('Sửa nháp (thêm hạng mục); đổi khách → 400', (await json(S.cookie, 'PUT', `/api/sales/quotes/${Q1}`, { ...body, lines: [...lines, { description: 'Kiểm thử', unit: null, quantity: 1, unitPrice: 10_000_000 }] })).status === 204
+const grouped = [{ ...lines[0], group: 'Thiết kế' }, { ...lines[1], group: 'Lập trình' }, { description: 'Kiểm thử', unit: null, quantity: 1, unitPrice: 10_000_000, group: ' thiết kế ', detail: 'Kiểm thử giao diện' }];
+ok('Sửa nháp (thêm hạng mục); đổi khách → 400', (await json(S.cookie, 'PUT', `/api/sales/quotes/${Q1}`, { ...body, lines: grouped })).status === 204
   && (await json(S.cookie, 'PUT', `/api/sales/quotes/${Q1}`, { ...body, customerId: crypto.randomUUID() })).status === 400);
-ok('Tổng sau sửa 100tr → 97,2tr', (await get(S.cookie, Q1)).body.quote.total === 97_200_000);
+d = (await get(S.cookie, Q1)).body;
+ok('Tổng sau sửa 100tr → 97,2tr', d.quote.total === 97_200_000);
+ok('Nhóm hạng mục (TEST-330): cùng nhóm xếp liền nhau, giữ mô tả', d.lines.map((l: any) => l.description).join('|') === 'Thiết kế giao diện|Kiểm thử|Lập trình API'
+  && d.lines[1].group === 'thiết kế' && d.lines[1].detail === 'Kiểm thử giao diện' && d.lines[2].detail === null, d.lines);
 
 // ---------- Chốt trong ngưỡng → gửi → phiên bản mới ----------
 const submit = (c: string, id: string) => json(c, 'POST', `/api/sales/quotes/${id}/submit`, {});
@@ -110,12 +114,18 @@ const docx = await fetch(`${API}/api/sales/quotes/${Q1}/export.docx`, { headers:
 const bytes = new Uint8Array(await docx.arrayBuffer());
 ok('Tải Word (mẫu mặc định): .docx, tên theo số báo giá', docx.status === 200 && bytes[0] === 0x50 && bytes[1] === 0x4b && (docx.headers.get('content-disposition') ?? '').includes('BG-'),
   [docx.status, docx.headers.get('content-disposition')]);
+const xlsx = await fetch(`${API}/api/sales/quotes/${Q1}/export.xlsx`, { headers: { cookie: S.cookie } });
+const xbytes = new Uint8Array(await xlsx.arrayBuffer());
+ok('Tải Excel (TEST-330): .xlsx, tên theo số báo giá', xlsx.status === 200 && xbytes[0] === 0x50 && xbytes[1] === 0x4b
+  && (xlsx.headers.get('content-type') ?? '').includes('spreadsheetml') && (xlsx.headers.get('content-disposition') ?? '').includes('.xlsx'),
+  [xlsx.status, xlsx.headers.get('content-disposition')]);
+ok('Người ngoài tải Excel → 404', (await fetch(`${API}/api/sales/quotes/${Q1}/export.xlsx`, { headers: { cookie: O.cookie } })).status === 404);
 ok('Người ngoài tải Word → 404', (await fetch(`${API}/api/sales/quotes/${Q1}/export.docx`, { headers: { cookie: O.cookie } })).status === 404);
 const rv = await json(S.cookie, 'POST', `/api/sales/quotes/${Q1}/revise`, {});
 const Q2 = rv.body;
 d = (await get(S.cookie, Q2)).body;
 ok('Phiên bản mới v2 (nháp), bản cũ "Đã thay", cùng số', rv.status === 201 && d.quote.version === 2 && d.quote.status === 'Draft' && d.quote.code.endsWith('-v2')
-  && d.versions.length === 2 && d.versions[0].status === 'Superseded' && d.lines.length === 3, d);
+  && d.versions.length === 2 && d.versions[0].status === 'Superseded' && d.lines.length === 3 && d.lines[1].detail === 'Kiểm thử giao diện', d);
 ok('Tạo phiên bản từ bản đã thay → 409', (await json(S.cookie, 'POST', `/api/sales/quotes/${Q1}/revise`, {})).status === 409);
 const list = (await json(S.cookie, 'GET', '/api/sales/quotes?page=1')).body.items as any[];
 ok('Danh sách mặc định chỉ bản mới nhất', list.some((x) => x.id === Q2) && !list.some((x) => x.id === Q1));
@@ -162,9 +172,10 @@ const Q3 = (await json(S.cookie, 'POST', '/api/sales/quotes', { ...body, title: 
 ok('Huỷ nháp → 204; huỷ lần hai → 409; báo giá đã đồng ý không huỷ (409)', (await json(S.cookie, 'POST', `/api/sales/quotes/${Q3}/cancel`, {})).status === 204
   && (await json(S.cookie, 'POST', `/api/sales/quotes/${Q3}/cancel`, {})).status === 409 && (await json(S.cookie, 'POST', `/api/sales/quotes/${Q2}/cancel`, {})).status === 409);
 const tok = (await json(S.cookie, 'POST', '/api/auth/access-tokens', { name: `e2e bg ${stamp}`, expiresInDays: 30 })).body?.token as string;
-ok('Token AI đọc được báo giá (TEST-77), không tạo / xuất Word → 403', (await fetch(`${API}/api/sales/quotes?page=1`, { headers: { authorization: `Bearer ${tok}` } })).status === 200
+ok('Token AI đọc được báo giá (TEST-77), không tạo / xuất Word / Excel → 403', (await fetch(`${API}/api/sales/quotes?page=1`, { headers: { authorization: `Bearer ${tok}` } })).status === 200
   && (await fetch(`${API}/api/sales/quotes`, { method: 'POST', headers: { authorization: `Bearer ${tok}`, 'content-type': 'application/json' }, body: '{}' })).status === 403
-  && (await fetch(`${API}/api/sales/quotes/${Q2}/export.docx`, { headers: { authorization: `Bearer ${tok}` } })).status === 403);
+  && (await fetch(`${API}/api/sales/quotes/${Q2}/export.docx`, { headers: { authorization: `Bearer ${tok}` } })).status === 403
+  && (await fetch(`${API}/api/sales/quotes/${Q2}/export.xlsx`, { headers: { authorization: `Bearer ${tok}` } })).status === 403);
 
 console.log(`\n${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);

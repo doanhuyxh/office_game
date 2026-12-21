@@ -68,6 +68,7 @@ export const salesApi = {
   reviseQuote: (id: string) => httpPost<string>(`${base}/quotes/${id}/revise`, {}),
   cancelQuote: (id: string) => httpPost<void>(`${base}/quotes/${id}/cancel`, {}),
   quoteDocxUrl: (id: string) => `${base}/quotes/${id}/export.docx`,
+  quoteXlsxUrl: (id: string) => `${base}/quotes/${id}/export.xlsx`,
   settings: () => http<ISalesSettings>(`${base}/settings`),
   saveSettings: (quoteDiscountLimitPercent: number) => send<void>('PUT', `${base}/settings`, { quoteDiscountLimitPercent }),
   uploadQuoteTemplate: (file: File) => httpUpload<void>(`${base}/settings/quote-template`, file),

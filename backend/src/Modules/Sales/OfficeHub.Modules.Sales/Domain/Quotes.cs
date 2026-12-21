@@ -64,6 +64,10 @@ public sealed class QuoteLine
     public decimal Quantity { get; set; }
     public long UnitPrice { get; set; }
     public long Amount { get; set; }
+    /// <summary>Nhóm hạng mục (vd "PHÂN TÍCH &amp; THIẾT KẾ") — các dòng cùng nhóm luôn liền nhau (<see cref="QuoteRules.Arrange{T}"/>), xuất Excel thành mục A, B, C….</summary>
+    public string? Group { get; set; }
+    /// <summary>Mô tả chi tiết hạng mục.</summary>
+    public string? Detail { get; set; }
 }
 
 /// <summary>Cấu hình Kinh doanh (một dòng Id = 1): ngưỡng chiết khấu cần duyệt (Quản trị tài chính đặt), mẫu Word báo giá (S3).</summary>
@@ -78,7 +82,10 @@ public sealed class SalesSettings
     public string? UpdatedByName { get; set; }
 }
 
-public sealed record QuoteLineInput(string Description, string? Unit, decimal Quantity, long UnitPrice);
+public sealed record QuoteLineInput(string Description, string? Unit, decimal Quantity, long UnitPrice, string? Group = null, string? Detail = null);
+
+/// <summary>Một mục của bảng báo giá: <c>Letter</c> / <c>Title</c> null = các dòng không nhóm.</summary>
+public sealed record QuoteSection<T>(string? Letter, string? Title, IReadOnlyList<T> Lines);
 public sealed record QuoteTotals(long Subtotal, long Discount, long BeforeTax, long Vat, long Total);
 
 /// <summary>Báo giá — hàm thuần (test: tests/OfficeHub.Modules.Sales.Tests).</summary>
@@ -86,6 +93,8 @@ public static class QuoteRules
 {
     public const decimal DefaultDiscountLimit = 15;
     public const int MaxLines = 200;
+    public const int MaxGroupLength = 200;
+    public const int MaxDetailLength = 2000;
 
     public static string Code(long number, int version) => $"BG-{number:D5}{(version > 1 ? $"-v{version}" : "")}";
 
@@ -118,6 +127,8 @@ public static class QuoteRules
         else if (lines.Count > MaxLines) e.Add(("lines", $"Tối đa {MaxLines} hạng mục"));
         if (lines.Any(l => string.IsNullOrWhiteSpace(l.Description) || l.Description.Trim().Length > 500)) e.Add(("lines", "Mỗi hạng mục cần nội dung (≤ 500 ký tự)"));
         if (lines.Any(l => l.Unit is { Length: > 30 })) e.Add(("lines", "Đơn vị tính ≤ 30 ký tự"));
+        if (lines.Any(l => l.Group?.Trim() is { Length: > MaxGroupLength })) e.Add(("lines", $"Tên nhóm ≤ {MaxGroupLength} ký tự"));
+        if (lines.Any(l => l.Detail?.Trim() is { Length: > MaxDetailLength })) e.Add(("lines", $"Mô tả chi tiết ≤ {MaxDetailLength} ký tự"));
         if (lines.Any(l => l.Quantity <= 0 || l.Quantity > 1_000_000 || decimal.Round(l.Quantity, 2) != l.Quantity)) e.Add(("lines", "Số lượng > 0, tối đa 2 chữ số thập phân"));
         if (lines.Any(l => l.UnitPrice < 0 || l.UnitPrice > SalesRules.MaxAmount)) e.Add(("lines", "Đơn giá không hợp lệ"));
         if (discountPercent is < 0 or > 100 || decimal.Round(discountPercent, 2) != discountPercent) e.Add(("discountPercent", "Chiết khấu từ 0 đến 100 %"));
@@ -130,6 +141,46 @@ public static class QuoteRules
             else if (t.Total > SalesRules.MaxAmount) e.Add(("lines", "Tổng báo giá quá lớn"));
         }
         return e;
+    }
+
+    /// <summary>Tên nhóm đã chuẩn hoá: bỏ khoảng trắng thừa, rỗng → null.</summary>
+    public static string? GroupName(string? group) =>
+        string.IsNullOrWhiteSpace(group) ? null : string.Join(' ', group.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    /// <summary>
+    /// Xếp dòng để các dòng cùng nhóm liền nhau: nhóm theo thứ tự xuất hiện đầu tiên (so tên không phân biệt hoa thường), trong nhóm giữ thứ tự nhập;
+    /// các dòng không nhóm gom thành một khối ở vị trí dòng không nhóm đầu tiên.
+    /// </summary>
+    public static List<T> Arrange<T>(IEnumerable<T> lines, Func<T, string?> group) =>
+        lines.Select((l, i) => (l, i, k: GroupName(group(l))?.ToUpperInvariant() ?? ""))
+            .GroupBy(x => x.k).OrderBy(g => g.Min(x => x.i)).SelectMany(g => g.OrderBy(x => x.i).Select(x => x.l)).ToList();
+
+    /// <summary>Chia dòng (đã <see cref="Arrange{T}"/>) thành mục liền nhau; mục có tên đánh chữ A, B, …, Z, AA….</summary>
+    public static List<QuoteSection<T>> Sections<T>(IEnumerable<T> lines, Func<T, string?> group)
+    {
+        var result = new List<QuoteSection<T>>();
+        var n = 0;
+        foreach (var run in Arrange(lines, group).ChunkBy(l => GroupName(group(l))?.ToUpperInvariant()))
+        {
+            var title = GroupName(group(run[0]));
+            result.Add(new QuoteSection<T>(title is null ? null : Letter(n++), title, run));
+        }
+        return result;
+    }
+
+    public static string Letter(int index) => index < 26 ? ((char)('A' + index)).ToString() : Letter(index / 26 - 1) + (char)('A' + index % 26);
+
+    private static IEnumerable<List<T>> ChunkBy<T>(this IEnumerable<T> items, Func<T, string?> key)
+    {
+        List<T>? cur = null;
+        string? curKey = null;
+        foreach (var it in items)
+        {
+            var k = key(it);
+            if (cur is null || k != curKey) { if (cur is not null) yield return cur; cur = []; curKey = k; }
+            cur.Add(it);
+        }
+        if (cur is not null) yield return cur;
     }
 
     /// <summary>Số lượng hiển thị kiểu VN: 1.234,5 (bỏ số 0 thừa).</summary>

@@ -32,6 +32,7 @@ internal static class QuoteDocument
         new("HM_STT", "(dòng bảng) Số thứ tự", "1"), new("HM_NoiDung", "(dòng bảng) Nội dung hạng mục", "Thiết kế giao diện"),
         new("HM_DonVi", "(dòng bảng) Đơn vị tính", "màn hình"), new("HM_SoLuong", "(dòng bảng) Số lượng", "12"),
         new("HM_DonGia", "(dòng bảng) Đơn giá", "2.500.000"), new("HM_ThanhTien", "(dòng bảng) Thành tiền", "30.000.000"),
+        new("HM_Nhom", "(dòng bảng) Nhóm hạng mục", "Thiết kế"), new("HM_MoTa", "(dòng bảng) Mô tả chi tiết", "Trang chủ, danh mục, chi tiết"),
     ];
 
     public static (Dictionary<string, string> Values, List<IReadOnlyDictionary<string, string>> Rows) Data(Quote q, Customer c, Contact? contact, string ownerName) => (
@@ -48,7 +49,7 @@ internal static class QuoteDocument
         q.Lines.OrderBy(l => l.Order).Select((l, i) => (IReadOnlyDictionary<string, string>)new Dictionary<string, string>
         {
             ["HM_STT"] = (i + 1).ToString(), ["HM_NoiDung"] = l.Description, ["HM_DonVi"] = l.Unit ?? "", ["HM_SoLuong"] = QuoteRules.Qty(l.Quantity),
-            ["HM_DonGia"] = QuoteRules.Money(l.UnitPrice), ["HM_ThanhTien"] = QuoteRules.Money(l.Amount),
+            ["HM_DonGia"] = QuoteRules.Money(l.UnitPrice), ["HM_ThanhTien"] = QuoteRules.Money(l.Amount), ["HM_Nhom"] = l.Group ?? "", ["HM_MoTa"] = l.Detail ?? "",
         }).ToList());
 
     public static byte[] Render(Stream template, Quote q, Customer c, Contact? contact, string ownerName)

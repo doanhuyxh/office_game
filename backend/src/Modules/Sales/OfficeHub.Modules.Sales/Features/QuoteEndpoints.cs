@@ -15,7 +15,7 @@ using OfficeHub.Modules.Sales.Infrastructure;
 
 namespace OfficeHub.Modules.Sales.Features;
 
-public sealed record QuoteLineDto(Guid Id, int Order, string Description, string? Unit, decimal Quantity, long UnitPrice, long Amount);
+public sealed record QuoteLineDto(Guid Id, int Order, string Description, string? Unit, decimal Quantity, long UnitPrice, long Amount, string? Group, string? Detail);
 public sealed record QuoteDto(Guid Id, string Code, long Number, int Version, Guid CustomerId, string CustomerName, Guid? OpportunityId, string Title, DateOnly IssuedOn,
     DateOnly ValidUntil, int VatRate, decimal DiscountPercent, long Subtotal, long Discount, long BeforeTax, long Vat, long Total, QuoteStatus Status, bool Expired,
     Guid OwnerEmployeeId, string OwnerName, Guid? ContractId, DateTimeOffset CreatedAt);
@@ -32,11 +32,12 @@ public sealed record SaveSalesSettings(decimal QuoteDiscountLimitPercent);
 /// <summary>
 /// Báo giá (giai đoạn 1): hạng mục × đơn giá, chiết khấu %, VAT, hiệu lực, phiên bản, xuất Word theo mẫu. Chiết khấu VƯỢT ngưỡng
 /// (<see cref="SalesSettings.QuoteDiscountLimitPercent"/>, Quản trị tài chính đặt, mặc định 15 %) → đơn <c>quote_discount</c> [Duyệt chi].
-/// Thấy / sửa như khách hàng (người phụ trách khách + quản lý của họ; Xem tài chính thấy hết). Không PDF (chỉ .docx).
+/// Thấy / sửa như khách hàng (người phụ trách khách + quản lý của họ; Xem tài chính thấy hết). Không PDF (chỉ .docx / .xlsx).
 /// </summary>
 internal static class QuoteEndpoints
 {
     private const string DocxType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    private const string XlsxType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     public static void Map(RouteGroupBuilder g)
     {
@@ -50,6 +51,7 @@ internal static class QuoteEndpoints
         g.MapPost("/quotes/{id:guid}/revise", ReviseAsync);
         g.MapPost("/quotes/{id:guid}/cancel", CancelAsync);
         g.MapGet("/quotes/{id:guid}/export.docx", ExportAsync);
+        g.MapGet("/quotes/{id:guid}/export.xlsx", ExportExcelAsync);
         g.MapGet("/settings", SettingsAsync);
         g.MapPut("/settings", SaveSettingsAsync);
         g.MapGet("/settings/quote-template/fields", () => TypedResults.Ok(QuoteDocument.Fields));
@@ -106,7 +108,7 @@ internal static class QuoteEndpoints
         var versions = await db.Quotes.AsNoTracking().Where(x => x.Number == q.Number).OrderBy(x => x.Version)
             .Select(x => new QuoteVersionRef(x.Id, x.Version, x.Status, x.Total, x.CreatedAt)).ToListAsync(ct);
         var dto = (await ToDtosAsync([q], db, access, clock.Today, ct))[0];
-        return TypedResults.Ok(new QuoteDetail(dto, q.Lines.OrderBy(l => l.Order).Select(l => new QuoteLineDto(l.Id, l.Order, l.Description, l.Unit, l.Quantity, l.UnitPrice, l.Amount)).ToList(),
+        return TypedResults.Ok(new QuoteDetail(dto, q.Lines.OrderBy(l => l.Order).Select(l => new QuoteLineDto(l.Id, l.Order, l.Description, l.Unit, l.Quantity, l.UnitPrice, l.Amount, l.Group, l.Detail)).ToList(),
             q.Terms, q.Note, q.BusinessLineId, q.ApprovalRequestId, q.ApprovalComment, q.SentAt, q.DecidedOn, q.DecisionNote, v.CanEdit(q.OwnerEmployeeId),
             QuoteRules.NeedsApproval(q.DiscountPercent, limit), limit, versions));
     }
@@ -130,9 +132,10 @@ internal static class QuoteEndpoints
         (q.Subtotal, q.Discount, q.BeforeTax, q.Vat, q.Total) = (t.Subtotal, t.Discount, t.BeforeTax, t.Vat, t.Total);
         q.Lines.Clear();
         var i = 0;
-        foreach (var l in r.Lines)
+        foreach (var l in QuoteRules.Arrange(r.Lines, x => x.Group))
             q.Lines.Add(new QuoteLine { QuoteId = q.Id, Order = ++i, Description = l.Description.Trim(), Unit = CustomerEndpoints.Clean(l.Unit), Quantity = l.Quantity,
-                UnitPrice = l.UnitPrice, Amount = QuoteRules.LineAmount(l.Quantity, l.UnitPrice) });
+                UnitPrice = l.UnitPrice, Amount = QuoteRules.LineAmount(l.Quantity, l.UnitPrice), Group = QuoteRules.GroupName(l.Group),
+                Detail = CustomerEndpoints.Clean(l.Detail) });
     }
 
     private static async Task<Results<Created<Guid>, NotFound, ValidationProblem, ProblemHttpResult>> CreateAsync(UpsertQuote r, ClaimsPrincipal user, SalesDbContext db,
@@ -265,7 +268,8 @@ internal static class QuoteEndpoints
             OwnerEmployeeId = q.OwnerEmployeeId, Status = QuoteStatus.Draft, CreatedAt = clock.Now, CreatedByName = v.Name,
         };
         foreach (var l in q.Lines.OrderBy(l => l.Order))
-            n.Lines.Add(new QuoteLine { QuoteId = n.Id, Order = l.Order, Description = l.Description, Unit = l.Unit, Quantity = l.Quantity, UnitPrice = l.UnitPrice, Amount = l.Amount });
+            n.Lines.Add(new QuoteLine { QuoteId = n.Id, Order = l.Order, Description = l.Description, Unit = l.Unit, Quantity = l.Quantity, UnitPrice = l.UnitPrice, Amount = l.Amount,
+                Group = l.Group, Detail = l.Detail });
         q.Status = QuoteStatus.Superseded;
         db.Quotes.Add(n);
         try { await db.SaveChangesAsync(ct); }
@@ -307,6 +311,18 @@ internal static class QuoteEndpoints
                 return Problems.Conflict("Mẫu báo giá của công ty bị lỗi — tải lại mẫu ở Cấu hình");
             }
         }
+    }
+
+    /// <summary>File Excel bố cục cố định theo mẫu báo giá công ty (<see cref="QuoteWorkbook"/>): mục A, B… theo nhóm, công thức tự tính, sheet Điều khoản.</summary>
+    private static async Task<Results<FileContentHttpResult, NotFound>> ExportExcelAsync(Guid id, ClaimsPrincipal user, SalesDbContext db, SalesAccess access,
+        CancellationToken ct)
+    {
+        var (q, _) = await LoadAsync(id, user, db, access, ct);
+        if (q is null) return TypedResults.NotFound();
+        var c = await db.Customers.AsNoTracking().Include(x => x.Contacts).FirstAsync(x => x.Id == q.CustomerId, ct);
+        var contact = c.Contacts.OrderByDescending(x => x.IsPrimary).FirstOrDefault();
+        var bytes = QuoteWorkbook.Render(q, c, contact, await access.NameOfAsync(q.OwnerEmployeeId, ct));
+        return TypedResults.File(bytes, XlsxType, $"{QuoteRules.Code(q.Number, q.Version)}.xlsx");
     }
 
     private static async Task<Ok<SalesSettingsDto>> SettingsAsync(ClaimsPrincipal user, SalesDbContext db, SalesAccess access, CancellationToken ct)
