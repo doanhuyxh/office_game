@@ -37,3 +37,6 @@ agent-runner/data/
 # Log chạy local (TEST-22) — không commit
 *.log
 /.mcp.json
+
+# Bộ đếm phiên bản deploy trên VPS (TEST-333): .deploy/version + .deploy/history — chỉ có trên máy deploy
+/.deploy/

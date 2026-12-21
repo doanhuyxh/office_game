@@ -1,7 +1,7 @@
 #!/bin/sh
 # Lệnh ép (forced command) cho khoá SSH của bot DevOps — bot KHÔNG có shell trên VPS, chỉ chạy được:
-#   ssh officehub-deploy status   → commit đang chạy, trạng thái container, health
-#   ssh officehub-deploy deploy   → khoá chống chạy song song → scripts/deploy.sh → commit trước / sau + health
+#   ssh officehub-deploy status   → phiên bản + commit đang chạy, trạng thái container, health
+#   ssh officehub-deploy deploy   → khoá chống chạy song song → scripts/deploy.sh → commit trước / sau, phiên bản + health
 # Dòng trong ~/.ssh/authorized_keys của user deploy trên VPS (đường dẫn repo clone, xem .claude/architecture/commands.md):
 #   command="/opt/officehub/scripts/deploy-remote.sh",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... officehub-devops-bot
 # Mã thoát: 0 ok · 1 deploy / health lỗi · 2 lệnh không hợp lệ · 3 đang có deploy khác.
@@ -36,6 +36,12 @@ commit_line() {
   git log -1 --format='%h %cd %s' --date=format:'%Y-%m-%d %H:%M' 2>/dev/null || echo "(không đọc được git)"
 }
 
+# Số phiên bản do scripts/deploy.sh đếm (.deploy/version, TEST-333) — bot DevOps chép dòng này vào bình luận việc
+version_line() {
+  v=$(tr -d ' \t\r\n' 2>/dev/null <.deploy/version) || v=
+  echo "Phiên bản: ${v:-1.0.0 (chưa có .deploy/version)}"
+}
+
 health() {
   port=$(sed -n 's/^HTTP_PORT=//p' .env 2>/dev/null | tail -n 1 | tr -d '"'"'"' \r')
   case "$port" in '' | *[!0-9]*) port=7080 ;; esac
@@ -49,6 +55,7 @@ health() {
 }
 
 do_status() {
+  version_line
   echo "Commit đang chạy: $(git rev-parse --short HEAD 2>/dev/null || echo '?')"
   echo "  $(commit_line)"
   echo "Container:"
@@ -66,6 +73,7 @@ do_deploy() {
   sh scripts/deploy.sh 9>&-
   rc=$?
   echo "Sau:   $(commit_line)"
+  version_line
   if [ "$rc" -ne 0 ]; then
     echo "scripts/deploy.sh lỗi (exit $rc)"
     return 1

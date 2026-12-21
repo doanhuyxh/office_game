@@ -36,7 +36,7 @@ export interface IStorageReport {
 /** Tab Vận hành (GET /api/system/ops). */
 /** timeZone = múi giờ nghiệp vụ của server (Office__TimeZone); utcOffset vd "+07:00". */
 export interface IBuildInfo {
-  commit: string | null; builtAt: string | null; assemblyVersion: string; startedAt: string; environment: string; timeZone?: string; utcOffset?: string;
+  commit: string | null; builtAt: string | null; assemblyVersion: string; startedAt: string; environment: string; timeZone?: string; utcOffset?: string; version?: string;
 }
 export interface IBackupItem { kind: 'db' | 'keys' | string; latestKey: string | null; latestAt: string | null; latestBytes: number | null; count: number; totalBytes: number }
 export interface IBackupStatus {

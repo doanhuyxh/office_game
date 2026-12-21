@@ -11,8 +11,10 @@ COPY frontend/ ./
 # Phiên bản giao diện (trang Hệ thống → Vận hành) — scripts/deploy.sh truyền vào; Vite đọc VITE_* từ biến môi trường lúc build
 ARG GIT_SHA=unknown
 ARG BUILD_TIME=
+ARG APP_VERSION=
 ENV VITE_APP_COMMIT=$GIT_SHA \
-    VITE_APP_BUILD_TIME=$BUILD_TIME
+    VITE_APP_BUILD_TIME=$BUILD_TIME \
+    VITE_APP_VERSION=$APP_VERSION
 RUN bun run build
 
 # nginx nhánh stable (1.28), không dùng mainline

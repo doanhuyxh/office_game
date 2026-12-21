@@ -65,4 +65,14 @@ public class BuildInfoTests
     [InlineData("1.0.0", null)]
     [InlineData("1.0.0+local", null)]
     public void CommitFromVersion(string version, string? expected) => Assert.Equal(expected, OpsReport.CommitFromVersion(version));
+
+    [Theory] // TEST-333: bộ đếm deploy (OFFICEHUB_VERSION) thắng; không có / sai định dạng → phiên bản assembly bỏ "+sha"
+    [InlineData("1.0.42", "1.0.0+e958b01cf9be6dd679e21136141eeeeff78a4693", "1.0.42")]
+    [InlineData(" 2.1.0 ", "1.0.0", "2.1.0")]
+    [InlineData(null, "1.0.0+e958b01cf9be6dd679e21136141eeeeff78a4693", "1.0.0")]
+    [InlineData("", "1.0.0", "1.0.0")]
+    [InlineData("1.0", "1.0.0", "1.0.0")]
+    [InlineData("1.0.x", "1.0.0", "1.0.0")]
+    [InlineData("unknown", "1.0.0+local", "1.0.0")]
+    public void AppVersion(string? deploy, string asm, string expected) => Assert.Equal(expected, OpsReport.AppVersion(deploy, asm));
 }

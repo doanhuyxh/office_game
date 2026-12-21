@@ -21,6 +21,7 @@
 | Biến S3, sao lưu, SMTP, LiveKit, log, chẩn đoán, `Chat__*`; S3 CORS | [env-services.md](env-services.md) |
 | Biến Facebook, Firebase, Realtime, MCP, token AI, biến chỉ dùng cho compose | [env-internal.md](env-internal.md) |
 | Trang Hệ thống → Vận hành: phiên bản, sao lưu, email, job nền | [ops.md](ops.md) |
+| Số phiên bản tăng mỗi lần deploy (`.deploy/version`, 1.0.1, 1.0.2…) | [ops-version.md](ops-version.md) |
 | Script e2e (mục lục theo nhóm → `e2e/<nhóm>.md`) · dựng DB dev / DB tạm / Mailpit | [e2e.md](e2e.md) · [e2e/setup.md](e2e/setup.md) |
 
 ## Kiến trúc, back-end, dữ liệu

@@ -10,8 +10,8 @@ Tab **Cấu hình** (`?tab=config&section=…`, TEST-234): menu mục bên trái
 
 Tab **Vận hành** (`GET /api/system/ops`, chỉ admin, `OfficeHub.Api/OpsReport.cs`):
 
-- **Phiên bản**: `scripts/deploy.sh` đặt `GIT_SHA` + `BUILD_TIME` → build-arg của `backend/Dockerfile` (env `OFFICEHUB_COMMIT/BUILD_TIME`, chung image Api / Realtime / MCP) và
-  `frontend/Dockerfile` (`VITE_APP_COMMIT/BUILD_TIME`). Dev: lấy sha trong `AssemblyInformationalVersion`. Web khác back-end → nhắc tải lại trang.
+- **Phiên bản**: `scripts/deploy.sh` đặt `GIT_SHA` + `BUILD_TIME` + `APP_VERSION` → build-arg của `backend/Dockerfile` (env `OFFICEHUB_COMMIT/BUILD_TIME/VERSION`, chung image Api / Realtime / MCP) và
+  `frontend/Dockerfile` (`VITE_APP_COMMIT/BUILD_TIME/VERSION`). Dev: sha trong `AssemblyInformationalVersion`. Web khác back-end (commit hoặc số phiên bản) → nhắc tải lại trang. Đánh số: [ops-version.md](ops-version.md).
   Dòng **Múi giờ** = `Office__TimeZone` + độ lệch UTC (`BuildInfoDto.TimeZone/UtcOffset`); mọi mốc thời gian trên tab hiện kèm `GMT+7` (`formatDateTimeTz`).
 - **Sao lưu** (container đang tạm tắt → trang báo "Quá hạn" là đúng, xem [commands-deploy.md](commands-deploy.md)): liệt kê `s3://{S3__BucketBackup}/{KeyPrefix}backup/db|keys/` → bản mới nhất, số bản; quá 26 giờ → "Quá hạn"; bản mới nhất không phải `.age` → cảnh báo "chưa mã hoá". `infra/backup/backup.sh` (TEST-16): mã hoá bằng age (`BACKUP_AGE_RECIPIENT`), upload `--sse AES256`, khoá DataProtection chỉ đẩy lên khi đã mã hoá; cách khôi phục ở đầu file.
 - **Hàng đợi email**: `Notification.Contracts.IEmailOutbox` (đang chờ, đã gửi 24 giờ, bỏ cuộc / bỏ qua 30 ngày, 15 lỗi gần nhất; POST `ops/email/retry` đưa thư bỏ cuộc vào hàng đợi lại).

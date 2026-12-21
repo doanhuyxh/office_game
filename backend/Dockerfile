@@ -21,11 +21,14 @@ ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false \
 WORKDIR /app
 COPY --from=build /out ./
 COPY shared/ ./shared/
-# Phiên bản (trang Hệ thống → Vận hành): scripts/deploy.sh truyền commit + giờ build. Đặt cuối để không phá cache các lớp trên.
+# Phiên bản (trang Hệ thống): scripts/deploy.sh truyền commit + giờ build + số phiên bản (bộ đếm .deploy/version, TEST-333).
+# Đặt cuối để không phá cache các lớp trên.
 ARG GIT_SHA=unknown
 ARG BUILD_TIME=
+ARG APP_VERSION=
 ENV OFFICEHUB_COMMIT=$GIT_SHA \
-    OFFICEHUB_BUILD_TIME=$BUILD_TIME
+    OFFICEHUB_BUILD_TIME=$BUILD_TIME \
+    OFFICEHUB_VERSION=$APP_VERSION
 # Thư mục khoá DataProtection (volume "keys"): tạo sẵn với quyền user app — volume mới sẽ chép quyền này, không thì Permission denied
 RUN mkdir -p /keys && chown $APP_UID:$APP_UID /keys
 USER $APP_UID

@@ -58,7 +58,9 @@ function Title({ icon: Icon, children, badge }: { icon: typeof Cog; children: Re
 function VersionCard({ b }: { b: IBuildInfo }) {
   const web = import.meta.env.VITE_APP_COMMIT;
   const webCommit = web && web !== 'unknown' ? web : null;
-  const mismatch = !!b.commit && !!webCommit && b.commit !== webCommit;
+  const webVersion = import.meta.env.VITE_APP_VERSION || null;
+  // Lệch commit hoặc lệch số phiên bản (TEST-333) → nhắc tải lại trang
+  const mismatch = (!!b.commit && !!webCommit && b.commit !== webCommit) || (!!b.version && !!webVersion && b.version !== webVersion);
   return (
     <Card data-testid="ops-version">
       <CardHeader>
@@ -66,10 +68,12 @@ function VersionCard({ b }: { b: IBuildInfo }) {
         {mismatch && <CardDescription>Trang web đang mở là bản cũ hơn / mới hơn back-end — tải lại trang (Ctrl/⌘ + Shift + R).</CardDescription>}
       </CardHeader>
       <CardContent>
+        <Row label="Phiên bản">{b.version ? <code className="rounded bg-muted px-1 text-xs">{b.version}</code> : '—'}</Row>
         <Row label="Back-end (commit)">{b.commit ? <code className="rounded bg-muted px-1 text-xs">{b.commit}</code> : <span className="text-muted-foreground">Không rõ (dev / build tay)</span>}</Row>
         <Row label="Build lúc">{b.builtAt ? formatDateTime(b.builtAt) : '—'}</Row>
         <Row label="Api khởi động">{formatDateTime(b.startedAt)} · {ago(b.startedAt)}</Row>
-        <Row label="Giao diện web">{webCommit ? <code className="rounded bg-muted px-1 text-xs">{webCommit}</code> : <span className="text-muted-foreground">Không rõ (dev)</span>}
+        <Row label="Giao diện web">{webVersion ? <><code className="rounded bg-muted px-1 text-xs">{webVersion}</code> · </> : null}
+          {webCommit ? <code className="rounded bg-muted px-1 text-xs">{webCommit}</code> : <span className="text-muted-foreground">Không rõ (dev)</span>}
           {import.meta.env.VITE_APP_BUILD_TIME ? ` · build ${formatDateTime(import.meta.env.VITE_APP_BUILD_TIME)}` : ''}</Row>
         <Row label="Môi trường">{b.environment}</Row>
         <Row label="Múi giờ">{b.timeZone ? <>{b.timeZone} <span className="text-muted-foreground">(UTC{b.utcOffset})</span></> : '—'}</Row>

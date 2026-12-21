@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Reflection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using OfficeHub.BuildingBlocks.Auth;
@@ -89,7 +88,7 @@ internal static class SystemEndpoints
             Math.Round(e.Value.Duration.TotalMilliseconds))).ToList();
 
         var s = runtime.Smtp;
-        var version = typeof(SystemEndpoints).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?";
+        var version = OpsReport.AppVersion(cfg);
         return new SystemInfoDto(env.EnvironmentName, version, clock.GetUtcNow(), office.Value.TimeZone,
             new DateTimeOffset(Process.GetCurrentProcess().StartTime.ToUniversalTime(), TimeSpan.Zero),
             seqEnabled, !string.IsNullOrWhiteSpace(cfg["Sentry:Dsn"]), links,

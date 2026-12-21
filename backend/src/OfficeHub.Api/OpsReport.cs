@@ -13,8 +13,9 @@ namespace OfficeHub.Api;
 /// <param name="Commit">Commit Git lúc build image (deploy.sh truyền GIT_SHA); null khi chạy dev / build tay.</param>
 /// <param name="TimeZone">Múi giờ nghiệp vụ của server (<c>Office__TimeZone</c>), vd Asia/Ho_Chi_Minh.</param>
 /// <param name="UtcOffset">Độ lệch hiện tại so với UTC, vd "+07:00".</param>
+/// <param name="Version">Phiên bản ứng dụng (TEST-333): bộ đếm deploy trên VPS (<c>.deploy/version</c> → OFFICEHUB_VERSION), dev = phiên bản assembly.</param>
 public sealed record BuildInfoDto(string? Commit, DateTimeOffset? BuiltAt, string AssemblyVersion, DateTimeOffset StartedAt, string Environment,
-    string TimeZone = "", string UtcOffset = "");
+    string TimeZone = "", string UtcOffset = "", string Version = "");
 
 /// <summary>Bản sao lưu mới nhất của một loại (db = Postgres .dump, keys = khoá DataProtection).</summary>
 public sealed record BackupItemDto(string Kind, string? LatestKey, DateTimeOffset? LatestAt, long? LatestBytes, int Count, long TotalBytes);
@@ -53,8 +54,25 @@ public sealed class OpsReport(S3ClientProvider s3Provider, IOptions<OfficeSettin
         var tz = TimeZoneInfo.FindSystemTimeZoneById(office.Value.TimeZone);
         var offset = tz.GetUtcOffset(clock.GetUtcNow());
         return new(commit?.Trim(), built, asm, new DateTimeOffset(Process.GetCurrentProcess().StartTime.ToUniversalTime(), TimeSpan.Zero),
-            env.EnvironmentName, tz.Id, $"{(offset < TimeSpan.Zero ? "-" : "+")}{offset:hh\\:mm}");
+            env.EnvironmentName, tz.Id, $"{(offset < TimeSpan.Zero ? "-" : "+")}{offset:hh\\:mm}", AppVersion(cfg["OFFICEHUB_VERSION"], asm));
     }
+
+    /// <summary>
+    /// Phiên bản hiện ở trang Hệ thống (TEST-333): <c>OFFICEHUB_VERSION</c> do scripts/deploy.sh đặt (1.0.1, 1.0.2… tăng mỗi lần deploy có commit mới);
+    /// không có / sai định dạng → phiên bản assembly bỏ phần "+sha" (dev: 1.0.0).
+    /// </summary>
+    public static string AppVersion(string? deployVersion, string informationalVersion)
+    {
+        var v = deployVersion?.Trim();
+        if (!string.IsNullOrEmpty(v) && v.Length <= 32 && v.Split('.') is { Length: 3 } parts && parts.All(p => p.Length > 0 && p.All(char.IsAsciiDigit)))
+            return v;
+        var i = informationalVersion.IndexOf('+');
+        return i < 0 ? informationalVersion : informationalVersion[..i];
+    }
+
+    /// <summary>Phiên bản đang chạy của tiến trình (đọc env + assembly) — dùng chung cho Tổng quan và Vận hành.</summary>
+    public static string AppVersion(IConfiguration cfg) =>
+        AppVersion(cfg["OFFICEHUB_VERSION"], typeof(OpsReport).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?");
 
     /// <summary>Build từ thư mục có .git (dev): SDK ghi "1.0.0+&lt;sha đầy đủ&gt;" → 7 ký tự đầu. Image Docker không có .git → dùng OFFICEHUB_COMMIT.</summary>
     public static string? CommitFromVersion(string informationalVersion)
