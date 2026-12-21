@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Check, Download, Laptop, Moon, RotateCcw, Sun, TriangleAlert, Upload } from 'lucide-react';
+import {
+  ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowUp, ArrowUpLeft, ArrowUpRight, Bell, Check, Download, Laptop, Moon, RotateCcw, Sun,
+  TriangleAlert, Upload,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
@@ -7,6 +10,7 @@ import { Input } from '@/components/common/input';
 import { Label } from '@/components/common/label';
 import { Switch } from '@/components/common/switch';
 import { useSheetCloseOnOutside } from '@/utils/sheet-preference';
+import { useToastPosition, type ToastPosition } from '@/utils/toast-preference';
 import { useTheme, type Theme } from '@/context/theme-provider';
 import { HEX_RE } from '@/utils/color';
 import { cn } from '@/utils/cn';
@@ -19,6 +23,16 @@ const MODES: { value: Theme; label: string; icon: typeof Sun }[] = [
   { value: 'light', label: 'Sáng', icon: Sun },
   { value: 'dark', label: 'Tối', icon: Moon },
   { value: 'system', label: 'Theo hệ thống', icon: Laptop },
+];
+
+/** Lưới 3×2 theo đúng vị trí trên màn hình: hàng trên / dưới × trái / giữa / phải (TEST-332). */
+const TOAST_SPOTS: { value: ToastPosition; label: string; icon: typeof Sun }[] = [
+  { value: 'top-left', label: 'Trên trái', icon: ArrowUpLeft },
+  { value: 'top-center', label: 'Trên giữa', icon: ArrowUp },
+  { value: 'top-right', label: 'Trên phải', icon: ArrowUpRight },
+  { value: 'bottom-left', label: 'Dưới trái', icon: ArrowDownLeft },
+  { value: 'bottom-center', label: 'Dưới giữa', icon: ArrowDown },
+  { value: 'bottom-right', label: 'Dưới phải', icon: ArrowDownRight },
 ];
 
 /** Ngưỡng WCAG AA: chữ thường trên nút 4,5:1; link / chữ màu chủ đạo trên nền 3:1 (chữ đậm / thành phần giao diện). */
@@ -134,7 +148,7 @@ function download(name: string, seeds: PaletteSeeds) {
 
 /**
  * Hộp thoại "Màu giao diện": chế độ sáng / tối, chọn bảng màu có sẵn, tự chỉnh vài màu gốc (xem thử trước khi áp dụng),
- * xuất / nhập file .json. Chỉ lưu trên trình duyệt này (context/theme-provider.tsx).
+ * xuất / nhập file .json, vị trí thông báo, đóng bảng bên khi nhấn ra ngoài. Lưu localStorage + đồng bộ theo tài khoản (ThemeAccountSync).
  */
 export function AppearanceDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { theme, setTheme, palette, setPalette, custom, setCustom, seeds } = useTheme();
@@ -143,6 +157,7 @@ export function AppearanceDialog({ open, onOpenChange }: { open: boolean; onOpen
   const [name, setName] = useState(custom?.name ?? 'Giao diện của tôi');
   const fileRef = useRef<HTMLInputElement>(null);
   const [sheetOutside, setSheetOutside] = useSheetCloseOnOutside();
+  const [toastPosition, setToastPosition] = useToastPosition();
 
   // Mở lại hộp thoại → bản nháp bắt đầu từ bảng màu đang dùng.
   const [openedWith, setOpenedWith] = useState(open);
@@ -276,12 +291,49 @@ export function AppearanceDialog({ open, onOpenChange }: { open: boolean; onOpen
             </div>
           </section>
 
+          <section className="grid gap-2 rounded-lg border p-3" data-testid="appearance-toast-position">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-medium">Vị trí thông báo</h3>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => toast.success('Thông báo mẫu', { description: 'Thông báo sẽ hiện ở vị trí này.' })}
+                data-testid="appearance-toast-try"
+              >
+                <Bell /> Thử
+              </Button>
+            </div>
+            <div className="grid grid-cols-3 gap-2" role="group" aria-label="Vị trí thông báo">
+              {TOAST_SPOTS.map((p) => {
+                const active = toastPosition === p.value;
+                return (
+                  <Button
+                    key={p.value}
+                    type="button"
+                    variant={active ? 'secondary' : 'outline'}
+                    className={cn('min-w-0', active && 'ring-2 ring-ring')}
+                    aria-pressed={active}
+                    onClick={() => setToastPosition(p.value)}
+                    data-testid={`toast-position-${p.value}`}
+                  >
+                    <p.icon /> <span className="truncate">{p.label}</span>
+                  </Button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Trên điện thoại thông báo trải ngang màn hình, chỉ phân biệt trên / dưới. Trong văn phòng 3D, vị trí dưới hiện ở cạnh
+              trên để không che nút điều khiển.
+            </p>
+          </section>
+
           <section className="flex items-start justify-between gap-3 rounded-lg border p-3">
             <div className="grid gap-0.5">
               <Label htmlFor="appearance-sheet-outside">Đóng bảng bên khi nhấn ra ngoài</Label>
               <p className="text-xs text-muted-foreground">
                 Bảng chi tiết trượt từ cạnh màn hình (báo giá, khách hàng, thiết bị…) đóng khi nhấn vào vùng tối bên ngoài.
-                Tắt = chỉ đóng bằng nút X / phím Esc. Chỉ lưu trên trình duyệt này.
+                Tắt = chỉ đóng bằng nút X / phím Esc.
               </p>
             </div>
             <Switch

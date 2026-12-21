@@ -1,5 +1,5 @@
 import { http } from '@/services/api-client';
-import type { IPreferences } from '../types/preferences.types';
+import type { IPreferences, IPreferencesUpdate } from '../types/preferences.types';
 
 export const preferencesKeys = {
   /** Không bắt đầu bằng 'auth' → bị xoá khi đăng xuất (useLogout), không lọt sang tài khoản khác. */
@@ -8,5 +8,5 @@ export const preferencesKeys = {
 
 export const preferencesApi = {
   get: () => http<IPreferences>('/api/me/preferences'),
-  save: (body: IPreferences) => http<IPreferences>('/api/me/preferences', { method: 'PUT', body: JSON.stringify(body) }),
+  save: (body: IPreferencesUpdate) => http<IPreferences>('/api/me/preferences', { method: 'PUT', body: JSON.stringify(body) }),
 };

@@ -1,4 +1,4 @@
-// E2E: theme giao diện theo tài khoản (TEST-317) — GET / PUT /api/me/preferences: chưa lưu → null, lưu + đọc lại ở "máy khác"
+// E2E: theme giao diện theo tài khoản (TEST-317) + display { toastPosition, sheetCloseOutside } (TEST-332) — GET / PUT /api/me/preferences: chưa lưu → null, lưu + đọc lại ở "máy khác"
 // (phiên đăng nhập mới), chuẩn hoá (hex chữ thường, kẹp số, bỏ khoá lạ), 400 cho CSS / hex sai / bảng màu lạ / thân > 4 KB,
 // người A không thấy của người B, xoá bằng theme null, token AI bị chặn (403).
 // TẠO TÀI KHOẢN THẬT → CHỈ chạy trên DB tạm (admin seed của DB tạm CHƯA bật 2FA):
@@ -106,6 +106,31 @@ const big = await A.c.req('PUT', P, undefined, JSON.stringify({ theme: { mode: '
 ok('thân 10 KB → 400 body', big.status === 400 && !!big.body?.errors?.body, big);
 const g3 = await A.c.get(P);
 ok('request lỗi không đổi bản đã lưu', g3.body?.theme?.palette === 'rose' && g3.body.theme.custom?.seeds?.tint === 5, g3);
+
+// ---------- Display (TEST-332) ----------
+const d1 = await A.c.put(P, { display: { toastPosition: 'bottom-left', sheetCloseOutside: true, junk: 1 } });
+ok('lưu display → 200, bỏ khoá lạ, theme giữ nguyên (không gửi theme)',
+  d1.status === 200 && d1.body?.display?.toastPosition === 'bottom-left' && d1.body.display.sheetCloseOutside === true
+  && d1.body.display.junk === undefined && d1.body.theme?.palette === 'rose', d1);
+const d2 = await A.c.put(P, { theme: { mode: 'light', palette: 'teal', custom: null } });
+ok('client cũ chỉ gửi { theme } không làm mất display', d2.status === 200 && d2.body?.theme?.palette === 'teal'
+  && d2.body?.display?.toastPosition === 'bottom-left', d2);
+const d3 = await A.c.put(P, { display: { toastPosition: 'middle' } });
+ok('toastPosition "middle" → 400 display.toastPosition', d3.status === 400 && !!d3.body?.errors?.['display.toastPosition'], d3);
+const d4 = await A.c.put(P, { display: { sheetCloseOutside: 'yes' } });
+ok('sheetCloseOutside sai kiểu → 400', d4.status === 400 && !!d4.body?.errors?.['display.sheetCloseOutside'], d4);
+const d5 = await A.c.put(P, { display: {} });
+ok('display rỗng → mặc định top-right / false', d5.status === 200 && d5.body?.display?.toastPosition === 'top-right'
+  && d5.body.display.sheetCloseOutside === false, d5);
+await A.c.put(P, { display: { toastPosition: 'top-center', sheetCloseOutside: true } });
+const dB = await B.c.get(P);
+ok('B không thấy display của A', dB.body?.display === null, dB);
+const d6 = await A.c.put(P, { theme: null });
+ok('theme null còn display → giữ dòng, display còn', d6.status === 200 && d6.body?.theme === null
+  && (await A.c.get(P)).body?.display?.toastPosition === 'top-center', d6);
+const d7 = await A.c.put(P, { display: null });
+ok('display null khi theme đã null → xoá hết', d7.status === 200 && d7.body?.display === null && d7.body?.theme === null, d7);
+await A.c.put(P, { theme: { mode: 'dark', palette: 'rose', custom: null } });
 
 // ---------- Xoá + quyền ----------
 const del = await A.c.put(P, { theme: null });

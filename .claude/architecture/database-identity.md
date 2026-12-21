@@ -2,7 +2,7 @@
 
 > Phần của [database.md](database.md) — schema `identity` (tài khoản, token AI, OAuth, tuỳ chọn theo tài khoản).
 
-## Schema `identity` — `OfficeIdentityDbContext` (migration `InitialIdentity`, `AccessTokens`, `OAuth`, `UserAvatars`, `UserIsBot`, `AttemptCounters`, `PasswordResetRequests`, `UserTelegramBot`, `DropUserTelegramBot`, `OAuthGrantDevice`, `UserPreferences`)
+## Schema `identity` — `OfficeIdentityDbContext` (migration `InitialIdentity`, `AccessTokens`, `OAuth`, `UserAvatars`, `UserIsBot`, `AttemptCounters`, `PasswordResetRequests`, `UserTelegramBot`, `DropUserTelegramBot`, `OAuthGrantDevice`, `UserPreferences`, `AddUserDisplayPreference`)
 
 `UserTelegramBot` (TEST-42) thêm `users.TelegramBot`; `DropUserTelegramBot` (TEST-48) xoá cột + index `ux_users_telegram_bot` (agent nhận việc theo `employee_code`) — [business/notifications-telegram.md](../business/notifications-telegram.md).
 
@@ -18,7 +18,7 @@ OAuth: `oauth_clients`, `oauth_codes`, `oauth_grants` (FK `users`/client, cascad
 
 `password_reset_requests` (TEST-28): `Id`, `UserId` (FK `users`, cascade), `CreatedAt`, `Attempts`, `NextAttemptAt` (null = xong / bỏ; index), `SentAt`, `Error` (≤500). Hàng đợi email quên mật khẩu — **không lưu token** (tạo lúc gửi). Dòng xong > 1 ngày bị xoá.
 `user_avatars`: `UserId` PK (FK `users`, cascade), `Look` jsonb, `UpdatedAt` — nhân vật 3D, không dòng = mặc định ([business/office-avatar.md](../business/office-avatar.md)).
-`user_preferences` (TEST-317): `UserId` PK (FK `users`, cascade), `Theme` jsonb (`{ mode, palette, custom }` đã chuẩn hoá bởi `PreferenceRules`), `UpdatedAt` — theme giao diện theo tài khoản, không dòng = dùng bản localStorage ([frontend-theme.md](frontend-theme.md)).
+`user_preferences` (TEST-317): `UserId` PK (FK `users`, cascade), `Theme` jsonb? (`{ mode, palette, custom }` đã chuẩn hoá bởi `PreferenceRules`), `Display` jsonb? (TEST-332, migration `AddUserDisplayPreference`: `{ toastPosition, sheetCloseOutside }`; cùng migration bỏ NOT NULL của `Theme`), `UpdatedAt` — tuỳ chọn hiển thị theo tài khoản, cột null = phần đó chưa lưu, cả hai null → xoá dòng, không dòng = dùng bản localStorage ([frontend-theme.md](frontend-theme.md)).
 
 - `UserName` duy nhất (`UserNameIndex`). Email **không bắt buộc**; nếu có thì duy nhất: index `ux_users_email` trên `NormalizedEmail` lọc `IS NOT NULL` (`User.RequireUniqueEmail = false`).
 - `PasswordHash` null = tài khoản được mời, chưa đặt mật khẩu (`InvitePending`).

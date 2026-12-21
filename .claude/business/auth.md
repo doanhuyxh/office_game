@@ -12,7 +12,7 @@ Việc **cấp tài khoản cho nhân viên** do HR làm ở module Organization
 | POST | `/api/auth/logout` | đăng nhập | 204, đổi security stamp rồi xoá cookie ([auth-sessions.md](auth-sessions.md)) |
 | GET | `/api/auth/me` | đăng nhập | `MeResponse { id, userName, email, fullName, roles[], mustChangePassword, avatar, twoFactorEnabled, mustSetupTwoFactor, isBot }`; 401 nếu user không tồn tại hoặc `IsActive=false`. `avatar` = nhân vật 3D (null = mặc định) |
 | PUT / DELETE | `/api/auth/avatar` | đăng nhập | Lưu / bỏ nhân vật 3D của chính mình — [office-avatar.md](office-avatar.md) |
-| GET / PUT | `/api/me/preferences` | đăng nhập (chính mình) | Theme giao diện theo tài khoản (TEST-317): `{ theme }`, `null` = chưa lưu / xoá; sai → 400 — [frontend-theme.md](../architecture/frontend-theme.md) |
+| GET / PUT | `/api/me/preferences` | đăng nhập (chính mình) | Tuỳ chọn hiển thị theo tài khoản (TEST-317, TEST-332): `{ theme, display }`, `null` = chưa lưu / xoá, khoá vắng = giữ; sai → 400 — [frontend-theme.md](../architecture/frontend-theme.md) |
 | POST | `/api/auth/change-password` | đăng nhập | `{ currentPassword, newPassword }` → 204; sai → 400 ValidationProblem (key = mã lỗi Identity) |
 | POST | `/api/auth/forgot-password` | ẩn danh, rate limit | `{ email }` → **luôn 204** |
 | POST | `/api/auth/reset-password` | ẩn danh, rate limit | `{ userId, token, newPassword }` → 204 |

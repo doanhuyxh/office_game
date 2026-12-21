@@ -106,7 +106,8 @@ public sealed class OfficeIdentityDbContext(DbContextOptions<OfficeIdentityDbCon
         {
             p.ToTable("user_preferences");
             p.HasKey(x => x.UserId);
-            p.Property(x => x.Theme).HasColumnType("jsonb").IsRequired();
+            p.Property(x => x.Theme).HasColumnType("jsonb");
+            p.Property(x => x.Display).HasColumnType("jsonb");
             p.HasOne<AppUser>().WithOne().HasForeignKey<UserPreference>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 

@@ -8,8 +8,10 @@ namespace OfficeHub.Modules.Identity.Domain;
 public sealed class UserPreference
 {
     public Guid UserId { get; set; }
-    /// <summary>JSON <see cref="ThemePreference"/> đã chuẩn hoá bởi <see cref="PreferenceRules.NormalizeTheme"/>.</summary>
-    public string Theme { get; set; } = "{}";
+    /// <summary>JSON <see cref="ThemePreference"/> đã chuẩn hoá bởi <see cref="PreferenceRules.NormalizeTheme"/>; null = chưa lưu.</summary>
+    public string? Theme { get; set; }
+    /// <summary>JSON <see cref="DisplayPreference"/> đã chuẩn hoá bởi <see cref="PreferenceRules.NormalizeDisplay"/> (TEST-332); null = chưa lưu.</summary>
+    public string? Display { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }
 
@@ -22,6 +24,11 @@ public sealed record ThemeCustom(string Name, ThemeSeeds Seeds);
 /// <param name="Palette">Id bảng màu có sẵn hoặc <c>custom</c>.</param>
 /// <param name="Custom">Màu tự chỉnh gần nhất (giữ cả khi đang chọn bảng có sẵn).</param>
 public sealed record ThemePreference(string Mode, string Palette, ThemeCustom? Custom);
+
+/// <summary>Tuỳ chọn hiển thị khác (TEST-332).</summary>
+/// <param name="ToastPosition">Vị trí thông báo (toast) — một trong <see cref="PreferenceRules.ToastPositions"/>.</param>
+/// <param name="SheetCloseOutside">Đóng bảng bên khi nhấn ra ngoài.</param>
+public sealed record DisplayPreference(string ToastPosition, bool SheetCloseOutside);
 
 /// <summary>
 /// Kiểm &amp; chuẩn hoá theme gửi lên — y như FE <c>parseSeeds</c> / <c>parseThemeFile</c> (<c>frontend/src/utils/theme-palette.ts</c>):
@@ -38,6 +45,10 @@ public static partial class PreferenceRules
     public static readonly string[] Modes = ["light", "dark", "system"];
     /// <summary>Phải khớp <c>PALETTE_PRESETS</c> ở FE (thêm bảng màu → sửa cả hai).</summary>
     public static readonly string[] Palettes = ["default", "ocean", "teal", "forest", "sunset", "rose", "violet", "graphite"];
+
+    /// <summary>Vị trí toast — khớp <c>TOAST_POSITIONS</c> ở FE (<c>frontend/src/utils/toast-preference.ts</c>).</summary>
+    public static readonly string[] ToastPositions = ["top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right"];
+    public const string DefaultToastPosition = "top-right";
 
     public static readonly JsonSerializerOptions Json = JsonSerializerOptions.Web;
 
@@ -73,6 +84,32 @@ public static partial class PreferenceRules
             errors["theme.custom"] = "Chọn bảng màu tự chỉnh thì phải gửi kèm màu tự chỉnh";
 
         return errors.Count == 0 ? new ThemePreference(mode!, palette!, custom) : null;
+    }
+
+    /// <summary>
+    /// <paramref name="display"/> là giá trị trường <c>display</c> của body. <c>null</c> / JSON null → <c>null</c> không lỗi (xoá phần này).
+    /// Thiếu <c>toastPosition</c> → mặc định <c>top-right</c>; thiếu <c>sheetCloseOutside</c> → <c>false</c>; khoá lạ bỏ qua.
+    /// Sai kiểu / giá trị → <c>null</c> + <paramref name="errors"/>.
+    /// </summary>
+    public static DisplayPreference? NormalizeDisplay(JsonElement? display, out Dictionary<string, string> errors)
+    {
+        errors = [];
+        if (display is not { } d || d.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) return null;
+        if (d.ValueKind != JsonValueKind.Object) { errors["display"] = "Dữ liệu tuỳ chọn hiển thị không hợp lệ"; return null; }
+
+        var position = DefaultToastPosition;
+        if (d.TryGetProperty("toastPosition", out var p) && p.ValueKind != JsonValueKind.Null)
+        {
+            if (p.ValueKind == JsonValueKind.String && ToastPositions.Contains(p.GetString())) position = p.GetString()!;
+            else errors["display.toastPosition"] = "Vị trí thông báo phải là trên / dưới × trái / giữa / phải (vd top-right)";
+        }
+        var closeOutside = false;
+        if (d.TryGetProperty("sheetCloseOutside", out var c) && c.ValueKind != JsonValueKind.Null)
+        {
+            if (c.ValueKind is JsonValueKind.True or JsonValueKind.False) closeOutside = c.GetBoolean();
+            else errors["display.sheetCloseOutside"] = "Đóng bảng bên khi nhấn ra ngoài phải là true / false";
+        }
+        return errors.Count == 0 ? new DisplayPreference(position, closeOutside) : null;
     }
 
     /// <summary>Như FE <c>parseSeeds</c>: hex sai / thiếu số → null; số kẹp vào khoảng, làm tròn (nửa → lên, như <c>Math.round</c> của JS).</summary>

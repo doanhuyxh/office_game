@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { RouterProvider } from '@tanstack/react-router';
+import { RouterProvider, useRouterState } from '@tanstack/react-router';
 import { ThemeProvider } from '@/context/theme-provider';
 import { toast } from 'sonner';
 import { ConfirmHost } from '@/components/common/confirm-dialog';
@@ -13,6 +13,7 @@ import { useApiDown } from '@/services/maintenance';
 import { MaintenancePage } from '@/components/feedback/maintenance-page';
 import { createAppRouter } from '@/routes/router';
 import { useBlockContextMenu } from '@/hooks/useBlockContextMenu';
+import { useToastPosition } from '@/utils/toast-preference';
 
 /**
  * Phiên hết hiệu lực giữa chừng (bị khoá, nghỉ việc, HR cấp lại mật khẩu…) → API trả 401
@@ -77,6 +78,17 @@ function BrandingTitle() {
   return null;
 }
 
+/**
+ * Toast theo vị trí người dùng chọn (TEST-332, utils/toast-preference.ts).
+ * Văn phòng 3D có nút điều khiển ở cả 3 góc / giữa cạnh dưới (chat, chấm công, giọng nói, joystick) → vị trí dưới hiện ở cạnh trên.
+ */
+function AppToaster() {
+  const [position] = useToastPosition();
+  const inOffice = useRouterState({ router, select: (s) => s.location.pathname === PATHS.office || s.location.pathname.startsWith(`${PATHS.office}/`) });
+  const effective = inOffice ? (position.replace('bottom-', 'top-') as typeof position) : position;
+  return <Toaster position={effective} richColors closeButton />;
+}
+
 /** Root component: bọc Providers & Router. Thêm provider mới (toast, theme, i18n...) ở đây. */
 export function App() {
   useBlockContextMenu();
@@ -84,7 +96,7 @@ export function App() {
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
-        <Toaster position="top-right" richColors closeButton />
+        <AppToaster />
         <ConfirmHost />
         <MaintenanceGate />
         <BrandingTitle />

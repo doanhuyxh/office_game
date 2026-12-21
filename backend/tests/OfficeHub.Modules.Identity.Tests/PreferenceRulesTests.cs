@@ -98,4 +98,66 @@ public class PreferenceRulesTests
         using var doc = JsonDocument.Parse(json);
         Assert.Equal(t, PreferenceRules.NormalizeTheme(doc.RootElement.Clone(), out _));
     }
+
+    // ---- Display (TEST-332) ----
+
+    private static DisplayPreference? Disp(string json, out Dictionary<string, string> errors)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return PreferenceRules.NormalizeDisplay(doc.RootElement.Clone(), out errors);
+    }
+
+    [Theory]
+    [InlineData("top-left")]
+    [InlineData("top-center")]
+    [InlineData("top-right")]
+    [InlineData("bottom-left")]
+    [InlineData("bottom-center")]
+    [InlineData("bottom-right")]
+    public void Valid_toast_positions_are_accepted(string position)
+    {
+        var d = Disp($$"""{ "toastPosition": "{{position}}", "sheetCloseOutside": true }""", out var e);
+        Assert.Empty(e);
+        Assert.Equal(new DisplayPreference(position, true), d);
+    }
+
+    [Theory]
+    [InlineData("""{ "toastPosition": "middle" }""", "display.toastPosition")]
+    [InlineData("""{ "toastPosition": "TOP-RIGHT" }""", "display.toastPosition")]
+    [InlineData("""{ "toastPosition": 3 }""", "display.toastPosition")]
+    [InlineData("""{ "sheetCloseOutside": "yes" }""", "display.sheetCloseOutside")]
+    [InlineData("""[1]""", "display")]
+    [InlineData("\"top-right\"", "display")]
+    public void Invalid_display_is_rejected_with_camel_case_key(string json, string key)
+    {
+        Assert.Null(Disp(json, out var e));
+        Assert.True(e.ContainsKey(key), string.Join(", ", e.Keys));
+    }
+
+    [Fact]
+    public void Missing_fields_use_defaults_and_unknown_keys_are_ignored()
+    {
+        var d = Disp("""{ "extra": { "x": 1 }, "toastPosition": null }""", out var e);
+        Assert.Empty(e);
+        Assert.Equal(new DisplayPreference(PreferenceRules.DefaultToastPosition, false), d);
+    }
+
+    [Fact]
+    public void Null_display_means_clear_without_errors()
+    {
+        Assert.Null(PreferenceRules.NormalizeDisplay(null, out var e1));
+        Assert.Empty(e1);
+        Assert.Null(Disp("null", out var e2));
+        Assert.Empty(e2);
+    }
+
+    [Fact]
+    public void Normalized_display_round_trips_through_storage_json()
+    {
+        var d = Disp("""{ "toastPosition": "bottom-center", "sheetCloseOutside": true }""", out _)!;
+        var json = JsonSerializer.Serialize(d, PreferenceRules.Json);
+        Assert.Equal("""{"toastPosition":"bottom-center","sheetCloseOutside":true}""", json);
+        using var doc = JsonDocument.Parse(json);
+        Assert.Equal(d, PreferenceRules.NormalizeDisplay(doc.RootElement.Clone(), out _));
+    }
 }

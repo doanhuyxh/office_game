@@ -2,12 +2,13 @@ import { useSyncExternalStore } from 'react';
 
 /**
  * Tuỳ chọn cá nhân: bảng bên (Sheet) đóng khi nhấn ra ngoài nội dung (TEST-329).
- * Chỉ lưu trên trình duyệt này (localStorage), mặc định tắt = phải bấm nút X / Esc để đóng (tránh mất form đang nhập).
+ * Lưu localStorage (áp ngay) + đồng bộ theo tài khoản qua features/appearance `ThemeAccountSync`
+ * (`display.sheetCloseOutside` của `/api/me/preferences`, TEST-332). Mặc định tắt = phải bấm nút X / Esc để đóng (tránh mất form đang nhập).
  */
 const KEY = 'officehub.sheet-close-outside';
 const subscribers = new Set<() => void>();
 
-function read(): boolean {
+export function getSheetCloseOnOutside(): boolean {
   try {
     return localStorage.getItem(KEY) === '1';
   } catch {
@@ -37,6 +38,6 @@ function subscribe(cb: () => void) {
 }
 
 export function useSheetCloseOnOutside(): [boolean, (on: boolean) => void] {
-  const on = useSyncExternalStore(subscribe, read, () => false);
+  const on = useSyncExternalStore(subscribe, getSheetCloseOnOutside, () => false);
   return [on, setSheetCloseOnOutside];
 }
