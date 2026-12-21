@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { Input } from '@/components/common/input';
 import { Label } from '@/components/common/label';
 import { RadioGroup, RadioGroupItem } from '@/components/common/radio-group';
@@ -63,12 +63,13 @@ export function TaskBulkDialog({ projectId, kind, tasks, columns, members, seque
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !bulk.isPending) onClose(); }}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" data-testid="bulk-dialog" data-kind={kind}>
+      <DialogContent className="sm:max-w-lg" data-testid="bulk-dialog" data-kind={kind}>
         <DialogHeader>
           <DialogTitle>{TITLE[kind]} — {tasks.length} việc</DialogTitle>
           <DialogDescription>Mỗi việc đi qua đúng quy tắc như khi làm tay từng việc; việc nào không làm được sẽ được bỏ qua và báo lý do.</DialogDescription>
         </DialogHeader>
 
+        <DialogBody className="grid gap-4">
         {kind === 'move' && <>
           <SelectField id="bulk-column" label="Chuyển sang trạng thái" value={columnId} onChange={setColumnId} placeholder="Chọn trạng thái"
             options={columns.map((c) => ({ value: c.id, label: c.name }))} />
@@ -100,6 +101,7 @@ export function TaskBulkDialog({ projectId, kind, tasks, columns, members, seque
         </div>}
 
         {(kind === 'follow' || kind === 'unfollow') && <SelectField id="bulk-person" label="Người theo dõi" value={person} onChange={setPerson} placeholder="Chọn thành viên dự án" options={people} />}
+        </DialogBody>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => { if (!bulk.isPending) onClose(); }}>Huỷ</Button>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ImagePlus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { errorMessage } from '@/utils/errors';
 import { useUpdateGroup } from '../../hooks/useChatData';
 import type { IConversation } from '../../types/chat.types';
@@ -54,7 +54,7 @@ export function GroupAvatarDialog({ conversation, open, onOpenChange }: {
           <DialogTitle>Ảnh nhóm</DialogTitle>
           <DialogDescription>Ảnh được cắt vuông ở giữa. Mọi thành viên đều đổi được.</DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col items-center gap-3">
+        <DialogBody className="flex flex-col items-center gap-3">
           {preview
             ? <img src={preview} alt="Ảnh nhóm mới" className="size-32 rounded-full object-cover" data-testid="chat-group-avatar-preview" />
             : <ConversationIcon c={conversation} className="size-32" />}
@@ -63,8 +63,8 @@ export function GroupAvatarDialog({ conversation, open, onOpenChange }: {
           <Button variant="outline" size="sm" onClick={() => input.current?.click()} data-testid="chat-group-avatar-pick">
             <ImagePlus /> {file ? 'Chọn ảnh khác' : 'Chọn ảnh'}
           </Button>
-        </div>
-        <div className="flex flex-wrap justify-between gap-2">
+        </DialogBody>
+        <div className="flex shrink-0 flex-wrap justify-between gap-2">
           {conversation.avatarUrl && !file ? (
             <Button variant="ghost" className="text-destructive" loading={update.isPending} onClick={() => run({ removeAvatar: true }, 'Đã gỡ ảnh nhóm')}
               data-testid="chat-group-avatar-remove"><Trash2 /> Gỡ ảnh</Button>

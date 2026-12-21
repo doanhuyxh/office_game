@@ -4,7 +4,7 @@ import { KeyRound, ShieldCheck, ShieldOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/common/card';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { PATHS } from '@/config/paths';
@@ -33,13 +33,17 @@ function RegenerateDialog({ open, onClose }: { open: boolean; onClose: () => voi
         </DialogHeader>
         {regen.data ? (
           <>
-            <RecoveryCodesPanel codes={regen.data.recoveryCodes} />
+            <DialogBody>
+              <RecoveryCodesPanel codes={regen.data.recoveryCodes} />
+            </DialogBody>
             <DialogFooter><Button onClick={close}>Đã lưu, đóng</Button></DialogFooter>
           </>
         ) : (
-          <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); regen.mutate(code.trim(), { onError: (x) => !fieldErrors(x).code && toast.error(errorMessage(x)) }); }}>
-            <FormField id="regen-code" label="Mã từ ứng dụng xác thực" {...codeProps} autoFocus error={errors.code}
-              value={code} onChange={(e) => setCode(digits(e.target.value))} />
+          <form className="contents" onSubmit={(e) => { e.preventDefault(); regen.mutate(code.trim(), { onError: (x) => !fieldErrors(x).code && toast.error(errorMessage(x)) }); }}>
+            <DialogBody className="grid gap-4">
+              <FormField id="regen-code" label="Mã từ ứng dụng xác thực" {...codeProps} autoFocus error={errors.code}
+                value={code} onChange={(e) => setCode(digits(e.target.value))} />
+            </DialogBody>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={close}>Huỷ</Button>
               <Button type="submit" loading={regen.isPending} loadingText="Đang tạo…">Tạo mã mới</Button>
@@ -64,17 +68,19 @@ function DisableDialog({ open, onClose }: { open: boolean; onClose: () => void }
           <DialogTitle>Tắt xác thực 2 lớp</DialogTitle>
           <DialogDescription>Đăng nhập sẽ chỉ cần mật khẩu. Khoá trong ứng dụng xác thực và mã dự phòng bị xoá.</DialogDescription>
         </DialogHeader>
-        <form className="grid gap-4" onSubmit={(e) => {
+        <form className="contents" onSubmit={(e) => {
           e.preventDefault();
           disable.mutate({ currentPassword: f.password, code: f.code.trim() }, {
             onSuccess: () => { toast.success('Đã tắt xác thực 2 lớp'); close(); },
             onError: (x) => !Object.keys(fieldErrors(x)).length && toast.error(errorMessage(x)),
           });
         }}>
-          <FormField id="dis-password" label="Mật khẩu hiện tại" type="password" autoComplete="current-password" required autoFocus
-            error={errors.currentPassword} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
-          <FormField id="dis-code" label="Mã từ ứng dụng xác thực" {...codeProps} error={errors.code}
-            value={f.code} onChange={(e) => setF({ ...f, code: digits(e.target.value) })} />
+          <DialogBody className="grid gap-4">
+            <FormField id="dis-password" label="Mật khẩu hiện tại" type="password" autoComplete="current-password" required autoFocus
+              error={errors.currentPassword} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+            <FormField id="dis-code" label="Mã từ ứng dụng xác thực" {...codeProps} error={errors.code}
+              value={f.code} onChange={(e) => setF({ ...f, code: digits(e.target.value) })} />
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={close}>Huỷ</Button>
             <Button type="submit" variant="destructive" loading={disable.isPending}>Tắt</Button>

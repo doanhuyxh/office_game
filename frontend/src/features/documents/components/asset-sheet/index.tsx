@@ -7,7 +7,7 @@ import { Input } from '@/components/common/input';
 import { Label } from '@/components/common/label';
 import { SelectField } from '@/components/common/SelectField';
 import { SearchSelectField } from '@/components/common/SearchSelectField';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/common/table';
 import { Textarea } from '@/components/common/textarea';
@@ -40,7 +40,7 @@ export function AssetSheet({ id, onClose, onPresent }: { id: string | null; onCl
   const { data, isLoading, error } = useAsset(id);
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-2xl" data-testid="asset-sheet">
+      <SheetContent className="w-full sm:max-w-2xl" data-testid="asset-sheet">
         {isLoading && <div className="p-6"><Spinner /></div>}
         {error && <div className="p-6 text-sm text-destructive">{errorMessage(error)}</div>}
         {data && <Detail key={data.asset.id} d={data} onClose={onClose} onPresent={onPresent} />}
@@ -66,8 +66,8 @@ function Detail({ d, onClose, onPresent }: { d: IAssetDetail; onClose: () => voi
   };
 
   return (
-    <div className="grid gap-5 px-4 pb-6">
-      <SheetHeader className="px-0">
+    <>
+      <SheetHeader>
         <SheetTitle className="flex items-start gap-2 pr-8"><k.icon className={`mt-1 size-5 shrink-0 ${k.className}`} /><span>{a.title}</span></SheetTitle>
         <SheetDescription className="flex flex-wrap items-center gap-2">
           <StatusBadge tone={STATUS[a.status].tone}>{STATUS[a.status].label}</StatusBadge>
@@ -77,84 +77,86 @@ function Detail({ d, onClose, onPresent }: { d: IAssetDetail; onClose: () => voi
         </SheetDescription>
       </SheetHeader>
 
-      {d.rejectReason && a.status === 'Draft' && (
-        <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">Bị từ chối ban hành: {d.rejectReason}</div>
-      )}
-      {a.status === 'Destroyed' && (
-        <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
-          Đã huỷ ngày {d.destroyedAt && formatDateTime(d.destroyedAt)} bởi {d.destroyedByName}. Lý do: {d.destroyReason}. File đã xoá khỏi kho, chỉ còn hồ sơ.
+      <SheetBody className="grid content-start gap-5 px-4 pb-6">
+        {d.rejectReason && a.status === 'Draft' && (
+          <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">Bị từ chối ban hành: {d.rejectReason}</div>
+        )}
+        {a.status === 'Destroyed' && (
+          <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+            Đã huỷ ngày {d.destroyedAt && formatDateTime(d.destroyedAt)} bởi {d.destroyedByName}. Lý do: {d.destroyReason}. File đã xoá khỏi kho, chỉ còn hồ sơ.
+          </div>
+        )}
+        {a.deletedAt && <div className="rounded-md bg-warning/10 p-3 text-sm text-warning">Trong thùng rác (xoá bởi {d.deletedByName}) — tự xoá hẳn sau 30 ngày.</div>}
+
+        {approvers.data && <Approvers data={approvers.data} />}
+
+        {a.status !== 'Destroyed' && !a.deletedAt && <Preview assetId={a.id} version={a.currentVersion} protectedDoc={a.classification !== 'Internal'} />}
+
+        <div className="flex flex-wrap gap-2">
+          {onPresent && a.status !== 'Destroyed' && !a.deletedAt && a.classification === 'Internal' && (
+            <Button size="sm" onClick={() => { onPresent(a.id); onClose(); }} data-testid="asset-present"><MonitorPlay /> Chiếu lên màn hình phòng</Button>
+          )}
+          {a.status !== 'Destroyed' && <Button size="sm" variant="outline" onClick={() => download()}><Download /> Tải về</Button>}
+          {d.can.submit && selfPublish && (
+            <Button size="sm" onClick={() => setPrompt({ title: 'Ban hành ngay?', confirm: 'Ban hành',
+              description: 'Chức vụ của bạn được tự ban hành: tài liệu được cấp số hiệu và khoá nội dung ngay, không qua duyệt.',
+              onConfirm: () => run.mutateAsync(() => documentApi.submit(a.id)).then(() => toast.success('Đã ban hành')) })}>
+              <Send /> Ban hành ngay
+            </Button>
+          )}
+          {d.can.submit && !selfPublish && (
+            <Button size="sm" onClick={() => setPrompt({ title: 'Gửi duyệt ban hành?', confirm: 'Gửi duyệt',
+              description: 'Người duyệt (xem khung "Ai duyệt tài liệu này" ở trên) nhận thông báo trên chuông + email. Duyệt xong tài liệu được cấp số hiệu và khoá nội dung.',
+              onConfirm: () => run.mutateAsync(() => documentApi.submit(a.id)).then(() => toast.success('Đã gửi duyệt')) })}>
+              <Send /> Gửi duyệt ban hành
+            </Button>
+          )}
+          {d.can.archive && <Button size="sm" variant="outline" onClick={() => act(() => documentApi.archive(a.id), 'Đã chuyển sang lưu trữ')}><Archive /> Lưu trữ</Button>}
+          {d.can.delete && (
+            <Button size="sm" variant="outline" className="text-destructive" onClick={() => setPrompt({ title: 'Chuyển vào thùng rác?', confirm: 'Xoá', destructive: true,
+              description: 'Khôi phục được trong 30 ngày (tab Thùng rác).', onConfirm: () => run.mutateAsync(() => documentApi.trashAsset(a.id)).then(() => { toast.success('Đã chuyển vào thùng rác'); onClose(); }) })}>
+              <Trash2 /> Xoá
+            </Button>
+          )}
+          {d.can.restore && <Button size="sm" variant="outline" onClick={() => act(() => documentApi.restore(a.id), 'Đã khôi phục')}><RotateCcw /> Khôi phục</Button>}
+          {d.can.purge && (
+            <Button size="sm" variant="outline" className="text-destructive" onClick={() => setPrompt({ title: 'Xoá hẳn tài liệu?', confirm: 'Xoá hẳn', destructive: true,
+              description: 'Xoá mọi phiên bản trên kho, không khôi phục được.', onConfirm: () => run.mutateAsync(() => documentApi.purge(a.id)).then(() => { toast.success('Đã xoá hẳn'); onClose(); }) })}>
+              <Trash2 /> Xoá hẳn
+            </Button>
+          )}
+          {d.can.hrAdmin && a.status !== 'Destroyed' && !a.deletedAt && a.status !== 'PendingApproval' && (
+            <>
+              <Button size="sm" variant="ghost" onClick={() => setPrompt({ title: 'Đổi hạn lưu trữ', input: 'date', label: 'Lưu đến ngày (để trống = vĩnh viễn)',
+                initial: a.retentionUntil ?? '', confirm: 'Lưu', onConfirm: (v) => run.mutateAsync(() => documentApi.setRetention(a.id, v || null)).then(() => toast.success('Đã đổi hạn lưu trữ')) })}>
+                Đổi hạn lưu trữ
+              </Button>
+              <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setPrompt({ title: `Huỷ tài liệu ${a.code}?`, input: 'text', label: 'Lý do huỷ *', required: true,
+                confirm: 'Huỷ tài liệu', destructive: true,
+                description: 'Xoá file mọi phiên bản khỏi kho, chỉ giữ hồ sơ (mã, số hiệu, người huỷ, lý do) làm biên bản. Không khôi phục được.',
+                onConfirm: (v) => run.mutateAsync(() => documentApi.destroy(a.id, v)).then(() => toast.success('Đã huỷ tài liệu')) })}>
+                Huỷ tài liệu
+              </Button>
+            </>
+          )}
         </div>
-      )}
-      {a.deletedAt && <div className="rounded-md bg-warning/10 p-3 text-sm text-warning">Trong thùng rác (xoá bởi {d.deletedByName}) — tự xoá hẳn sau 30 ngày.</div>}
 
-      {approvers.data && <Approvers data={approvers.data} />}
+        <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-1.5 text-sm">
+          <dt className="text-muted-foreground">Kho</dt><dd>{d.spaceName}{d.folderPath ? ` / ${d.folderPath}` : ''}</dd>
+          <dt className="text-muted-foreground">Loại</dt><dd>{a.docTypeName} · {k.label}</dd>
+          <dt className="text-muted-foreground">Dung lượng</dt><dd>{formatSize(a.size)}{a.currentVersion > 1 ? ` (tất cả ${a.currentVersion} phiên bản: ${formatSize(a.totalSize)})` : ''}</dd>
+          <dt className="text-muted-foreground">Người tạo</dt><dd>{a.createdByName ?? '—'} · {formatDateTime(a.createdAt)}</dd>
+          <dt className="text-muted-foreground">Phụ trách</dt><dd><Custodian d={d} /></dd>
+          {d.publishedAt && <><dt className="text-muted-foreground">Ban hành</dt><dd>{formatDate(d.publishedAt)}{d.autoPublished ? ' · tự động khi tải lên (không qua duyệt)' : ''}</dd></>}
+          <dt className="text-muted-foreground">Lưu đến</dt><dd>{a.retentionUntil ? formatDate(a.retentionUntil) : 'Vĩnh viễn'}</dd>
+        </dl>
 
-      {a.status !== 'Destroyed' && !a.deletedAt && <Preview assetId={a.id} version={a.currentVersion} protectedDoc={a.classification !== 'Internal'} />}
-
-      <div className="flex flex-wrap gap-2">
-        {onPresent && a.status !== 'Destroyed' && !a.deletedAt && a.classification === 'Internal' && (
-          <Button size="sm" onClick={() => { onPresent(a.id); onClose(); }} data-testid="asset-present"><MonitorPlay /> Chiếu lên màn hình phòng</Button>
-        )}
-        {a.status !== 'Destroyed' && <Button size="sm" variant="outline" onClick={() => download()}><Download /> Tải về</Button>}
-        {d.can.submit && selfPublish && (
-          <Button size="sm" onClick={() => setPrompt({ title: 'Ban hành ngay?', confirm: 'Ban hành',
-            description: 'Chức vụ của bạn được tự ban hành: tài liệu được cấp số hiệu và khoá nội dung ngay, không qua duyệt.',
-            onConfirm: () => run.mutateAsync(() => documentApi.submit(a.id)).then(() => toast.success('Đã ban hành')) })}>
-            <Send /> Ban hành ngay
-          </Button>
-        )}
-        {d.can.submit && !selfPublish && (
-          <Button size="sm" onClick={() => setPrompt({ title: 'Gửi duyệt ban hành?', confirm: 'Gửi duyệt',
-            description: 'Người duyệt (xem khung "Ai duyệt tài liệu này" ở trên) nhận thông báo trên chuông + email. Duyệt xong tài liệu được cấp số hiệu và khoá nội dung.',
-            onConfirm: () => run.mutateAsync(() => documentApi.submit(a.id)).then(() => toast.success('Đã gửi duyệt')) })}>
-            <Send /> Gửi duyệt ban hành
-          </Button>
-        )}
-        {d.can.archive && <Button size="sm" variant="outline" onClick={() => act(() => documentApi.archive(a.id), 'Đã chuyển sang lưu trữ')}><Archive /> Lưu trữ</Button>}
-        {d.can.delete && (
-          <Button size="sm" variant="outline" className="text-destructive" onClick={() => setPrompt({ title: 'Chuyển vào thùng rác?', confirm: 'Xoá', destructive: true,
-            description: 'Khôi phục được trong 30 ngày (tab Thùng rác).', onConfirm: () => run.mutateAsync(() => documentApi.trashAsset(a.id)).then(() => { toast.success('Đã chuyển vào thùng rác'); onClose(); }) })}>
-            <Trash2 /> Xoá
-          </Button>
-        )}
-        {d.can.restore && <Button size="sm" variant="outline" onClick={() => act(() => documentApi.restore(a.id), 'Đã khôi phục')}><RotateCcw /> Khôi phục</Button>}
-        {d.can.purge && (
-          <Button size="sm" variant="outline" className="text-destructive" onClick={() => setPrompt({ title: 'Xoá hẳn tài liệu?', confirm: 'Xoá hẳn', destructive: true,
-            description: 'Xoá mọi phiên bản trên kho, không khôi phục được.', onConfirm: () => run.mutateAsync(() => documentApi.purge(a.id)).then(() => { toast.success('Đã xoá hẳn'); onClose(); }) })}>
-            <Trash2 /> Xoá hẳn
-          </Button>
-        )}
-        {d.can.hrAdmin && a.status !== 'Destroyed' && !a.deletedAt && a.status !== 'PendingApproval' && (
-          <>
-            <Button size="sm" variant="ghost" onClick={() => setPrompt({ title: 'Đổi hạn lưu trữ', input: 'date', label: 'Lưu đến ngày (để trống = vĩnh viễn)',
-              initial: a.retentionUntil ?? '', confirm: 'Lưu', onConfirm: (v) => run.mutateAsync(() => documentApi.setRetention(a.id, v || null)).then(() => toast.success('Đã đổi hạn lưu trữ')) })}>
-              Đổi hạn lưu trữ
-            </Button>
-            <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setPrompt({ title: `Huỷ tài liệu ${a.code}?`, input: 'text', label: 'Lý do huỷ *', required: true,
-              confirm: 'Huỷ tài liệu', destructive: true,
-              description: 'Xoá file mọi phiên bản khỏi kho, chỉ giữ hồ sơ (mã, số hiệu, người huỷ, lý do) làm biên bản. Không khôi phục được.',
-              onConfirm: (v) => run.mutateAsync(() => documentApi.destroy(a.id, v)).then(() => toast.success('Đã huỷ tài liệu')) })}>
-              Huỷ tài liệu
-            </Button>
-          </>
-        )}
-      </div>
-
-      <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-1.5 text-sm">
-        <dt className="text-muted-foreground">Kho</dt><dd>{d.spaceName}{d.folderPath ? ` / ${d.folderPath}` : ''}</dd>
-        <dt className="text-muted-foreground">Loại</dt><dd>{a.docTypeName} · {k.label}</dd>
-        <dt className="text-muted-foreground">Dung lượng</dt><dd>{formatSize(a.size)}{a.currentVersion > 1 ? ` (tất cả ${a.currentVersion} phiên bản: ${formatSize(a.totalSize)})` : ''}</dd>
-        <dt className="text-muted-foreground">Người tạo</dt><dd>{a.createdByName ?? '—'} · {formatDateTime(a.createdAt)}</dd>
-        <dt className="text-muted-foreground">Phụ trách</dt><dd><Custodian d={d} /></dd>
-        {d.publishedAt && <><dt className="text-muted-foreground">Ban hành</dt><dd>{formatDate(d.publishedAt)}{d.autoPublished ? ' · tự động khi tải lên (không qua duyệt)' : ''}</dd></>}
-        <dt className="text-muted-foreground">Lưu đến</dt><dd>{a.retentionUntil ? formatDate(a.retentionUntil) : 'Vĩnh viễn'}</dd>
-      </dl>
-
-      {d.can.edit ? <EditForm d={d} /> : (d.description && <p className="whitespace-pre-line text-sm">{d.description}</p>)}
-      <Versions d={d} onDownload={download} />
-      {d.can.manage && <AccessLog assetId={a.id} />}
-      <PromptDialog spec={prompt} onClose={() => setPrompt(null)} />
-    </div>
+        {d.can.edit ? <EditForm d={d} /> : (d.description && <p className="whitespace-pre-line text-sm">{d.description}</p>)}
+        <Versions d={d} onDownload={download} />
+        {d.can.manage && <AccessLog assetId={a.id} />}
+        <PromptDialog spec={prompt} onClose={() => setPrompt(null)} />
+      </SheetBody>
+    </>
   );
 }
 

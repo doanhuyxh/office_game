@@ -8,7 +8,7 @@ import { PhoneField } from '@/components/common/phone-field';
 import { PhoneText } from '@/components/common/phone-text';
 import { AttributionSummary } from '../attribution-summary';
 import { SelectField } from '@/components/common/SelectField';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Textarea } from '@/components/common/textarea';
 import { Spinner } from '@/components/feedback/Spinner';
@@ -44,7 +44,7 @@ export function CustomerSheet({ id, onClose, onOpenContract, onOpenCustomer }: {
   const { data, isLoading, error } = useCustomer(id);
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-2xl" data-testid="customer-sheet">
+      <SheetContent className="w-full sm:max-w-2xl" data-testid="customer-sheet">
         {isLoading && <div className="p-6"><Spinner /></div>}
         {error && <div className="p-6 text-sm text-destructive">{errorMessage(error)}</div>}
         {data && <Detail key={data.customer.id} d={data} onOpenContract={onOpenContract} onOpenCustomer={onOpenCustomer} />}
@@ -67,7 +67,7 @@ function Detail({ d, onOpenContract, onOpenCustomer }: { d: ICustomerDetail; onO
           {c.possibleDuplicate && <StatusBadge tone="warning">Có thể trùng</StatusBadge>}</SheetTitle>
         <SheetDescription>{CUSTOMER_KIND[c.kind]} · Phụ trách: {c.ownerName}{c.attribution && ` · ${CHANNEL[c.attribution.channel]}`}{c.source && ` · ${c.source}`}</SheetDescription>
       </SheetHeader>
-      <div className="grid gap-6 px-4 pb-6">
+      <SheetBody className="grid content-start gap-6 px-4 pb-6">
         {d.mergedInto && (
           <p className="rounded-md bg-muted p-2 text-sm" data-testid="customer-merged">
             Đã gộp vào{' '}
@@ -121,7 +121,7 @@ function Detail({ d, onOpenContract, onOpenCustomer }: { d: ICustomerDetail; onO
             </button>
           ))}
         </Section>
-      </div>
+      </SheetBody>
       <MergeCustomerDialog open={merging} customer={c} onClose={() => setMerging(false)} onMerged={(tid) => { setMerging(false); onOpenCustomer(tid); }} />
       <CustomerFormDialog open={editing} detail={d} onClose={() => setEditing(false)} />
       <OpportunityFormDialog opportunity={opp} customerId={c.id} onClose={() => setOpp(undefined)} />

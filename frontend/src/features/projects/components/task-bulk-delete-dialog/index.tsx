@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { Input } from '@/components/common/input';
 import { Label } from '@/components/common/label';
 import { errorMessage } from '@/utils/errors';
@@ -23,7 +23,7 @@ export function TaskBulkDeleteDialog({ projectId, tasks, open, onClose, onResult
   const ok = isDeleteConfirmed(typed);
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o && !bulk.isPending) onClose(); }}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" data-testid="bulk-delete-dialog">
+      <DialogContent className="sm:max-w-lg" data-testid="bulk-delete-dialog">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-destructive"><AlertTriangle className="size-5" /> Xoá {tasks.length} công việc?</DialogTitle>
           <DialogDescription>
@@ -31,6 +31,7 @@ export function TaskBulkDeleteDialog({ projectId, tasks, open, onClose, onResult
             {' '}Chỉ người tạo việc hoặc quản lý dự án xoá được — việc không đủ quyền sẽ được bỏ qua.
           </DialogDescription>
         </DialogHeader>
+        <DialogBody className="grid gap-4">
         <ul className="max-h-44 overflow-y-auto rounded-lg border px-3 py-2 text-sm" data-testid="bulk-delete-list">
           {tasks.map((t) => <li key={t.id} className="truncate"><span className="font-mono text-xs text-muted-foreground">{t.code}</span> {t.title}</li>)}
         </ul>
@@ -39,6 +40,7 @@ export function TaskBulkDeleteDialog({ projectId, tasks, open, onClose, onResult
           <Input id="bulk-delete-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false}
             placeholder={BULK_DELETE_WORD} data-testid="bulk-delete-input" />
         </div>
+        </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={() => { if (!bulk.isPending) onClose(); }}>Huỷ</Button>
           <Button variant="destructive" loading={bulk.isPending} loadingText="Đang xoá…" disabled={!ok || tasks.length === 0} data-testid="bulk-delete-confirm"

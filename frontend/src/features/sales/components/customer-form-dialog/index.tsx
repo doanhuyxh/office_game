@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { Checkbox } from '@/components/common/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { PhoneField } from '@/components/common/phone-field';
 import { SelectField } from '@/components/common/SelectField';
@@ -54,12 +54,13 @@ export function CustomerFormDialog({ open, detail, onClose, onCreated }: { open:
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{detail ? `Sửa khách ${detail.customer.code}` : 'Thêm khách hàng'}</DialogTitle>
           <DialogDescription>Khách chỉ hiện với người phụ trách, quản lý của họ và Ban giám đốc / kế toán.</DialogDescription>
         </DialogHeader>
-        <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); setDup(null); submit(); }}>
+        <form className="contents" onSubmit={(e) => { e.preventDefault(); setDup(null); submit(); }}>
+          <DialogBody className="grid gap-3">
           <FormField id="cu-name" label="Tên khách hàng *" required autoFocus maxLength={200} value={f.name} onChange={(e) => set('name', e.target.value)} error={errors.name} />
           <div className="grid grid-cols-2 gap-3">
             <SelectField id="cu-kind" label="Loại" value={f.kind} onChange={(v) => set('kind', (v ?? 'Company') as CustomerKind)}
@@ -87,6 +88,7 @@ export function CustomerFormDialog({ open, detail, onClose, onCreated }: { open:
                 onError: (err) => toast.error(errorMessage(err)),
               })} />
           )}
+          </DialogBody>
           <DialogFooter><Button type="button" variant="outline" onClick={onClose}>Huỷ</Button><Button type="submit" loading={save.isPending} loadingText="Đang lưu…">Lưu</Button></DialogFooter>
         </form>
       </DialogContent>

@@ -4,10 +4,10 @@ import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/common/alert-dialog';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { SelectField } from '@/components/common/SelectField';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/common/table';
 import { Spinner } from '@/components/feedback/Spinner';
@@ -76,17 +76,19 @@ function StartReviewDialog({ open, onClose }: { open: boolean; onClose: () => vo
           <DialogTitle>Bắt đầu đợt rà soát</DialogTitle>
           <DialogDescription>Người rà soát nhận thông báo (chuông + email). Quá hạn mà còn mục chưa quyết sẽ được nhắc một lần.</DialogDescription>
         </DialogHeader>
-        <form className="grid gap-4" onSubmit={(e) => {
+        <form className="contents" onSubmit={(e) => {
           e.preventDefault();
           start.mutate(undefined, {
             onSuccess: (r) => { toast.success(`Đã chụp ${r.total} ghế để rà soát`); onClose(); },
             onError: (x) => !Object.keys(fieldErrors(x)).length && toast.error(errorMessage(x)),
           });
         }}>
-          <FormField id="rv-title" label="Tên đợt *" value={title} error={errors.title} onChange={(e) => setTitle(e.target.value)} />
-          <FormField id="rv-due" label="Hạn quyết định *" type="date" value={dueDate} error={errors.dueDate} onChange={(e) => setDueDate(e.target.value)} />
-          <SelectField id="rv-service" label="Phạm vi" value={serviceId} onChange={setServiceId} allowEmpty emptyLabel="Mọi dịch vụ đang dùng"
-            options={services.filter((s) => s.status === 'Active').map((s) => ({ value: s.id, label: s.name }))} />
+          <DialogBody className="grid gap-4">
+            <FormField id="rv-title" label="Tên đợt *" value={title} error={errors.title} onChange={(e) => setTitle(e.target.value)} />
+            <FormField id="rv-due" label="Hạn quyết định *" type="date" value={dueDate} error={errors.dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            <SelectField id="rv-service" label="Phạm vi" value={serviceId} onChange={setServiceId} allowEmpty emptyLabel="Mọi dịch vụ đang dùng"
+              options={services.filter((s) => s.status === 'Active').map((s) => ({ value: s.id, label: s.name }))} />
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
             <Button type="submit" loading={start.isPending} disabled={!title.trim() || !dueDate}>Bắt đầu</Button>
@@ -106,14 +108,14 @@ function ReviewSheet({ id, onClose }: { id: string | null; onClose: () => void }
   const open = r?.status === 'Open';
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-3xl" data-testid="review-sheet">
+      <SheetContent className="w-full sm:max-w-3xl" data-testid="review-sheet">
         {isLoading || !data || !r ? <div className="p-6"><Spinner /></div> : (
           <>
             <SheetHeader>
               <SheetTitle className="flex flex-wrap items-center gap-2">{r.title}<StatusBadge tone={REVIEW_STATUS[r.status].tone}>{REVIEW_STATUS[r.status].label}</StatusBadge></SheetTitle>
               <SheetDescription>Hạn {formatDate(r.dueDate)} · đã quyết {r.decided}/{r.total} · {r.toRevoke} ghế sẽ thu hồi{r.closedAt ? ` · đóng ${formatDateTime(r.closedAt)}` : ''}</SheetDescription>
             </SheetHeader>
-            <div className="grid gap-4 px-4 pb-6">
+            <SheetBody className="grid gap-4 px-4 pb-6">
               {open && <Button className="justify-self-start" onClick={() => setConfirm(true)}>Đóng đợt &amp; thu hồi</Button>}
               <div className="rounded-lg border">
                 <Table>
@@ -143,7 +145,7 @@ function ReviewSheet({ id, onClose }: { id: string | null; onClose: () => void }
                   </TableBody>
                 </Table>
               </div>
-            </div>
+            </SheetBody>
             <AlertDialog open={confirm} onOpenChange={setConfirm}>
               <AlertDialogContent>
                 <AlertDialogHeader>

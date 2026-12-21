@@ -4,7 +4,7 @@ import { AlertTriangle, MoreHorizontal, Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/common/card';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/common/dropdown-menu';
@@ -63,13 +63,15 @@ function TerminateDialog({ contract, onClose }: { contract: IContract | null; on
           <DialogTitle>Chấm dứt hợp đồng {contract?.number}</DialogTitle>
           <DialogDescription>{contract?.employee.fullName}. Hợp đồng hết hạn tự nhiên thì không cần thao tác này.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="grid gap-4">
-          <FormField id="t-date" label="Ngày làm việc cuối *" type="date" required value={date} onChange={(e) => setDate(e.target.value)} error={errors.terminatedOn} />
-          <div className="grid gap-2">
-            <Label htmlFor="t-reason">Lý do *</Label>
-            <Textarea id="t-reason" rows={2} maxLength={500} required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Vd: Nghỉ việc theo nguyện vọng" />
-            {errors.reason && <p className="text-xs text-destructive">{errors.reason}</p>}
-          </div>
+        <form onSubmit={submit} className="contents">
+          <DialogBody className="grid gap-4">
+            <FormField id="t-date" label="Ngày làm việc cuối *" type="date" required value={date} onChange={(e) => setDate(e.target.value)} error={errors.terminatedOn} />
+            <div className="grid gap-2">
+              <Label htmlFor="t-reason">Lý do *</Label>
+              <Textarea id="t-reason" rows={2} maxLength={500} required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Vd: Nghỉ việc theo nguyện vọng" />
+              {errors.reason && <p className="text-xs text-destructive">{errors.reason}</p>}
+            </div>
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
             <Button type="submit" variant="destructive" loading={terminate.isPending}>Chấm dứt</Button>
@@ -172,10 +174,12 @@ function AllContracts() {
         <TablePagination state={pg} total={data?.total} unit="hợp đồng" />
       </div>
       <Dialog open={!!current} onOpenChange={(o) => !o && setViewing(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader><DialogTitle>Hợp đồng {current?.number}</DialogTitle></DialogHeader>
-          {current && <ContractDetails contract={current} canEdit />}
-          {current && <SignRequestList contractId={current.id} isHr />}
+          <DialogBody className="grid gap-4">
+            {current && <ContractDetails contract={current} canEdit />}
+            {current && <SignRequestList contractId={current.id} isHr />}
+          </DialogBody>
           <DialogFooter>
             {current && <Button variant="outline" onClick={() => { setEditing(current); setViewing(null); }}>Sửa hợp đồng</Button>}
           </DialogFooter>

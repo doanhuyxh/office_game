@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Label } from '@/components/common/label';
 import { SelectField } from '@/components/common/SelectField';
@@ -40,12 +40,12 @@ export function YouTubeChannelFormDialog({ open, onOpenChange, detail, apiKeyCon
     : c ? 'Đổi sang kênh khác sẽ xoá số liệu và video của kênh cũ.' : 'Tên, ảnh và số liệu kênh được lấy tự động từ YouTube.';
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" data-testid="youtube-form">
+      <DialogContent className="sm:max-w-lg" data-testid="youtube-form">
         <DialogHeader>
           <DialogTitle>{c ? 'Sửa kênh YouTube' : 'Thêm kênh YouTube'}</DialogTitle>
           <DialogDescription>Chỉ đọc dữ liệu công khai của kênh. Không nhập mật khẩu Google.</DialogDescription>
         </DialogHeader>
-        <form className="grid gap-4" autoComplete="off" onSubmit={(e) => {
+        <form className="contents" autoComplete="off" onSubmit={(e) => {
           e.preventDefault();
           save.mutate({ ...form, channel: form.channel.trim(), name: form.name.trim() }, {
             onSuccess: (d) => {
@@ -58,20 +58,22 @@ export function YouTubeChannelFormDialog({ open, onOpenChange, detail, apiKeyCon
             onError: (x) => !Object.keys(fieldErrors(x)).length && toast.error(errorMessage(x)),
           });
         }}>
-          <FormField id="yt-channel" label={apiKeyConfigured ? 'Link kênh, @handle hoặc ID kênh *' : 'ID kênh *'} value={form.channel} error={errors.channel}
-            placeholder={apiKeyConfigured ? 'https://www.youtube.com/@tenkenh' : 'UC…'} hint={hint} spellCheck={false}
-            onChange={(e) => set('channel', e.target.value)} />
-          <FormField id="yt-name" label="Tên gọi nội bộ *" value={form.name} error={errors.name} placeholder="Kênh truyền thông chính"
-            onChange={(e) => set('name', e.target.value)} />
-          <FormField id="yt-login" label="Email quản trị" value={form.loginHint ?? ''} error={errors.loginHint}
-            hint="Để biết tài khoản nào quản lý kênh. Không nhập mật khẩu." onChange={(e) => set('loginHint', e.target.value || null)} />
-          <SelectField id="yt-dept" label="Phòng ban" value={form.ownerDepartmentId} onChange={(v) => set('ownerDepartmentId', v)} allowEmpty
-            emptyLabel="Không chọn" options={departmentOptions(departments)} error={errors.ownerDepartmentId} />
-          <div className="grid gap-2">
-            <Label htmlFor="yt-note">Ghi chú</Label>
-            <Textarea id="yt-note" rows={2} value={form.note ?? ''} aria-invalid={!!errors.note} onChange={(e) => set('note', e.target.value || null)} />
-            {errors.note && <p className="text-xs text-destructive">{errors.note}</p>}
-          </div>
+          <DialogBody className="grid gap-4">
+            <FormField id="yt-channel" label={apiKeyConfigured ? 'Link kênh, @handle hoặc ID kênh *' : 'ID kênh *'} value={form.channel} error={errors.channel}
+              placeholder={apiKeyConfigured ? 'https://www.youtube.com/@tenkenh' : 'UC…'} hint={hint} spellCheck={false}
+              onChange={(e) => set('channel', e.target.value)} />
+            <FormField id="yt-name" label="Tên gọi nội bộ *" value={form.name} error={errors.name} placeholder="Kênh truyền thông chính"
+              onChange={(e) => set('name', e.target.value)} />
+            <FormField id="yt-login" label="Email quản trị" value={form.loginHint ?? ''} error={errors.loginHint}
+              hint="Để biết tài khoản nào quản lý kênh. Không nhập mật khẩu." onChange={(e) => set('loginHint', e.target.value || null)} />
+            <SelectField id="yt-dept" label="Phòng ban" value={form.ownerDepartmentId} onChange={(v) => set('ownerDepartmentId', v)} allowEmpty
+              emptyLabel="Không chọn" options={departmentOptions(departments)} error={errors.ownerDepartmentId} />
+            <div className="grid gap-2">
+              <Label htmlFor="yt-note">Ghi chú</Label>
+              <Textarea id="yt-note" rows={2} value={form.note ?? ''} aria-invalid={!!errors.note} onChange={(e) => set('note', e.target.value || null)} />
+              {errors.note && <p className="text-xs text-destructive">{errors.note}</p>}
+            </div>
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Huỷ</Button>
             <Button type="submit" loading={save.isPending} loadingText="Đang tra kênh…">{c ? 'Lưu' : 'Thêm kênh'}</Button>

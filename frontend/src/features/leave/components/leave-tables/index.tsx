@@ -2,7 +2,7 @@ import { confirmDialog } from '@/components/common/confirm-dialog';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Input } from '@/components/common/input';
 import { StatusBadge as Badge } from '@/components/common/StatusBadge';
@@ -157,10 +157,12 @@ export function BalancesTable() {
             <DialogTitle>Điều chỉnh phép năm: {target?.employee.fullName}</DialogTitle>
             <DialogDescription>Số dương để cộng, số âm để trừ (bội số 0,5). Không sửa / xoá được — nhập sai thì thêm điều chỉnh ngược lại.</DialogDescription>
           </DialogHeader>
-          <form onSubmit={submit} className="grid gap-4">
+          <form onSubmit={submit} className="contents">
+            <DialogBody className="grid gap-4">
             <FormField id="adj-days" label="Số ngày" type="number" step={0.5} required value={days} onChange={(e) => setDays(e.target.value)} error={errors.days} />
             <FormField id="adj-reason" label="Lý do" required value={reason} onChange={(e) => setReason(e.target.value)} error={errors.reason}
               placeholder="Vd: Số dư chuyển từ Excel năm 2025" />
+            </DialogBody>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setTarget(null)}>Huỷ</Button>
               <Button type="submit" loading={adjust.isPending} loadingText="Đang lưu…">Lưu</Button>

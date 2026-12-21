@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { Download, Eye, Paperclip, Trash2 } from 'lucide-react';
 import { Button } from '@/components/common/button';
 import { confirmDialog } from '@/components/common/confirm-dialog';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FileKindIcon, FileViewerDialog, type FileViewerItem } from '@/components/common/file-viewer';
 import { ImageViewer, type ImageViewerItem } from '@/components/common/image-viewer';
 import { formatDateTime } from '@/utils/date';
@@ -101,7 +101,9 @@ export function MilestoneAttachments({ milestone, canEdit }: { milestone: IMiles
             <DialogTitle>Đính kèm: {milestone.title}</DialogTitle>
             <DialogDescription>Biên bản đã ký, ảnh chụp, email xác nhận của khách… Còn thêm được {room} tệp (ảnh ≤ 10 MB, tệp khác ≤ 25 MB).</DialogDescription>
           </DialogHeader>
-          <MilestoneFilePicker files={files} onChange={setFiles} max={room} disabled={add.isPending} />
+          <DialogBody>
+            <MilestoneFilePicker files={files} onChange={setFiles} max={room} disabled={add.isPending} />
+          </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => !add.isPending && setAdding(false)}>Huỷ</Button>
             <Button loading={add.isPending} loadingText="Đang tải lên…" disabled={!files.length} data-testid="milestone-files-save"

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { PhoneField } from '@/components/common/phone-field';
 import { FormField } from '@/components/common/FormField';
 import { Label } from '@/components/common/label';
@@ -24,11 +24,11 @@ function RejectDialog({ request, onClose }: { request: IProfileRequest | null; o
     <Dialog open={!!request} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader><DialogTitle>Từ chối yêu cầu của {request?.employeeName}</DialogTitle><DialogDescription>Lý do được gửi cho nhân viên.</DialogDescription></DialogHeader>
-        <div className="grid gap-2">
+        <DialogBody className="grid gap-2">
           <Label htmlFor="rj-reason">Lý do *</Label>
           <Textarea id="rj-reason" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Vd: Số CCCD không khớp bản chụp, vui lòng kiểm tra lại" />
           {fieldErrors(decide.error).reason && <p className="text-xs text-destructive">{fieldErrors(decide.error).reason}</p>}
-        </div>
+        </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Huỷ</Button>
           <Button variant="destructive" loading={decide.isPending} disabled={!reason.trim()} loadingText="Đang xử lý…" onClick={() => request && decide.mutate({ id: request.id, approve: false, reason }, {
@@ -91,16 +91,17 @@ export function EmployeePrivateDialog({ employeeId, name, onClose }: { employeeI
   const errors = fieldErrors(save.error);
   return (
     <Dialog open={!!employeeId} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Thông tin cá nhân · {name}</DialogTitle>
           <DialogDescription>HR sửa trực tiếp, có hiệu lực ngay và ghi vào lịch sử thay đổi. CCCD / số tài khoản lưu mã hoá.</DialogDescription>
         </DialogHeader>
         {isLoading || !c || !s ? <Spinner /> : (
-          <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); save.mutate({ id: employeeId!, contact: c, sensitive: s }, {
+          <form className="contents" onSubmit={(e) => { e.preventDefault(); save.mutate({ id: employeeId!, contact: c, sensitive: s }, {
             onSuccess: () => { toast.success('Đã lưu thông tin cá nhân'); onClose(); },
             onError: (x) => !Object.keys(fieldErrors(x)).length && toast.error(errorMessage(x)),
           }); }}>
+            <DialogBody className="grid gap-4 sm:grid-cols-2">
             <div className="text-xs font-semibold uppercase text-muted-foreground sm:col-span-2">Liên hệ</div>
             {C_FIELDS.map((f) => <div key={f.key} className={f.wide ? 'sm:col-span-2' : undefined}>
               {f.phone
@@ -110,7 +111,8 @@ export function EmployeePrivateDialog({ employeeId, name, onClose }: { employeeI
             {S_FIELDS.map((f) => <div key={f.key} className={f.wide ? 'sm:col-span-2' : undefined}>
               <FormField id={`hp-${f.key}`} label={f.label} type={f.type} value={s[f.key] ?? ''} error={errors[f.key]} onChange={(e) => setS({ ...s, [f.key]: e.target.value || null })} /></div>)}
             {data?.pending && <p className="text-sm text-warning sm:col-span-2">Nhân viên đang có yêu cầu cập nhật chờ duyệt — xem tab "Yêu cầu cập nhật".</p>}
-            <DialogFooter className="sm:col-span-2">
+            </DialogBody>
+            <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
               <Button type="submit" loading={save.isPending} loadingText="Đang lưu…">Lưu</Button>
             </DialogFooter>

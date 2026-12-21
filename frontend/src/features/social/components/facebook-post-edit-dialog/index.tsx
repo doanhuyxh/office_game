@@ -1,4 +1,4 @@
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { Spinner } from '@/components/feedback/Spinner';
 import { useFacebookPages } from '../../hooks/useFacebook';
 import type { IFacebookPost } from '../../types/facebook.types';
@@ -12,14 +12,16 @@ export function FacebookPostEditDialog({ post, open, onOpenChange }: { post: IFa
   const pages = useFacebookPages(open);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[90dvh] sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Sửa bài đã hẹn</DialogTitle>
           <DialogDescription>Chỉ sửa được khi chưa trang nào được gửi lên Facebook. Bỏ trang hoặc ảnh / video ở đây sẽ xoá khỏi bài.</DialogDescription>
         </DialogHeader>
-        {pages.isLoading ? <Spinner /> : (
-          <FacebookPostComposer key={post.id} pages={pages.data ?? []} post={post} onDone={() => onOpenChange(false)} />
-        )}
+        <DialogBody>
+          {pages.isLoading ? <Spinner /> : (
+            <FacebookPostComposer key={post.id} pages={pages.data ?? []} post={post} onDone={() => onOpenChange(false)} />
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

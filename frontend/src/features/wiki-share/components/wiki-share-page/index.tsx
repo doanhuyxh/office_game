@@ -7,7 +7,7 @@ import { Button } from '@/components/common/button';
 import { Card, CardContent } from '@/components/common/card';
 import { Input } from '@/components/common/input';
 import { Markdown } from '@/components/common/markdown';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
 import { useTheme } from '@/context/theme-provider';
 import { ApiError } from '@/services/api-client';
 import { cn } from '@/utils/cn';
@@ -267,12 +267,14 @@ export function WikiSharePage() {
       </div>
       {hasTree && (
         <Sheet open={drawer} onOpenChange={setDrawer}>
-          <SheetContent side="left" className="w-[85vw] max-w-xs overflow-y-auto p-0" data-testid="wiki-share-drawer">
+          <SheetContent side="left" className="w-[85vw] max-w-xs p-0" data-testid="wiki-share-drawer">
             <SheetHeader className="border-b">
               <SheetTitle>Mục lục</SheetTitle>
               <SheetDescription>{data.pages.length} trang</SheetDescription>
             </SheetHeader>
-            <nav aria-label="Mục lục trang" className="p-2"><TreeList nodes={tree} current={current ?? ''} onSelect={select} /></nav>
+            <SheetBody>
+              <nav aria-label="Mục lục trang" className="p-2"><TreeList nodes={tree} current={current ?? ''} onSelect={select} /></nav>
+            </SheetBody>
           </SheetContent>
         </Sheet>
       )}

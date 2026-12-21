@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { MoneyField } from '@/components/common/money-input';
 import { Label } from '@/components/common/label';
@@ -42,35 +42,37 @@ export function DeviceFormDialog({ open, onOpenChange, device }: { open: boolean
   const categoryMonths = categories.find((c) => c.id === form.categoryId)?.depreciationMonths;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{device ? `Sửa thiết bị ${device.code}` : 'Thêm thiết bị'}</DialogTitle>
           <DialogDescription>Mã thiết bị (TB-loại-số) tự sinh khi lưu. Cấp phát cho nhân viên ở chi tiết thiết bị.</DialogDescription>
         </DialogHeader>
-        <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => {
+        <form className="contents" onSubmit={(e) => {
           e.preventDefault();
           save.mutate({ ...form, name: form.name.trim(), purchasePrice: price, depreciationMonths: months === '' ? null : Number(months) }, {
             onSuccess: () => { toast.success(device ? 'Đã lưu thiết bị' : 'Đã thêm thiết bị'); onOpenChange(false); },
             onError: (x) => !Object.keys(fieldErrors(x)).length && toast.error(errorMessage(x)),
           });
         }}>
-          <SelectField id="dv-category" label="Loại *" value={form.categoryId} onChange={(v) => set('categoryId', v)} error={errors.categoryId}
-            options={categories.filter((c) => c.isActive || c.id === device?.categoryId).map((c) => ({ value: c.id, label: `${c.name} (${c.code})` }))} />
-          <FormField id="dv-name" label="Tên thiết bị *" value={form.name} error={errors.name} onChange={(e) => set('name', e.target.value)} />
-          <FormField id="dv-brand" label="Hãng" value={form.brand ?? ''} error={errors.brand} onChange={text('brand')} />
-          <FormField id="dv-model" label="Model" value={form.model ?? ''} error={errors.model} onChange={text('model')} />
-          <FormField id="dv-serial" label="Số serial" value={form.serialNumber ?? ''} error={errors.serialNumber} onChange={text('serialNumber')} />
-          <MoneyField id="dv-price" label="Giá mua (₫)" value={price} error={errors.purchasePrice} onValueChange={setPrice} />
-          <FormField id="dv-purchase" label="Ngày mua" type="date" value={form.purchaseDate ?? ''} error={errors.purchaseDate} onChange={(e) => set('purchaseDate', e.target.value || null)} />
-          <FormField id="dv-warranty" label="Bảo hành đến" type="date" value={form.warrantyUntil ?? ''} error={errors.warrantyUntil} onChange={(e) => set('warrantyUntil', e.target.value || null)} />
-          <FormField id="dv-months" label="Số tháng khấu hao" inputMode="numeric" value={months} error={errors.depreciationMonths}
-            placeholder={categoryMonths ? `Theo loại: ${categoryMonths}` : 'Theo loại'}
-            hint="Để trống = theo loại; 0 = không khấu hao" onChange={(e) => setMonths(e.target.value.replace(/[^\d]/g, '').slice(0, 3))} />
-          <div className="grid gap-2 sm:col-span-2">
-            <Label htmlFor="dv-note">Ghi chú</Label>
-            <Textarea id="dv-note" rows={3} value={form.note ?? ''} onChange={text('note')} />
-          </div>
-          <DialogFooter className="sm:col-span-2">
+          <DialogBody className="grid gap-4 sm:grid-cols-2">
+            <SelectField id="dv-category" label="Loại *" value={form.categoryId} onChange={(v) => set('categoryId', v)} error={errors.categoryId}
+              options={categories.filter((c) => c.isActive || c.id === device?.categoryId).map((c) => ({ value: c.id, label: `${c.name} (${c.code})` }))} />
+            <FormField id="dv-name" label="Tên thiết bị *" value={form.name} error={errors.name} onChange={(e) => set('name', e.target.value)} />
+            <FormField id="dv-brand" label="Hãng" value={form.brand ?? ''} error={errors.brand} onChange={text('brand')} />
+            <FormField id="dv-model" label="Model" value={form.model ?? ''} error={errors.model} onChange={text('model')} />
+            <FormField id="dv-serial" label="Số serial" value={form.serialNumber ?? ''} error={errors.serialNumber} onChange={text('serialNumber')} />
+            <MoneyField id="dv-price" label="Giá mua (₫)" value={price} error={errors.purchasePrice} onValueChange={setPrice} />
+            <FormField id="dv-purchase" label="Ngày mua" type="date" value={form.purchaseDate ?? ''} error={errors.purchaseDate} onChange={(e) => set('purchaseDate', e.target.value || null)} />
+            <FormField id="dv-warranty" label="Bảo hành đến" type="date" value={form.warrantyUntil ?? ''} error={errors.warrantyUntil} onChange={(e) => set('warrantyUntil', e.target.value || null)} />
+            <FormField id="dv-months" label="Số tháng khấu hao" inputMode="numeric" value={months} error={errors.depreciationMonths}
+              placeholder={categoryMonths ? `Theo loại: ${categoryMonths}` : 'Theo loại'}
+              hint="Để trống = theo loại; 0 = không khấu hao" onChange={(e) => setMonths(e.target.value.replace(/[^\d]/g, '').slice(0, 3))} />
+            <div className="grid gap-2 sm:col-span-2">
+              <Label htmlFor="dv-note">Ghi chú</Label>
+              <Textarea id="dv-note" rows={3} value={form.note ?? ''} onChange={text('note')} />
+            </div>
+          </DialogBody>
+          <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Huỷ</Button>
             <Button type="submit" loading={save.isPending} loadingText="Đang lưu…">Lưu</Button>
           </DialogFooter>

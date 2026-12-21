@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Label } from '@/components/common/label';
 import { SelectField } from '@/components/common/SelectField';
@@ -39,22 +39,24 @@ export function ExpenseFormDialog({ open, onClose, onCreated }: { open: boolean;
           <DialogTitle>Đề nghị chi</DialogTitle>
           <DialogDescription>Mọi khoản chi đều cần duyệt: quản lý trực tiếp → Ban giám đốc. Theo dõi ở mục Phê duyệt.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="grid gap-3">
-          <FormField id="x-amount" label="Số tiền (đ) *" inputMode="numeric" required autoFocus value={groupDigits(f.amount)} onChange={(e) => set('amount', parseMoney(e.target.value))}
-            error={errors.amount} hint={f.amount ? formatMoney(f.amount) : undefined} />
-          <div className="grid gap-2">
-            <Label htmlFor="x-reason">Lý do chi *</Label>
-            <Textarea id="x-reason" required maxLength={1000} rows={3} value={f.reason} onChange={(e) => set('reason', e.target.value)} aria-invalid={!!errors.reason} />
-            {errors.reason && <p className="text-xs text-destructive">{errors.reason}</p>}
-          </div>
-          <FormField id="x-payee" label="Người / đơn vị nhận tiền" maxLength={200} value={f.payee ?? ''} onChange={(e) => set('payee', e.target.value)} error={errors.payee} />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <SelectField id="x-cat" label="Danh mục" allowEmpty value={f.categoryId ?? null} onChange={(v) => set('categoryId', v)} options={categories.map((c) => ({ value: c.id, label: c.name }))} error={errors.categoryId} />
-            <SelectField id="x-line" label="Mảng kinh doanh" allowEmpty value={f.businessLineId ?? null} onChange={(v) => set('businessLineId', v)} options={lines.map((l) => ({ value: l.id, label: l.name }))} error={errors.businessLineId} />
-          </div>
-          {projects.length > 0 && <SelectField id="x-project" label="Chi cho dự án" allowEmpty value={f.projectId ?? null} onChange={(v) => set('projectId', v)}
-            options={projects.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))} error={errors.projectId} />}
-          <FormField id="x-needed" label="Cần chi trước ngày" type="date" min={todayVn()} value={f.neededBy ?? ''} onChange={(e) => set('neededBy', e.target.value)} error={errors.neededBy} />
+        <form onSubmit={submit} className="contents">
+          <DialogBody className="grid gap-3">
+            <FormField id="x-amount" label="Số tiền (đ) *" inputMode="numeric" required autoFocus value={groupDigits(f.amount)} onChange={(e) => set('amount', parseMoney(e.target.value))}
+              error={errors.amount} hint={f.amount ? formatMoney(f.amount) : undefined} />
+            <div className="grid gap-2">
+              <Label htmlFor="x-reason">Lý do chi *</Label>
+              <Textarea id="x-reason" required maxLength={1000} rows={3} value={f.reason} onChange={(e) => set('reason', e.target.value)} aria-invalid={!!errors.reason} />
+              {errors.reason && <p className="text-xs text-destructive">{errors.reason}</p>}
+            </div>
+            <FormField id="x-payee" label="Người / đơn vị nhận tiền" maxLength={200} value={f.payee ?? ''} onChange={(e) => set('payee', e.target.value)} error={errors.payee} />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <SelectField id="x-cat" label="Danh mục" allowEmpty value={f.categoryId ?? null} onChange={(v) => set('categoryId', v)} options={categories.map((c) => ({ value: c.id, label: c.name }))} error={errors.categoryId} />
+              <SelectField id="x-line" label="Mảng kinh doanh" allowEmpty value={f.businessLineId ?? null} onChange={(v) => set('businessLineId', v)} options={lines.map((l) => ({ value: l.id, label: l.name }))} error={errors.businessLineId} />
+            </div>
+            {projects.length > 0 && <SelectField id="x-project" label="Chi cho dự án" allowEmpty value={f.projectId ?? null} onChange={(v) => set('projectId', v)}
+              options={projects.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))} error={errors.projectId} />}
+            <FormField id="x-needed" label="Cần chi trước ngày" type="date" min={todayVn()} value={f.neededBy ?? ''} onChange={(e) => set('neededBy', e.target.value)} error={errors.neededBy} />
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
             <Button type="submit" loading={save.isPending} loadingText="Đang gửi…">Gửi đề nghị</Button>

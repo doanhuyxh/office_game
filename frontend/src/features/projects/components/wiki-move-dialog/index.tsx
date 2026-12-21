@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { SelectField } from '@/components/common/SelectField';
 import { errorMessage, fieldErrors } from '@/utils/errors';
 import { wikiApi } from '../../api/wiki.api';
@@ -37,7 +37,9 @@ export function WikiMoveDialog({ projectId, node, tree, maxDepth, open, onClose 
           <DialogTitle>Chuyển trang cha</DialogTitle>
           <DialogDescription>{node.page.title}{node.children.length > 0 && ' — các trang con đi cùng'}</DialogDescription>
         </DialogHeader>
-        <SelectField id="wiki-parent" label="Trang cha" value={parent} onChange={setParent} options={options} allowEmpty emptyLabel="— Trang gốc —" error={error} />
+        <DialogBody>
+          <SelectField id="wiki-parent" label="Trang cha" value={parent} onChange={setParent} options={options} allowEmpty emptyLabel="— Trang gốc —" error={error} />
+        </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Huỷ</Button>
           <Button className="min-w-24" disabled={parent === node.page.parentId} loading={move.isPending} loadingText="Đang lưu…" onClick={submit}>Chuyển</Button>

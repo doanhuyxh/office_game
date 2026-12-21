@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Label } from '@/components/common/label';
 import { SearchSelectField } from '@/components/common/SearchSelectField';
@@ -67,26 +67,28 @@ export function DelegationDialog({ open, onClose, isHr, myEmployeeId, canDelegat
             Bước HR không đổi; không ai duyệt được đơn của chính mình.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="grid gap-4" data-testid="delegation-form">
-          {isHr && (
-            <SearchSelectField id="dg-delegator" label="Người uỷ quyền (quản lý) *" value={f.delegatorEmployeeId}
-              onChange={(v) => setF((x) => ({ ...x, delegatorEmployeeId: v, delegateEmployeeId: x.delegateEmployeeId === v ? '' : x.delegateEmployeeId }))}
-              options={delegatorOptions} placeholder="Chọn người quản lý" error={errors.delegatorEmployeeId} />
-          )}
-          <SearchSelectField id="dg-delegate" label="Người duyệt thay *" value={f.delegateEmployeeId || null}
-            onChange={(v) => set('delegateEmployeeId', v ?? '')} options={delegateOptions} placeholder="Chọn nhân viên" error={errors.delegateEmployeeId} />
-          <div className="grid gap-3 sm:grid-cols-2">
-            <FormField id="dg-from" label="Từ ngày *" type="date" required value={f.fromDate} onChange={(e) => set('fromDate', e.target.value)}
-              error={errors.fromDate} />
-            <FormField id="dg-to" label="Đến hết ngày *" type="date" required min={f.fromDate > today ? f.fromDate : today} value={f.toDate}
-              onChange={(e) => set('toDate', e.target.value)} error={errors.toDate} />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="dg-note">Ghi chú</Label>
-            <Textarea id="dg-note" rows={2} maxLength={500} value={f.note ?? ''} placeholder="Vd: nghỉ phép, đi công tác"
-              onChange={(e) => set('note', e.target.value || null)} />
-            {errors.note && <p className="text-xs text-destructive">{errors.note}</p>}
-          </div>
+        <form onSubmit={submit} className="contents" data-testid="delegation-form">
+          <DialogBody className="grid gap-4">
+            {isHr && (
+              <SearchSelectField id="dg-delegator" label="Người uỷ quyền (quản lý) *" value={f.delegatorEmployeeId}
+                onChange={(v) => setF((x) => ({ ...x, delegatorEmployeeId: v, delegateEmployeeId: x.delegateEmployeeId === v ? '' : x.delegateEmployeeId }))}
+                options={delegatorOptions} placeholder="Chọn người quản lý" error={errors.delegatorEmployeeId} />
+            )}
+            <SearchSelectField id="dg-delegate" label="Người duyệt thay *" value={f.delegateEmployeeId || null}
+              onChange={(v) => set('delegateEmployeeId', v ?? '')} options={delegateOptions} placeholder="Chọn nhân viên" error={errors.delegateEmployeeId} />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FormField id="dg-from" label="Từ ngày *" type="date" required value={f.fromDate} onChange={(e) => set('fromDate', e.target.value)}
+                error={errors.fromDate} />
+              <FormField id="dg-to" label="Đến hết ngày *" type="date" required min={f.fromDate > today ? f.fromDate : today} value={f.toDate}
+                onChange={(e) => set('toDate', e.target.value)} error={errors.toDate} />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="dg-note">Ghi chú</Label>
+              <Textarea id="dg-note" rows={2} maxLength={500} value={f.note ?? ''} placeholder="Vd: nghỉ phép, đi công tác"
+                onChange={(e) => set('note', e.target.value || null)} />
+              {errors.note && <p className="text-xs text-destructive">{errors.note}</p>}
+            </div>
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
             <Button type="submit" loading={create.isPending} disabled={!f.delegateEmployeeId || !f.toDate || (isHr && !f.delegatorEmployeeId)}>Uỷ quyền</Button>

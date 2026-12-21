@@ -1,7 +1,7 @@
 import { Copy, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
 import { Spinner } from '@/components/feedback/Spinner';
 import { formatDate, formatDateTime } from '@/utils/date';
 import { errorMessage } from '@/utils/errors';
@@ -17,7 +17,7 @@ export function YouTubeVideoSheet({ channelId, videoId, onClose }: { channelId: 
   const v = data?.video;
   return (
     <Sheet open={!!videoId} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-xl" data-testid="youtube-video-sheet">
+      <SheetContent className="w-full sm:max-w-xl" data-testid="youtube-video-sheet">
         {isLoading ? <div className="p-6"><Spinner /></div> : !data || !v ? (
           <>
             <SheetHeader><SheetTitle>Chi tiết video</SheetTitle><SheetDescription>{errorMessage(error, 'Không tìm thấy video.')}</SheetDescription></SheetHeader>
@@ -28,7 +28,7 @@ export function YouTubeVideoSheet({ channelId, videoId, onClose }: { channelId: 
               <SheetTitle className="pr-6 leading-snug">{v.title}</SheetTitle>
               <SheetDescription>{[data.channelTitle, `đăng ${formatDate(v.publishedAt)}`].filter(Boolean).join(' · ')}</SheetDescription>
             </SheetHeader>
-            <div className="grid gap-5 px-4 pb-6">
+            <SheetBody className="grid gap-5 px-4 pb-6">
               <div className="aspect-video overflow-hidden rounded-lg bg-muted">
                 <iframe src={ytEmbedUrl(v.videoId)} title={v.title} className="size-full" referrerPolicy="strict-origin-when-cross-origin"
                   allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen />
@@ -71,7 +71,7 @@ export function YouTubeVideoSheet({ channelId, videoId, onClose }: { channelId: 
                   <dt className="text-muted-foreground">Số liệu cập nhật lúc</dt><dd className="text-right tabular-nums">{formatDateTime(data.syncedAt)}</dd>
                 </dl>
               </section>
-            </div>
+            </SheetBody>
           </>
         )}
       </SheetContent>

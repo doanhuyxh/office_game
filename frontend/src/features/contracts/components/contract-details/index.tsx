@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { FileText, Paperclip, Plus, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Label } from '@/components/common/label';
 import { MoneyField } from '@/components/common/money-input';
@@ -84,21 +84,23 @@ function AmendmentDialog({ contract, open, onClose }: { contract: IContract; ope
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader><DialogTitle>Thêm phụ lục · {contract.number}</DialogTitle></DialogHeader>
-        <form onSubmit={submit} className="grid gap-4">
-          <p className="text-xs text-muted-foreground">Phụ lục không được sửa thời hạn hợp đồng (BLLĐ 2019 Điều 22). Để trống lương nếu không đổi.</p>
-          <div className="grid grid-cols-2 gap-3">
-            <FormField id="a-number" label="Số phụ lục *" required maxLength={50} value={f.number} onChange={(e) => setF({ ...f, number: e.target.value })} error={errors.number} />
-            <FormField id="a-date" label="Hiệu lực từ *" type="date" required value={f.effectiveDate} onChange={(e) => setF({ ...f, effectiveDate: e.target.value })} error={errors.effectiveDate} />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="a-content">Nội dung *</Label>
-            <Textarea id="a-content" rows={3} maxLength={2000} required value={f.content} onChange={(e) => setF({ ...f, content: e.target.value })} placeholder="Vd: Điều chỉnh lương từ 01/04/2026" />
-            {errors.content && <p className="text-xs text-destructive">{errors.content}</p>}
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <MoneyField id="a-salary" label="Lương mới (VNĐ)" value={f.salary} onValueChange={(v) => setF({ ...f, salary: v })} error={errors.salary} />
-            <MoneyField id="a-allowance" label="Phụ cấp mới (VNĐ)" value={f.allowance} onValueChange={(v) => setF({ ...f, allowance: v })} error={errors.allowance} />
-          </div>
+        <form onSubmit={submit} className="contents">
+          <DialogBody className="grid gap-4">
+            <p className="text-xs text-muted-foreground">Phụ lục không được sửa thời hạn hợp đồng (BLLĐ 2019 Điều 22). Để trống lương nếu không đổi.</p>
+            <div className="grid grid-cols-2 gap-3">
+              <FormField id="a-number" label="Số phụ lục *" required maxLength={50} value={f.number} onChange={(e) => setF({ ...f, number: e.target.value })} error={errors.number} />
+              <FormField id="a-date" label="Hiệu lực từ *" type="date" required value={f.effectiveDate} onChange={(e) => setF({ ...f, effectiveDate: e.target.value })} error={errors.effectiveDate} />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="a-content">Nội dung *</Label>
+              <Textarea id="a-content" rows={3} maxLength={2000} required value={f.content} onChange={(e) => setF({ ...f, content: e.target.value })} placeholder="Vd: Điều chỉnh lương từ 01/04/2026" />
+              {errors.content && <p className="text-xs text-destructive">{errors.content}</p>}
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <MoneyField id="a-salary" label="Lương mới (VNĐ)" value={f.salary} onValueChange={(v) => setF({ ...f, salary: v })} error={errors.salary} />
+              <MoneyField id="a-allowance" label="Phụ cấp mới (VNĐ)" value={f.allowance} onValueChange={(v) => setF({ ...f, allowance: v })} error={errors.allowance} />
+            </div>
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
             <Button type="submit" loading={add.isPending}>Thêm phụ lục</Button>

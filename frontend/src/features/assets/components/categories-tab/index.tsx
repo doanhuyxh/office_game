@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { Checkbox } from '@/components/common/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Label } from '@/components/common/label';
 import { StatusBadge } from '@/components/common/StatusBadge';
@@ -64,23 +64,25 @@ function CategoryDialog({ open, category, onClose }: { open: boolean; category: 
           <DialogTitle>{category ? `Sửa loại ${category.code}` : 'Thêm loại thiết bị'}</DialogTitle>
           <DialogDescription>Mã loại tối đa 10 ký tự, viết hoa, không trùng.</DialogDescription>
         </DialogHeader>
-        <form className="grid gap-4" onSubmit={(e) => {
+        <form className="contents" onSubmit={(e) => {
           e.preventDefault();
           save.mutate({ ...form, code: form.code.trim().toUpperCase(), name: form.name.trim() }, {
             onSuccess: () => { toast.success('Đã lưu loại thiết bị'); onClose(); },
             onError: (x) => !Object.keys(fieldErrors(x)).length && toast.error(errorMessage(x)),
           });
         }}>
-          <FormField id="ct-code" label="Mã loại *" value={form.code} error={errors.code} maxLength={10} onChange={(e) => setForm({ ...form, code: e.target.value })} />
-          <FormField id="ct-name" label="Tên loại *" value={form.name} error={errors.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <FormField id="ct-months" label="Số tháng khấu hao" inputMode="numeric" value={form.depreciationMonths ?? ''} error={errors.depreciationMonths}
-            hint="Đường thẳng theo tháng từ ngày mua; để trống hoặc 0 = không khấu hao. Thiết bị có thể đặt số tháng riêng."
-            onChange={(e) => { const v = e.target.value.replace(/[^\d]/g, '').slice(0, 3); setForm({ ...form, depreciationMonths: v === '' ? null : Number(v) }); }} />
-          <FormField id="ct-order" label="Thứ tự" type="number" value={form.sortOrder} error={errors.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) || 0 })} />
-          <div className="flex items-center gap-2">
-            <Checkbox id="ct-active" checked={form.isActive} onCheckedChange={(c) => setForm({ ...form, isActive: c === true })} />
-            <Label htmlFor="ct-active">Đang dùng</Label>
-          </div>
+          <DialogBody className="grid gap-4">
+            <FormField id="ct-code" label="Mã loại *" value={form.code} error={errors.code} maxLength={10} onChange={(e) => setForm({ ...form, code: e.target.value })} />
+            <FormField id="ct-name" label="Tên loại *" value={form.name} error={errors.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <FormField id="ct-months" label="Số tháng khấu hao" inputMode="numeric" value={form.depreciationMonths ?? ''} error={errors.depreciationMonths}
+              hint="Đường thẳng theo tháng từ ngày mua; để trống hoặc 0 = không khấu hao. Thiết bị có thể đặt số tháng riêng."
+              onChange={(e) => { const v = e.target.value.replace(/[^\d]/g, '').slice(0, 3); setForm({ ...form, depreciationMonths: v === '' ? null : Number(v) }); }} />
+            <FormField id="ct-order" label="Thứ tự" type="number" value={form.sortOrder} error={errors.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) || 0 })} />
+            <div className="flex items-center gap-2">
+              <Checkbox id="ct-active" checked={form.isActive} onCheckedChange={(c) => setForm({ ...form, isActive: c === true })} />
+              <Label htmlFor="ct-active">Đang dùng</Label>
+            </div>
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
             <Button type="submit" loading={save.isPending} disabled={!form.code.trim() || !form.name.trim()} loadingText="Đang lưu…">Lưu</Button>

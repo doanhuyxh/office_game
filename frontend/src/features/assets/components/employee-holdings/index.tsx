@@ -1,5 +1,5 @@
 import { Laptop, KeyRound, Megaphone, SquarePlay } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { Spinner } from '@/components/feedback/Spinner';
 import { formatDate } from '@/utils/date';
 import { useHoldings } from '../../hooks/useAssets';
@@ -72,7 +72,9 @@ export function EmployeeHoldingsDialog({ employeeId, name, onClose }: { employee
           <DialogTitle>Tài sản đang giữ · {name}</DialogTitle>
           <DialogDescription>Thiết bị, tài khoản dịch vụ và tài khoản MXH (BM Facebook, kênh YouTube) của công ty đang giao cho người này. Cấp / thu hồi ở menu Tài sản.</DialogDescription>
         </DialogHeader>
-        <EmployeeHoldings employeeId={employeeId} />
+        <DialogBody>
+          <EmployeeHoldings employeeId={employeeId} />
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

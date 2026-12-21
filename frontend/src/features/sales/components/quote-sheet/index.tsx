@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { Ban, CheckCircle2, CopyPlus, FileDown, FileSignature, FileSpreadsheet, Pencil, Send, XCircle } from 'lucide-react';
 import { Button } from '@/components/common/button';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/common/table';
 import { Spinner } from '@/components/feedback/Spinner';
@@ -29,7 +29,7 @@ export function QuoteSheet({ id, onClose, onOpen, onOpenContract }: { id: string
   const { data, isLoading, error } = useQuote(id);
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-3xl" data-testid="quote-sheet">
+      <SheetContent className="w-full sm:max-w-3xl" data-testid="quote-sheet">
         {isLoading && <div className="p-6"><Spinner /></div>}
         {error && <div className="p-6 text-sm text-destructive">{errorMessage(error)}</div>}
         {data && <Detail key={data.quote.id} d={data} onOpen={onOpen} onOpenContract={onOpenContract} />}
@@ -56,7 +56,7 @@ function Detail({ d, onOpen, onOpenContract }: { d: IQuoteDetail; onOpen: (id: s
           {q.expired && <StatusBadge tone="danger">Hết hiệu lực</StatusBadge>}</SheetTitle>
         <SheetDescription>{q.title} · {q.customerName} · Phụ trách: {q.ownerName} · {fmtDate(q.issuedOn)} → {fmtDate(q.validUntil)}</SheetDescription>
       </SheetHeader>
-      <div className="grid gap-4 px-4 pb-6">
+      <SheetBody className="grid content-start gap-4 px-4 pb-6">
         {d.approvalComment && s === 'Draft' && <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-2 text-sm">Không được duyệt chiết khấu: {d.approvalComment}</p>}
         {s === 'PendingApproval' && <p className="rounded-lg border border-warning/40 bg-warning/10 p-2 text-sm">Chiết khấu {q.discountPercent}% vượt ngưỡng {d.discountLimitPercent}% — đang chờ
           người có quyền Duyệt chi. <Link to={PATHS.approvals} className="underline">Xem luồng duyệt</Link></p>}
@@ -119,7 +119,7 @@ function Detail({ d, onOpen, onOpenContract }: { d: IQuoteDetail; onOpen: (id: s
             ))}
           </div>
         )}
-      </div>
+      </SheetBody>
       <QuoteFormDialog open={editing} quote={d} onClose={() => setEditing(false)} />
       <ContractFormDialog open={contracting} customerId={q.customerId} fromQuote={d} onClose={() => setContracting(false)} onCreated={onOpenContract} />
     </>

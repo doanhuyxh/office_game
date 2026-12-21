@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { CheckCircle2, Pencil, Plus, Trash2, TriangleAlert, Undo2 } from 'lucide-react';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { SelectField } from '@/components/common/SelectField';
 import { StatusBadge } from '@/components/common/StatusBadge';
@@ -83,12 +83,14 @@ function MilestoneDialog({ projectId, contracts, milestone, used, onClose }: { p
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader><DialogTitle>{milestone ? 'Sửa mốc' : 'Thêm mốc nghiệm thu'}</DialogTitle></DialogHeader>
-        <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); save.mutate({ ...f, dueOn: f.dueOn || null, note: f.note || null }, { onSuccess: () => { toast.success('Đã lưu mốc'); onClose(); }, onError: onErr }); }}>
+        <form className="contents" onSubmit={(e) => { e.preventDefault(); save.mutate({ ...f, dueOn: f.dueOn || null, note: f.note || null }, { onSuccess: () => { toast.success('Đã lưu mốc'); onClose(); }, onError: onErr }); }}>
+          <DialogBody className="grid gap-3">
           <FormField id="ms-title" label="Tên mốc *" required autoFocus maxLength={200} placeholder="Bàn giao MVP" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} error={errors.title} />
           <FormField id="ms-due" label="Ngày dự kiến" type="date" value={f.dueOn ?? ''} onChange={(e) => setF({ ...f, dueOn: e.target.value })} />
           {contracts.length > 0 && <SelectField id="ms-inst" label="Đợt thu gắn với mốc" allowEmpty emptyLabel="— Không gắn —" value={f.installmentId ?? null} onChange={(v) => setF({ ...f, installmentId: v })}
             options={installments.map((i) => ({ value: i.id, label: `${contracts.length > 1 ? `HĐ ${code(i.contractId)} · ` : ''}${i.title} (hạn ${fmtDate(i.dueOn)})` }))} error={errors.installmentId} />}
           <FormField id="ms-note" label="Ghi chú" maxLength={1000} value={f.note ?? ''} onChange={(e) => setF({ ...f, note: e.target.value })} />
+          </DialogBody>
           <DialogFooter><Button type="button" variant="outline" onClick={onClose}>Huỷ</Button><Button type="submit" loading={save.isPending} loadingText="Đang lưu…">Lưu</Button></DialogFooter>
         </form>
       </DialogContent>
@@ -128,6 +130,7 @@ function AcceptDialog({ projectId, milestone, onClose }: { projectId: string; mi
           <DialogTitle>Nghiệm thu: {milestone?.title}</DialogTitle>
           <DialogDescription>{milestone?.installmentTitle ? `Đợt thu "${milestone.installmentTitle}" sẽ đến hạn từ ngày nghiệm thu; kế toán được báo.` : 'Ghi nhận khách đã nghiệm thu mốc này.'} Bấm nhầm thì huỷ nghiệm thu được (khi đợt thu chưa có tiền thu).</DialogDescription>
         </DialogHeader>
+        <DialogBody className="grid gap-4">
         {openCount > 0 && (
           <div className="grid gap-1.5 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm" data-testid="milestone-open-tasks">
             <div className="flex items-center gap-2 font-medium text-warning"><TriangleAlert className="size-4 shrink-0" /> Mốc còn {openCount} việc chưa xong</div>
@@ -142,6 +145,7 @@ function AcceptDialog({ projectId, milestone, onClose }: { projectId: string; mi
         <FormField id="ac-note" label="Ghi chú (biên bản…)" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
         <div className="grid gap-1.5"><span className="text-sm font-medium">Biên bản / ảnh nghiệm thu</span>
           <MilestoneFilePicker files={files} onChange={setFiles} max={MAX_MILESTONE_FILES - (milestone?.attachments?.length ?? 0)} disabled={run.isPending} /></div>
+        </DialogBody>
         <DialogFooter><Button variant="outline" onClick={onClose}>Huỷ</Button>
           {openCount > 0
             ? <Button loading={run.isPending} disabled={!date} onClick={() => submit(true)}>Vẫn nghiệm thu</Button>

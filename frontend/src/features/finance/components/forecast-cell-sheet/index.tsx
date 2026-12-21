@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { PATHS } from '@/config/paths';
 import { formatMoney } from '@/utils/money';
@@ -41,7 +41,7 @@ export function ForecastCellSheet({ data, cell, onClose }: { data: IForecast; ce
   const total = cell ? (cell.week[cell.def.field] as number) : 0;
   return (
     <Sheet open={!!cell} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg" data-testid="forecast-cell-sheet">
+      <SheetContent className="w-full sm:max-w-lg" data-testid="forecast-cell-sheet">
         {cell && <>
           <SheetHeader>
             <SheetTitle>{cell.def.label}</SheetTitle>
@@ -50,27 +50,29 @@ export function ForecastCellSheet({ data, cell, onClose }: { data: IForecast; ce
               {cell.def.expectedOnly && ' · chỉ tính ở đường Kỳ vọng'}
             </SheetDescription>
           </SheetHeader>
-          {cell.def.line === 'Payroll' && (
-            <p className="px-4 text-sm text-muted-foreground">
-              Tổng chi phí lương công ty một tháng (lương gộp + BH công ty đóng){data.payroll.estimated && <> — <b>ước tính</b> đủ công vì kỳ lương tháng này chưa chốt</>}.
-              Không có chi tiết theo người.
-            </p>
-          )}
-          <ul className="divide-y px-4 pb-4" data-testid="forecast-cell-items">
-            {items.map((it, i) => (
-              <li key={`${it.refId ?? 'x'}-${it.date ?? ''}-${i}`} className="grid gap-1 py-3">
-                <div className="flex items-start justify-between gap-3">
-                  <span className="min-w-0 font-medium">{it.name}</span>
-                  <span className={`shrink-0 tabular-nums ${cell.def.out ? 'text-destructive' : ''}`}>{cell.def.out ? '−' : ''}{formatMoney(it.amount)}</span>
-                </div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                  <span>{it.date ? fmtDate(it.date) : 'Không có ngày cần chi'}</span>
-                  {it.late && <StatusBadge tone="warning">{it.line === 'Renewal' ? 'Quá ngày gia hạn' : 'Quá hạn'}</StatusBadge>}
-                  <ItemLinks item={it} />
-                </div>
-              </li>
-            ))}
-          </ul>
+          <SheetBody className="grid content-start gap-4">
+            {cell.def.line === 'Payroll' && (
+              <p className="px-4 text-sm text-muted-foreground">
+                Tổng chi phí lương công ty một tháng (lương gộp + BH công ty đóng){data.payroll.estimated && <> — <b>ước tính</b> đủ công vì kỳ lương tháng này chưa chốt</>}.
+                Không có chi tiết theo người.
+              </p>
+            )}
+            <ul className="divide-y px-4 pb-4" data-testid="forecast-cell-items">
+              {items.map((it, i) => (
+                <li key={`${it.refId ?? 'x'}-${it.date ?? ''}-${i}`} className="grid gap-1 py-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="min-w-0 font-medium">{it.name}</span>
+                    <span className={`shrink-0 tabular-nums ${cell.def.out ? 'text-destructive' : ''}`}>{cell.def.out ? '−' : ''}{formatMoney(it.amount)}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    <span>{it.date ? fmtDate(it.date) : 'Không có ngày cần chi'}</span>
+                    {it.late && <StatusBadge tone="warning">{it.line === 'Renewal' ? 'Quá ngày gia hạn' : 'Quá hạn'}</StatusBadge>}
+                    <ItemLinks item={it} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </SheetBody>
         </>}
       </SheetContent>
     </Sheet>

@@ -4,7 +4,7 @@ import { Copy, Link2Off, QrCode } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { confirmDialog } from '@/components/common/confirm-dialog';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { Input } from '@/components/common/input';
 import { cn } from '@/utils/cn';
 import { errorMessage } from '@/utils/errors';
@@ -49,60 +49,62 @@ export function UploadLinkDialog({ taskId, taskCode, open, onClose }: { taskId: 
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-md" data-testid="upload-link-dialog">
+      <DialogContent className="max-h-[92dvh] sm:max-w-md" data-testid="upload-link-dialog">
         <DialogHeader>
           <DialogTitle>Tải từ thiết bị khác · {taskCode}</DialogTitle>
           <DialogDescription>Mở link hoặc quét mã QR trên điện thoại / máy khác — không cần đăng nhập. Tệp gửi lên thành bình luận đứng tên bạn.</DialogDescription>
         </DialogHeader>
-        {!created ? (
-          <div className="grid gap-3">
-            <div className="grid gap-1.5">
-              <span className="text-sm font-medium">Hạn của link</span>
-              <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Hạn của link">
-                {LIFETIMES.map((l) => (
-                  <button key={l.minutes} type="button" role="radio" aria-checked={minutes === l.minutes} data-testid={`upload-link-ttl-${l.minutes}`}
-                    className={cn('rounded-md border px-3 py-2 text-sm transition-colors hover:bg-muted', minutes === l.minutes && 'border-primary bg-primary/10 font-medium text-primary')}
-                    onClick={() => setMinutes(l.minutes)}>{l.label}</button>
-                ))}
+        <DialogBody className="grid gap-4">
+          {!created ? (
+            <div className="grid gap-3">
+              <div className="grid gap-1.5">
+                <span className="text-sm font-medium">Hạn của link</span>
+                <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Hạn của link">
+                  {LIFETIMES.map((l) => (
+                    <button key={l.minutes} type="button" role="radio" aria-checked={minutes === l.minutes} data-testid={`upload-link-ttl-${l.minutes}`}
+                      className={cn('rounded-md border px-3 py-2 text-sm transition-colors hover:bg-muted', minutes === l.minutes && 'border-primary bg-primary/10 font-medium text-primary')}
+                      onClick={() => setMinutes(l.minutes)}>{l.label}</button>
+                  ))}
+                </div>
+              </div>
+              <Button type="button" data-testid="upload-link-create" loading={create.isPending} loadingText="Đang tạo…"
+                onClick={() => create.mutate(minutes, { onSuccess: setCreated, onError: (err) => toast.error(errorMessage(err, 'Không tạo được link')) })}>
+                <QrCode /> Tạo link
+              </Button>
+            </div>
+          ) : (
+            <div className="grid justify-items-center gap-3" data-testid="upload-link-created">
+              {/* Màu cứng có chủ đích (TEST-318): nền trắng cố định cho mã QR — máy quét cần tương phản, kể cả chế độ tối. */}
+              <div className="rounded-lg bg-white p-3" data-testid="upload-link-qr">
+                <QRCodeSVG value={url} size={192} marginSize={0} title={`Mã QR link tải lên ${taskCode}`} />
+              </div>
+              <div className="flex w-full gap-1">
+                <Input readOnly value={url} aria-label="Link tải lên" data-testid="upload-link-url" onFocus={(e) => e.currentTarget.select()} className="font-mono text-xs" />
+                <Button type="button" variant="outline" size="icon" aria-label="Sao chép link" title="Sao chép link" onClick={copy}><Copy /></Button>
+              </div>
+              <p className="text-xs text-muted-foreground">Hết hạn lúc {fmtTime(created.expiresAt)}. Ai có link đều gửi được tệp vào việc này cho tới lúc đó.</p>
+              <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+                <Button type="button" variant="outline" onClick={() => setCreated(null)}>Tạo link khác</Button>
+                <Button type="button" variant="destructive" data-testid="upload-link-revoke" loading={revoke.isPending && revoke.variables === created.id} disabled={revoke.isPending}
+                  onClick={() => askRevoke(created.id)}><Link2Off /> Thu hồi</Button>
               </div>
             </div>
-            <Button type="button" data-testid="upload-link-create" loading={create.isPending} loadingText="Đang tạo…"
-              onClick={() => create.mutate(minutes, { onSuccess: setCreated, onError: (err) => toast.error(errorMessage(err, 'Không tạo được link')) })}>
-              <QrCode /> Tạo link
-            </Button>
-          </div>
-        ) : (
-          <div className="grid justify-items-center gap-3" data-testid="upload-link-created">
-            {/* Màu cứng có chủ đích (TEST-318): nền trắng cố định cho mã QR — máy quét cần tương phản, kể cả chế độ tối. */}
-            <div className="rounded-lg bg-white p-3" data-testid="upload-link-qr">
-              <QRCodeSVG value={url} size={192} marginSize={0} title={`Mã QR link tải lên ${taskCode}`} />
+          )}
+          {links.filter((l) => l.id !== created?.id).length > 0 && (
+            <div className="grid gap-1.5 border-t pt-3">
+              <span className="text-sm font-medium">Link còn hạn khác của bạn</span>
+              <ul className="grid gap-1" data-testid="upload-link-list">
+                {links.filter((l) => l.id !== created?.id).map((l) => (
+                  <li key={l.id} className="flex items-center gap-2 rounded-md border px-2 py-1.5 text-xs">
+                    <span className="min-w-0 flex-1">Tạo {fmtTime(l.createdAt)} · hết hạn {fmtTime(l.expiresAt)} · {l.fileCount} tệp</span>
+                    <Button type="button" size="sm" variant="ghost" className="h-7 text-destructive" loading={revoke.isPending && revoke.variables === l.id} disabled={revoke.isPending}
+                      onClick={() => askRevoke(l.id)}>Thu hồi</Button>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <div className="flex w-full gap-1">
-              <Input readOnly value={url} aria-label="Link tải lên" data-testid="upload-link-url" onFocus={(e) => e.currentTarget.select()} className="font-mono text-xs" />
-              <Button type="button" variant="outline" size="icon" aria-label="Sao chép link" title="Sao chép link" onClick={copy}><Copy /></Button>
-            </div>
-            <p className="text-xs text-muted-foreground">Hết hạn lúc {fmtTime(created.expiresAt)}. Ai có link đều gửi được tệp vào việc này cho tới lúc đó.</p>
-            <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-              <Button type="button" variant="outline" onClick={() => setCreated(null)}>Tạo link khác</Button>
-              <Button type="button" variant="destructive" data-testid="upload-link-revoke" loading={revoke.isPending && revoke.variables === created.id} disabled={revoke.isPending}
-                onClick={() => askRevoke(created.id)}><Link2Off /> Thu hồi</Button>
-            </div>
-          </div>
-        )}
-        {links.filter((l) => l.id !== created?.id).length > 0 && (
-          <div className="grid gap-1.5 border-t pt-3">
-            <span className="text-sm font-medium">Link còn hạn khác của bạn</span>
-            <ul className="grid gap-1" data-testid="upload-link-list">
-              {links.filter((l) => l.id !== created?.id).map((l) => (
-                <li key={l.id} className="flex items-center gap-2 rounded-md border px-2 py-1.5 text-xs">
-                  <span className="min-w-0 flex-1">Tạo {fmtTime(l.createdAt)} · hết hạn {fmtTime(l.expiresAt)} · {l.fileCount} tệp</span>
-                  <Button type="button" size="sm" variant="ghost" className="h-7 text-destructive" loading={revoke.isPending && revoke.variables === l.id} disabled={revoke.isPending}
-                    onClick={() => askRevoke(l.id)}>Thu hồi</Button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

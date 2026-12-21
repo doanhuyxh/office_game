@@ -29,6 +29,7 @@ Bản mới khác dữ liệu huấn luyện (TypeScript 7 bỏ `baseUrl`, Vite 
 - Dữ liệu server: TanStack Query; Zustand chỉ cho văn phòng 3D.
 - Màu theo token theme (`bg-muted`, `text-muted-foreground`, `text-destructive`…), không đặt màu cứng; kiểm cả sáng / tối.
 - Cấm `window.confirm / prompt / alert` → `confirmDialog` / `promptDialog`.
+- Modal: header + footer cố định, nội dung cuộn trong `DialogBody` / `SheetBody`; form bọc cả footer → `className="contents"`; không `overflow-y-auto` trên `DialogContent` / `SheetContent` (build kiểm).
 - Nút gửi dữ liệu: `loading={mutation.isPending}`, không `disabled={isPending}` trơn (build kiểm).
 - Không hiện tiêu đề / mô tả trang; nút hành động đặt trên hàng tab qua `PageToolbar`.
 - Bảng danh sách phân trang ở BE (`usePageState` + `use…Page` + `TablePagination`); bảng nhiều cột có nút "Cột".

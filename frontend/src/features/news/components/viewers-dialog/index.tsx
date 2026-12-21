@@ -1,4 +1,4 @@
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { PersonAvatar } from '@/components/common/PersonAvatar';
 import { Spinner } from '@/components/feedback/Spinner';
 import { formatDateTime } from '@/utils/date';
@@ -16,7 +16,7 @@ export function ViewersDialog({ postId, open, onOpenChange }: { postId: string; 
             {q.data ? `${q.data.count}${q.data.audienceCount ? ` / ${q.data.audienceCount}` : ''} người đã xem bài này (chỉ bạn và HR thấy danh sách).` : 'Đang tải…'}
           </DialogDescription>
         </DialogHeader>
-        <div className="max-h-80 overflow-y-auto" data-testid="viewer-list">
+        <DialogBody className="max-h-80" data-testid="viewer-list">
           {q.isLoading && <Spinner />}
           {q.isError && <p className="py-6 text-center text-sm text-muted-foreground">Không tải được danh sách.</p>}
           {q.data?.items.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Chưa có ai xem.</p>}
@@ -30,7 +30,7 @@ export function ViewersDialog({ postId, open, onOpenChange }: { postId: string; 
               <span className="shrink-0 text-xs text-muted-foreground">{formatDateTime(v.viewedAt)}</span>
             </div>
           ))}
-        </div>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

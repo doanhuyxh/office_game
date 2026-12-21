@@ -4,7 +4,7 @@ import { Download, Eye, FileArchive, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { ColumnsMenu, useColumns, type ColumnDef } from '@/components/common/columns';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { Markdown } from '@/components/common/markdown';
 import { SearchSelectField, type SearchOption } from '@/components/common/SearchSelectField';
 import { SelectField } from '@/components/common/SelectField';
@@ -220,10 +220,12 @@ export function AgentTranscriptTab() {
               {open ? `${open.fullName ?? open.userName ?? 'Bot'} · cập nhật ${formatDateTime(open.updatedAt)}${open.branch ? ` · nhánh ${open.branch}` : ''}` : ''}
             </DialogDescription>
           </DialogHeader>
-          <div className="max-h-[60vh] overflow-y-auto rounded-md border bg-muted/30 p-3 text-sm">
-            {open?.summary && <Markdown text={open.summary} noImages />}
-          </div>
-          {open && <div className="flex justify-end">{downloadButton(open, 'Tải transcript')}</div>}
+          <DialogBody>
+            <div className="rounded-md border bg-muted/30 p-3 text-sm">
+              {open?.summary && <Markdown text={open.summary} noImages />}
+            </div>
+          </DialogBody>
+          {open && <div className="flex shrink-0 justify-end">{downloadButton(open, 'Tải transcript')}</div>}
         </DialogContent>
       </Dialog>
 

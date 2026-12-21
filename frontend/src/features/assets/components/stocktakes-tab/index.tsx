@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { Checkbox } from '@/components/common/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Label } from '@/components/common/label';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/common/table';
 import { Spinner } from '@/components/feedback/Spinner';
@@ -65,14 +65,16 @@ function StartDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
           <DialogTitle>Bắt đầu kiểm kê</DialogTitle>
           <DialogDescription>Hệ thống chụp danh sách thiết bị hiện tại (không gồm đã thanh lý / mất) để đối chiếu.</DialogDescription>
         </DialogHeader>
-        <form className="grid gap-4" onSubmit={(e) => {
+        <form className="contents" onSubmit={(e) => {
           e.preventDefault();
           start.mutate(undefined, {
             onSuccess: (s) => { toast.success(`Đã chụp ${s.total} thiết bị để kiểm kê`); onClose(); },
             onError: (x) => !Object.keys(fieldErrors(x)).length && toast.error(errorMessage(x)),
           });
         }}>
-          <FormField id="sk-title" label="Tên đợt *" value={title} error={errors.title} onChange={(e) => setTitle(e.target.value)} />
+          <DialogBody className="grid gap-4">
+            <FormField id="sk-title" label="Tên đợt *" value={title} error={errors.title} onChange={(e) => setTitle(e.target.value)} />
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
             <Button type="submit" loading={start.isPending} disabled={!title.trim()}>Bắt đầu</Button>
@@ -94,14 +96,14 @@ function StocktakeSheet({ id, onClose }: { id: string | null; onClose: () => voi
   const pending = data ? data.items.filter((i) => i.result === 'Pending').length : 0;
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-3xl" data-testid="stocktake-sheet">
+      <SheetContent className="w-full sm:max-w-3xl" data-testid="stocktake-sheet">
         {isLoading || !data || !s ? <div className="p-6"><Spinner /></div> : (
           <>
             <SheetHeader>
               <SheetTitle className="flex flex-wrap items-center gap-2">{s.title}<StatusBadge tone={REVIEW_STATUS[s.status].tone}>{REVIEW_STATUS[s.status].label}</StatusBadge></SheetTitle>
               <SheetDescription>Đã kiểm {s.checked}/{s.total} · không thấy {s.missing}{s.closedAt ? ` · đóng ${formatDateTime(s.closedAt)}` : ''}</SheetDescription>
             </SheetHeader>
-            <div className="grid gap-4 px-4 pb-6">
+            <SheetBody className="grid gap-4 px-4 pb-6">
               {open && <Button className="justify-self-start" onClick={() => { setMarkLost(false); setClosing(true); }}>Đóng đợt kiểm kê</Button>}
               <div className="rounded-lg border">
                 <Table>
@@ -130,17 +132,17 @@ function StocktakeSheet({ id, onClose }: { id: string | null; onClose: () => voi
                   </TableBody>
                 </Table>
               </div>
-            </div>
+            </SheetBody>
             <Dialog open={closing} onOpenChange={setClosing}>
               <DialogContent className="sm:max-w-md">
                 <DialogHeader>
                   <DialogTitle>Đóng đợt kiểm kê?</DialogTitle>
                   <DialogDescription>{pending > 0 ? `Còn ${pending} thiết bị chưa kiểm — sẽ coi như "Không thấy". ` : ''}Đợt đã đóng không sửa được.</DialogDescription>
                 </DialogHeader>
-                <div className="flex items-start gap-2">
+                <DialogBody className="flex items-start gap-2">
                   <Checkbox id="sk-lost" checked={markLost} onCheckedChange={(c) => setMarkLost(c === true)} />
                   <Label htmlFor="sk-lost" className="leading-snug">Chuyển các thiết bị "Không thấy" sang trạng thái <b>Mất</b> (đóng giao nhận nếu đang có người giữ)</Label>
-                </div>
+                </DialogBody>
                 <DialogFooter>
                   <Button variant="outline" onClick={() => setClosing(false)}>Huỷ</Button>
                   <Button loading={close.isPending} loadingText="Đang xử lý…"

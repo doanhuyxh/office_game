@@ -5,7 +5,7 @@ import { AlertTriangle, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/common/card';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Input } from '@/components/common/input';
 import { Label } from '@/components/common/label';
@@ -63,32 +63,34 @@ function OvertimeDialog({ open, onClose }: { open: boolean; onClose: () => void 
           <DialogTitle>Đăng ký tăng ca</DialogTitle>
           <DialogDescription>Đăng ký trước, hoặc khai bù trong 7 ngày. Được quản lý rồi HR duyệt thì số giờ trên đơn được tính vào công.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="grid gap-4">
-          <FormField id="ot-date" label="Ngày" type="date" required value={f.workDate} onChange={(e) => setF({ ...f, workDate: e.target.value })} error={errors.workDate} />
-          <div className="grid grid-cols-2 gap-3">
-            <FormField id="ot-start" label="Từ" type="time" required value={f.startTime} onChange={(e) => setF({ ...f, startTime: e.target.value })} error={errors.startTime} />
-            <FormField id="ot-end" label="Đến" type="time" required value={f.endTime} onChange={(e) => setF({ ...f, endTime: e.target.value })} error={errors.endTime} />
-          </div>
-          {p && !preview.isError && (
-            <div className="grid gap-2 rounded-lg border bg-muted/40 p-3 text-sm" data-testid="overtime-preview">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span><b>{hours(p.minutes)}</b> tăng ca</span>
-                <StatusBadge tone={OVERTIME_KIND[p.kind].tone}>{OVERTIME_KIND[p.kind].label}</StatusBadge>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Đã đăng ký trong tháng: {hours(p.monthMinutes)} · trong năm: {hours(p.yearMinutes)} (gồm đơn đang chờ)
-              </p>
-              {p.warnings.map((w) => (
-                <p key={w} className="flex gap-1.5 text-xs text-warning"><AlertTriangle className="mt-px size-3.5 shrink-0" />{w}</p>
-              ))}
+        <form onSubmit={submit} className="contents">
+          <DialogBody className="grid gap-4">
+            <FormField id="ot-date" label="Ngày" type="date" required value={f.workDate} onChange={(e) => setF({ ...f, workDate: e.target.value })} error={errors.workDate} />
+            <div className="grid grid-cols-2 gap-3">
+              <FormField id="ot-start" label="Từ" type="time" required value={f.startTime} onChange={(e) => setF({ ...f, startTime: e.target.value })} error={errors.startTime} />
+              <FormField id="ot-end" label="Đến" type="time" required value={f.endTime} onChange={(e) => setF({ ...f, endTime: e.target.value })} error={errors.endTime} />
             </div>
-          )}
-          <div className="grid gap-2">
-            <Label htmlFor="ot-reason">Lý do *</Label>
-            <Textarea id="ot-reason" rows={2} maxLength={500} required value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })}
-              placeholder="Vd: Hoàn thành báo cáo quý cho khách hàng" />
-            {errors.reason && <p className="text-xs text-destructive">{errors.reason}</p>}
-          </div>
+            {p && !preview.isError && (
+              <div className="grid gap-2 rounded-lg border bg-muted/40 p-3 text-sm" data-testid="overtime-preview">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span><b>{hours(p.minutes)}</b> tăng ca</span>
+                  <StatusBadge tone={OVERTIME_KIND[p.kind].tone}>{OVERTIME_KIND[p.kind].label}</StatusBadge>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Đã đăng ký trong tháng: {hours(p.monthMinutes)} · trong năm: {hours(p.yearMinutes)} (gồm đơn đang chờ)
+                </p>
+                {p.warnings.map((w) => (
+                  <p key={w} className="flex gap-1.5 text-xs text-warning"><AlertTriangle className="mt-px size-3.5 shrink-0" />{w}</p>
+                ))}
+              </div>
+            )}
+            <div className="grid gap-2">
+              <Label htmlFor="ot-reason">Lý do *</Label>
+              <Textarea id="ot-reason" rows={2} maxLength={500} required value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })}
+                placeholder="Vd: Hoàn thành báo cáo quý cho khách hàng" />
+              {errors.reason && <p className="text-xs text-destructive">{errors.reason}</p>}
+            </div>
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
             <Button type="submit" loading={create.isPending} loadingText="Đang gửi…">Gửi đơn</Button>

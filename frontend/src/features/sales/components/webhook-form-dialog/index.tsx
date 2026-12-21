@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { Checkbox } from '@/components/common/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { SelectField } from '@/components/common/SelectField';
 import { useEmployees } from '@/features/employees';
@@ -43,12 +43,13 @@ export function WebhookFormDialog({ open, webhook, onClose, onCreated }: {
   });
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{webhook ? `Sửa webhook "${webhook.name}"` : 'Tạo webhook nhận khách'}</DialogTitle>
           <DialogDescription>Mỗi hệ thống gửi (form website, Zapier, Make…) nên dùng một kết nối riêng để dễ theo dõi và thu hồi.</DialogDescription>
         </DialogHeader>
-        <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <form className="contents" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+          <DialogBody className="grid gap-3">
           <FormField id="wh-name" label="Tên kết nối *" placeholder="vd: Form liên hệ website" required autoFocus maxLength={100} value={f.name}
             onChange={(e) => set('name', e.target.value)} error={errors.name} />
           <SelectField id="wh-owner" label="Người phụ trách khách mới" allowEmpty emptyLabel="— Tôi —" value={f.ownerEmployeeId ?? null}
@@ -67,6 +68,7 @@ export function WebhookFormDialog({ open, webhook, onClose, onCreated }: {
               <Checkbox checked={f.isActive} onCheckedChange={(c) => set('isActive', c === true)} /> Đang nhận dữ liệu (bỏ chọn = tạm dừng, hệ thống gửi nhận lỗi 409)
             </label>
           )}
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
             <Button type="submit" loading={save.isPending} loadingText="Đang lưu…">{webhook ? 'Lưu' : 'Tạo webhook'}</Button>

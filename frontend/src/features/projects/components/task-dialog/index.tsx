@@ -174,7 +174,8 @@ export function TaskDialog({ projectId, task, initialColumnId, columns, members,
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex h-[92vh] w-[96vw] max-w-none flex-col gap-0 p-0 sm:max-w-none">
+      {/* modal-scroll-ok: header + footer shrink-0 riêng, vùng giữa tự chia cột cuộn (min-h-0 overflow-y-auto) */}
+      <DialogContent className="flex h-[92dvh] w-[96vw] max-w-none flex-col gap-0 p-0 sm:max-w-none">
         <form className="flex min-h-0 flex-1 flex-col" onSubmit={async (e) => {
           e.preventDefault();
           let note: string | null = null;

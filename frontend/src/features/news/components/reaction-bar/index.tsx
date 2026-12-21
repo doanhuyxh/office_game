@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ThumbsUp } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogTitle } from '@/components/common/dialog';
 import { Spinner } from '@/components/feedback/Spinner';
 import { cn } from '@/utils/cn';
 import { useReactors } from '../../hooks/useNews';
@@ -55,6 +55,7 @@ function ReactorsDialog({ kind, id, onClose }: { kind: 'posts' | 'comments'; id:
       <DialogContent className="max-w-sm">
         <DialogTitle>Cảm xúc</DialogTitle>
         <DialogDescription className="sr-only">Danh sách người đã thả cảm xúc</DialogDescription>
+        <DialogBody>
         {isLoading ? <Spinner /> : (
           <ul className="max-h-80 divide-y overflow-y-auto">
             {(data ?? []).map((r) => (
@@ -62,6 +63,7 @@ function ReactorsDialog({ kind, id, onClose }: { kind: 'posts' | 'comments'; id:
             ))}
           </ul>
         )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

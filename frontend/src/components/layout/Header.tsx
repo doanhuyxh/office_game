@@ -18,7 +18,7 @@ import { useTheme, type Theme } from '@/context/theme-provider';
 import { PATHS } from '@/config/paths';
 import { cn } from '@/utils/cn';
 import { usePwaInstall } from '@/pwa';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { useNavigation } from './useNavigation';
 import { PersonAvatar } from '@/components/common/PersonAvatar';
 import { useMyProfile } from '@/features/profile';
@@ -166,11 +166,13 @@ function ProfileDropdown() {
           <DialogTitle>Cài OfficeHub lên iPhone / iPad</DialogTitle>
           <DialogDescription>Mở OfficeHub bằng Safari rồi làm theo 3 bước:</DialogDescription>
         </DialogHeader>
-        <ol className="grid list-decimal gap-2 pl-5 text-sm">
-          <li>Bấm nút <Share className="inline size-4" /> <b>Chia sẻ</b> ở thanh dưới (hoặc trên) Safari.</li>
-          <li>Chọn <b>Thêm vào Màn hình chính</b>.</li>
-          <li>Bấm <b>Thêm</b> — biểu tượng OfficeHub xuất hiện như một ứng dụng.</li>
-        </ol>
+        <DialogBody>
+          <ol className="grid list-decimal gap-2 pl-5 text-sm">
+            <li>Bấm nút <Share className="inline size-4" /> <b>Chia sẻ</b> ở thanh dưới (hoặc trên) Safari.</li>
+            <li>Chọn <b>Thêm vào Màn hình chính</b>.</li>
+            <li>Bấm <b>Thêm</b> — biểu tượng OfficeHub xuất hiện như một ứng dụng.</li>
+          </ol>
+        </DialogBody>
       </DialogContent>
     </Dialog>
     </>

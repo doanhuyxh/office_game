@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Pencil, Plus } from 'lucide-react';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Label } from '@/components/common/label';
 import { StatusBadge } from '@/components/common/StatusBadge';
@@ -90,10 +90,11 @@ function CrDialog({ projectId, cr, hasContracts, onClose }: { projectId: string;
       <DialogContent className="sm:max-w-lg">
         <DialogHeader><DialogTitle>{cr ? `Sửa ${cr.code}` : 'Yêu cầu thay đổi'}</DialogTitle>
           <DialogDescription>Ghi phần việc phát sinh và ngày công ước tính. Số tiền do người phụ trách hợp đồng / kế toán nhập ở phụ lục.</DialogDescription></DialogHeader>
-        <form className="grid gap-3" onSubmit={(e) => {
+        <form className="contents" onSubmit={(e) => {
           e.preventDefault();
           save.mutate({ ...f, description: f.description || null }, { onSuccess: () => { toast.success('Đã lưu'); onClose(); }, onError: onErr });
         }}>
+          <DialogBody className="grid gap-3">
           <FormField id="cr-title" label="Tên thay đổi *" required autoFocus maxLength={300} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} error={errors.title} />
           <div className="grid gap-2">
             <Label htmlFor="cr-desc">Mô tả</Label>
@@ -104,6 +105,7 @@ function CrDialog({ projectId, cr, hasContracts, onClose }: { projectId: string;
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.billable} onChange={(e) => setF({ ...f, billable: e.target.checked })} />
             Tính tiền khách (cần phụ lục hợp đồng){!hasContracts && ' — dự án chưa gắn hợp đồng bán'}</label>
           {errors.billable && <p className="text-xs text-destructive">{errors.billable}</p>}
+          </DialogBody>
           <DialogFooter><Button type="button" variant="outline" onClick={onClose}>Huỷ</Button><Button type="submit" loading={save.isPending} loadingText="Đang lưu…">Lưu</Button></DialogFooter>
         </form>
       </DialogContent>
@@ -127,8 +129,10 @@ function DecideDialog({ value, onClose }: { value: { cr: IChangeRequest; status:
             ? `${value?.cr.estimateManDays ? `Cộng ${value.cr.estimateManDays} ngày công vào ngân sách (nếu dự án có ngân sách). ` : ''}${value?.cr.billable ? 'Người phụ trách hợp đồng + kế toán được báo để lập phụ lục. ' : ''}Không hoàn tác được.`
             : 'Không hoàn tác được.'}</DialogDescription>
         </DialogHeader>
+        <DialogBody className="grid gap-4">
         <FormField id="cr-on" label="Ngày khách trả lời" type="date" max={todayVn()} value={date} onChange={(e) => setDate(e.target.value)} error={errors.decidedOn} />
         <FormField id="cr-note" label="Ghi chú (email / biên bản…)" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+        </DialogBody>
         <DialogFooter><Button variant="outline" onClick={onClose}>Huỷ</Button>
           <Button loading={run.isPending} onClick={() => value && run.mutate({ id: value.cr.id, status: value.status },
             { onSuccess: () => { toast.success('Đã ghi nhận'); onClose(); }, onError: onErr })}>Xác nhận</Button></DialogFooter>

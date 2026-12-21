@@ -5,7 +5,7 @@ import { BotBadge } from '@/components/common/bot-badge';
 import { Button } from '@/components/common/button';
 import { confirmDialog } from '@/components/common/confirm-dialog';
 import { Markdown } from '@/components/common/markdown';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
 import { Spinner } from '@/components/feedback/Spinner';
 import { formatDateTime } from '@/utils/date';
 import { errorMessage } from '@/utils/errors';
@@ -39,12 +39,12 @@ export function WikiHistorySheet({ projectId, page, open, onClose }: { projectId
 
   return (
     <Sheet open={open} onOpenChange={(o) => !o && close()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-2xl" data-testid="wiki-history">
+      <SheetContent className="w-full sm:max-w-2xl" data-testid="wiki-history">
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2"><History className="size-4" /> Lịch sử · {page.title}</SheetTitle>
           <SheetDescription>Phiên bản hiện tại: {page.version}{list.data && ` · ${list.data.total} phiên bản`}</SheetDescription>
         </SheetHeader>
-        <div className="grid gap-3 px-4 pb-4">
+        <SheetBody className="grid content-start gap-3 px-4 pb-4">
           {viewing != null ? <>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Button size="sm" variant="ghost" onClick={() => setViewing(null)}><ArrowLeft /> Danh sách</Button>
@@ -80,7 +80,7 @@ export function WikiHistorySheet({ projectId, page, open, onClose }: { projectId
               <Button size="sm" variant="outline" disabled={p >= pages} onClick={() => setP(p + 1)}>›</Button>
             </div>}
           </>}
-        </div>
+        </SheetBody>
       </SheetContent>
     </Sheet>
   );

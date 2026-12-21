@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { Label } from '@/components/common/label';
 import { PersonAvatar } from '@/components/common/PersonAvatar';
 import { RadioGroup, RadioGroupItem } from '@/components/common/radio-group';
@@ -27,20 +27,22 @@ export function TransferOwnerDialog({ open, onOpenChange, candidates, loading, o
           <DialogTitle>Rời nhóm và chuyển quyền chủ nhóm</DialogTitle>
           <DialogDescription>Bạn là chủ nhóm. Chọn người sẽ làm chủ nhóm sau khi bạn rời.</DialogDescription>
         </DialogHeader>
-        <RadioGroup value={value} onValueChange={setPicked} className="max-h-72 gap-1 overflow-y-auto">
-          {candidates.map((m) => (
-            <Label key={m.userId} htmlFor={`owner-${m.userId}`} className="flex cursor-pointer items-center gap-3 rounded-lg p-1.5 font-normal hover:bg-accent"
-              data-testid="chat-transfer-owner-option">
-              <RadioGroupItem id={`owner-${m.userId}`} value={m.userId} />
-              <PersonAvatar name={m.fullName} className="size-8" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{m.fullName}</span>
-                {m.code && <span className="block truncate text-xs text-muted-foreground">{m.code}</span>}
-              </span>
-            </Label>
-          ))}
-        </RadioGroup>
-        <div className="flex justify-end gap-2">
+        <DialogBody className="max-h-72">
+          <RadioGroup value={value} onValueChange={setPicked} className="gap-1">
+            {candidates.map((m) => (
+              <Label key={m.userId} htmlFor={`owner-${m.userId}`} className="flex cursor-pointer items-center gap-3 rounded-lg p-1.5 font-normal hover:bg-accent"
+                data-testid="chat-transfer-owner-option">
+                <RadioGroupItem id={`owner-${m.userId}`} value={m.userId} />
+                <PersonAvatar name={m.fullName} className="size-8" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{m.fullName}</span>
+                  {m.code && <span className="block truncate text-xs text-muted-foreground">{m.code}</span>}
+                </span>
+              </Label>
+            ))}
+          </RadioGroup>
+        </DialogBody>
+        <div className="flex shrink-0 justify-end gap-2">
           <Button variant="ghost" onClick={() => onOpenChange(false)}>Huỷ</Button>
           <Button variant="destructive" disabled={!value} loading={loading} loadingText="Đang rời…" onClick={() => onConfirm(value)}
             data-testid="chat-transfer-owner-confirm">Chuyển quyền và rời nhóm</Button>

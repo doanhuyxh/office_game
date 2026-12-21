@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Input } from '@/components/common/input';
 import { SelectField } from '@/components/common/SelectField';
@@ -53,18 +53,19 @@ export function ContractFormDialog({ open, customerId, opportunities = [], fromQ
   const sumOk = f.billing === 'Monthly' ? sum <= total : sum === total;
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Tạo hợp đồng bán</DialogTitle>
           <DialogDescription>Lịch thu tạo công nợ phải thu; kế toán ghi nhận tiền khách trả vào sổ thu chi.</DialogDescription>
         </DialogHeader>
-        <form className="grid gap-3" onSubmit={(e) => {
+        <form className="contents" onSubmit={(e) => {
           e.preventDefault();
           save.mutate({ ...f, endOn: f.endOn || null, note: f.note || null }, {
             onSuccess: (id) => { toast.success('Đã tạo hợp đồng'); onClose(); onCreated?.(id); },
             onError: (err) => !Object.keys(fieldErrors(err)).length && toast.error(errorMessage(err)),
           });
         }}>
+          <DialogBody className="grid gap-3">
           {!customerId && <SelectField id="k-cust" label="Khách hàng *" value={f.customerId || null} onChange={(v) => set('customerId', v ?? '')}
             options={customers.map((c) => ({ value: c.id, label: `${c.name} (${c.code})` }))} />}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[12rem_1fr]">
@@ -117,6 +118,7 @@ export function ContractFormDialog({ open, customerId, opportunities = [], fromQ
             {errors.installments && <p className="text-xs text-destructive">{errors.installments}</p>}
           </div>
           <FormField id="k-note" label="Ghi chú" maxLength={2000} value={f.note ?? ''} onChange={(e) => set('note', e.target.value)} />
+          </DialogBody>
           <DialogFooter><Button type="button" variant="outline" onClick={onClose}>Huỷ</Button><Button type="submit" loading={save.isPending} disabled={!f.customerId} loadingText="Đang tạo…">Tạo hợp đồng</Button></DialogFooter>
         </form>
       </DialogContent>

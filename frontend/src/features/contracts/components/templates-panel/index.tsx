@@ -4,7 +4,7 @@ import { AlertTriangle, Download, FileText, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/common/card';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Input } from '@/components/common/input';
 import { Label } from '@/components/common/label';
@@ -158,11 +158,13 @@ export function GenerateFromTemplateDialog({ contract, onClose }: { contract: IC
             {contract?.employee.fullName}. File Word được điền sẵn thông tin nhân viên và hợp đồng; in, ký rồi tải bản đã ký vào mục file của hợp đồng.
           </DialogDescription>
         </DialogHeader>
-        {options.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{templates.isLoading ? 'Đang tải…' : 'Chưa có mẫu phù hợp loại hợp đồng này. Tải mẫu ở tab "Mẫu hợp đồng".'}</p>
-        ) : (
-          <SelectField id="gen-tpl" label="Mẫu" value={picked} onChange={setTemplateId} options={options} />
-        )}
+        <DialogBody>
+          {options.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{templates.isLoading ? 'Đang tải…' : 'Chưa có mẫu phù hợp loại hợp đồng này. Tải mẫu ở tab "Mẫu hợp đồng".'}</p>
+          ) : (
+            <SelectField id="gen-tpl" label="Mẫu" value={picked} onChange={setTemplateId} options={options} />
+          )}
+        </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Đóng</Button>
           <Button disabled={!picked || !contract} onClick={() => { if (contract && picked) { downloadUrl(contractApi.generateUrl(contract.id, picked)); onClose(); } }}>

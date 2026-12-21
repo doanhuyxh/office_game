@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { SelectField } from '@/components/common/SelectField';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/common/table';
@@ -41,29 +41,31 @@ function ShiftDialog({ shift, onClose }: { shift: IShift | null | undefined; onC
     <Dialog open={shift !== undefined} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader><DialogTitle>{shift ? 'Sửa ca' : 'Thêm ca'}</DialogTitle></DialogHeader>
-        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-          <FormField id="s-name" label="Tên ca *" required value={f.name} onChange={(e) => set('name', e.target.value)} error={err.name} />
-          <SelectField id="s-type" label="Loại ca" value={f.type} onChange={(v) => set('type', v as IUpsertShift['type'])}
-            options={[{ value: 'Fixed', label: 'Cố định (giờ vào/ra)' }, { value: 'Flexible', label: 'Linh hoạt (đủ số giờ)' }]} />
-          {fixed ? (
-            <>
-              <FormField id="s-start" label="Giờ vào" type="time" value={f.startTime ?? ''} onChange={(e) => set('startTime', e.target.value)} error={err.startTime} />
-              <FormField id="s-end" label="Giờ ra" type="time" value={f.endTime ?? ''} onChange={(e) => set('endTime', e.target.value)} error={err.endTime} />
-              <FormField id="s-grace" label="Cho phép trễ (phút)" type="number" min={0} max={120} value={f.graceMinutes}
-                onChange={(e) => set('graceMinutes', Number(e.target.value))} error={err.graceMinutes} />
-            </>
-          ) : (
-            <>
-              <FormField id="s-req" label="Số giờ phải đủ" type="number" step={0.5} min={1} max={16} value={f.requiredMinutes / 60}
-                onChange={(e) => set('requiredMinutes', Math.round(Number(e.target.value) * 60))} error={err.requiredMinutes} />
-              <div />
-              <FormField id="s-ein" label="Vào sớm nhất" type="time" value={f.earliestIn ?? ''} onChange={(e) => set('earliestIn', e.target.value)} />
-              <FormField id="s-lin" label="Vào muộn nhất (sau giờ này = đi muộn)" type="time" value={f.latestIn ?? ''} onChange={(e) => set('latestIn', e.target.value)} error={err.latestIn} />
-            </>
-          )}
-          <FormField id="s-bs" label="Bắt đầu nghỉ trưa" type="time" value={f.breakStart ?? ''} onChange={(e) => set('breakStart', e.target.value)} />
-          <FormField id="s-be" label="Kết thúc nghỉ trưa" type="time" value={f.breakEnd ?? ''} onChange={(e) => set('breakEnd', e.target.value)} error={err.breakEnd} />
-          <DialogFooter className="sm:col-span-2">
+        <form onSubmit={submit} className="contents">
+          <DialogBody className="grid gap-4 sm:grid-cols-2">
+            <FormField id="s-name" label="Tên ca *" required value={f.name} onChange={(e) => set('name', e.target.value)} error={err.name} />
+            <SelectField id="s-type" label="Loại ca" value={f.type} onChange={(v) => set('type', v as IUpsertShift['type'])}
+              options={[{ value: 'Fixed', label: 'Cố định (giờ vào/ra)' }, { value: 'Flexible', label: 'Linh hoạt (đủ số giờ)' }]} />
+            {fixed ? (
+              <>
+                <FormField id="s-start" label="Giờ vào" type="time" value={f.startTime ?? ''} onChange={(e) => set('startTime', e.target.value)} error={err.startTime} />
+                <FormField id="s-end" label="Giờ ra" type="time" value={f.endTime ?? ''} onChange={(e) => set('endTime', e.target.value)} error={err.endTime} />
+                <FormField id="s-grace" label="Cho phép trễ (phút)" type="number" min={0} max={120} value={f.graceMinutes}
+                  onChange={(e) => set('graceMinutes', Number(e.target.value))} error={err.graceMinutes} />
+              </>
+            ) : (
+              <>
+                <FormField id="s-req" label="Số giờ phải đủ" type="number" step={0.5} min={1} max={16} value={f.requiredMinutes / 60}
+                  onChange={(e) => set('requiredMinutes', Math.round(Number(e.target.value) * 60))} error={err.requiredMinutes} />
+                <div />
+                <FormField id="s-ein" label="Vào sớm nhất" type="time" value={f.earliestIn ?? ''} onChange={(e) => set('earliestIn', e.target.value)} />
+                <FormField id="s-lin" label="Vào muộn nhất (sau giờ này = đi muộn)" type="time" value={f.latestIn ?? ''} onChange={(e) => set('latestIn', e.target.value)} error={err.latestIn} />
+              </>
+            )}
+            <FormField id="s-bs" label="Bắt đầu nghỉ trưa" type="time" value={f.breakStart ?? ''} onChange={(e) => set('breakStart', e.target.value)} />
+            <FormField id="s-be" label="Kết thúc nghỉ trưa" type="time" value={f.breakEnd ?? ''} onChange={(e) => set('breakEnd', e.target.value)} error={err.breakEnd} />
+          </DialogBody>
+          <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
             <Button type="submit" loading={save.isPending} loadingText="Đang lưu…">Lưu</Button>
           </DialogFooter>

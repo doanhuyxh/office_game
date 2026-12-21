@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { Card, CardContent } from '@/components/common/card';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Label } from '@/components/common/label';
 import { Textarea } from '@/components/common/textarea';
@@ -84,10 +84,10 @@ export function ApprovalCard({ item, showRequester }: { item: IApproval; showReq
             <DialogTitle>Từ chối: {item.title}</DialogTitle>
             <DialogDescription>Người gửi sẽ thấy lý do này.</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-2">
+          <DialogBody className="grid gap-2">
             <Label htmlFor="reject-comment">Lý do *</Label>
             <Textarea id="reject-comment" rows={3} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} />
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setRejecting(false)}>Huỷ</Button>
             <Button variant="destructive" loading={reject.isPending} disabled={!comment.trim()} loadingText="Đang xử lý…"

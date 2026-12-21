@@ -4,7 +4,7 @@ import { Camera, Clock, Eye, EyeOff, Lock, Send, Shirt, Trash2, X } from 'lucide
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/common/card';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { PhoneField } from '@/components/common/phone-field';
 import { FormField } from '@/components/common/FormField';
 import { Label } from '@/components/common/label';
@@ -137,15 +137,16 @@ function RequestDialog({ open, onClose, current }: { open: boolean; onClose: () 
   const set = (k: keyof ISensitive) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value || null });
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Đề nghị cập nhật thông tin</DialogTitle>
           <DialogDescription>Ngày sinh, CCCD và tài khoản ngân hàng dùng cho hợp đồng và chuyển lương nên cần HR duyệt. Sửa trường cần đổi rồi gửi.</DialogDescription>
         </DialogHeader>
-        <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); submit.mutate({ change, note: note.trim() || null }, {
+        <form className="contents" onSubmit={(e) => { e.preventDefault(); submit.mutate({ change, note: note.trim() || null }, {
           onSuccess: () => { toast.success('Đã gửi yêu cầu — chờ HR duyệt'); onClose(); },
           onError: (x) => !Object.keys(fieldErrors(x)).length && toast.error(errorMessage(x)),
         }); }}>
+          <DialogBody className="grid gap-4 sm:grid-cols-2">
           <FormField id="r-dob" label="Ngày sinh" type="date" value={f.dateOfBirth ?? ''} onChange={set('dateOfBirth')} error={errors.dateOfBirth} />
           <div className="hidden sm:block" />
           <FormField id="r-id" label="Số CCCD (12 số)" inputMode="numeric" value={f.idNumber ?? ''} onChange={set('idNumber')} error={errors.idNumber} />
@@ -159,7 +160,8 @@ function RequestDialog({ open, onClose, current }: { open: boolean; onClose: () 
             <Textarea id="r-note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Vd: Đổi CCCD mới, đổi ngân hàng nhận lương" />
           </div>
           {errors.change && <p className="text-sm text-destructive sm:col-span-2">{errors.change}</p>}
-          <DialogFooter className="sm:col-span-2">
+          </DialogBody>
+          <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
             <Button type="submit" loading={submit.isPending} disabled={count === 0} loadingText="Đang gửi…"><Send className="size-4" /> Gửi yêu cầu{count ? ` (${count} mục)` : ''}</Button>
           </DialogFooter>

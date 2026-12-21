@@ -131,10 +131,11 @@ export function ComposerDialog({ open, onOpenChange, post, sharing }: { open: bo
   return (
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
       {/* Điện thoại: toàn màn hình, nút Đăng ở header · tablet: hộp một cột 2xl · PC / 2K / 4K: 2 cột, rộng tối đa 64rem (≤ 90vw); chỉ thân hộp cuộn */}
+      {/* modal-scroll-ok: header + footer shrink-0 riêng, vùng giữa tự chia cột cuộn (min-h-0 overflow-y-auto) */}
       <DialogContent showCloseButton={false} data-testid="composer-dialog"
         className={cn('flex flex-col gap-0 overflow-hidden p-0',
           'top-0 left-0 h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0',
-          'sm:top-[50%] sm:left-[50%] sm:h-auto sm:max-h-[92vh] sm:max-w-2xl sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-lg sm:border',
+          'sm:top-[50%] sm:left-[50%] sm:h-auto sm:max-h-[92dvh] sm:max-w-2xl sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-lg sm:border',
           'lg:max-w-[min(64rem,90vw)]')}>
         <DialogHeader className="flex shrink-0 flex-row items-center gap-2 border-b px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 sm:px-6 sm:py-4">
           <DialogClose asChild>

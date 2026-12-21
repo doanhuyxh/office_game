@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Input } from '@/components/common/input';
 import { Label } from '@/components/common/label';
@@ -45,18 +45,19 @@ export function QuoteFormDialog({ open, quote, customerId, onClose, onCreated }:
   const groups = [...new Set(f.lines.map((l) => l.group?.trim()).filter((g): g is string => !!g))];
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="max-h-[92dvh] sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{quote ? `Sửa báo giá ${quote.quote.code}` : 'Báo giá mới'}</DialogTitle>
           <DialogDescription>Lưu là nháp; bấm "Chốt" ở chi tiết báo giá để gửi khách (chiết khấu trên {limit}% cần duyệt).</DialogDescription>
         </DialogHeader>
-        <form className="grid gap-3" onSubmit={(e) => {
+        <form className="contents" onSubmit={(e) => {
           e.preventDefault();
           save.mutate({ ...f, terms: f.terms || null, note: f.note || null, lines: f.lines.map((l) => ({ ...l, unit: l.unit || null, group: l.group?.trim() || null, detail: l.detail?.trim() || null })) }, {
             onSuccess: (id) => { toast.success('Đã lưu báo giá'); onClose(); if (!quote && typeof id === 'string') onCreated?.(id); },
             onError: (err) => !Object.keys(fieldErrors(err)).length && toast.error(errorMessage(err)),
           });
         }}>
+          <DialogBody className="grid gap-3">
           {!quote && !customerId && <SearchSelectField id="q-cust" label="Khách hàng *" value={f.customerId || null} onChange={(v) => set('customerId', v ?? '')}
             options={customers.map((c) => ({ value: c.id, label: c.name }))} />}
           <FormField id="q-title" label="Tên báo giá *" required maxLength={300} placeholder="Thiết kế app đặt lịch" value={f.title} onChange={(e) => set('title', e.target.value)} error={errors.title} />
@@ -101,6 +102,7 @@ export function QuoteFormDialog({ open, quote, customerId, onClose, onCreated }:
           <div className="grid gap-2"><Label htmlFor="q-terms">Điều khoản (thanh toán, tiến độ, bảo hành…)</Label>
             <Textarea id="q-terms" rows={3} maxLength={4000} value={f.terms ?? ''} onChange={(e) => set('terms', e.target.value)} /></div>
           <FormField id="q-note" label="Ghi chú" maxLength={2000} value={f.note ?? ''} onChange={(e) => set('note', e.target.value)} />
+          </DialogBody>
           <DialogFooter><Button type="button" variant="outline" onClick={onClose}>Huỷ</Button><Button type="submit" loading={save.isPending} disabled={!f.customerId} loadingText="Đang lưu…">Lưu nháp</Button></DialogFooter>
         </form>
       </DialogContent>

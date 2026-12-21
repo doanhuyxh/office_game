@@ -64,7 +64,7 @@ function LinkCard({ link, onEmbed }: { link: ISystemLink; onEmbed: (l: ISystemLi
 function EmbedDialog({ link, onClose }: { link: ISystemLink | null; onClose: () => void }) {
   return (
     <Dialog open={!!link} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex h-[92vh] w-[96vw] max-w-[96vw] flex-col gap-3 p-4 sm:max-w-[96vw]" data-testid="system-embed">
+      <DialogContent className="flex h-[92dvh] w-[96vw] max-w-[96vw] flex-col gap-3 p-4 sm:max-w-[96vw]" data-testid="system-embed">
         <DialogHeader className="flex-row items-center justify-between gap-3 space-y-0 pr-8">
           <DialogTitle className="truncate">{link?.name}</DialogTitle>
           {link?.url && (

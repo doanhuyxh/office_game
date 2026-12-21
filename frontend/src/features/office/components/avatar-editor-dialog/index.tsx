@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/common/tabs';
 import { errorMessage } from '@/utils/errors';
 import { cn } from '@/utils/cn';
@@ -55,7 +55,7 @@ export function AvatarEditorDialog({ open, onOpenChange, onSaved }: {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92dvh] gap-3 overflow-y-auto sm:max-w-3xl" data-testid="avatar-editor">
+      <DialogContent className="max-h-[92dvh] gap-3 sm:max-w-3xl" data-testid="avatar-editor">
         <DialogHeader>
           <DialogTitle>Nhân vật của bạn</DialogTitle>
           <DialogDescription>
@@ -63,7 +63,7 @@ export function AvatarEditorDialog({ open, onOpenChange, onSaved }: {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-4 md:grid-cols-[260px_1fr]">
+        <DialogBody className="grid gap-4 md:grid-cols-[260px_1fr]">
           <div className="flex flex-col gap-2">
             {open && <AvatarPreview look={look} pose={pose} waveKey={wave} className="h-56 w-full overflow-hidden rounded-lg border bg-muted/40 md:h-80" />}
             <div className="flex flex-wrap gap-1">
@@ -113,7 +113,7 @@ export function AvatarEditorDialog({ open, onOpenChange, onSaved }: {
               </TabsContent>
             ))}
           </Tabs>
-        </div>
+        </DialogBody>
 
         <DialogFooter className="gap-2 sm:justify-between">
           <div className="flex gap-2">

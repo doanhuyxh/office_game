@@ -8,7 +8,7 @@ import { FormField } from '@/components/common/FormField';
 import { Input } from '@/components/common/input';
 import { Label } from '@/components/common/label';
 import { SearchSelectField } from '@/components/common/SearchSelectField';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/common/table';
 import { Spinner } from '@/components/feedback/Spinner';
@@ -52,7 +52,7 @@ export function FacebookAccountSheet({ accountId, onClose }: { accountId: string
 
   return (
     <Sheet open={!!accountId} onOpenChange={(o) => { if (!o) { setToken(''); setNote(''); setEmployeeId(null); onClose(); } }}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-2xl" data-testid="social-sheet">
+      <SheetContent className="w-full sm:max-w-2xl" data-testid="social-sheet">
         {isLoading || !data || !a ? <div className="p-6"><Spinner /></div> : (
           <>
             <SheetHeader>
@@ -66,7 +66,7 @@ export function FacebookAccountSheet({ accountId, onClose }: { accountId: string
                 {a.ownerDepartmentName ? ` · ${a.ownerDepartmentName}` : ''}
               </SheetDescription>
             </SheetHeader>
-            <div className="grid gap-5 px-4 pb-6">
+            <SheetBody className="grid gap-5 px-4 pb-6">
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil /> Sửa</Button>
                 {a.hasToken && (
@@ -207,7 +207,7 @@ export function FacebookAccountSheet({ accountId, onClose }: { accountId: string
                   </div>
                 </section>
               )}
-            </div>
+            </SheetBody>
             <FacebookAccountFormDialog open={editing} onOpenChange={setEditing} account={a} />
           </>
         )}

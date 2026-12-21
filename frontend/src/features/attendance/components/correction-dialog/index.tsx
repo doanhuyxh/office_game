@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Label } from '@/components/common/label';
 import { SelectField } from '@/components/common/SelectField';
@@ -41,20 +41,22 @@ export function CorrectionDialog({ day, onClose }: { day: IDay | null; onClose: 
               : 'Chưa có lần chấm công nào trong ngày'}. Đơn được quản lý rồi HR duyệt.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="grid gap-4">
-          <div className="grid grid-cols-2 gap-3">
-            <SelectField id="corr-type" label="Bổ sung" value={f.type} onChange={(v) => setF({ ...f, type: (v ?? 'In') as 'In' | 'Out' })} error={errors.type}
-              options={[{ value: 'In', label: 'Giờ vào' }, { value: 'Out', label: 'Giờ ra' }]} />
-            <FormField id="corr-time" label="Giờ thực tế" type="time" required value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} error={errors.time} />
-          </div>
-          <SelectField id="corr-mode" label="Hình thức" value={f.workMode} onChange={(v) => setF({ ...f, workMode: (v ?? 'Onsite') as 'Onsite' | 'Remote' })} error={errors.workMode}
-            options={[{ value: 'Onsite', label: '🏢 Tại văn phòng' }, { value: 'Remote', label: '🏠 Từ xa' }]} />
-          <div className="grid gap-2">
-            <Label htmlFor="corr-reason">Lý do *</Label>
-            <Textarea id="corr-reason" rows={2} maxLength={500} required value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="Vd: Quên bấm chấm công ra" />
-            {errors.reason && <p className="text-xs text-destructive">{errors.reason}</p>}
-            {errors.workDate && <p className="text-xs text-destructive">{errors.workDate}</p>}
-          </div>
+        <form onSubmit={submit} className="contents">
+          <DialogBody className="grid gap-4">
+            <div className="grid grid-cols-2 gap-3">
+              <SelectField id="corr-type" label="Bổ sung" value={f.type} onChange={(v) => setF({ ...f, type: (v ?? 'In') as 'In' | 'Out' })} error={errors.type}
+                options={[{ value: 'In', label: 'Giờ vào' }, { value: 'Out', label: 'Giờ ra' }]} />
+              <FormField id="corr-time" label="Giờ thực tế" type="time" required value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} error={errors.time} />
+            </div>
+            <SelectField id="corr-mode" label="Hình thức" value={f.workMode} onChange={(v) => setF({ ...f, workMode: (v ?? 'Onsite') as 'Onsite' | 'Remote' })} error={errors.workMode}
+              options={[{ value: 'Onsite', label: '🏢 Tại văn phòng' }, { value: 'Remote', label: '🏠 Từ xa' }]} />
+            <div className="grid gap-2">
+              <Label htmlFor="corr-reason">Lý do *</Label>
+              <Textarea id="corr-reason" rows={2} maxLength={500} required value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="Vd: Quên bấm chấm công ra" />
+              {errors.reason && <p className="text-xs text-destructive">{errors.reason}</p>}
+              {errors.workDate && <p className="text-xs text-destructive">{errors.workDate}</p>}
+            </div>
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
             <Button type="submit" loading={create.isPending} loadingText="Đang gửi…">Gửi giải trình</Button>

@@ -5,7 +5,7 @@ import { Ban, FilePlus2, Plus } from 'lucide-react';
 import { Button } from '@/components/common/button';
 import { Input } from '@/components/common/input';
 import { SelectField } from '@/components/common/SelectField';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/common/table';
 import { Spinner } from '@/components/feedback/Spinner';
@@ -26,7 +26,7 @@ export function ContractSheet({ id, onClose, onOpenCustomer }: { id: string | nu
   const { data, isLoading, error } = useContract(id);
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-3xl" data-testid="contract-sheet">
+      <SheetContent className="w-full sm:max-w-3xl" data-testid="contract-sheet">
         {isLoading && <div className="p-6"><Spinner /></div>}
         {error && <div className="p-6 text-sm text-destructive">{errorMessage(error)}</div>}
         {data && <Detail key={data.contract.id} d={data} onOpenCustomer={onOpenCustomer} />}
@@ -53,7 +53,7 @@ function Detail({ d, onOpenCustomer }: { d: IContractDetail; onOpenCustomer: (id
         <SheetTitle className="flex flex-wrap items-center gap-2">{k.code} <StatusBadge tone={CONTRACT_STATUS[k.status].tone}>{CONTRACT_STATUS[k.status].label}</StatusBadge></SheetTitle>
         <SheetDescription>{k.title} · <button type="button" className="underline" onClick={() => onOpenCustomer(k.customerId)}>{k.customerName}</button> · Phụ trách: {k.ownerName}</SheetDescription>
       </SheetHeader>
-      <div className="grid gap-5 px-4 pb-6">
+      <SheetBody className="grid content-start gap-5 px-4 pb-6">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {[
             ['Giá trị (sau thuế)', formatMoney(k.totalValue), liveAppendices.length ? `Gốc ${formatMoney(d.originalTotalValue)} · ${liveAppendices.length} phụ lục` : `${formatMoney(d.valueBeforeTax)} + VAT ${d.vatRate}%`],
@@ -154,7 +154,7 @@ function Detail({ d, onOpenCustomer }: { d: IContractDetail; onOpenCustomer: (id
           onChange={(v) => v && v !== k.status && status.mutate(v as ContractStatus, { onSuccess: () => toast.success('Đã cập nhật'), onError: onErr })}
           options={CONTRACT_NEXT_STATUS[k.status].map((s) => ({ value: s, label: CONTRACT_STATUS[s].label }))} /></div>}
         <p className="text-xs text-muted-foreground">File hợp đồng đã ký lưu ở Tài liệu. Tiền thu ghi vào sổ thu chi; kế toán huỷ dòng thu ở sổ thì số đã thu ở đây tự trừ.</p>
-      </div>
+      </SheetBody>
       <CollectDialog installment={collecting} contractCode={k.code} onClose={() => setCollecting(null)} />
       <AppendixDialog d={d} open={appendixOpen} onClose={() => setAppendixOpen(false)} />
     </>

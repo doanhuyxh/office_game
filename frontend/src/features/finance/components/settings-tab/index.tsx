@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Lock, Pencil, Plus } from 'lucide-react';
 import { Button } from '@/components/common/button';
 import { Checkbox } from '@/components/common/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { SelectField } from '@/components/common/SelectField';
 import { StatusBadge } from '@/components/common/StatusBadge';
@@ -121,7 +121,8 @@ function AccountDialog({ account, onClose }: { account: IAccount | null | undefi
     <Dialog open={account !== undefined} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader><DialogTitle>{account ? `Sửa quỹ ${account.name}` : 'Thêm quỹ / tài khoản'}</DialogTitle><DialogDescription>Số dư đầu kỳ = số tiền thực có vào ngày đầu kỳ.</DialogDescription></DialogHeader>
-        <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); save.mutate({ ...f, bankName: bank ? f.bankName || null : null, last4: bank ? f.last4 || null : null }, { onSuccess: () => { toast.success('Đã lưu'); onClose(); }, onError: onErr }); }}>
+        <form className="contents" onSubmit={(e) => { e.preventDefault(); save.mutate({ ...f, bankName: bank ? f.bankName || null : null, last4: bank ? f.last4 || null : null }, { onSuccess: () => { toast.success('Đã lưu'); onClose(); }, onError: onErr }); }}>
+          <DialogBody className="grid gap-3">
           <FormField id="a-name" label="Tên *" required maxLength={100} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} error={errors.name} />
           <SelectField id="a-kind" label="Loại" value={f.kind} onChange={(v) => setF({ ...f, kind: (v ?? 'Bank') as AccountKind })} options={(['Bank', 'Cash'] as AccountKind[]).map((k) => ({ value: k, label: ACCOUNT_KIND_LABEL[k] }))} />
           {bank && <div className="grid grid-cols-2 gap-3">
@@ -133,6 +134,7 @@ function AccountDialog({ account, onClose }: { account: IAccount | null | undefi
             <FormField id="a-date" label="Ngày đầu kỳ" type="date" required value={f.openingDate} onChange={(e) => setF({ ...f, openingDate: e.target.value })} error={errors.openingDate} />
           </div>
           <label className="flex items-center gap-2 text-sm"><Checkbox checked={f.isActive} onCheckedChange={(c) => setF({ ...f, isActive: c === true })} /> Đang dùng (bỏ chọn = đóng quỹ, không ghi thêm giao dịch)</label>
+          </DialogBody>
           <DialogFooter><Button type="button" variant="outline" onClick={onClose}>Huỷ</Button><Button type="submit" loading={save.isPending} loadingText="Đang lưu…">Lưu</Button></DialogFooter>
         </form>
       </DialogContent>
@@ -149,10 +151,12 @@ function LineDialog({ line, onClose }: { line: ILine | null | undefined; onClose
     <Dialog open={line !== undefined} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader><DialogTitle>{line ? `Sửa mảng ${line.code}` : 'Thêm mảng kinh doanh'}</DialogTitle></DialogHeader>
-        <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); save.mutate(f, { onSuccess: () => { toast.success('Đã lưu'); onClose(); }, onError: onErr }); }}>
+        <form className="contents" onSubmit={(e) => { e.preventDefault(); save.mutate(f, { onSuccess: () => { toast.success('Đã lưu'); onClose(); }, onError: onErr }); }}>
+          <DialogBody className="grid gap-3">
           <FormField id="l-code" label="Mã *" required maxLength={20} value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} error={errors.code} />
           <FormField id="l-name" label="Tên *" required maxLength={100} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} error={errors.name} />
           <label className="flex items-center gap-2 text-sm"><Checkbox checked={f.isActive} onCheckedChange={(c) => setF({ ...f, isActive: c === true })} /> Đang dùng</label>
+          </DialogBody>
           <DialogFooter><Button type="button" variant="outline" onClick={onClose}>Huỷ</Button><Button type="submit" loading={save.isPending} loadingText="Đang lưu…">Lưu</Button></DialogFooter>
         </form>
       </DialogContent>
@@ -169,10 +173,12 @@ function CategoryDialog({ category, onClose }: { category: ICategory | null | un
     <Dialog open={category !== undefined} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader><DialogTitle>{category ? `Sửa danh mục ${category.name}` : 'Thêm danh mục'}</DialogTitle></DialogHeader>
-        <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); save.mutate(f, { onSuccess: () => { toast.success('Đã lưu'); onClose(); }, onError: onErr }); }}>
+        <form className="contents" onSubmit={(e) => { e.preventDefault(); save.mutate(f, { onSuccess: () => { toast.success('Đã lưu'); onClose(); }, onError: onErr }); }}>
+          <DialogBody className="grid gap-3">
           <FormField id="c-name" label="Tên *" required maxLength={100} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} error={errors.name} />
           <SelectField id="c-kind" label="Loại" value={f.kind} onChange={(v) => setF({ ...f, kind: (v ?? 'Expense') as CategoryKind })} options={[{ value: 'Income', label: 'Thu' }, { value: 'Expense', label: 'Chi' }]} />
           <label className="flex items-center gap-2 text-sm"><Checkbox checked={f.isActive} onCheckedChange={(c) => setF({ ...f, isActive: c === true })} /> Đang dùng</label>
+          </DialogBody>
           <DialogFooter><Button type="button" variant="outline" onClick={onClose}>Huỷ</Button><Button type="submit" loading={save.isPending} loadingText="Đang lưu…">Lưu</Button></DialogFooter>
         </form>
       </DialogContent>

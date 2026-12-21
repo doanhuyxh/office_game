@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/common/table';
 import { TablePagination, usePageState } from '@/components/common/pagination';
 import { formatTime } from '@/utils/date';
@@ -108,9 +108,11 @@ export function ReportTable({ month }: { month: string }) {
         <TablePagination state={pg} total={data?.total} unit="nhân viên" />
       </div>
       <Dialog open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
+        <DialogContent className="sm:max-w-5xl">
           <DialogHeader><DialogTitle>{selected?.code} · {selected?.fullName} · tháng {month.slice(5)}/{month.slice(0, 4)}</DialogTitle></DialogHeader>
-          {detail.data ? <MonthTimesheet data={detail.data} /> : <p className="text-sm text-muted-foreground">Đang tải…</p>}
+          <DialogBody>
+            {detail.data ? <MonthTimesheet data={detail.data} /> : <p className="text-sm text-muted-foreground">Đang tải…</p>}
+          </DialogBody>
         </DialogContent>
       </Dialog>
     </>

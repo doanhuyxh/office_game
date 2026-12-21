@@ -1,4 +1,4 @@
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
 import { Spinner } from '@/components/feedback/Spinner';
 import { ActivityTable } from '@/features/ai-access';
 import { formatDate } from '@/utils/date';
@@ -15,7 +15,7 @@ export function AiUsageUserSheet({ person, filter, onClose }: { person: AiUsageP
   const { data, isLoading } = useAiUsage(filter, person?.userId ?? null, !!person);
   return (
     <Sheet open={!!person} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-4xl lg:w-[80vw] lg:max-w-none" data-testid="ai-usage-user-sheet">
+      <SheetContent className="w-full sm:max-w-4xl lg:w-[80vw] lg:max-w-none" data-testid="ai-usage-user-sheet">
         {person && (
           <>
             <SheetHeader>
@@ -24,7 +24,7 @@ export function AiUsageUserSheet({ person, filter, onClose }: { person: AiUsageP
                 {person.departmentName ? `${person.departmentName} · ` : ''}Trợ lý AI từ {formatDate(filter.from)} đến {formatDate(filter.to)}
               </SheetDescription>
             </SheetHeader>
-            <div className="grid gap-4 px-4 pb-6">
+            <SheetBody className="grid content-start gap-4 px-4 pb-6">
               {isLoading || !data ? <Spinner /> : (
                 <>
                   <AiUsageStats s={data.summary} single />
@@ -36,7 +36,7 @@ export function AiUsageUserSheet({ person, filter, onClose }: { person: AiUsageP
                 <div className="px-4 pt-3 text-sm font-medium">Nhật ký (mọi thời điểm, mới nhất trước)</div>
                 <div className="px-2"><ActivityTable all userId={person.userId} /></div>
               </div>
-            </div>
+            </SheetBody>
           </>
         )}
       </SheetContent>

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { Input } from '@/components/common/input';
 
 /** Emoji gợi ý trong menu tin nhắn; emoji khác gõ tự do qua hộp thoại (server kiểm tra đúng một emoji). */
@@ -28,8 +28,10 @@ export function EmojiDialog({ open, onOpenChange, onPick }: {
           <DialogTitle>Thả cảm xúc</DialogTitle>
           <DialogDescription>Nhập hoặc dán một emoji bất kỳ (Windows: Win + . · macOS: Ctrl + Cmd + Space).</DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="grid gap-3">
-          <Input autoFocus maxLength={32} value={value} onChange={(e) => setValue(e.target.value)} className="text-center text-2xl" aria-label="Emoji" data-testid="chat-emoji-input" />
+        <form onSubmit={submit} className="contents">
+          <DialogBody className="grid gap-3">
+            <Input autoFocus maxLength={32} value={value} onChange={(e) => setValue(e.target.value)} className="text-center text-2xl" aria-label="Emoji" data-testid="chat-emoji-input" />
+          </DialogBody>
           <DialogFooter>
             <Button type="submit" disabled={!value.trim()}>Thả</Button>
           </DialogFooter>

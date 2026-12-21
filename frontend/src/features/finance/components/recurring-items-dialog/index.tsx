@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pencil, Plus } from 'lucide-react';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/common/table';
 import { formatMoney } from '@/utils/money';
@@ -22,6 +22,7 @@ export function RecurringItemsDialog({ open, onClose }: { open: boolean; onClose
           <DialogTitle>Khoản định kỳ dự kiến</DialogTitle>
           <DialogDescription>Khoản ngoài hệ thống lặp hằng tháng. Chỉ dùng cho dự báo — không sinh dòng sổ / đề nghị chi. Không xoá, chỉ ngừng.</DialogDescription>
         </DialogHeader>
+        <DialogBody className="grid gap-4">
         <div className="flex justify-end"><Button size="sm" variant="outline" onClick={() => setEditing(null)} data-testid="recurring-add"><Plus /> Thêm khoản</Button></div>
         {q.isLoading || q.error
           ? <BlockState loading={q.isLoading} error={q.error} onRetry={() => void q.refetch()} retrying={q.isFetching} />
@@ -44,6 +45,7 @@ export function RecurringItemsDialog({ open, onClose }: { open: boolean; onClose
               </TableBody>
             </Table>
           )}
+        </DialogBody>
         <RecurringItemFormDialog item={editing} onClose={() => setEditing(undefined)} />
       </DialogContent>
     </Dialog>

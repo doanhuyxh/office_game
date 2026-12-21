@@ -11,7 +11,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/common/dropdown-menu';
 import { Input } from '@/components/common/input';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { SelectField } from '@/components/common/SelectField';
 import { SearchSelectField, fold } from '@/components/common/SearchSelectField';
@@ -47,16 +47,18 @@ function DepartmentDialog({ open, onOpenChange, dept, parentId }: { open: boolea
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader><DialogTitle>{dept ? 'Sửa phòng ban' : 'Thêm phòng ban'}</DialogTitle></DialogHeader>
-        <form onSubmit={submit} className="grid gap-4">
-          <FormField id="d-name" label="Tên phòng ban *" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={errors.name} />
-          <FormField id="d-code" label="Mã" value={form.code ?? ''} maxLength={30} onChange={(e) => setForm({ ...form, code: e.target.value })} error={errors.code} />
-          <SelectField id="d-parent" label="Thuộc phòng ban" allowEmpty emptyLabel="— Cấp cao nhất —" value={form.parentId}
-            onChange={(v) => setForm({ ...form, parentId: v })} error={errors.parentId}
-            options={departmentOptions(departments, (d) => !!dept && (d.id === dept.id || descendantIds(departments, dept.id).has(d.id)))} />
-          <SearchSelectField id="d-head" label="Trưởng phòng" allowEmpty value={form.headEmployeeId} onChange={(v) => setForm({ ...form, headEmployeeId: v })}
-            error={errors.headEmployeeId} options={employees.map((e) => ({ value: e.id, label: `${e.code} · ${e.fullName}`, hint: e.departmentName ?? undefined }))} />
-          <SelectField id="d-zone" label="Khu vực trong văn phòng 3D" allowEmpty value={form.mapZone} onChange={(v) => setForm({ ...form, mapZone: v })}
-            error={errors.mapZone} options={MAP_ZONES.map((z) => ({ value: z.id, label: z.name }))} />
+        <form onSubmit={submit} className="contents">
+          <DialogBody className="grid gap-4">
+            <FormField id="d-name" label="Tên phòng ban *" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={errors.name} />
+            <FormField id="d-code" label="Mã" value={form.code ?? ''} maxLength={30} onChange={(e) => setForm({ ...form, code: e.target.value })} error={errors.code} />
+            <SelectField id="d-parent" label="Thuộc phòng ban" allowEmpty emptyLabel="— Cấp cao nhất —" value={form.parentId}
+              onChange={(v) => setForm({ ...form, parentId: v })} error={errors.parentId}
+              options={departmentOptions(departments, (d) => !!dept && (d.id === dept.id || descendantIds(departments, dept.id).has(d.id)))} />
+            <SearchSelectField id="d-head" label="Trưởng phòng" allowEmpty value={form.headEmployeeId} onChange={(v) => setForm({ ...form, headEmployeeId: v })}
+              error={errors.headEmployeeId} options={employees.map((e) => ({ value: e.id, label: `${e.code} · ${e.fullName}`, hint: e.departmentName ?? undefined }))} />
+            <SelectField id="d-zone" label="Khu vực trong văn phòng 3D" allowEmpty value={form.mapZone} onChange={(v) => setForm({ ...form, mapZone: v })}
+              error={errors.mapZone} options={MAP_ZONES.map((z) => ({ value: z.id, label: z.name }))} />
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Huỷ</Button>
             <Button type="submit" loading={save.isPending} loadingText="Đang lưu…">Lưu</Button>

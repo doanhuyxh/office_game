@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { Checkbox } from '@/components/common/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Input } from '@/components/common/input';
 import { Label } from '@/components/common/label';
@@ -71,12 +71,13 @@ export function BookingDialog({ draft, onClose }: { draft: BookingDraft | null; 
 
   return (
     <Dialog open={!!draft} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Đặt phòng họp</DialogTitle>
           <DialogDescription>Người được mời nhận thông báo trên chuông và email. Giờ theo giờ Việt Nam.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="grid gap-4">
+        <form onSubmit={submit} className="contents">
+          <DialogBody className="grid gap-4">
           <SelectField id="bk-room" label="Phòng *" value={roomId} onChange={setRoomId} error={errors.roomId}
             options={(rooms.data ?? []).map((r) => ({ value: r.id, label: `${r.name} · ${r.capacity} chỗ` }))} />
           <FormField id="bk-title" label="Tiêu đề *" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)}
@@ -105,6 +106,7 @@ export function BookingDialog({ draft, onClose }: { draft: BookingDraft | null; 
             <Label htmlFor="bk-note">Ghi chú</Label>
             <Textarea id="bk-note" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Nội dung, tài liệu cần chuẩn bị…" />
           </div>
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
             <Button type="submit" loading={create.isPending} disabled={!roomId || !title.trim()} loadingText="Đang đặt…">Đặt phòng</Button>

@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { BotBadge } from '@/components/common/bot-badge';
 import { Button } from '@/components/common/button';
 import { Checkbox } from '@/components/common/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Input } from '@/components/common/input';
 import { Label } from '@/components/common/label';
@@ -71,14 +71,15 @@ export function AgentMeetingDialog({ draft, onClose, onOpened }: {
   const tooFew = picked.length < MIN_BOTS, tooMany = picked.length > MAX_BOTS;
   return (
     <Dialog open={!!draft} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" data-testid="agent-meeting-dialog">
+      <DialogContent className="sm:max-w-lg" data-testid="agent-meeting-dialog">
         <DialogHeader>
           <DialogTitle>Họp với AI</DialogTitle>
           <DialogDescription>
             Các bot trao đổi trong kênh chat của phòng họp; bot chủ trì nói trước và chỉ định người nói tiếp. Bạn theo dõi, nhắn xen và dừng bất kỳ lúc nào.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="grid gap-4">
+        <form onSubmit={submit} className="contents">
+          <DialogBody className="grid gap-4">
           <SelectField id="am-room" label="Phòng họp *" value={roomId} onChange={setRoomId} error={errors.roomId}
             options={(rooms.data ?? []).map((r) => ({ value: r.id, label: r.name }))} />
           <FormField id="am-topic" label="Chủ đề *" required maxLength={300} value={topic} onChange={(e) => setTopic(e.target.value)}
@@ -113,6 +114,7 @@ export function AgentMeetingDialog({ draft, onClose, onOpened }: {
           <SelectField id="am-chair" label="Bot chủ trì *" value={chairId} onChange={setChairId} error={errors.chairEmployeeId}
             disabled={!pickedBots.length} placeholder="Chọn bot dự họp trước"
             options={pickedBots.map((b) => ({ value: b.employeeId, label: `${b.name} · ${b.code}` }))} />
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
             <Button type="submit" loading={open.isPending} disabled={!roomId || !topic.trim() || !chairId || tooFew || tooMany} loadingText="Đang mở…">

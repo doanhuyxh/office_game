@@ -4,7 +4,7 @@ import { Eraser, FileSignature, Mail, ShieldCheck, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { Checkbox } from '@/components/common/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Label } from '@/components/common/label';
 import { StatusBadge, type StatusTone } from '@/components/common/StatusBadge';
@@ -121,40 +121,42 @@ export function SignDialog({ request, onClose }: { request: ISignRequest | null;
 
   return (
     <Dialog open={!!request} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Ký hợp đồng {request?.contractNumber}</DialogTitle>
           <DialogDescription>Chữ ký điện tử nội bộ, xác thực bằng mã OTP gửi tới email của bạn. Hạn ký: {request && formatDateTime(request.expiresAt)}.</DialogDescription>
         </DialogHeader>
         {request && (
-          <form onSubmit={submit} className="grid gap-4">
-            <div className="grid gap-2">
-              <Label>1. Đọc kỹ hợp đồng</Label>
-              <Button type="button" variant="outline" className="justify-start" onClick={() => { setViewed(true); openDocument(request.id, false); }}>
-                <FileSignature className="size-4" /> Mở bản hợp đồng (PDF)
-              </Button>
-              <p className="break-all font-mono text-[11px] text-muted-foreground">SHA-256: {request.originalSha256}</p>
-            </div>
-            <div className="grid gap-2">
-              <Label>2. Nhận mã xác nhận</Label>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" variant="outline" loading={sendOtp.isPending} onClick={() => sendOtp.mutate(request.id, { onError: (e) => toast.error(errorMessage(e)) })}>
-                  <Mail className="size-4" /> {sent ? 'Gửi lại mã' : 'Gửi mã qua email'}
+          <form onSubmit={submit} className="contents">
+            <DialogBody className="grid gap-4">
+              <div className="grid gap-2">
+                <Label>1. Đọc kỹ hợp đồng</Label>
+                <Button type="button" variant="outline" className="justify-start" onClick={() => { setViewed(true); openDocument(request.id, false); }}>
+                  <FileSignature className="size-4" /> Mở bản hợp đồng (PDF)
                 </Button>
-                {sent && <span className="text-sm text-muted-foreground">Đã gửi tới <b>{sent.sentTo}</b>, hết hạn lúc {formatDateTime(sent.expiresAt)}</span>}
+                <p className="break-all font-mono text-[11px] text-muted-foreground">SHA-256: {request.originalSha256}</p>
               </div>
-              <FormField id="sign-otp" label="Mã OTP (6 số)" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} placeholder="••••••" />
-            </div>
-            <div className="grid gap-2">
-              <Label>3. Chữ ký</Label>
-              <SignaturePad onChange={setSignature} />
-            </div>
-            <label className="flex items-start gap-2 text-sm">
-              <Checkbox className="mt-0.5" checked={agree} onCheckedChange={(c) => setAgree(c === true)} />
-              <span>Tôi đã đọc, đồng ý toàn bộ nội dung hợp đồng và đồng ý ký bằng phương thức điện tử. Chữ ký này có giá trị như chữ ký tay.</span>
-            </label>
-            {!viewed && <p className="text-xs text-warning">Hãy mở và đọc hợp đồng trước khi ký.</p>}
+              <div className="grid gap-2">
+                <Label>2. Nhận mã xác nhận</Label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" variant="outline" loading={sendOtp.isPending} onClick={() => sendOtp.mutate(request.id, { onError: (e) => toast.error(errorMessage(e)) })}>
+                    <Mail className="size-4" /> {sent ? 'Gửi lại mã' : 'Gửi mã qua email'}
+                  </Button>
+                  {sent && <span className="text-sm text-muted-foreground">Đã gửi tới <b>{sent.sentTo}</b>, hết hạn lúc {formatDateTime(sent.expiresAt)}</span>}
+                </div>
+                <FormField id="sign-otp" label="Mã OTP (6 số)" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} placeholder="••••••" />
+              </div>
+              <div className="grid gap-2">
+                <Label>3. Chữ ký</Label>
+                <SignaturePad onChange={setSignature} />
+              </div>
+              <label className="flex items-start gap-2 text-sm">
+                <Checkbox className="mt-0.5" checked={agree} onCheckedChange={(c) => setAgree(c === true)} />
+                <span>Tôi đã đọc, đồng ý toàn bộ nội dung hợp đồng và đồng ý ký bằng phương thức điện tử. Chữ ký này có giá trị như chữ ký tay.</span>
+              </label>
+              {!viewed && <p className="text-xs text-warning">Hãy mở và đọc hợp đồng trước khi ký.</p>}
+            </DialogBody>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose}>Để sau</Button>
               <Button type="submit" loading={sign.isPending} disabled={otp.length !== 6 || !signature || !agree} loadingText="Đang ký…" data-testid="sign-submit">

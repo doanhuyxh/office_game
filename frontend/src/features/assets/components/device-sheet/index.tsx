@@ -8,7 +8,7 @@ import { Button } from '@/components/common/button';
 import { Label } from '@/components/common/label';
 import { SearchSelectField } from '@/components/common/SearchSelectField';
 import { SelectField } from '@/components/common/SelectField';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/common/table';
 import { Textarea } from '@/components/common/textarea';
@@ -30,7 +30,7 @@ export function DeviceSheet({ id, onClose }: { id: string | null; onClose: () =>
   const { data, isLoading, error } = useDevice(id);
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-2xl" data-testid="device-sheet">
+      <SheetContent className="w-full sm:max-w-2xl" data-testid="device-sheet">
         {isLoading && <div className="p-6"><Spinner /></div>}
         {error && <div className="p-6 text-sm text-destructive">{errorMessage(error)}</div>}
         {data && <Detail key={data.device.id} d={data} onClose={onClose} />}
@@ -65,7 +65,7 @@ function Detail({ d, onClose }: { d: IDeviceDetail; onClose: () => void }) {
         <SheetTitle className="flex flex-wrap items-center gap-2">{v.name}<StatusBadge tone={st.tone}>{st.label}</StatusBadge></SheetTitle>
         <SheetDescription>{v.code} · {v.categoryName}{v.statusReason ? ` · Lý do: ${v.statusReason}` : ''}</SheetDescription>
       </SheetHeader>
-      <div className="grid gap-5 px-4 pb-6">
+      <SheetBody className="grid gap-5 px-4 pb-6">
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
           <Info label="Hãng / model" value={[v.brand, v.model].filter(Boolean).join(' ') || '—'} />
           <Info label="Số serial" value={v.serialNumber ?? '—'} />
@@ -144,7 +144,7 @@ function Detail({ d, onClose }: { d: IDeviceDetail; onClose: () => void }) {
             </Table>
           </div>
         </section>
-      </div>
+      </SheetBody>
 
       <DeviceFormDialog open={editing} onOpenChange={setEditing} device={v} />
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>

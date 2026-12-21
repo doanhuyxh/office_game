@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { SelectField } from '@/components/common/SelectField';
 import { useLines } from '@/features/finance';
@@ -38,13 +38,14 @@ export function OpportunityFormDialog({ opportunity, customerId, onClose }: { op
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader><DialogTitle>{opportunity ? 'Sửa cơ hội' : 'Thêm cơ hội'}</DialogTitle></DialogHeader>
-        <form className="grid gap-3" onSubmit={(e) => {
+        <form className="contents" onSubmit={(e) => {
           e.preventDefault();
           save.mutate({ ...f, probability: prob === '' ? null : Number(prob), expectedCloseOn: f.expectedCloseOn || null, lostReason: f.stage === 'Lost' ? f.lostReason : null }, {
             onSuccess: () => { toast.success('Đã lưu cơ hội'); onClose(); },
             onError: (err) => !Object.keys(fieldErrors(err)).length && toast.error(errorMessage(err)),
           });
         }}>
+          <DialogBody className="grid gap-3">
           {!customerId && !opportunity && <SelectField id="op-cust" label="Khách hàng *" value={f.customerId || null} onChange={(v) => set('customerId', v ?? '')}
             options={customers.map((c) => ({ value: c.id, label: `${c.name} (${c.code})` }))} placeholder={customers.length ? 'Chọn khách…' : 'Chưa có khách — thêm ở tab Khách hàng'} />}
           <FormField id="op-title" label="Tên cơ hội *" required autoFocus maxLength={200} placeholder="App đặt lịch, kênh TikTok…" value={f.title} onChange={(e) => set('title', e.target.value)} error={errors.title} />
@@ -60,6 +61,7 @@ export function OpportunityFormDialog({ opportunity, customerId, onClose }: { op
           </div>
           <SelectField id="op-line" label="Mảng kinh doanh" allowEmpty value={f.businessLineId ?? null} onChange={(v) => set('businessLineId', v)} options={lines.map((l) => ({ value: l.id, label: l.name }))} />
           {f.stage === 'Lost' && <FormField id="op-lost" label="Lý do thua *" required maxLength={500} value={f.lostReason ?? ''} onChange={(e) => set('lostReason', e.target.value)} error={errors.lostReason} />}
+          </DialogBody>
           <DialogFooter><Button type="button" variant="outline" onClick={onClose}>Huỷ</Button><Button type="submit" loading={save.isPending} disabled={!f.customerId} loadingText="Đang lưu…">Lưu</Button></DialogFooter>
         </form>
       </DialogContent>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Check, Download, Laptop, Moon, RotateCcw, Sun, TriangleAlert, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { Input } from '@/components/common/input';
 import { Label } from '@/components/common/label';
 import { Switch } from '@/components/common/switch';
@@ -191,106 +191,108 @@ export function AppearanceDialog({ open, onOpenChange }: { open: boolean; onOpen
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl" data-testid="appearance-dialog">
+      <DialogContent className="max-h-[90svh] sm:max-w-2xl" data-testid="appearance-dialog">
         <DialogHeader>
           <DialogTitle>Màu giao diện</DialogTitle>
           <DialogDescription>Đồng bộ theo tài khoản. Xuất file để gửi đồng nghiệp hoặc giữ một bản riêng.</DialogDescription>
         </DialogHeader>
 
-        <section className="grid gap-2">
-          <h3 className="text-sm font-medium">Chế độ</h3>
-          <div className="grid grid-cols-3 gap-2">
-            {MODES.map((m) => (
-              <Button
-                key={m.value}
-                type="button"
-                variant={theme === m.value ? 'secondary' : 'outline'}
-                className={cn('min-w-0', theme === m.value && 'ring-2 ring-ring')}
-                aria-pressed={theme === m.value}
-                onClick={() => setTheme(m.value)}
-              >
-                <m.icon /> {m.label}
-              </Button>
-            ))}
-          </div>
-        </section>
-
-        <section className="grid gap-2">
-          <h3 className="text-sm font-medium">Bảng màu</h3>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {options.map((o) => {
-              const active = palette === o.id;
-              return (
-                <button
-                  key={o.id}
+        <DialogBody className="grid gap-4">
+          <section className="grid gap-2">
+            <h3 className="text-sm font-medium">Chế độ</h3>
+            <div className="grid grid-cols-3 gap-2">
+              {MODES.map((m) => (
+                <Button
+                  key={m.value}
                   type="button"
-                  aria-pressed={active}
-                  data-testid={`palette-${o.id}`}
-                  onClick={() => choosePreset(o.id)}
-                  className={cn(
-                    'grid gap-1.5 rounded-lg border p-2 text-start text-sm transition-colors hover:bg-accent',
-                    active && 'border-primary ring-2 ring-ring',
-                  )}
+                  variant={theme === m.value ? 'secondary' : 'outline'}
+                  className={cn('min-w-0', theme === m.value && 'ring-2 ring-ring')}
+                  aria-pressed={theme === m.value}
+                  onClick={() => setTheme(m.value)}
                 >
-                  <Swatch seeds={o.seeds} dark={dark} />
-                  <span className="flex items-center gap-1 truncate">
-                    <span className="truncate">{o.label}</span>
-                    {o.id === CUSTOM_PALETTE && <span className="text-xs text-muted-foreground">(tự chỉnh)</span>}
-                    {active && <Check className="ms-auto size-4 shrink-0 text-primary" />}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+                  <m.icon /> {m.label}
+                </Button>
+              ))}
+            </div>
+          </section>
 
-        <section className="grid gap-3 rounded-lg border p-3">
-          <h3 className="text-sm font-medium">Tự chỉnh</h3>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <ColorField id="appearance-primary" label="Màu chủ đạo" value={draft.primary} onChange={(v) => set('primary', v)} />
-            <ColorField id="appearance-surface" label="Màu ám nền" value={draft.surface} onChange={(v) => set('surface', v)} />
-            <RangeField
-              id="appearance-tint" label="Mức ám nền" value={draft.tint} min={0} max={TINT_MAX} step={1}
-              display={draft.tint === 0 ? 'Xám trung tính' : `${draft.tint}/${TINT_MAX}`} onChange={(v) => set('tint', v)}
-            />
-            <RangeField
-              id="appearance-radius" label="Bo góc" value={draft.radius} min={0} max={RADIUS_MAX} step={RADIUS_STEP}
-              display={`${Math.round(draft.radius * 16)} px`} onChange={(v) => set('radius', v)}
-            />
-          </div>
-          <Preview seeds={draft} dark={dark} />
-          {(check.button < MIN_BUTTON || check.link < MIN_LINK) && (
-            <p className="flex items-start gap-1.5 text-xs text-warning" role="status">
-              <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
-              <span>
-                {check.button < MIN_BUTTON && `Chữ trên nút khó đọc (tương phản ${check.button.toFixed(1)}:1, nên ≥ ${MIN_BUTTON}:1). `}
-                {check.link < MIN_LINK && `Link / chữ màu chủ đạo khó đọc trên nền (${check.link.toFixed(1)}:1, nên ≥ ${MIN_LINK}:1). `}
-                Hãy chọn màu chủ đạo đậm hoặc nhạt hơn.
-              </span>
-            </p>
-          )}
-          <div className="grid gap-1.5">
-            <Label htmlFor="appearance-name">Tên giao diện (dùng khi xuất file)</Label>
-            <Input id="appearance-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
-          </div>
-        </section>
+          <section className="grid gap-2">
+            <h3 className="text-sm font-medium">Bảng màu</h3>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {options.map((o) => {
+                const active = palette === o.id;
+                return (
+                  <button
+                    key={o.id}
+                    type="button"
+                    aria-pressed={active}
+                    data-testid={`palette-${o.id}`}
+                    onClick={() => choosePreset(o.id)}
+                    className={cn(
+                      'grid gap-1.5 rounded-lg border p-2 text-start text-sm transition-colors hover:bg-accent',
+                      active && 'border-primary ring-2 ring-ring',
+                    )}
+                  >
+                    <Swatch seeds={o.seeds} dark={dark} />
+                    <span className="flex items-center gap-1 truncate">
+                      <span className="truncate">{o.label}</span>
+                      {o.id === CUSTOM_PALETTE && <span className="text-xs text-muted-foreground">(tự chỉnh)</span>}
+                      {active && <Check className="ms-auto size-4 shrink-0 text-primary" />}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
 
-        <section className="flex items-start justify-between gap-3 rounded-lg border p-3">
-          <div className="grid gap-0.5">
-            <Label htmlFor="appearance-sheet-outside">Đóng bảng bên khi nhấn ra ngoài</Label>
-            <p className="text-xs text-muted-foreground">
-              Bảng chi tiết trượt từ cạnh màn hình (báo giá, khách hàng, thiết bị…) đóng khi nhấn vào vùng tối bên ngoài.
-              Tắt = chỉ đóng bằng nút X / phím Esc. Chỉ lưu trên trình duyệt này.
-            </p>
-          </div>
-          <Switch
-            id="appearance-sheet-outside"
-            className="mt-0.5"
-            checked={sheetOutside}
-            onCheckedChange={setSheetOutside}
-            data-testid="appearance-sheet-outside"
-          />
-        </section>
+          <section className="grid gap-3 rounded-lg border p-3">
+            <h3 className="text-sm font-medium">Tự chỉnh</h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <ColorField id="appearance-primary" label="Màu chủ đạo" value={draft.primary} onChange={(v) => set('primary', v)} />
+              <ColorField id="appearance-surface" label="Màu ám nền" value={draft.surface} onChange={(v) => set('surface', v)} />
+              <RangeField
+                id="appearance-tint" label="Mức ám nền" value={draft.tint} min={0} max={TINT_MAX} step={1}
+                display={draft.tint === 0 ? 'Xám trung tính' : `${draft.tint}/${TINT_MAX}`} onChange={(v) => set('tint', v)}
+              />
+              <RangeField
+                id="appearance-radius" label="Bo góc" value={draft.radius} min={0} max={RADIUS_MAX} step={RADIUS_STEP}
+                display={`${Math.round(draft.radius * 16)} px`} onChange={(v) => set('radius', v)}
+              />
+            </div>
+            <Preview seeds={draft} dark={dark} />
+            {(check.button < MIN_BUTTON || check.link < MIN_LINK) && (
+              <p className="flex items-start gap-1.5 text-xs text-warning" role="status">
+                <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+                <span>
+                  {check.button < MIN_BUTTON && `Chữ trên nút khó đọc (tương phản ${check.button.toFixed(1)}:1, nên ≥ ${MIN_BUTTON}:1). `}
+                  {check.link < MIN_LINK && `Link / chữ màu chủ đạo khó đọc trên nền (${check.link.toFixed(1)}:1, nên ≥ ${MIN_LINK}:1). `}
+                  Hãy chọn màu chủ đạo đậm hoặc nhạt hơn.
+                </span>
+              </p>
+            )}
+            <div className="grid gap-1.5">
+              <Label htmlFor="appearance-name">Tên giao diện (dùng khi xuất file)</Label>
+              <Input id="appearance-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+            </div>
+          </section>
+
+          <section className="flex items-start justify-between gap-3 rounded-lg border p-3">
+            <div className="grid gap-0.5">
+              <Label htmlFor="appearance-sheet-outside">Đóng bảng bên khi nhấn ra ngoài</Label>
+              <p className="text-xs text-muted-foreground">
+                Bảng chi tiết trượt từ cạnh màn hình (báo giá, khách hàng, thiết bị…) đóng khi nhấn vào vùng tối bên ngoài.
+                Tắt = chỉ đóng bằng nút X / phím Esc. Chỉ lưu trên trình duyệt này.
+              </p>
+            </div>
+            <Switch
+              id="appearance-sheet-outside"
+              className="mt-0.5"
+              checked={sheetOutside}
+              onCheckedChange={setSheetOutside}
+              data-testid="appearance-sheet-outside"
+            />
+          </section>
+        </DialogBody>
 
         <DialogFooter className="flex-wrap gap-2 sm:justify-between">
           <div className="flex flex-wrap gap-2">

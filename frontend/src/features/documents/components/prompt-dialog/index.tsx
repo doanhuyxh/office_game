@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { Input } from '@/components/common/input';
 import { Label } from '@/components/common/label';
 import { Textarea } from '@/components/common/textarea';
@@ -45,15 +45,17 @@ export function PromptDialog({ spec, onClose }: { spec: PromptSpec | null; onClo
           <DialogTitle>{spec.title}</DialogTitle>
           {spec.description && <DialogDescription className="whitespace-pre-line">{spec.description}</DialogDescription>}
         </DialogHeader>
-        <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-          {input !== 'none' && (
-            <div className="grid gap-2">
-              {spec.label && <Label htmlFor="prompt-input">{spec.label}</Label>}
-              {input === 'text' ? <Textarea id="prompt-input" rows={3} value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
-                : <Input id="prompt-input" type={input === 'date' ? 'date' : 'text'} value={value} onChange={(e) => setValue(e.target.value)} autoFocus />}
-            </div>
-          )}
-          {error && <p className="text-sm text-destructive">{error}</p>}
+        <form className="contents" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+          <DialogBody className="grid gap-3">
+            {input !== 'none' && (
+              <div className="grid gap-2">
+                {spec.label && <Label htmlFor="prompt-input">{spec.label}</Label>}
+                {input === 'text' ? <Textarea id="prompt-input" rows={3} value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
+                  : <Input id="prompt-input" type={input === 'date' ? 'date' : 'text'} value={value} onChange={(e) => setValue(e.target.value)} autoFocus />}
+              </div>
+            )}
+            {error && <p className="text-sm text-destructive">{error}</p>}
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
             <Button type="submit" variant={spec.destructive ? 'destructive' : 'default'} loading={busy} disabled={!!spec.required && !value.trim()} loadingText="Đang xử lý…">

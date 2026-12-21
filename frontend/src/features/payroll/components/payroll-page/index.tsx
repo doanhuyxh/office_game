@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/common/card';
 import { Checkbox } from '@/components/common/checkbox';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Input } from '@/components/common/input';
 import { Label } from '@/components/common/label';
@@ -57,9 +57,9 @@ function PayslipDialog({ slip, periodId, locked, onClose }: { slip: IPayslip | n
   };
   return (
     <Dialog open={!!slip} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader><DialogTitle>Phiếu lương {slip?.data.fullName}</DialogTitle></DialogHeader>
-        {slip && <>
+        {slip && <DialogBody className="grid gap-4">
           <PayslipView d={slip.data} />
           <EmployerCost d={slip.data} />
           <div className="grid gap-2">
@@ -86,7 +86,7 @@ function PayslipDialog({ slip, periodId, locked, onClose }: { slip: IPayslip | n
               </form>
             )}
           </div>
-        </>}
+        </DialogBody>}
       </DialogContent>
     </Dialog>
   );

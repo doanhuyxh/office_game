@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { FileDown, Trash2, Upload } from 'lucide-react';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { errorMessage, fieldErrors } from '@/utils/errors';
 import { downloadUrl } from '@/utils/money';
@@ -23,11 +23,12 @@ export function QuoteSettingsDialog({ open, onClose }: { open: boolean; onClose:
   const errs = { ...fieldErrors(saveLimit.error), ...fieldErrors(upload.error) };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader><DialogTitle>Cấu hình báo giá</DialogTitle>
           <DialogDescription>Ngưỡng chiết khấu: vượt ngưỡng phải qua người có quyền Duyệt chi. Mẫu Word: điền trường dạng {'{{SoBaoGia}}'}; dòng bảng có {'{{HM_…}}'} lặp theo hạng mục.</DialogDescription>
         </DialogHeader>
-        {s && <div className="grid gap-4">
+        <DialogBody>
+          {s && <div className="grid gap-4">
           <div className="flex items-end gap-2">
             <FormField id="qs-limit" label="Ngưỡng chiết khấu cần duyệt (%)" type="number" min={0} max={100} step="0.01" disabled={!s.canEditLimit}
               value={limit} onChange={(e) => setLimit(e.target.value)} error={errs.quoteDiscountLimitPercent} />
@@ -53,6 +54,7 @@ export function QuoteSettingsDialog({ open, onClose }: { open: boolean; onClose:
             </details>
           </div>
         </div>}
+        </DialogBody>
         <DialogFooter><Button variant="outline" onClick={onClose}>Đóng</Button></DialogFooter>
       </DialogContent>
     </Dialog>

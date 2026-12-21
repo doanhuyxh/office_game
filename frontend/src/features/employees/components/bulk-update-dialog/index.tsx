@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { Checkbox } from '@/components/common/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { Label } from '@/components/common/label';
 import { SearchSelectField } from '@/components/common/SearchSelectField';
 import { SelectField } from '@/components/common/SelectField';
@@ -52,12 +52,12 @@ export function BulkUpdateDialog({ ids, open, onOpenChange, onDone }: {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Đổi thông tin {ids.length} nhân viên</DialogTitle>
           <DialogDescription>Tích mục cần đổi. Chọn "— Không —" để bỏ trống mục đó. Mục không tích giữ nguyên.</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3">
+        <DialogBody className="grid gap-3">
           {row('department', 'phòng ban', (
             <SelectField id="bulk-dept" label="" allowEmpty value={val.department} onChange={(v) => setVal((s) => ({ ...s, department: v }))}
               options={departmentOptions(departments)} error={errors.departmentId} />
@@ -72,7 +72,7 @@ export function BulkUpdateDialog({ ids, open, onOpenChange, onDone }: {
               error={errors.managerId} />
           ))}
           {errors.ids && <p className="text-xs text-destructive">{errors.ids}</p>}
-        </div>
+        </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Huỷ</Button>
           <Button loading={save.isPending} disabled={!(on.department || on.position || on.manager)} loadingText="Đang lưu…" onClick={submit}>Lưu</Button>

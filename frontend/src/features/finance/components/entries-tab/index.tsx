@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { Ban, FileSpreadsheet } from 'lucide-react';
 import { Button } from '@/components/common/button';
 import { Checkbox } from '@/components/common/checkbox';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Input } from '@/components/common/input';
 import { SelectField } from '@/components/common/SelectField';
@@ -104,8 +104,10 @@ function VoidDialog({ entry, onClose }: { entry: IEntry | null; onClose: () => v
     <Dialog open={!!entry} onOpenChange={(o) => { if (!o) { setReason(''); run.reset(); onClose(); } }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader><DialogTitle>Huỷ giao dịch {entry && `${TX_KIND_LABEL[entry.kind].toLowerCase()} ${formatMoney(entry.amount)} ngày ${fmtDate(entry.date)}`}</DialogTitle></DialogHeader>
-        <p className="text-sm text-muted-foreground">Giao dịch không bị xoá, chỉ không còn tính vào số dư. Huỷ giao dịch chi theo đề nghị → đề nghị trở lại "chờ chi".</p>
-        <FormField id="void-reason" label="Lý do *" autoFocus maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} error={errors.reason} />
+        <DialogBody className="grid gap-4">
+          <p className="text-sm text-muted-foreground">Giao dịch không bị xoá, chỉ không còn tính vào số dư. Huỷ giao dịch chi theo đề nghị → đề nghị trở lại "chờ chi".</p>
+          <FormField id="void-reason" label="Lý do *" autoFocus maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} error={errors.reason} />
+        </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Đóng</Button>
           <Button variant="destructive" loading={run.isPending} disabled={!reason.trim()} onClick={() => entry && run.mutate({ id: entry.id, reason }, {

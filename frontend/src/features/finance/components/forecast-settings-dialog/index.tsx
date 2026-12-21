@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { errorMessage, fieldErrors } from '@/utils/errors';
 import { financeApi } from '../../api/finance.api';
@@ -32,11 +32,13 @@ export function ForecastSettingsDialog({ open, settings, onClose }: { open: bool
           <DialogTitle>Cấu hình dự báo</DialogTitle>
           <DialogDescription>Lương tháng M trả vào ngày này của tháng M+1. Tiền cơ hội về sau ngày dự kiến chốt số ngày trễ.</DialogDescription>
         </DialogHeader>
-        <form className="grid gap-3" onSubmit={submit}>
+        <form className="contents" onSubmit={submit}>
+          <DialogBody className="grid gap-3">
           <FormField id="fc-payday" label="Ngày trả lương trong tháng (1–28) *" type="number" inputMode="numeric" min={1} max={28} required
             value={f.payrollPayDay} onChange={(e) => setF({ ...f, payrollPayDay: e.target.value })} error={errors.payrollPayDay} />
           <FormField id="fc-delay" label="Số ngày tiền cơ hội về sau ngày chốt (0–180) *" type="number" inputMode="numeric" min={0} max={180} required
             value={f.pipelineDelayDays} onChange={(e) => setF({ ...f, pipelineDelayDays: e.target.value })} error={errors.pipelineDelayDays} />
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
             <Button type="submit" loading={save.isPending} loadingText="Đang lưu…" data-testid="forecast-settings-save">Lưu</Button>

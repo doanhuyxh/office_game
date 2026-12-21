@@ -1,6 +1,6 @@
 import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/common/button';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/common/sheet';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { formatDateTime } from '@/utils/date';
 import { useInboundWebhookCalls } from '../../hooks/useSales';
@@ -15,12 +15,12 @@ export function WebhookCallsSheet({ webhook, onClose, onOpenCustomer }: {
   const rows = calls.data ?? [];
   return (
     <Sheet open={!!webhook} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
+      <SheetContent className="w-full sm:max-w-2xl">
         <SheetHeader>
           <SheetTitle>Nhật ký "{webhook?.name}"</SheetTitle>
           <SheetDescription>50 lần gọi gần nhất, giữ 30 ngày. Lần sai khoá không lưu dữ liệu gửi lên.</SheetDescription>
         </SheetHeader>
-        <div className="grid gap-3 px-4 pb-6">
+        <SheetBody className="grid content-start gap-3 px-4 pb-6">
           <div className="flex justify-end">
             <Button size="sm" variant="outline" onClick={() => void calls.refetch()} loading={calls.isFetching} loadingText="Đang tải…"><RefreshCw /> Tải lại</Button>
           </div>
@@ -54,7 +54,7 @@ export function WebhookCallsSheet({ webhook, onClose, onOpenCustomer }: {
               </div>
             );
           })}
-        </div>
+        </SheetBody>
       </SheetContent>
     </Sheet>
   );

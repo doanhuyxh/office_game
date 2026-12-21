@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Label } from '@/components/common/label';
 import { MoneyField } from '@/components/common/money-input';
@@ -60,37 +60,39 @@ export function ContractFormDialog({ open, onClose, contract, employeeId }: {
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{contract ? `Sửa hợp đồng ${contract.number}` : 'Thêm hợp đồng'}</DialogTitle>
           <DialogDescription>
             Xác định thời hạn tối đa 36 tháng, thử việc tối đa 180 ngày. Lương được mã hoá khi lưu; chỉ HR và chính nhân viên xem được.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="grid gap-4">
-          <SearchSelectField id="c-employee" label="Nhân viên *" value={f.employeeId || null} onChange={(v) => set('employeeId', v ?? '')} error={errors.employeeId}
-            placeholder="Chọn nhân viên" options={employees.map((e) => ({ value: e.id, label: `${e.code} · ${e.fullName}${e.departmentName ? ` (${e.departmentName})` : ''}` }))} />
-          <div className="grid gap-3 sm:grid-cols-2">
-            <FormField id="c-number" label={contract ? 'Số hợp đồng *' : 'Số hợp đồng'} required={!!contract} maxLength={50} value={f.number} onChange={(e) => { setNumberEdited(true); set('number', e.target.value); }}
-              error={errors.number} placeholder={contract ? 'Vd: 012/2026/HĐLĐ' : 'Để trống = tự sinh'} />
-            <SelectField id="c-type" label="Loại hợp đồng *" value={f.type} onChange={(v) => set('type', (v ?? 'Fixed') as ContractType)} error={errors.type}
-              options={(Object.keys(CONTRACT_TYPE) as ContractType[]).map((t) => ({ value: t, label: CONTRACT_TYPE[t] }))} />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <FormField id="c-start" label="Ngày bắt đầu *" type="date" required value={f.startDate} onChange={(e) => set('startDate', e.target.value)} error={errors.startDate} />
-            <FormField id="c-end" label={f.type === 'Indefinite' ? 'Ngày kết thúc (không có)' : 'Ngày kết thúc *'} type="date" disabled={f.type === 'Indefinite'}
-              value={f.type === 'Indefinite' ? '' : f.endDate ?? ''} onChange={(e) => set('endDate', e.target.value || null)} error={errors.endDate} />
-            <FormField id="c-signed" label="Ngày ký" type="date" value={f.signedDate ?? ''} onChange={(e) => set('signedDate', e.target.value || null)} error={errors.signedDate} />
-          </div>
-          <FormField id="c-title" label="Chức danh trên hợp đồng" maxLength={200} value={f.jobTitle ?? ''} onChange={(e) => set('jobTitle', e.target.value || null)} error={errors.jobTitle} />
-          <div className="grid gap-3 sm:grid-cols-2">
-            <MoneyField id="c-salary" label="Lương cơ bản (VNĐ/tháng)" value={f.salary} onValueChange={(v) => set('salary', v)} error={errors.salary} />
-            <MoneyField id="c-allowance" label="Phụ cấp (VNĐ/tháng)" value={f.allowance} onValueChange={(v) => set('allowance', v)} error={errors.allowance} />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="c-note">Ghi chú</Label>
-            <Textarea id="c-note" rows={2} maxLength={1000} value={f.note ?? ''} onChange={(e) => set('note', e.target.value || null)} />
-          </div>
+        <form onSubmit={submit} className="contents">
+          <DialogBody className="grid gap-4">
+            <SearchSelectField id="c-employee" label="Nhân viên *" value={f.employeeId || null} onChange={(v) => set('employeeId', v ?? '')} error={errors.employeeId}
+              placeholder="Chọn nhân viên" options={employees.map((e) => ({ value: e.id, label: `${e.code} · ${e.fullName}${e.departmentName ? ` (${e.departmentName})` : ''}` }))} />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FormField id="c-number" label={contract ? 'Số hợp đồng *' : 'Số hợp đồng'} required={!!contract} maxLength={50} value={f.number} onChange={(e) => { setNumberEdited(true); set('number', e.target.value); }}
+                error={errors.number} placeholder={contract ? 'Vd: 012/2026/HĐLĐ' : 'Để trống = tự sinh'} />
+              <SelectField id="c-type" label="Loại hợp đồng *" value={f.type} onChange={(v) => set('type', (v ?? 'Fixed') as ContractType)} error={errors.type}
+                options={(Object.keys(CONTRACT_TYPE) as ContractType[]).map((t) => ({ value: t, label: CONTRACT_TYPE[t] }))} />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <FormField id="c-start" label="Ngày bắt đầu *" type="date" required value={f.startDate} onChange={(e) => set('startDate', e.target.value)} error={errors.startDate} />
+              <FormField id="c-end" label={f.type === 'Indefinite' ? 'Ngày kết thúc (không có)' : 'Ngày kết thúc *'} type="date" disabled={f.type === 'Indefinite'}
+                value={f.type === 'Indefinite' ? '' : f.endDate ?? ''} onChange={(e) => set('endDate', e.target.value || null)} error={errors.endDate} />
+              <FormField id="c-signed" label="Ngày ký" type="date" value={f.signedDate ?? ''} onChange={(e) => set('signedDate', e.target.value || null)} error={errors.signedDate} />
+            </div>
+            <FormField id="c-title" label="Chức danh trên hợp đồng" maxLength={200} value={f.jobTitle ?? ''} onChange={(e) => set('jobTitle', e.target.value || null)} error={errors.jobTitle} />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <MoneyField id="c-salary" label="Lương cơ bản (VNĐ/tháng)" value={f.salary} onValueChange={(v) => set('salary', v)} error={errors.salary} />
+              <MoneyField id="c-allowance" label="Phụ cấp (VNĐ/tháng)" value={f.allowance} onValueChange={(v) => set('allowance', v)} error={errors.allowance} />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="c-note">Ghi chú</Label>
+              <Textarea id="c-note" rows={2} maxLength={1000} value={f.note ?? ''} onChange={(e) => set('note', e.target.value || null)} />
+            </div>
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
             <Button type="submit" loading={save.isPending}>{contract ? 'Lưu' : 'Thêm hợp đồng'}</Button>

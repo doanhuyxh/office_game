@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { errorMessage, fieldErrors } from '@/utils/errors';
 import { cn } from '@/utils/cn';
@@ -30,7 +30,7 @@ export function MergeCustomerDialog({ open, customer, onClose, onMerged }: { ope
   const errors = fieldErrors(merge.error);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Gộp {customer.code} vào khách khác</DialogTitle>
           <DialogDescription>
@@ -38,7 +38,7 @@ export function MergeCustomerDialog({ open, customer, onClose, onMerged }: { ope
             Sổ thu chi giữ nguyên tên khách lúc thu.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3">
+        <DialogBody className="grid gap-3">
           <FormField id="merge-search" label="Tìm khách giữ lại" placeholder="Tên, mã, SĐT, email…" value={search} onChange={(e) => setSearch(e.target.value)} />
           <div className="grid max-h-64 gap-1 overflow-y-auto" role="listbox" aria-label="Khách giữ lại">
             {found.length === 0 && <p className="text-sm text-muted-foreground">Không có khách khớp</p>}
@@ -52,7 +52,7 @@ export function MergeCustomerDialog({ open, customer, onClose, onMerged }: { ope
           </div>
           {errors.targetId && <p className="text-sm text-destructive">{errors.targetId}</p>}
           <FormField id="merge-reason" label="Lý do" maxLength={500} placeholder="Vd: cùng người, nhập 2 lần" value={reason} onChange={(e) => setReason(e.target.value)} error={errors.reason} />
-        </div>
+        </DialogBody>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
           <Button type="button" variant="destructive" disabled={!target} loading={merge.isPending} loadingText="Đang gộp…"

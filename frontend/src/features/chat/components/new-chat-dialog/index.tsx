@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Search, Users } from 'lucide-react';
 import { toast } from 'sonner';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { Button } from '@/components/common/button';
 import { Input } from '@/components/common/input';
 import { PersonAvatar } from '@/components/common/PersonAvatar';
@@ -48,25 +48,27 @@ export function NewChatDialog({ open, onOpenChange, onOpened }: {
           <DialogDescription>{mode === 'group' ? 'Đặt tên nhóm và chọn đồng nghiệp tham gia.' : 'Chọn đồng nghiệp để nhắn riêng.'}</DialogDescription>
         </DialogHeader>
         {mode === 'group' ? (
-          <div className="grid gap-3">
-            <Input autoFocus maxLength={100} placeholder="Tên nhóm" value={title} onChange={(e) => setTitle(e.target.value)} data-testid="chat-group-title" />
-            <PeoplePicker selected={picked} onChange={setPicked} enabled={open} />
-            <div className="flex justify-end gap-2">
+          <>
+            <DialogBody className="grid gap-3">
+              <Input autoFocus maxLength={100} placeholder="Tên nhóm" value={title} onChange={(e) => setTitle(e.target.value)} data-testid="chat-group-title" />
+              <PeoplePicker selected={picked} onChange={setPicked} enabled={open} />
+            </DialogBody>
+            <div className="flex shrink-0 justify-end gap-2">
               <Button variant="ghost" onClick={() => setMode('direct')}>Quay lại</Button>
               <Button loading={createGroup.isPending} disabled={!title.trim() || picked.length === 0} loadingText="Đang tạo…" onClick={submitGroup} data-testid="chat-group-create">Tạo nhóm</Button>
             </div>
-          </div>
+          </>
         ) : (
         <>
-        <button type="button" onClick={() => setMode('group')} className="flex w-full items-center gap-3 rounded-lg border border-dashed p-2 text-start text-sm font-medium hover:bg-accent" data-testid="chat-new-group">
+        <button type="button" onClick={() => setMode('group')} className="flex w-full shrink-0 items-center gap-3 rounded-lg border border-dashed p-2 text-start text-sm font-medium hover:bg-accent" data-testid="chat-new-group">
           <span className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-primary"><Users className="size-4" /></span>
           Tạo nhóm chat mới
         </button>
-        <div className="relative">
+        <div className="relative shrink-0">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input autoFocus className="pl-9" placeholder="Tìm theo tên hoặc mã nhân viên…" value={q} onChange={(e) => setQ(e.target.value)} data-testid="chat-people-search" />
         </div>
-        <div className="max-h-80 min-h-24 overflow-y-auto" data-testid="chat-people">
+        <DialogBody className="max-h-80 min-h-24" data-testid="chat-people">
           {people.isLoading && <Spinner />}
           {people.isError && <p className="py-6 text-center text-sm text-muted-foreground">Không tải được danh sách đồng nghiệp.</p>}
           {people.data?.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Không tìm thấy ai.</p>}
@@ -80,7 +82,7 @@ export function NewChatDialog({ open, onOpenChange, onOpened }: {
               </span>
             </button>
           ))}
-        </div>
+        </DialogBody>
         </>
         )}
       </DialogContent>

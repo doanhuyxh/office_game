@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { Checkbox } from '@/components/common/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Label } from '@/components/common/label';
 import { SelectField } from '@/components/common/SelectField';
@@ -46,7 +46,8 @@ export function RecurringItemFormDialog({ item, onClose }: { item: IRecurringIte
           <DialogTitle>{item ? `Sửa khoản ${item.name}` : 'Thêm khoản định kỳ dự kiến'}</DialogTitle>
           <DialogDescription>Lặp hằng tháng trong dự báo. Chỉ là số dự kiến — không sinh dòng sổ, không sinh đề nghị chi.</DialogDescription>
         </DialogHeader>
-        <form className="grid gap-3" onSubmit={submit}>
+        <form className="contents" onSubmit={submit}>
+          <DialogBody className="grid gap-3">
           <FormField id="ri-name" label="Tên *" required maxLength={200} value={f.name} onChange={(e) => set('name', e.target.value)} error={errors.name} />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <SelectField id="ri-kind" label="Loại" value={f.kind} onChange={(v) => set('kind', (v ?? 'Expense') as CategoryKind)} error={errors.kind}
@@ -63,6 +64,7 @@ export function RecurringItemFormDialog({ item, onClose }: { item: IRecurringIte
             {errors.note && <p className="text-xs text-destructive">{errors.note}</p>}
           </div>
           <label className="flex items-center gap-2 text-sm"><Checkbox checked={f.isActive} onCheckedChange={(c) => set('isActive', c === true)} /> Đang dùng (bỏ chọn = ngừng, không tính vào dự báo)</label>
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
             <Button type="submit" loading={save.isPending} loadingText="Đang lưu…" data-testid="recurring-item-save">Lưu</Button>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Label } from '@/components/common/label';
 import { SelectField } from '@/components/common/SelectField';
@@ -55,7 +55,8 @@ export function LeaveRequestDialog({ open, onOpenChange }: { open: boolean; onOp
           <DialogTitle>Xin nghỉ</DialogTitle>
           <DialogDescription>Đơn được gửi tới quản lý trực tiếp rồi HR duyệt.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="grid gap-4">
+        <form onSubmit={submit} className="contents">
+          <DialogBody className="grid gap-4">
           <SelectField id="leave-type" label="Loại nghỉ" value={typeId} onChange={setTypeId} error={errors.leaveTypeId}
             options={types.map((t) => ({ value: t.id, label: `${t.name}${t.isPaid ? '' : ' (không lương)'}` }))} />
           {type?.usesAnnualBalance && balance && (
@@ -81,6 +82,7 @@ export function LeaveRequestDialog({ open, onOpenChange }: { open: boolean; onOp
             <Label htmlFor="leave-reason">Lý do</Label>
             <Textarea id="leave-reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
           </div>
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Huỷ</Button>
             <Button type="submit" loading={create.isPending} disabled={!typeId || preview.data?.days === 0} loadingText="Đang gửi…">Gửi đơn</Button>

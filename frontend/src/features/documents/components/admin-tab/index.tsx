@@ -3,7 +3,7 @@ import { AlertTriangle, Pencil, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { Checkbox } from '@/components/common/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { SearchSelectField } from '@/components/common/SearchSelectField';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/common/table';
@@ -159,8 +159,10 @@ function HandoverDialog({ from, onClose }: { from: IOrphan | null; onClose: () =
           <DialogTitle>Bàn giao tài liệu của {from.fullName}</DialogTitle>
           <DialogDescription>{from.assetCount} tài liệu chuyển sang người nhận làm người phụ trách; người nhận cũng được thêm vào các dự án người cũ tham gia.</DialogDescription>
         </DialogHeader>
-        <SearchSelectField id="ho-to" label="Người nhận *" value={to} onChange={setTo}
-          options={(employees.data ?? []).filter((e) => e.status !== 'Resigned').map((e) => ({ value: e.id, label: `${e.fullName} (${e.code}${e.departmentName ? ` · ${e.departmentName}` : ''})` }))} />
+        <DialogBody>
+          <SearchSelectField id="ho-to" label="Người nhận *" value={to} onChange={setTo}
+            options={(employees.data ?? []).filter((e) => e.status !== 'Resigned').map((e) => ({ value: e.id, label: `${e.fullName} (${e.code}${e.departmentName ? ` · ${e.departmentName}` : ''})` }))} />
+        </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Huỷ</Button>
           <Button loading={run.isPending} disabled={!to}
@@ -221,17 +223,19 @@ function DocTypeDialog({ type, next, onClose }: { type: IDocType | 'new' | null;
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader><DialogTitle>{t ? `Sửa loại ${t.code}` : 'Thêm loại tài liệu'}</DialogTitle></DialogHeader>
-        <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined, { onSuccess: () => { toast.success('Đã lưu'); onClose(); }, onError: (err) => !Object.keys(fieldErrors(err)).length && toast.error(errorMessage(err)) }); }}>
-          <div className="grid grid-cols-[6rem_1fr] gap-3">
-            <FormField id="dt-code" label="Mã *" maxLength={10} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} error={errors.code} />
-            <FormField id="dt-name" label="Tên *" maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={errors.name} />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <FormField id="dt-years" label="Lưu trữ (năm)" type="number" min={1} max={100} placeholder="Trống = vĩnh viễn" value={form.years}
-              onChange={(e) => setForm({ ...form, years: e.target.value })} error={errors.retentionYears} />
-            <FormField id="dt-sort" label="Thứ tự" type="number" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) })} />
-          </div>
-          <label className="flex items-center gap-2 text-sm"><Checkbox checked={form.isActive} onCheckedChange={(c) => setForm({ ...form, isActive: c === true })} /> Đang dùng</label>
+        <form className="contents" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined, { onSuccess: () => { toast.success('Đã lưu'); onClose(); }, onError: (err) => !Object.keys(fieldErrors(err)).length && toast.error(errorMessage(err)) }); }}>
+          <DialogBody className="grid gap-3">
+            <div className="grid grid-cols-[6rem_1fr] gap-3">
+              <FormField id="dt-code" label="Mã *" maxLength={10} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} error={errors.code} />
+              <FormField id="dt-name" label="Tên *" maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={errors.name} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <FormField id="dt-years" label="Lưu trữ (năm)" type="number" min={1} max={100} placeholder="Trống = vĩnh viễn" value={form.years}
+                onChange={(e) => setForm({ ...form, years: e.target.value })} error={errors.retentionYears} />
+              <FormField id="dt-sort" label="Thứ tự" type="number" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) })} />
+            </div>
+            <label className="flex items-center gap-2 text-sm"><Checkbox checked={form.isActive} onCheckedChange={(c) => setForm({ ...form, isActive: c === true })} /> Đang dùng</label>
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
             <Button type="submit" loading={save.isPending} disabled={!form.code.trim() || !form.name.trim()} loadingText="Đang lưu…">Lưu</Button>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Label } from '@/components/common/label';
 import { SelectField } from '@/components/common/SelectField';
@@ -35,12 +35,12 @@ export function FacebookAccountFormDialog({ open, onOpenChange, account, onCreat
   const errors = fieldErrors(save.error);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{account ? `Sửa ${account.name}` : `Thêm ${FACEBOOK_PLATFORM.label}`}</DialogTitle>
           <DialogDescription>Facebook Business Manager của công ty. Không lưu mật khẩu đăng nhập — chỉ lưu token System User (mã hoá) để đăng bài.</DialogDescription>
         </DialogHeader>
-        <form className="grid gap-4 sm:grid-cols-2" autoComplete="off" onSubmit={(e) => {
+        <form className="contents" autoComplete="off" onSubmit={(e) => {
           e.preventDefault();
           save.mutate({ ...form, name: form.name.trim(), token: account ? undefined : form.token?.trim() || null }, {
             onSuccess: (d) => {
@@ -53,27 +53,29 @@ export function FacebookAccountFormDialog({ open, onOpenChange, account, onCreat
             onError: (x) => !Object.keys(fieldErrors(x)).length && toast.error(errorMessage(x)),
           });
         }}>
-          <FormField id="sa-name" label="Tên gọi *" value={form.name} error={errors.name} placeholder="VD: BM Marketing chính" onChange={(e) => set('name', e.target.value)} />
-          <FormField id="sa-ext" label="ID Business Manager" inputMode="numeric" value={form.externalId ?? ''} error={errors.externalId}
-            hint="Trong business.facebook.com → Cài đặt doanh nghiệp → Thông tin doanh nghiệp" onChange={(e) => set('externalId', e.target.value.replace(/\D/g, '') || null)} />
-          <FormField id="sa-login" label="Email / SĐT tài khoản quản trị" value={form.loginHint ?? ''} error={errors.loginHint}
-            onChange={(e) => set('loginHint', e.target.value || null)} />
-          <SelectField id="sa-dept" label="Phòng ban sở hữu" value={form.ownerDepartmentId} onChange={(v) => set('ownerDepartmentId', v)} allowEmpty
-            options={departmentOptions(departments)} />
-          {!account && (
+          <DialogBody className="grid gap-4 sm:grid-cols-2">
+            <FormField id="sa-name" label="Tên gọi *" value={form.name} error={errors.name} placeholder="VD: BM Marketing chính" onChange={(e) => set('name', e.target.value)} />
+            <FormField id="sa-ext" label="ID Business Manager" inputMode="numeric" value={form.externalId ?? ''} error={errors.externalId}
+              hint="Trong business.facebook.com → Cài đặt doanh nghiệp → Thông tin doanh nghiệp" onChange={(e) => set('externalId', e.target.value.replace(/\D/g, '') || null)} />
+            <FormField id="sa-login" label="Email / SĐT tài khoản quản trị" value={form.loginHint ?? ''} error={errors.loginHint}
+              onChange={(e) => set('loginHint', e.target.value || null)} />
+            <SelectField id="sa-dept" label="Phòng ban sở hữu" value={form.ownerDepartmentId} onChange={(v) => set('ownerDepartmentId', v)} allowEmpty
+              options={departmentOptions(departments)} />
+            {!account && (
+              <div className="grid gap-2 sm:col-span-2">
+                <Label htmlFor="sa-token">Token System User</Label>
+                <Textarea id="sa-token" rows={3} className="font-mono text-xs" value={form.token ?? ''} aria-invalid={!!errors.token} spellCheck={false}
+                  placeholder="EAAG… (có thể nhập sau)" onChange={(e) => set('token', e.target.value || null)} />
+                {errors.token && <p className="text-xs text-destructive">{errors.token}</p>}
+                <FacebookTokenGuide />
+              </div>
+            )}
             <div className="grid gap-2 sm:col-span-2">
-              <Label htmlFor="sa-token">Token System User</Label>
-              <Textarea id="sa-token" rows={3} className="font-mono text-xs" value={form.token ?? ''} aria-invalid={!!errors.token} spellCheck={false}
-                placeholder="EAAG… (có thể nhập sau)" onChange={(e) => set('token', e.target.value || null)} />
-              {errors.token && <p className="text-xs text-destructive">{errors.token}</p>}
-              <FacebookTokenGuide />
+              <Label htmlFor="sa-note">Ghi chú</Label>
+              <Textarea id="sa-note" rows={2} value={form.note ?? ''} onChange={(e) => set('note', e.target.value || null)} />
             </div>
-          )}
-          <div className="grid gap-2 sm:col-span-2">
-            <Label htmlFor="sa-note">Ghi chú</Label>
-            <Textarea id="sa-note" rows={2} value={form.note ?? ''} onChange={(e) => set('note', e.target.value || null)} />
-          </div>
-          <DialogFooter className="sm:col-span-2">
+          </DialogBody>
+          <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Huỷ</Button>
             <Button type="submit" loading={save.isPending} loadingText="Đang kiểm tra…">Lưu</Button>
           </DialogFooter>

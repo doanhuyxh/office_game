@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Input } from '@/components/common/input';
 import { SelectField } from '@/components/common/SelectField';
@@ -41,18 +41,19 @@ export function AppendixDialog({ d, open, onClose }: { d: IContractDetail; open:
     setF({ ...f, installments: f.installments.map((x, i) => (i === idx ? { ...x, ...patch } : x)) });
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Lập phụ lục — HĐ {k.code}</DialogTitle>
           <DialogDescription>Giá trị hiện tại {formatMoney(k.totalValue)} (gồm VAT {d.vatRate}%). Phụ lục cộng / trừ thẳng vào giá trị hợp đồng và lãi / lỗ dự án.</DialogDescription>
         </DialogHeader>
-        <form className="grid gap-3" onSubmit={(e) => {
+        <form className="contents" onSubmit={(e) => {
           e.preventDefault();
           save.mutate({ ...f, valueBeforeTaxDelta: delta, installments: items, note: f.note || null }, {
             onSuccess: () => { toast.success('Đã lập phụ lục'); onClose(); },
             onError: (err) => !Object.keys(fieldErrors(err)).length && toast.error(errorMessage(err)),
           });
         }}>
+          <DialogBody className="grid gap-3">
           <div className="grid grid-cols-[8rem_1fr] gap-3">
             <FormField id="ap-code" label="Số phụ lục *" required maxLength={50} value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} error={errors.code} />
             <FormField id="ap-title" label="Nội dung *" required maxLength={300} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} error={errors.title} />
@@ -88,6 +89,7 @@ export function AppendixDialog({ d, open, onClose }: { d: IContractDetail; open:
             </div>
           )}
           <FormField id="ap-note" label="Ghi chú" maxLength={2000} value={f.note ?? ''} onChange={(e) => setF({ ...f, note: e.target.value })} />
+          </DialogBody>
           <DialogFooter><Button type="button" variant="outline" onClick={onClose}>Huỷ</Button><Button type="submit" loading={save.isPending} disabled={!f.valueBeforeTaxDelta}>Lập phụ lục</Button></DialogFooter>
         </form>
       </DialogContent>

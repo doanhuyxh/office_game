@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { SelectField } from '@/components/common/SelectField';
 import { SearchSelectField } from '@/components/common/SearchSelectField';
@@ -58,7 +58,7 @@ function ScheduleDialog({ initial, onClose }: { initial: ISchedule | 'new-employ
           <DialogTitle>{isCompany ? 'Lịch làm việc của công ty' : initial === 'new-employee' ? 'Lịch riêng cho nhân viên' : `Lịch riêng: ${(initial as ISchedule).employeeName}`}</DialogTitle>
           <DialogDescription>Áp dụng từ ngày chọn trở đi. Bảng công những ngày trước đó không bị thay đổi.</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3">
+        <DialogBody className="grid gap-3">
           {initial === 'new-employee' && (
             <SearchSelectField id="sch-emp" label="Nhân viên" value={employeeId} onChange={setEmployeeId}
               options={employees.map((e) => ({ value: e.id, label: `${e.code} · ${e.fullName}` }))} />
@@ -72,7 +72,7 @@ function ScheduleDialog({ initial, onClose }: { initial: ISchedule | 'new-employ
                 options={shifts.map((s) => ({ value: s.id, label: s.name }))} />
             </div>
           ))}
-        </div>
+        </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Huỷ</Button>
           <Button onClick={submit} loading={save.isPending} loadingText="Đang lưu…">Lưu lịch</Button>
