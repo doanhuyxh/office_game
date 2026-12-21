@@ -3,6 +3,7 @@ import { cn } from "@/utils/cn"
 import { XIcon } from "lucide-react"
 import { Dialog as SheetPrimitive } from "radix-ui"
 import { modalOverlayClassName } from "@/components/common/modal-overlay"
+import { useSheetCloseOnOutside } from "@/utils/sheet-preference"
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
@@ -52,6 +53,11 @@ function SheetContent({
   side?: "top" | "right" | "bottom" | "left"
   showCloseButton?: boolean
 }) {
+  const [closeOnOutside] = useSheetCloseOnOutside()
+  const keepOpen = (e: { preventDefault: () => void; target: EventTarget | null }) => {
+    const toast = e.target instanceof Element && e.target.closest("[data-sonner-toaster]")
+    if (!closeOnOutside || toast) e.preventDefault()
+  }
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -69,9 +75,10 @@ function SheetContent({
             "inset-x-0 bottom-0 h-auto border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
           className
         )}
-        // Mặc định: click ra ngoài không đóng; ghi đè được qua props.
-        onPointerDownOutside={(e) => e.preventDefault()}
-        onInteractOutside={(e) => e.preventDefault()}
+        // Click ra ngoài: theo tuỳ chọn cá nhân (mặc định không đóng — utils/sheet-preference.ts); bấm vào toast không bao giờ đóng.
+        // Màn hình tự truyền onPointerDownOutside / onInteractOutside thì ghi đè.
+        onPointerDownOutside={keepOpen}
+        onInteractOutside={keepOpen}
         {...props}
       >
         {children}

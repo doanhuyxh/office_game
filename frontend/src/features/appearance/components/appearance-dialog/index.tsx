@@ -5,6 +5,8 @@ import { Button } from '@/components/common/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { Input } from '@/components/common/input';
 import { Label } from '@/components/common/label';
+import { Switch } from '@/components/common/switch';
+import { useSheetCloseOnOutside } from '@/utils/sheet-preference';
 import { useTheme, type Theme } from '@/context/theme-provider';
 import { HEX_RE } from '@/utils/color';
 import { cn } from '@/utils/cn';
@@ -140,6 +142,7 @@ export function AppearanceDialog({ open, onOpenChange }: { open: boolean; onOpen
   const [draft, setDraft] = useState<PaletteSeeds>(seeds);
   const [name, setName] = useState(custom?.name ?? 'Giao diện của tôi');
   const fileRef = useRef<HTMLInputElement>(null);
+  const [sheetOutside, setSheetOutside] = useSheetCloseOnOutside();
 
   // Mở lại hộp thoại → bản nháp bắt đầu từ bảng màu đang dùng.
   const [openedWith, setOpenedWith] = useState(open);
@@ -270,6 +273,23 @@ export function AppearanceDialog({ open, onOpenChange }: { open: boolean; onOpen
             <Label htmlFor="appearance-name">Tên giao diện (dùng khi xuất file)</Label>
             <Input id="appearance-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
           </div>
+        </section>
+
+        <section className="flex items-start justify-between gap-3 rounded-lg border p-3">
+          <div className="grid gap-0.5">
+            <Label htmlFor="appearance-sheet-outside">Đóng bảng bên khi nhấn ra ngoài</Label>
+            <p className="text-xs text-muted-foreground">
+              Bảng chi tiết trượt từ cạnh màn hình (báo giá, khách hàng, thiết bị…) đóng khi nhấn vào vùng tối bên ngoài.
+              Tắt = chỉ đóng bằng nút X / phím Esc. Chỉ lưu trên trình duyệt này.
+            </p>
+          </div>
+          <Switch
+            id="appearance-sheet-outside"
+            className="mt-0.5"
+            checked={sheetOutside}
+            onCheckedChange={setSheetOutside}
+            data-testid="appearance-sheet-outside"
+          />
         </section>
 
         <DialogFooter className="flex-wrap gap-2 sm:justify-between">
