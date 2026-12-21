@@ -652,6 +652,9 @@ namespace OfficeHub.Modules.Sales.Infrastructure.Migrations
                     b.Property<DateOnly>("IssuedOn")
                         .HasColumnType("date");
 
+                    b.Property<string>("Links")
+                        .HasColumnType("jsonb");
+
                     b.Property<string>("Note")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");

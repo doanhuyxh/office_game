@@ -17,7 +17,8 @@
 | Kênh YouTube: ảnh bìa, lịch sử số liệu theo ngày (giữ vĩnh viễn), mức tăng 7 ngày, biểu đồ tăng trưởng `GET …/{id}/stats` (TEST-301) | [assets-social-youtube-stats.md](assets-social-youtube-stats.md) |
 | Cấu hình YouTube: nút Kiểm tra dò quyền hạn của khoá API (gọi thử Gemini / Translation / Places, phân loại theo ErrorInfo.reason, cảnh báo quyền thừa) (TEST-299) | [assets-social-youtube-key-scope.md](assets-social-youtube-key-scope.md) |
 | Tài chính — chứng từ đính kèm dòng sổ / đề nghị chi (S3 `finance/`), Excel sổ thu chi + sổ quỹ + tổng hợp | [finance-docs.md](finance-docs.md) |
-| Báo giá: hạng mục, chiết khấu (vượt ngưỡng → duyệt `quote_discount`), phiên bản, Word theo mẫu, lập hợp đồng từ báo giá | [sales-quotes.md](sales-quotes.md) |
+| Báo giá: hạng mục hoặc link Google Docs / Sheets, chiết khấu (vượt ngưỡng → duyệt `quote_discount`), phiên bản, lập hợp đồng từ báo giá | [sales-quotes.md](sales-quotes.md) |
+| Báo giá: xuất Word theo mẫu (trường, bảng lặp) + Excel bố cục cố định | [sales-quotes-export.md](sales-quotes-export.md) |
 | Kinh doanh: khách hàng, cơ hội, hợp đồng bán, lịch thu, công nợ, ghi nhận thu (→ `IFinanceLedger`), nhắc hạn thu | [sales.md](sales.md) |
 | Kinh doanh: API `/api/sales` | [sales-api.md](sales-api.md) |
 | Kinh doanh: nguồn khách hàng (kênh, nền tảng, UTM, chiến dịch, link landing) — bản ghi JSON `customers.Attribution` | [sales-attribution.md](sales-attribution.md) |

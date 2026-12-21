@@ -126,6 +126,7 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options) : D
             e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Opportunity>().WithMany().HasForeignKey(x => x.OpportunityId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<SalesContract>().WithMany().HasForeignKey(x => x.ContractId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Links).HasColumnType("jsonb");
             e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.QuoteId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<QuoteLine>(e =>

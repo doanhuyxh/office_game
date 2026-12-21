@@ -42,6 +42,39 @@ public class QuoteRulesTests
     }
 
     [Fact]
+    public void Quote_without_lines_needs_link_and_manual_subtotal()
+    {
+        List<QuoteLink> sheet = [new("https://docs.google.com/spreadsheets/d/abc/edit")];
+        Assert.Empty(Validate([], 10, 8, Day, Day, sheet, 13_000_000));
+        Assert.Equal(new QuoteTotals(13_000_000, 1_300_000, 11_700_000, 936_000, 12_636_000), Totals([], 10, 8, 13_000_000));
+        Assert.Contains(Validate([], 0, 8, Day, Day, [], 13_000_000), e => e.Field == "lines");      // không hạng mục, không link
+        Assert.Contains(Validate([], 0, 8, Day, Day, sheet), e => e.Field == "subtotal");           // thiếu Cộng
+        Assert.Contains(Validate([], 0, 8, Day, Day, sheet, 0), e => e.Field == "subtotal");
+        // có hạng mục → Cộng nhập tay bị bỏ qua
+        Assert.Equal(90_000_000, Totals(Lines, 0, 0, 5).Subtotal);
+        Assert.Empty(Validate(Lines, 0, 8, Day, Day, sheet, -1));
+    }
+
+    [Fact]
+    public void Links_are_cleaned_validated_and_classified()
+    {
+        var clean = CleanLinks([new("  https://docs.google.com/document/d/x/edit ", "  "), new(" "), null]);
+        Assert.Equal([new QuoteLink("https://docs.google.com/document/d/x/edit")], clean);
+        Assert.Contains(Validate(Lines, 0, 8, Day, Day, [new("docs.google.com/x")]), e => e.Field == "links");
+        Assert.Contains(Validate(Lines, 0, 8, Day, Day, [new("javascript:alert(1)")]), e => e.Field == "links");
+        Assert.Contains(Validate(Lines, 0, 8, Day, Day, Enumerable.Range(0, 11).Select(i => new QuoteLink($"https://a.vn/{i}")).ToList()), e => e.Field == "links");
+        Assert.Equal("doc", LinkKind("https://docs.google.com/document/d/x/edit"));
+        Assert.Equal("sheet", LinkKind("https://docs.google.com/spreadsheets/d/x/edit#gid=0"));
+        Assert.Equal("slide", LinkKind("https://docs.google.com/presentation/d/x"));
+        Assert.Equal("other", LinkKind("https://drive.google.com/file/d/x"));
+        Assert.Equal("other", LinkKind("https://evil.vn/docs.google.com/spreadsheets/x"));
+        List<QuoteLink> links = [new("https://a.vn", "Báo giá"), new("https://b.vn")];
+        Assert.Equal(links, ParseLinks(SerializeLinks(links)));
+        Assert.Null(SerializeLinks([]));
+        Assert.Empty(ParseLinks("not json"));
+    }
+
+    [Fact]
     public void Status_rules()
     {
         Assert.True(CanRevise(QuoteStatus.Sent));

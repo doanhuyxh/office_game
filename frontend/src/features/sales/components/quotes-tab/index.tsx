@@ -13,6 +13,7 @@ import { useQuotes, useSalesSettings } from '../../hooks/useSales';
 import type { QuoteStatus } from '../../types/sales.types';
 import { QUOTE_STATUS } from '../../utils/labels';
 import { QuoteFormDialog } from '../quote-form-dialog';
+import { QuoteLinkIcon } from '../quote-links';
 import { QuoteSettingsDialog } from '../quote-settings-dialog';
 
 /** Danh sách báo giá (bản mới nhất; lọc trạng thái để xem bản đã thay / huỷ). Cấu hình: ngưỡng chiết khấu + mẫu Word. */
@@ -41,7 +42,8 @@ export function QuotesTab({ creating, onCreatedClose, onOpen }: { creating: bool
             {!isLoading && data?.items.length === 0 && <TableRow><TableCell colSpan={7} className="py-8 text-center text-muted-foreground">Chưa có báo giá</TableCell></TableRow>}
             {data?.items.map((x) => (
               <TableRow key={x.id} className="cursor-pointer" onClick={() => onOpen(x.id)} data-testid="quote-row">
-                <TableCell className="whitespace-nowrap font-medium">{x.code}</TableCell>
+                <TableCell className="whitespace-nowrap font-medium"><span className="inline-flex items-center gap-1.5">{x.code}
+                  {x.links.length > 0 && <span title={`${x.links.length} link tài liệu`} className="inline-flex gap-0.5">{[...new Set(x.links.map((l) => l.kind))].map((k) => <QuoteLinkIcon key={k} kind={k} className="size-3.5" />)}</span>}</span></TableCell>
                 <TableCell className="text-sm"><div>{x.customerName}</div><div className="text-xs text-muted-foreground">{x.title}</div></TableCell>
                 <TableCell className="text-right tabular-nums">{formatMoney(x.total)}</TableCell>
                 <TableCell className="text-right tabular-nums">{x.discountPercent ? `${x.discountPercent}%` : '—'}</TableCell>

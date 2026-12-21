@@ -79,7 +79,7 @@ public sealed class SalesTools
     [McpServerTool(Name = "list_quotes", Title = "Báo giá", ReadOnly = true, OpenWorld = false)]
     [Description("(Chỉ đọc) Báo giá, mới tạo trước." + Scope + " Mặc định bỏ bản cũ (Superseded) và đã huỷ. " +
                  "Trả trang { items, total, page, pageSize }: id, mã (BG-…, -v2…), khách, tiêu đề, ngày lập, hiệu lực đến, chiết khấu %, tạm tính, VAT, tổng, " +
-                 "trạng thái (Draft / PendingApproval / Ready / Sent / Accepted / Rejected / Superseded / Cancelled), expired, người phụ trách, HĐ đã lập (contractId).")]
+                 "trạng thái (Draft / PendingApproval / Ready / Sent / Accepted / Rejected / Superseded / Cancelled), expired, người phụ trách, HĐ đã lập (contractId), links (link tài liệu: url, title, kind doc / sheet / slide / other).")]
     public static async Task<string> ListQuotes(OfficeHubApi api,
         [Description("Từ khoá: tiêu đề hoặc tên khách (tuỳ chọn)")] string? search = null,
         [Description("Id khách hàng (từ search_customers)")] Guid? customerId = null,
@@ -99,8 +99,9 @@ public sealed class SalesTools
     }
 
     [McpServerTool(Name = "get_quote", Title = "Chi tiết báo giá", ReadOnly = true, OpenWorld = false)]
-    [Description("(Chỉ đọc) Một báo giá: tổng tiền, hạng mục (mô tả, đơn vị, số lượng, đơn giá, thành tiền), điều khoản, ghi chú, ý kiến duyệt chiết khấu, " +
-                 "ngày gửi / kết quả, các phiên bản. Không có file Word (chỉ tải trên web)." + DataNote)]
+    [Description("(Chỉ đọc) Một báo giá: tổng tiền, hạng mục (mô tả, đơn vị, số lượng, đơn giá, thành tiền), link tài liệu (Google Docs / Sheets: url, title, kind), " +
+                 "điều khoản, ghi chú, ý kiến duyệt chiết khấu, ngày gửi / kết quả, các phiên bản. Báo giá soạn ở Google Docs / Sheets có thể không có hạng mục " +
+                 "(Cộng nhập tay, chi tiết nằm ở link — tool này không mở nội dung link). Không có file Word (chỉ tải trên web)." + DataNote)]
     public static async Task<string> GetQuote(OfficeHubApi api, [Description("Id báo giá (từ list_quotes)")] Guid quoteId, CancellationToken ct)
     {
         if (quoteId == Guid.Empty) throw new McpException("Thiếu quoteId");

@@ -18,11 +18,12 @@ import type { IQuoteDetail } from '../../types/sales.types';
 import { QUOTE_STATUS } from '../../utils/labels';
 import { ContractFormDialog } from '../contract-form-dialog';
 import { QuoteFormDialog } from '../quote-form-dialog';
+import { QuoteLinks } from '../quote-links';
 
 const onErr = (err: unknown) => toast.error(errorMessage(err));
 
 /**
- * Chi tiết báo giá: hạng mục, tổng, phiên bản; hành động theo trạng thái (sửa nháp → chốt / gửi duyệt chiết khấu → đã gửi → khách đồng ý / từ chối,
+ * Chi tiết báo giá: link tài liệu (Google Docs / Sheets), hạng mục (không có khi soạn ở link), tổng, phiên bản; hành động theo trạng thái (sửa nháp → chốt / gửi duyệt chiết khấu → đã gửi → khách đồng ý / từ chối,
  * phiên bản mới, huỷ), tải Word theo mẫu / Excel (bố cục mẫu công ty, mục theo nhóm), lập hợp đồng bán từ báo giá đã được đồng ý.
  */
 export function QuoteSheet({ id, onClose, onOpen, onOpenContract }: { id: string | null; onClose: () => void; onOpen: (id: string) => void; onOpenContract: (id: string) => void }) {
@@ -61,8 +62,10 @@ function Detail({ d, onOpen, onOpenContract }: { d: IQuoteDetail; onOpen: (id: s
         {s === 'PendingApproval' && <p className="rounded-lg border border-warning/40 bg-warning/10 p-2 text-sm">Chiết khấu {q.discountPercent}% vượt ngưỡng {d.discountLimitPercent}% — đang chờ
           người có quyền Duyệt chi. <Link to={PATHS.approvals} className="underline">Xem luồng duyệt</Link></p>}
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={() => downloadUrl(salesApi.quoteDocxUrl(q.id))}><FileDown /> Tải Word</Button>
-          <Button size="sm" variant="outline" onClick={() => downloadUrl(salesApi.quoteXlsxUrl(q.id))}><FileSpreadsheet /> Tải Excel</Button>
+          {d.lines.length > 0 && <>
+            <Button size="sm" variant="outline" onClick={() => downloadUrl(salesApi.quoteDocxUrl(q.id))}><FileDown /> Tải Word</Button>
+            <Button size="sm" variant="outline" onClick={() => downloadUrl(salesApi.quoteXlsxUrl(q.id))}><FileSpreadsheet /> Tải Excel</Button>
+          </>}
           {can && s === 'Draft' && <>
             <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil /> Sửa</Button>
             <Button size="sm" loading={submit.isPending} onClick={() => submit.mutate(undefined, {
@@ -80,8 +83,9 @@ function Detail({ d, onOpen, onOpenContract }: { d: IQuoteDetail; onOpen: (id: s
           {can && ['Draft', 'Ready', 'Sent'].includes(s) && <Button size="sm" variant="ghost" onClick={async () => await confirmDialog({ title: `Huỷ báo giá ${q.code}?`, confirmText: 'Huỷ báo giá', cancelText: 'Không', destructive: true, onConfirm: () => cancel.mutateAsync(undefined) })}><Ban /> Huỷ</Button>}
           {q.contractId && <Button size="sm" variant="link" onClick={() => onOpenContract(q.contractId!)}>Xem hợp đồng</Button>}
         </div>
+        <QuoteLinks links={q.links} />
         <div className="rounded-xl border">
-          <Table>
+          {d.lines.length === 0 ? <p className="px-3 pt-3 text-sm text-muted-foreground">Không có hạng mục — chi tiết báo giá ở tài liệu đính kèm bên trên.</p> : <Table>
             <TableHeader><TableRow><TableHead className="w-10">#</TableHead><TableHead>Hạng mục</TableHead><TableHead>ĐVT</TableHead><TableHead className="text-right">SL</TableHead>
               <TableHead className="text-right">Đơn giá</TableHead><TableHead className="text-right">Thành tiền</TableHead></TableRow></TableHeader>
             <TableBody>
@@ -98,7 +102,7 @@ function Detail({ d, onOpen, onOpenContract }: { d: IQuoteDetail; onOpen: (id: s
                 </Fragment>
               ))}
             </TableBody>
-          </Table>
+          </Table>}
           <div className="grid justify-end gap-0.5 p-3 text-right text-sm tabular-nums">
             <span>Cộng: {formatMoney(q.subtotal)}</span>
             {q.discount > 0 && <span>Chiết khấu {q.discountPercent}%: −{formatMoney(q.discount)}</span>}

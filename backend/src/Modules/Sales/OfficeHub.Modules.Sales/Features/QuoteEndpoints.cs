@@ -16,14 +16,18 @@ using OfficeHub.Modules.Sales.Infrastructure;
 namespace OfficeHub.Modules.Sales.Features;
 
 public sealed record QuoteLineDto(Guid Id, int Order, string Description, string? Unit, decimal Quantity, long UnitPrice, long Amount, string? Group, string? Detail);
+/// <summary>Link tài liệu báo giá; <c>Kind</c> = doc / sheet / slide / other (<see cref="QuoteRules.LinkKind"/>).</summary>
+public sealed record QuoteLinkDto(string Url, string? Title, string Kind);
 public sealed record QuoteDto(Guid Id, string Code, long Number, int Version, Guid CustomerId, string CustomerName, Guid? OpportunityId, string Title, DateOnly IssuedOn,
     DateOnly ValidUntil, int VatRate, decimal DiscountPercent, long Subtotal, long Discount, long BeforeTax, long Vat, long Total, QuoteStatus Status, bool Expired,
-    Guid OwnerEmployeeId, string OwnerName, Guid? ContractId, DateTimeOffset CreatedAt);
+    Guid OwnerEmployeeId, string OwnerName, Guid? ContractId, DateTimeOffset CreatedAt, List<QuoteLinkDto> Links);
 public sealed record QuoteVersionRef(Guid Id, int Version, QuoteStatus Status, long Total, DateTimeOffset CreatedAt);
 public sealed record QuoteDetail(QuoteDto Quote, List<QuoteLineDto> Lines, string? Terms, string? Note, Guid? BusinessLineId, Guid? ApprovalRequestId, string? ApprovalComment,
     DateTimeOffset? SentAt, DateOnly? DecidedOn, string? DecisionNote, bool CanEdit, bool NeedsApproval, decimal DiscountLimitPercent, List<QuoteVersionRef> Versions);
+/// <summary><c>Lines</c> rỗng → bắt buộc <c>Links</c> + <c>Subtotal</c> (Cộng nhập tay); có hạng mục thì <c>Subtotal</c> bị bỏ qua.</summary>
 public sealed record UpsertQuote(Guid CustomerId, string Title, DateOnly ValidUntil, int VatRate, List<QuoteLineInput> Lines, decimal DiscountPercent = 0,
-    DateOnly? IssuedOn = null, Guid? OpportunityId = null, Guid? BusinessLineId = null, string? Terms = null, string? Note = null);
+    DateOnly? IssuedOn = null, Guid? OpportunityId = null, Guid? BusinessLineId = null, string? Terms = null, string? Note = null, List<QuoteLink>? Links = null,
+    long? Subtotal = null);
 public sealed record QuoteResult(bool Accepted, DateOnly? DecidedOn = null, string? Note = null);
 public sealed record SalesSettingsDto(decimal QuoteDiscountLimitPercent, string? QuoteTemplateName, bool CanEditLimit, bool CanEditTemplate, DateTimeOffset? UpdatedAt,
     string? UpdatedByName);
@@ -70,7 +74,8 @@ internal static class QuoteEndpoints
         return rows.Select(q => new QuoteDto(q.Id, QuoteRules.Code(q.Number, q.Version), q.Number, q.Version, q.CustomerId, names.GetValueOrDefault(q.CustomerId, "?"),
             q.OpportunityId, q.Title, q.IssuedOn, q.ValidUntil, q.VatRate, q.DiscountPercent, q.Subtotal, q.Discount, q.BeforeTax, q.Vat, q.Total, q.Status,
             q.ValidUntil < today && q.Status is QuoteStatus.Draft or QuoteStatus.Ready or QuoteStatus.Sent or QuoteStatus.PendingApproval,
-            q.OwnerEmployeeId, emps.TryGetValue(q.OwnerEmployeeId, out var e) ? e.FullName : "(không rõ)", q.ContractId, q.CreatedAt)).ToList();
+            q.OwnerEmployeeId, emps.TryGetValue(q.OwnerEmployeeId, out var e) ? e.FullName : "(không rõ)", q.ContractId, q.CreatedAt,
+            QuoteRules.ParseLinks(q.Links).Select(l => new QuoteLinkDto(l.Url, l.Title, QuoteRules.LinkKind(l.Url))).ToList())).ToList();
     }
 
     private static async Task<Ok<PagedResult<QuoteDto>>> ListAsync(ClaimsPrincipal user, SalesDbContext db, SalesAccess access, SalesClock clock, Guid? customerId,
@@ -118,7 +123,8 @@ internal static class QuoteEndpoints
         var lines = r.Lines ?? [];
         var v = new Validation().Required(r.Title, "title", "Tên báo giá").MaxLength(r.Title, 300, "title", "Tên báo giá")
             .MaxLength(r.Terms, 4000, "terms", "Điều khoản").MaxLength(r.Note, 2000, "note", "Ghi chú");
-        foreach (var (field, msg) in QuoteRules.Validate(lines, r.DiscountPercent, r.VatRate, issuedOn, r.ValidUntil)) v.Add(field, msg);
+        foreach (var (field, msg) in QuoteRules.Validate(lines, r.DiscountPercent, r.VatRate, issuedOn, r.ValidUntil, QuoteRules.CleanLinks(r.Links), r.Subtotal))
+            v.Add(field, msg);
         if (r.OpportunityId is { } oid && !await db.Opportunities.AnyAsync(o => o.Id == oid && o.CustomerId == r.CustomerId, ct))
             v.Add("opportunityId", "Cơ hội không thuộc khách này");
         return v;
@@ -126,7 +132,8 @@ internal static class QuoteEndpoints
 
     private static void Apply(Quote q, UpsertQuote r, DateOnly issuedOn)
     {
-        var t = QuoteRules.Totals(r.Lines, r.DiscountPercent, r.VatRate);
+        var t = QuoteRules.Totals(r.Lines, r.DiscountPercent, r.VatRate, r.Subtotal);
+        q.Links = QuoteRules.SerializeLinks(QuoteRules.CleanLinks(r.Links));
         q.Title = r.Title.Trim(); q.IssuedOn = issuedOn; q.ValidUntil = r.ValidUntil; q.VatRate = r.VatRate; q.DiscountPercent = r.DiscountPercent;
         q.OpportunityId = r.OpportunityId; q.BusinessLineId = r.BusinessLineId; q.Terms = CustomerEndpoints.Clean(r.Terms); q.Note = CustomerEndpoints.Clean(r.Note);
         (q.Subtotal, q.Discount, q.BeforeTax, q.Vat, q.Total) = (t.Subtotal, t.Discount, t.BeforeTax, t.Vat, t.Total);
@@ -264,7 +271,7 @@ internal static class QuoteEndpoints
         {
             Number = q.Number, Version = q.Version + 1, CustomerId = q.CustomerId, OpportunityId = q.OpportunityId, BusinessLineId = q.BusinessLineId, Title = q.Title,
             IssuedOn = clock.Today, ValidUntil = q.ValidUntil < clock.Today ? clock.Today.AddDays(30) : q.ValidUntil, VatRate = q.VatRate, DiscountPercent = q.DiscountPercent,
-            Subtotal = q.Subtotal, Discount = q.Discount, BeforeTax = q.BeforeTax, Vat = q.Vat, Total = q.Total, Terms = q.Terms, Note = q.Note,
+            Subtotal = q.Subtotal, Discount = q.Discount, BeforeTax = q.BeforeTax, Vat = q.Vat, Total = q.Total, Terms = q.Terms, Note = q.Note, Links = q.Links,
             OwnerEmployeeId = q.OwnerEmployeeId, Status = QuoteStatus.Draft, CreatedAt = clock.Now, CreatedByName = v.Name,
         };
         foreach (var l in q.Lines.OrderBy(l => l.Order))
@@ -295,6 +302,7 @@ internal static class QuoteEndpoints
     {
         var (q, _) = await LoadAsync(id, user, db, access, ct);
         if (q is null) return TypedResults.NotFound();
+        if (q.Lines.Count == 0) return NoLinesProblem();
         var c = await db.Customers.AsNoTracking().Include(x => x.Contacts).FirstAsync(x => x.Id == q.CustomerId, ct);
         var contact = c.Contacts.OrderByDescending(x => x.IsPrimary).FirstOrDefault();
         var settings = await SettingsRowAsync(db, ct);
@@ -314,16 +322,20 @@ internal static class QuoteEndpoints
     }
 
     /// <summary>File Excel bố cục cố định theo mẫu báo giá công ty (<see cref="QuoteWorkbook"/>): mục A, B… theo nhóm, công thức tự tính, sheet Điều khoản.</summary>
-    private static async Task<Results<FileContentHttpResult, NotFound>> ExportExcelAsync(Guid id, ClaimsPrincipal user, SalesDbContext db, SalesAccess access,
-        CancellationToken ct)
+    private static async Task<Results<FileContentHttpResult, NotFound, ProblemHttpResult>> ExportExcelAsync(Guid id, ClaimsPrincipal user, SalesDbContext db,
+        SalesAccess access, CancellationToken ct)
     {
         var (q, _) = await LoadAsync(id, user, db, access, ct);
         if (q is null) return TypedResults.NotFound();
+        if (q.Lines.Count == 0) return NoLinesProblem();
         var c = await db.Customers.AsNoTracking().Include(x => x.Contacts).FirstAsync(x => x.Id == q.CustomerId, ct);
         var contact = c.Contacts.OrderByDescending(x => x.IsPrimary).FirstOrDefault();
         var bytes = QuoteWorkbook.Render(q, c, contact, await access.NameOfAsync(q.OwnerEmployeeId, ct));
         return TypedResults.File(bytes, XlsxType, $"{QuoteRules.Code(q.Number, q.Version)}.xlsx");
     }
+
+    /// <summary>Báo giá soạn ở Google Docs / Sheets (không có hạng mục) — không sinh Word / Excel, tài liệu nằm ở link.</summary>
+    private static ProblemHttpResult NoLinesProblem() => Problems.Conflict("Báo giá không có hạng mục — mở tài liệu báo giá ở link đính kèm");
 
     private static async Task<Ok<SalesSettingsDto>> SettingsAsync(ClaimsPrincipal user, SalesDbContext db, SalesAccess access, CancellationToken ct)
     {

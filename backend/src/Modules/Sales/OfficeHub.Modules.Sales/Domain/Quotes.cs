@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using OfficeHub.BuildingBlocks.Auditing;
 
@@ -10,7 +11,7 @@ namespace OfficeHub.Modules.Sales.Domain;
 [JsonConverter(typeof(JsonStringEnumConverter<QuoteStatus>))]
 public enum QuoteStatus { Draft = 0, PendingApproval = 1, Ready = 2, Sent = 3, Accepted = 4, Rejected = 5, Superseded = 6, Cancelled = 7 }
 
-/// <summary>Báo giá cho khách: hạng mục (số lượng × đơn giá), chiết khấu %, VAT. Mã BG-00001 (+ "-v2"… theo phiên bản). Tiền VND số nguyên.</summary>
+/// <summary>Báo giá cho khách: hạng mục (số lượng × đơn giá) hoặc — khi soạn ở Google Docs / Sheets — chỉ link + số tiền Cộng nhập tay; chiết khấu %, VAT. Mã BG-00001 (+ "-v2"… theo phiên bản). Tiền VND số nguyên.</summary>
 public sealed class Quote
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
@@ -48,6 +49,8 @@ public sealed class Quote
     public string? DecisionNote { get; set; }
     /// <summary>Hợp đồng bán lập từ báo giá này.</summary>
     public Guid? ContractId { get; set; }
+    /// <summary>Link tài liệu báo giá (Google Docs / Sheets…) — JSON mảng <see cref="QuoteLink"/> (cột jsonb, TEST-331); null = không có.</summary>
+    public string? Links { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public string CreatedByName { get; set; } = "";
     public DateTimeOffset? UpdatedAt { get; set; }
@@ -82,6 +85,9 @@ public sealed class SalesSettings
     public string? UpdatedByName { get; set; }
 }
 
+/// <summary>Link tài liệu báo giá: <c>Url</c> http(s) đầy đủ, <c>Title</c> tuỳ chọn.</summary>
+public sealed record QuoteLink(string Url, string? Title = null);
+
 public sealed record QuoteLineInput(string Description, string? Unit, decimal Quantity, long UnitPrice, string? Group = null, string? Detail = null);
 
 /// <summary>Một mục của bảng báo giá: <c>Letter</c> / <c>Title</c> null = các dòng không nhóm.</summary>
@@ -95,14 +101,21 @@ public static class QuoteRules
     public const int MaxLines = 200;
     public const int MaxGroupLength = 200;
     public const int MaxDetailLength = 2000;
+    public const int MaxLinks = 10;
+    public const int MaxLinkUrlLength = 2000;
+    public const int MaxLinkTitleLength = 200;
+
+    private static readonly JsonSerializerOptions LinkJson = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
     public static string Code(long number, int version) => $"BG-{number:D5}{(version > 1 ? $"-v{version}" : "")}";
 
     public static long LineAmount(decimal quantity, long unitPrice) => (long)Math.Round(quantity * unitPrice, MidpointRounding.AwayFromZero);
 
-    public static QuoteTotals Totals(IEnumerable<QuoteLineInput> lines, decimal discountPercent, int vatRate)
+    /// <summary>Cộng = tổng thành tiền các dòng; báo giá không có hạng mục (soạn ở link) → <paramref name="manualSubtotal"/>.</summary>
+    public static QuoteTotals Totals(IEnumerable<QuoteLineInput> lines, decimal discountPercent, int vatRate, long? manualSubtotal = null)
     {
-        var sub = lines.Sum(l => LineAmount(l.Quantity, l.UnitPrice));
+        var list = lines as IReadOnlyCollection<QuoteLineInput> ?? lines.ToList();
+        var sub = list.Count == 0 ? manualSubtotal ?? 0 : list.Sum(l => LineAmount(l.Quantity, l.UnitPrice));
         var disc = (long)Math.Round(sub * discountPercent / 100m, MidpointRounding.AwayFromZero);
         var before = sub - disc;
         var vat = (long)Math.Round(before * vatRate / 100m, MidpointRounding.AwayFromZero);
@@ -119,12 +132,22 @@ public static class QuoteRules
 
     public static bool CanCancel(QuoteStatus s) => s is QuoteStatus.Draft or QuoteStatus.Ready or QuoteStatus.Sent;
 
+    /// <summary>
+    /// Hạng mục 0–<see cref="MaxLines"/>; không có hạng mục thì phải có ≥ 1 link (<paramref name="links"/> đã <see cref="CleanLinks"/>) và
+    /// <paramref name="manualSubtotal"/> (Cộng) &gt; 0 — có hạng mục thì bỏ qua <paramref name="manualSubtotal"/>.
+    /// </summary>
     public static List<(string Field, string Message)> Validate(IReadOnlyList<QuoteLineInput> lines, decimal discountPercent, int vatRate, DateOnly issuedOn,
-        DateOnly validUntil)
+        DateOnly validUntil, IReadOnlyList<QuoteLink>? links = null, long? manualSubtotal = null)
     {
         var e = new List<(string, string)>();
-        if (lines.Count == 0) e.Add(("lines", "Cần ít nhất một hạng mục"));
+        links ??= [];
+        if (lines.Count == 0 && links.Count == 0) e.Add(("lines", "Cần ít nhất một hạng mục hoặc một link tài liệu báo giá"));
         else if (lines.Count > MaxLines) e.Add(("lines", $"Tối đa {MaxLines} hạng mục"));
+        if (lines.Count == 0 && links.Count > 0 && manualSubtotal is not > 0) e.Add(("subtotal", "Báo giá không có hạng mục cần nhập số tiền Cộng lớn hơn 0"));
+        if (lines.Count == 0 && manualSubtotal > SalesRules.MaxAmount) e.Add(("subtotal", "Số tiền Cộng quá lớn"));
+        if (links.Count > MaxLinks) e.Add(("links", $"Tối đa {MaxLinks} link"));
+        if (links.Any(l => l.Url.Length > MaxLinkUrlLength || !IsHttpUrl(l.Url))) e.Add(("links", "Link phải là địa chỉ http(s) đầy đủ (≤ 2000 ký tự)"));
+        if (links.Any(l => l.Title is { Length: > MaxLinkTitleLength })) e.Add(("links", $"Tên link ≤ {MaxLinkTitleLength} ký tự"));
         if (lines.Any(l => string.IsNullOrWhiteSpace(l.Description) || l.Description.Trim().Length > 500)) e.Add(("lines", "Mỗi hạng mục cần nội dung (≤ 500 ký tự)"));
         if (lines.Any(l => l.Unit is { Length: > 30 })) e.Add(("lines", "Đơn vị tính ≤ 30 ký tự"));
         if (lines.Any(l => l.Group?.Trim() is { Length: > MaxGroupLength })) e.Add(("lines", $"Tên nhóm ≤ {MaxGroupLength} ký tự"));
@@ -136,12 +159,41 @@ public static class QuoteRules
         if (validUntil < issuedOn) e.Add(("validUntil", "Hiệu lực đến trước ngày báo giá"));
         if (e.Count == 0)
         {
-            var t = Totals(lines, discountPercent, vatRate);
-            if (t.Subtotal <= 0) e.Add(("lines", "Tổng báo giá phải lớn hơn 0"));
-            else if (t.Total > SalesRules.MaxAmount) e.Add(("lines", "Tổng báo giá quá lớn"));
+            var t = Totals(lines, discountPercent, vatRate, manualSubtotal);
+            var field = lines.Count == 0 ? "subtotal" : "lines";
+            if (t.Subtotal <= 0) e.Add((field, "Tổng báo giá phải lớn hơn 0"));
+            else if (t.Total > SalesRules.MaxAmount) e.Add((field, "Tổng báo giá quá lớn"));
         }
         return e;
     }
+
+    /// <summary>Chuẩn hoá link nhập: bỏ khoảng trắng đầu / cuối, bỏ dòng không có địa chỉ, tên rỗng → null.</summary>
+    public static List<QuoteLink> CleanLinks(IEnumerable<QuoteLink?>? links) =>
+        (links ?? []).Where(l => !string.IsNullOrWhiteSpace(l?.Url))
+            .Select(l => new QuoteLink(l!.Url.Trim(), string.IsNullOrWhiteSpace(l.Title) ? null : l.Title.Trim())).ToList();
+
+    public static string? SerializeLinks(IReadOnlyList<QuoteLink> links) => links.Count == 0 ? null : JsonSerializer.Serialize(links, LinkJson);
+
+    public static List<QuoteLink> ParseLinks(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return [];
+        try { return JsonSerializer.Deserialize<List<QuoteLink>>(json, LinkJson) ?? []; }
+        catch (JsonException) { return []; }
+    }
+
+    /// <summary>Loại link để FE hiện icon: <c>doc</c> (Google Docs), <c>sheet</c> (Google Sheets), <c>slide</c> (Google Slides), còn lại <c>other</c>.</summary>
+    public static string LinkKind(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || !u.Host.Equals("docs.google.com", StringComparison.OrdinalIgnoreCase)) return "other";
+        var path = u.AbsolutePath;
+        return path.StartsWith("/document/", StringComparison.Ordinal) ? "doc"
+            : path.StartsWith("/spreadsheets/", StringComparison.Ordinal) ? "sheet"
+            : path.StartsWith("/presentation/", StringComparison.Ordinal) ? "slide"
+            : "other";
+    }
+
+    private static bool IsHttpUrl(string s) =>
+        Uri.TryCreate(s, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps) && !string.IsNullOrEmpty(u.Host);
 
     /// <summary>Tên nhóm đã chuẩn hoá: bỏ khoảng trắng thừa, rỗng → null.</summary>
     public static string? GroupName(string? group) =>

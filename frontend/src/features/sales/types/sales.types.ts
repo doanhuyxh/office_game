@@ -112,10 +112,14 @@ export type QuoteStatus = 'Draft' | 'PendingApproval' | 'Ready' | 'Sent' | 'Acce
 /** `group`: nhóm hạng mục (BE xếp các dòng cùng nhóm liền nhau, Excel thành mục A, B…); `detail`: mô tả chi tiết. */
 export interface IQuoteLineInput { description: string; unit: string | null; quantity: number; unitPrice: number; group: string | null; detail: string | null }
 export interface IQuoteLine extends IQuoteLineInput { id: string; order: number; amount: number }
+/** Link tài liệu báo giá (Google Docs / Sheets…); `kind` do BE nhận theo tên miền. */
+export type QuoteLinkKind = 'doc' | 'sheet' | 'slide' | 'other';
+export interface IQuoteLinkInput { url: string; title: string | null }
+export interface IQuoteLink extends IQuoteLinkInput { kind: QuoteLinkKind }
 export interface IQuote {
   id: string; code: string; number: number; version: number; customerId: string; customerName: string; opportunityId: string | null; title: string; issuedOn: string;
   validUntil: string; vatRate: number; discountPercent: number; subtotal: number; discount: number; beforeTax: number; vat: number; total: number; status: QuoteStatus;
-  expired: boolean; ownerEmployeeId: string; ownerName: string; contractId: string | null; createdAt: string;
+  expired: boolean; ownerEmployeeId: string; ownerName: string; contractId: string | null; createdAt: string; links: IQuoteLink[];
 }
 export interface IQuoteDetail {
   quote: IQuote; lines: IQuoteLine[]; terms: string | null; note: string | null; businessLineId: string | null; approvalRequestId: string | null; approvalComment: string | null;
@@ -125,6 +129,8 @@ export interface IQuoteDetail {
 export interface IQuoteRequest {
   customerId: string; title: string; validUntil: string; vatRate: number; lines: IQuoteLineInput[]; discountPercent: number; issuedOn?: string | null;
   opportunityId?: string | null; businessLineId?: string | null; terms?: string | null; note?: string | null;
+  /** Không có hạng mục (báo giá soạn ở link) → bắt buộc `links` + `subtotal` (Cộng nhập tay); có hạng mục thì BE bỏ qua `subtotal`. */
+  links?: IQuoteLinkInput[]; subtotal?: number | null;
 }
 export interface ISalesSettings {
   quoteDiscountLimitPercent: number; quoteTemplateName: string | null; canEditLimit: boolean; canEditTemplate: boolean; updatedAt: string | null; updatedByName: string | null;

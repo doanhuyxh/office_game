@@ -55,8 +55,9 @@ export const QUOTE_STATUS: Record<QuoteStatus, { label: string; tone: StatusTone
   Cancelled: { label: 'Đã huỷ', tone: 'muted' },
 };
 /** Tổng báo giá — khớp QuoteRules.Totals (làm tròn từng dòng, chiết khấu trên tổng, VAT sau chiết khấu). */
-export function quoteTotals(lines: { quantity: number; unitPrice: number }[], discountPercent: number, vatRate: number) {
-  const subtotal = lines.reduce((t, l) => t + Math.round(l.quantity * l.unitPrice), 0);
+/** Hiển thị tạm trong form (BE tính lại khi lưu). Không có hạng mục → Cộng = `manualSubtotal`. */
+export function quoteTotals(lines: { quantity: number; unitPrice: number }[], discountPercent: number, vatRate: number, manualSubtotal?: number | null) {
+  const subtotal = lines.length === 0 ? (manualSubtotal ?? 0) : lines.reduce((t, l) => t + Math.round(l.quantity * l.unitPrice), 0);
   const discount = Math.round((subtotal * discountPercent) / 100);
   const beforeTax = subtotal - discount;
   const vat = Math.round((beforeTax * vatRate) / 100);
