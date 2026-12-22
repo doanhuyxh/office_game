@@ -15,7 +15,7 @@ Route dưới `/api/attendance` (đăng nhập). Schema: [database.md](../archit
 
 | Method | Path | Kết quả |
 | --- | --- | --- |
-| GET | `/today` | `TodayDto { employee, checkedIn, nextAction "in"\|"out", day, shift, serverTime, currentWorkMode }` |
+| GET | `/today` | `TodayDto { employee, checkedIn, nextAction "in"\|"out", day, shift, serverTime, currentWorkMode, reminder }` |
 | POST | `/check` | `{ source: "web" \| "office3d" }` → `TodayDto` sau khi ghi (gọi bằng token AI: luôn `Mcp` + `Remote`, [mcp.md](mcp.md)) |
 
 Bước của `/check` (giữ thứ tự):
@@ -26,6 +26,17 @@ Bước của `/check` (giữ thứ tự):
 4. `Source`: token AI (`IsAccessToken()`) → `Mcp`; `office3d` → `Office3D`; còn lại → `Web`. `WorkMode` = token AI → luôn `Remote`; ngược lại `OfficeNetwork.IsOnsite(RemoteIpAddress)` ? `Onsite` : `Remote` (so với `Office__IpRanges`; trống → luôn Remote). Lưu `Ip`, `UserAgent` (≤512).
 
 Không cần đăng ký làm từ xa. Không giới hạn số lần vào/ra trong ngày.
+
+## Khung nhắc trên header (`Domain/HeaderReminderRules.cs`, TEST-334)
+
+`TodayDto.reminder` = `{ action: "in" | "out", at }` hoặc `null`. Back-end quyết định lúc nào nhắc, FE chỉ hiển thị ([attendance-shifts.md](attendance-shifts.md)). Không nhắc khi không có ca, ngày lễ, nghỉ phép cả ngày, chưa vào làm / đã nghỉ việc.
+
+| | Ca `Fixed` | Ca `Flexible` |
+| --- | --- | --- |
+| Chấm vào (`NotYet`) | từ `StartTime` − 30 phút tới hết ca; `at` = `StartTime` | từ `EarliestIn` (trống → `LatestIn`) − 30 phút tới hết ca; `at` = `LatestIn` (trống → không nhắc) |
+| Chấm ra (`Working`) | từ `EndTime`; `at` = `EndTime`. Vào lại sau giờ hết ca → không nhắc | khi `WorkedMinutes ≥ RequiredMinutes`; `at` = null |
+
+Nghỉ buổi sáng → mốc vào = `BreakEnd`; nghỉ buổi chiều (ca cố định) → mốc hết ca = `BreakStart`. Chuông nhắc chấm ra độc lập với khung này: [attendance-corrections.md](attendance-corrections.md).
 
 ## Quy tắc tính một ngày (`Domain/TimesheetCalculator.cs`)
 

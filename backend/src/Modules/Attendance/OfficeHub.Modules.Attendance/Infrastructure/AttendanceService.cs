@@ -21,7 +21,7 @@ internal sealed class AttendanceService(AttendanceDbContext db, IOptions<OfficeS
     public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Now, Tz).DateTime);
     public DateOnly LocalDate(DateTimeOffset t) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(t, Tz).DateTime);
 
-    public sealed record ComputedDay(DayResult Result, Shift? Shift, string? HolidayName);
+    public sealed record ComputedDay(DayResult Result, Shift? Shift, string? HolidayName, DayLeave? Leave = null);
 
     /// <summary>Bảng công từng ngày [from, to] cho danh sách nhân viên. Ngày ngoài thời gian làm việc → NotEmployed.</summary>
     public async Task<Dictionary<Guid, List<ComputedDay>>> ComputeAsync(IReadOnlyCollection<EmployeeRef> employees, DateOnly from, DateOnly to, CancellationToken ct)
@@ -64,8 +64,9 @@ internal sealed class AttendanceService(AttendanceDbContext db, IOptions<OfficeS
                 var shift = shiftId is { } sid ? shifts.GetValueOrDefault(sid) : null;
                 var holiday = holidays.GetValueOrDefault(d);
                 var punches = events[(emp, d)].Select(e => new Punch(e.OccurredAt, e.Type, e.WorkMode));
+                var leave = leaveByDay.GetValueOrDefault((emp, d));
                 days.Add(new ComputedDay(TimesheetCalculator.Compute(d, punches, shift, holiday is not null, Now, Tz,
-                    leaveByDay.GetValueOrDefault((emp, d)), overtime.GetValueOrDefault((emp, d))), shift, holiday));
+                    leave, overtime.GetValueOrDefault((emp, d))), shift, holiday, leave));
             }
             result[emp] = days;
         }

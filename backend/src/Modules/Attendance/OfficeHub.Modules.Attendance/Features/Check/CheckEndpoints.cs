@@ -77,7 +77,8 @@ internal static class CheckEndpoints
         var checkedIn = last?.Type == PunchType.In;
         return new TodayDto(DtoMap.Brief(emp), checkedIn, checkedIn ? "out" : "in", DtoMap.Day(day),
             day.Shift is null ? null : DtoMap.Shift(day.Shift), svc.Now,
-            !http.User.IsAccessToken() && net.IsOnsite(http.Connection.RemoteIpAddress) ? "Onsite" : "Remote");
+            !http.User.IsAccessToken() && net.IsOnsite(http.Connection.RemoteIpAddress) ? "Onsite" : "Remote",
+            DtoMap.Reminder(HeaderReminderRules.For(day.Result, day.Shift, day.Leave, svc.Now, svc.Tz)));
     }
 
     internal static async Task<EmployeeRef?> CurrentEmployeeAsync(ClaimsPrincipal user, IEmployeeDirectory dir, CancellationToken ct) =>

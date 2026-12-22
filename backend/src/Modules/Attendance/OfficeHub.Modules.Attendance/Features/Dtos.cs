@@ -21,7 +21,10 @@ public sealed record SummaryDto(int WorkDays, int PresentDays, int AbsentDays, i
 public sealed record EmployeeBrief(Guid Id, string Code, string FullName, string? DepartmentName);
 
 public sealed record TodayDto(EmployeeBrief Employee, bool CheckedIn, string NextAction, DayDto Day, ShiftDto? Shift, DateTimeOffset ServerTime,
-    string CurrentWorkMode);
+    string CurrentWorkMode, CheckReminderDto? Reminder);
+
+/// <summary>Khung nhắc chấm công trên header (TEST-334, HeaderReminderRules). Action "in" | "out"; At = mốc vào ca / hết ca, null = ca linh hoạt đã đủ giờ.</summary>
+public sealed record CheckReminderDto(string Action, DateTimeOffset? At);
 
 public sealed record MonthDto(EmployeeBrief Employee, string Month, IReadOnlyList<DayDto> Days, SummaryDto Summary);
 
@@ -43,6 +46,9 @@ internal static class DtoMap
         [.. c.Result.Sessions.Select(s => new SessionDto(s.In, s.Out))], c.Result.FirstIn, c.Result.LastOut,
         c.Result.WorkedMinutes, c.Result.RequiredMinutes, c.Result.LateMinutes, c.Result.ShortMinutes, c.Result.WorkMode,
         c.Shift?.Name, c.HolidayName, c.Result.LeaveFraction, c.Result.LeaveName, c.Result.OvertimeMinutes, c.Result.OvertimeKind?.ToString());
+
+    public static CheckReminderDto? Reminder(HeaderReminder? r) =>
+        r is null ? null : new(r.Type == PunchType.In ? "in" : "out", r.At?.ToUniversalTime());
 
     public static EmployeeBrief Brief(EmployeeRef e) => new(e.Id, e.Code, e.FullName, e.DepartmentName);
 

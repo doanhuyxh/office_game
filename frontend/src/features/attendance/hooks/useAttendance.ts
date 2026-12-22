@@ -4,13 +4,16 @@ import type { IPageQuery } from '@/types/api';
 import { attendanceApi, attendanceKeys } from '../api/attendance.api';
 import type { CheckSource, ICreateCorrection, ICreateOvertime, IUpsertShift, IWeekDay } from '../types/attendance.types';
 
+const isConflict = (err: unknown) => err instanceof ApiError && err.status === 409;
+
 /** Trạng thái chấm công hôm nay. `noProfile` = tài khoản chưa gắn hồ sơ nhân viên (ví dụ admin hệ thống). */
 export function useToday() {
   const q = useQuery({
     queryKey: attendanceKeys.today,
     queryFn: attendanceApi.today,
-    refetchInterval: 60_000, // cập nhật giờ làm đang chạy
-    retry: (n, err) => !(err instanceof ApiError && err.status === 409) && n < 1,
+    // Cập nhật giờ làm đang chạy + khung nhắc trên header; tài khoản không có hồ sơ nhân viên (409) thì thôi hỏi lại.
+    refetchInterval: (query) => (isConflict(query.state.error) ? false : 60_000),
+    retry: (n, err) => !isConflict(err) && n < 1,
   });
   const noProfile = q.error instanceof ApiError && q.error.problem.title === 'no_employee_profile';
   return { ...q, noProfile };

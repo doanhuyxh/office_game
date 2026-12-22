@@ -10,6 +10,7 @@ import {
 } from '@/components/common/dropdown-menu';
 import { Separator } from '@/components/common/separator';
 import { SidebarTrigger } from '@/components/common/sidebar';
+import { CheckReminder } from '@/features/attendance';
 import { useLogout, useMe } from '@/features/auth';
 import { ChatButton } from '@/features/chat';
 import { NotificationBell } from '@/features/notifications';
@@ -201,6 +202,7 @@ export function Header() {
         <SidebarTrigger variant="outline" className="max-md:scale-125" />
         <Separator orientation="vertical" className="h-6!" />
         <SearchButton />
+        <CheckReminder variant="header" />
         <div className="ms-auto flex items-center gap-2">
           <ChatButton />
           <NotificationBell />

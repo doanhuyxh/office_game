@@ -35,4 +35,6 @@ export const STORAGE_KEY = {
   themeVars: 'officehub:theme-vars',
   /** Tab Công việc của dự án: xem dạng Cột / Danh sách (TEST-192). */
   projectTaskView: 'officehub:projects.taskView',
+  /** Khung nhắc chấm công ra: "Tôi còn làm" ẩn tới lúc nào, `<employeeId>|<epoch ms>` (TEST-334). */
+  checkoutSnooze: 'officehub:checkout-snooze',
 } as const;

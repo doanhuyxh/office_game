@@ -86,6 +86,14 @@ export interface IToday {
   serverTime: string;
   /** Hình thức nếu chấm công ngay bây giờ (theo IP hiện tại) */
   currentWorkMode: 'Onsite' | 'Remote';
+  /** Khung nhắc trên header — back-end quyết định lúc nào nhắc; null = không nhắc. */
+  reminder: ICheckReminder | null;
+}
+
+export interface ICheckReminder {
+  action: 'in' | 'out';
+  /** Mốc vào ca / hết ca; null = ca linh hoạt đã làm đủ giờ */
+  at: string | null;
 }
 
 export interface IMonth {
