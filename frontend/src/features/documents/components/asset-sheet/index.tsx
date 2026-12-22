@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, Download, History, UserCheck, MonitorPlay, RotateCcw, Send, Trash2, Upload } from 'lucide-react';
+import { Archive, Download, History, Link2, UserCheck, MonitorPlay, RotateCcw, Send, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { FormField } from '@/components/common/FormField';
@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Textarea } from '@/components/common/textarea';
 import { TablePagination, usePageState } from '@/components/common/pagination';
 import { Spinner } from '@/components/feedback/Spinner';
+import { PATHS } from '@/config/paths';
 import { useEmployees } from '@/features/employees';
 import { formatDate, formatDateTime } from '@/utils/date';
 import { errorMessage, fieldErrors } from '@/utils/errors';
@@ -48,6 +49,11 @@ export function AssetSheet({ id, onClose, onPresent }: { id: string | null; onCl
     </Sheet>
   );
 }
+
+/** Link mở chi tiết tài liệu trong app (`/documents?asset=<id>`) — người nhận vẫn phải đăng nhập + có quyền xem (kiểm ở back-end). */
+const copyLink = (assetId: string) =>
+  navigator.clipboard.writeText(`${window.location.origin}${PATHS.documents}?asset=${assetId}`)
+    .then(() => toast.success('Đã sao chép link tài liệu'), () => toast.error('Không sao chép được — thử lại'));
 
 function Detail({ d, onClose, onPresent }: { d: IAssetDetail; onClose: () => void; onPresent?: (assetId: string) => void }) {
   const a = d.asset;
@@ -97,6 +103,7 @@ function Detail({ d, onClose, onPresent }: { d: IAssetDetail; onClose: () => voi
             <Button size="sm" onClick={() => { onPresent(a.id); onClose(); }} data-testid="asset-present"><MonitorPlay /> Chiếu lên màn hình phòng</Button>
           )}
           {a.status !== 'Destroyed' && <Button size="sm" variant="outline" onClick={() => download()}><Download /> Tải về</Button>}
+          <Button size="sm" variant="outline" onClick={() => copyLink(a.id)} data-testid="asset-copy-link"><Link2 /> Sao chép link</Button>
           {d.can.submit && selfPublish && (
             <Button size="sm" onClick={() => setPrompt({ title: 'Ban hành ngay?', confirm: 'Ban hành',
               description: 'Chức vụ của bạn được tự ban hành: tài liệu được cấp số hiệu và khoá nội dung ngay, không qua duyệt.',
