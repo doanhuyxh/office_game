@@ -41,13 +41,14 @@ public static class DocumentRules
     /// <summary>
     /// CSP của bản xem HTML: <c>sandbox</c> ép origin rỗng (kể cả mở thẳng ở tab mới) → script không đọc cookie / localStorage / DOM của app,
     /// request ghi về Api bị CsrfGuard chặn (Sec-Fetch-Site cross-site), cookie SameSite=Lax không gửi kèm. Cho chạy script inline / CDN
-    /// (prototype tự giải nén), tải ảnh / font / style ngoài; chặn fetch / XHR / WebSocket ra ngoài, gửi form, nhúng frame con, plugin.
+    /// (prototype tự giải nén), tải ảnh / font / style ngoài; frame con chỉ từ data: / blob: (bundle tự giải nén — frame con kế thừa origin rỗng + sandbox + CSP);
+    /// chặn fetch / XHR / WebSocket ra ngoài, gửi form, frame trỏ ra web ngoài, plugin.
     /// </summary>
     public const string HtmlPreviewCsp =
         "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals; default-src 'none'; " +
         "script-src 'unsafe-inline' 'unsafe-eval' data: blob: https:; style-src 'unsafe-inline' data: blob: https:; " +
         "img-src data: blob: https:; font-src data: blob: https:; media-src data: blob: https:; worker-src blob: data:; " +
-        "connect-src data: blob:; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'";
+        "connect-src data: blob:; frame-src data: blob:; object-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'";
 
     /// <summary>Nội dung dấu: mã nhân viên + giờ Việt Nam dạng yyyy/MM/dd-HH:mm (chủ dự án chốt 2026-11-12; "hh" hiểu là 24 giờ).</summary>
     public static string WatermarkText(string who, DateTimeOffset nowUtc, TimeZoneInfo tz) =>

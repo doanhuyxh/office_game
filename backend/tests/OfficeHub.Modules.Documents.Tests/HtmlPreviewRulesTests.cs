@@ -24,5 +24,6 @@ public class HtmlPreviewRulesTests
         Assert.Contains("connect-src data: blob:;", csp);
         Assert.Contains("form-action 'none'", csp);
         Assert.Contains("frame-ancestors 'self'", csp);
+        Assert.Contains("frame-src data: blob:;", csp); // prototype đóng gói tự giải nén ra blob: rồi nhúng frame con
     }
 }
