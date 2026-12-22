@@ -32,6 +32,6 @@ Validate ca (giờ `"HH:mm"`): `"Ca cố định cần giờ vào"`, `"Ca cố �
 - `CheckInCard` (dùng ở `Dashboard`, tab "Của tôi"): đồng hồ theo `serverTime`, nút `data-testid="check-button"` "Chấm công vào/ra" (source `web`), các phiên, hình thức sẽ ghi. `noProfile` → thẻ thông báo thay nút.
 - `CheckReminder` (TEST-334): khung nhắc chấm vào / ra theo `today.reminder`, ở mọi trang của `MainLayout` trừ `/attendance` (Tổng quan vẫn hiện). `variant="header"` = giữa header khi vùng nội dung ≥ 62rem (màn hình từ khoảng 1280 px; dòng phụ hiện từ `@6xl/content`); `variant="band"` = dải dưới header khi hẹp hơn. Bấm xong hiện "Đã chấm công … lúc HH:mm" 5 giây. Nhắc ra có "Tôi còn làm": ẩn 1 giờ, lưu localStorage theo nhân viên (`utils/checkout-snooze.ts`), không đăng ký tăng ca.
 - `AttendancePage` tabs: Của tôi (mọi người) · Hôm nay + Tổng hợp tháng (`hasRole` admin/hr/manager) · Ca & lịch (admin/hr). Bấm dòng tổng hợp → dialog `MonthTimesheet` của người đó.
-- `ShiftsPanel`, `SchedulesPanel` (lịch công ty + lịch riêng, áp dụng từ ngày chọn), `HolidaysPanel`.
+- `ShiftsPanel`, `SchedulesPanel` (lịch công ty + lịch riêng, áp dụng từ ngày chọn; hộp thoại có ô tích từng ngày + "Chọn tất cả", chọn một ca / "Nghỉ" ở ô chung → gán ngay cho các ngày đã tích, chỉ gửi khi "Lưu lịch"), `HolidaysPanel`.
 - Văn phòng 3D chấm với source `office3d` → [office.md](office.md).
 - Hook: `useToday` (refetch 60s, không retry khi 409), `useCheck`, `useMyMonth`, `useBoard`, `useReport`, …

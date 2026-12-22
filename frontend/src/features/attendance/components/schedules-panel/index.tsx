@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
+import { Checkbox } from '@/components/common/checkbox';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
-import { SelectField } from '@/components/common/SelectField';
 import { SearchSelectField } from '@/components/common/SearchSelectField';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/common/table';
 import { TablePagination, usePageState } from '@/components/common/pagination';
@@ -15,6 +15,7 @@ import { errorMessage } from '@/utils/errors';
 import { useDeleteSchedule, useSaveSchedule, useSchedulesPage, useShifts } from '../../hooks/useAttendance';
 import type { ISchedule, IWeekDay } from '../../types/attendance.types';
 import { WEEKDAY_LONG, WEEKDAY_SHORT } from '../../utils/labels';
+import { ShiftSelect } from '../shift-select';
 import { todayVn } from '@/utils/date';
 
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -27,12 +28,14 @@ function ScheduleDialog({ initial, onClose }: { initial: ISchedule | 'new-employ
   const [employeeId, setEmployeeId] = useState<string | null>(null);
   const [from, setFrom] = useState(todayStr());
   const [days, setDays] = useState<IWeekDay[]>([]);
+  const [picked, setPicked] = useState<number[]>([]);
   const open = initial !== null;
   const isCompany = initial !== 'new-employee' && initial?.employeeId == null;
 
   useEffect(() => {
     if (!initial) return;
     save.reset();
+    setPicked([]);
     if (initial === 'new-employee') {
       setEmployeeId(null); setFrom(todayStr());
       setDays([0, 1, 2, 3, 4, 5, 6].map((d) => ({ dayOfWeek: d, shiftId: d >= 1 && d <= 5 ? shifts[0]?.id ?? null : null })));
@@ -40,6 +43,10 @@ function ScheduleDialog({ initial, onClose }: { initial: ISchedule | 'new-employ
       setEmployeeId(initial.employeeId); setFrom(initial.effectiveFrom < todayStr() ? todayStr() : initial.effectiveFrom); setDays(initial.days);
     }
   }, [initial]);
+
+  const allPicked = picked.length === ORDER.length;
+  const togglePicked = (d: number, on: boolean) => setPicked((all) => (on ? [...all, d] : all.filter((x) => x !== d)));
+  const applyToPicked = (shiftId: string | null) => setDays((all) => all.map((x) => (picked.includes(x.dayOfWeek) ? { ...x, shiftId } : x)));
 
   const submit = () => {
     if (initial === 'new-employee' && !employeeId) return toast.error('Chọn nhân viên');
@@ -62,12 +69,22 @@ function ScheduleDialog({ initial, onClose }: { initial: ISchedule | 'new-employ
               options={employees.map((e) => ({ value: e.id, label: `${e.code} · ${e.fullName}` }))} />
           )}
           <FormField id="sch-from" label="Áp dụng từ ngày" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <div className="grid grid-cols-[116px_1fr] items-center gap-3 rounded-md border bg-muted/50 p-2">
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+              <Checkbox checked={allPicked || (picked.length > 0 && 'indeterminate')} onCheckedChange={(v) => setPicked(v === true ? ORDER : [])} />
+              Chọn tất cả
+            </label>
+            <ShiftSelect label="Áp dụng ca cho các ngày đã tích" shifts={shifts} onChange={applyToPicked} disabled={picked.length === 0}
+              placeholder={picked.length > 0 ? `Ca cho ${picked.length} ngày` : 'Chưa tích ngày'} />
+          </div>
           {ORDER.map((d) => (
-            <div key={d} className="grid grid-cols-[90px_1fr] items-center gap-3">
-              <span className="text-sm">{WEEKDAY_LONG[d]}</span>
-              <SelectField id={`sch-d${d}`} label="" allowEmpty emptyLabel="Nghỉ" value={days.find((x) => x.dayOfWeek === d)?.shiftId ?? null}
-                onChange={(v) => setDays((all) => all.map((x) => (x.dayOfWeek === d ? { ...x, shiftId: v } : x)))}
-                options={shifts.map((s) => ({ value: s.id, label: s.name }))} />
+            <div key={d} className="grid grid-cols-[116px_1fr] items-center gap-3 px-2">
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <Checkbox checked={picked.includes(d)} onCheckedChange={(v) => togglePicked(d, v === true)} />
+                {WEEKDAY_LONG[d]}
+              </label>
+              <ShiftSelect label={`Ca ${WEEKDAY_LONG[d]}`} shifts={shifts} value={days.find((x) => x.dayOfWeek === d)?.shiftId ?? null}
+                onChange={(v) => setDays((all) => all.map((x) => (x.dayOfWeek === d ? { ...x, shiftId: v } : x)))} />
             </div>
           ))}
         </DialogBody>
