@@ -24,7 +24,6 @@ export const useRetentionDue = (q: IPageQuery) => useQuery({ queryKey: documentK
 export const useOrphans = () => useQuery({ queryKey: documentKeys.orphans, queryFn: documentApi.orphans });
 export const useDocumentSettings = () => useQuery({ queryKey: documentKeys.settings, queryFn: documentApi.settings });
 
-/** Mọi thao tác ghi làm mới toàn bộ cache kho tài liệu (dữ liệu nhỏ, đơn giản hơn chọn từng key). */
 export function useDocMutation<A, R>(fn: (a: A) => Promise<R>) {
   const qc = useQueryClient();
   return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: documentKeys.all }) });

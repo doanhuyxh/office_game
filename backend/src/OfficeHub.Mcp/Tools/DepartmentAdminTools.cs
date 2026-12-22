@@ -7,10 +7,6 @@ using static OfficeHub.Mcp.Tools.ToolHelpers;
 
 namespace OfficeHub.Mcp.Tools;
 
-/// <summary>
-/// Quản lý phòng ban — CHỈ HR / admin (Api trả 403 với người khác). Tạo, sửa (tên, mã, phòng cha, trưởng phòng, thứ tự), xoá mềm.
-/// Mô tả + hướng dẫn: OrgGuideTools. Chuyển nhân viên giữa phòng ban vẫn làm trên web. Mọi thay đổi ghi vào "Lịch sử thay đổi" (Department có [Audited]).
-/// </summary>
 [McpServerToolType]
 public sealed class DepartmentAdminTools
 {
@@ -62,7 +58,7 @@ public sealed class DepartmentAdminTools
             parentId = parent is null ? G(cur["parentId"]) : IsNone(parent) ? null : Resolve(all, parent),
             headEmployeeId = head is null ? G(cur["headEmployeeId"])
                 : IsNone(head) ? null : await MeetingTools.ResolveEmployeeAsync(api, head.Trim(), ct),
-            mapZone = (string?)cur["mapZone"], // vùng trên bản đồ 3D: giữ nguyên, chỉ sửa trên web
+            mapZone = (string?)cur["mapZone"],
             sortOrder = sortOrder ?? cur["sortOrder"]?.GetValue<int>() ?? 0,
         };
         await api.PutAsync($"/api/org/departments/{id}", body, ct);
@@ -81,8 +77,6 @@ public sealed class DepartmentAdminTools
         return Out(new { ok = true, deleted = all.First(d => G(d["id"]) == id)["name"]?.GetValue<string>() });
     }
 
-    // ---------------- Helpers ----------------
-
     private static async Task<List<JsonObject>> ListAsync(OfficeHubApi api, CancellationToken ct) =>
         ((await api.GetAsync("/api/org/departments", ct)) as JsonArray ?? []).OfType<JsonObject>().ToList();
 
@@ -95,7 +89,6 @@ public sealed class DepartmentAdminTools
 
     private static string? Blank(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
 
-    /// <summary>Id / tên / mã phòng ban → Id (khớp đúng, không phân biệt hoa thường).</summary>
     internal static Guid Resolve(IReadOnlyList<JsonObject> all, string key, bool partial = true)
     {
         var k = key?.Trim() ?? "";

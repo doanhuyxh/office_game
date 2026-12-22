@@ -10,10 +10,6 @@ import { useBulkTasks } from '../../hooks/useProjects';
 import type { IBulkTasksResult, ITask } from '../../types/project.types';
 import { BULK_DELETE_WORD, isDeleteConfirmed } from '../../utils/task-bulk';
 
-/**
- * Xoá hàng loạt việc. Cảnh báo không hoàn tác + BẮT GÕ TAY chữ "delete" mới bấm xoá được (chống thao tác nhầm; back-end kiểm lại `confirm`).
- * Quyền xoá vẫn tính từng việc (người tạo việc hoặc quản lý dự án) — việc không đủ quyền được bỏ qua và báo lý do.
- */
 export function TaskBulkDeleteDialog({ projectId, tasks, open, onClose, onResult }: {
   projectId: string; tasks: ITask[]; open: boolean; onClose: () => void; onResult: (r: IBulkTasksResult) => void;
 }) {

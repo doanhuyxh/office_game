@@ -1,6 +1,5 @@
 import type { Adapter, ExecContext } from '../../types';
 
-/** Thay {cwd} {model} {mcp_config} {prompt_file} {session_id} trong tham số. */
 export function fillArgs(template: string[], ctx: ExecContext): string[] {
   const vars: Record<string, string> = {
     cwd: ctx.cwd,
@@ -14,10 +13,6 @@ export function fillArgs(template: string[], ctx: ExecContext): string[] {
   );
 }
 
-/**
- * CLI tự khai báo (`executor.args`, `resume_args`). output.format = json → đọc dòng JSON cuối có `session_id`, `cost_usd`, `summary`,
- * `input_tokens`, `output_tokens`, `is_error`, `model` (không có → model cấu hình, ghi "(cấu hình)"); text → 2000 ký tự cuối làm tóm tắt.
- */
 export const customAdapter: Adapter = {
   kind: 'custom',
   caps: { resume: true, toolRestriction: false },

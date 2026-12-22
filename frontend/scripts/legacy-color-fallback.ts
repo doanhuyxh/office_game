@@ -1,16 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
 
-/**
- * Safari < 16.2 (iOS 15, vd. iPhone 6s/7) không có `color-mix()`.
- * Tailwind 4 sinh `bg-warning/5` = fallback `var(--warning)` (ĐẶC, mất độ trong) + `@supports (color-mix)` bản đúng
- * → trên máy cũ mọi màu theme có `/độ-mờ` thành khối màu đặc (vd. thẻ cảnh báo cam chói).
- *
- * Plugin (chỉ lúc build):
- *  1. Đọc biến màu theme trong global.css (:root + .dark), tính kênh sRGB → thêm `--x-rgb: r g b`.
- *  2. Trước mỗi khối `@supports (color:color-mix(...))` chèn rule `prop: rgb(var(--x-rgb) / N%)`
- *     — trình duyệt cũ dùng rule này, trình duyệt mới vẫn bị khối @supports phía sau ghi đè.
- */
+/* Safari < 16.2 không có `color-mix()`; Tailwind 4 sinh fallback `bg-x/5` = `var(--x)` đặc (mất độ trong) ngoài khối `@supports`. */
 export function legacyColorFallback(themeCss: string): Plugin {
   return {
     name: 'officehub:legacy-color-fallback',
@@ -37,13 +28,11 @@ function addFallbacks(css: string, known: Set<string>): string {
   let out = '';
   let pos = 0;
   for (let i = css.indexOf(SUPPORTS); i !== -1; i = css.indexOf(SUPPORTS, pos)) {
-    // Tìm dấu } đóng khối @supports.
     let depth = 1;
     let j = i + SUPPORTS.length;
     for (; j < css.length && depth > 0; j++) depth += css[j] === '{' ? 1 : css[j] === '}' ? -1 : 0;
     const inner = css.slice(i + SUPPORTS.length, j - 1);
     let fallback = '';
-    // Chỉ xử lý rule phẳng `selector{decl;decl}` (Tailwind sinh đúng dạng này).
     for (const m of inner.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       const ds = m[2].split(';').flatMap((d) => {
         const x = MIX.exec(d.trim());
@@ -57,7 +46,6 @@ function addFallbacks(css: string, known: Set<string>): string {
   return out + css.slice(pos);
 }
 
-/** Đọc `--x: oklch(...)` / `--x: var(--y)` trong khối `:root {` và `.dark {` → kênh "r g b". */
 function themeRgbVars(src: string) {
   const block = (sel: string) => {
     const m = new RegExp(`^${sel.replace('.', '\\.')} \\{([^}]*)\\}`, 'm').exec(src);
@@ -72,7 +60,6 @@ function themeRgbVars(src: string) {
       if (alias) { out[k] = `var(--${alias[1]}-rgb)`; continue; }
       const c = parseOklch(v);
       if (!c) continue;
-      // Biến có alpha sẵn (border/input bản tối): trộn trước với nền cho ra màu đặc gần đúng.
       const [r, g, b] = c.alpha < 1 && bg ? c.rgb.map((x, i) => x * c.alpha + bg.rgb[i] * (1 - c.alpha)) : c.rgb;
       out[k] = [r, g, b].map((x) => Math.round(x)).join(' ');
     }

@@ -20,7 +20,6 @@ export function ApprovalStatusBadge({ status }: { status: IApproval['status'] })
   return <StatusBadge tone={APPROVAL_STATUS[status].tone}>{APPROVAL_STATUS[status].label}</StatusBadge>;
 }
 
-/** Một đơn: tiêu đề, người gửi, tiến trình các bước duyệt, nút duyệt / từ chối / huỷ theo quyền (server trả canDecide, canCancel). */
 export function ApprovalCard({ item, showRequester }: { item: IApproval; showRequester: boolean }) {
   const approve = useApprove();
   const reject = useReject();

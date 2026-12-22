@@ -31,7 +31,6 @@ function Section({ title, hint, onAdd, children }: { title: string; hint?: strin
   );
 }
 
-/** Cấu hình sổ: quỹ, mảng kinh doanh, danh mục, khoá sổ. Sửa: chỉ quyền "Quản trị tài chính"; người chỉ có quyền Xem thấy bảng (chỉ đọc). */
 export function SettingsTab() {
   const { admin } = useFinancePerms();
   const accounts = useAccounts().data ?? [];
@@ -114,7 +113,7 @@ function AccountDialog({ account, onClose }: { account: IAccount | null | undefi
     : { name: '', kind: 'Bank', bankName: '', last4: '', openingBalance: 0, openingDate: todayVn(), isActive: true, sortOrder: 0 };
   const [f, setF] = useState<IAccountRequest>(init);
   const save = useFinanceMutation((b: IAccountRequest) => financeApi.saveAccount(account?.id, b));
-  useEffect(() => { if (account !== undefined) { save.reset(); setF(init()); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [account]);
+  useEffect(() => { if (account !== undefined) { save.reset(); setF(init()); } }, [account]);
   const errors = fieldErrors(save.error);
   const bank = f.kind === 'Bank';
   return (
@@ -145,7 +144,7 @@ function AccountDialog({ account, onClose }: { account: IAccount | null | undefi
 function LineDialog({ line, onClose }: { line: ILine | null | undefined; onClose: () => void }) {
   const [f, setF] = useState<ILineRequest>({ code: '', name: '', sortOrder: 0, isActive: true });
   const save = useFinanceMutation((b: ILineRequest) => financeApi.saveLine(line?.id, b));
-  useEffect(() => { if (line !== undefined) { save.reset(); setF(line ? { code: line.code, name: line.name, sortOrder: line.sortOrder, isActive: line.isActive } : { code: '', name: '', sortOrder: 0, isActive: true }); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [line]);
+  useEffect(() => { if (line !== undefined) { save.reset(); setF(line ? { code: line.code, name: line.name, sortOrder: line.sortOrder, isActive: line.isActive } : { code: '', name: '', sortOrder: 0, isActive: true }); } }, [line]);
   const errors = fieldErrors(save.error);
   return (
     <Dialog open={line !== undefined} onOpenChange={(o) => !o && onClose()}>
@@ -167,7 +166,7 @@ function LineDialog({ line, onClose }: { line: ILine | null | undefined; onClose
 function CategoryDialog({ category, onClose }: { category: ICategory | null | undefined; onClose: () => void }) {
   const [f, setF] = useState<ICategoryRequest>({ name: '', kind: 'Expense', sortOrder: 0, isActive: true });
   const save = useFinanceMutation((b: ICategoryRequest) => financeApi.saveCategory(category?.id, b));
-  useEffect(() => { if (category !== undefined) { save.reset(); setF(category ? { name: category.name, kind: category.kind, sortOrder: category.sortOrder, isActive: category.isActive } : { name: '', kind: 'Expense', sortOrder: 0, isActive: true }); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [category]);
+  useEffect(() => { if (category !== undefined) { save.reset(); setF(category ? { name: category.name, kind: category.kind, sortOrder: category.sortOrder, isActive: category.isActive } : { name: '', kind: 'Expense', sortOrder: 0, isActive: true }); } }, [category]);
   const errors = fieldErrors(save.error);
   return (
     <Dialog open={category !== undefined} onOpenChange={(o) => !o && onClose()}>

@@ -4,29 +4,20 @@ import { Dialog as DialogPrimitive } from 'radix-ui';
 import { Button } from '@/components/common/button';
 import { cn } from '@/utils/cn';
 
-/** Một ảnh trong trình xem. `downloadable: false` = ẩn nút tải (vd ảnh của tin đang gửi — blob cục bộ). */
 export interface ImageViewerItem {
   id: string;
   url: string;
   fileName: string;
-  /** Dòng trên tên tệp (chat: "Người gửi · giờ gửi"). */
   caption?: string;
   downloadable?: boolean;
 }
 
-/** Phóng to tối đa 400% kích thước thật; nhỏ nhất = vừa màn hình (ảnh nhỏ: kích thước thật, không phóng to). */
 const MAX_SCALE = 4;
 const DOUBLE_TAP_MS = 300;
 const TAP_SLOP_PX = 8;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-/**
- * Trình xem ảnh toàn màn hình dùng chung (TEST-147): chat (/chat + khung chat 3D) và Bảng tin.
- * Radix Dialog (giữ `role="dialog"` + bẫy tiêu điểm → engine 3D bỏ qua phím, xem `TYPING_SCOPES`) nhưng tự vẽ lớp phủ + nội dung.
- * Nền đen ở mọi theme; thanh trên (chú thích, tên tệp, Tải về / Mở tab mới / Đóng) tách khỏi ảnh; nhiều ảnh → nút hai bên, ← →, "3 / 12".
- * Zoom: nhấp / chạm đúp (vừa màn hình ↔ 100%), lăn chuột quanh con trỏ, kéo khi đang zoom, chụm hai ngón. Đóng: Esc, bấm nền, ✕.
- */
 export function ImageViewer({ images, index, onIndex, onDownload }: {
   images: ImageViewerItem[];
   index: number | null;
@@ -52,9 +43,7 @@ export function ImageViewer({ images, index, onIndex, onDownload }: {
     try { await onDownload(cur); } finally { setDownloading(false); }
   };
 
-  // Màu cứng có chủ đích (TEST-318): trình xem ảnh luôn nền tối, chữ / nút trắng — không theo theme (SRS 11.8 mục 9).
   const iconBtn = 'size-9 shrink-0 text-white hover:bg-white/15 hover:text-white focus-visible:ring-white/50';
-  // Bấm vào khoảng trống (không phải nút) ở thanh trên / cột hai bên → đóng
   const closeOnSelf = (e: MouseEvent) => { if (e.target === e.currentTarget) close(); };
 
   return (
@@ -117,13 +106,11 @@ export function ImageViewer({ images, index, onIndex, onDownload }: {
 
 interface View { s: number; tx: number; ty: number }
 
-/** Vùng ảnh: tự tính "vừa màn hình", zoom / kéo bằng pointer events + CSS transform. `key` theo ảnh → đổi ảnh là đặt lại zoom. */
 function Stage({ image, onClose }: { image: ImageViewerItem; onClose: () => void }) {
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [nat, setNat] = useState<{ w: number; h: number } | null>(null);
   const [failed, setFailed] = useState(false);
-  // null = vừa màn hình (theo kích thước khung khi đổi cỡ cửa sổ)
   const [zoom, setZoom] = useState<View | null>(null);
 
   useEffect(() => {
@@ -136,11 +123,9 @@ function Stage({ image, onClose }: { image: ImageViewerItem; onClose: () => void
   const fit = nat && box.w > 0 && box.h > 0 ? Math.min(1, box.w / nat.w, box.h / nat.h) : 1;
   const view: View = zoom ?? { s: fit, tx: 0, ty: 0 };
 
-  // Giá trị mới nhất cho listener gắn trực tiếp (wheel không passive)
   const live = useRef({ view, fit, box, nat });
   live.current = { view, fit, box, nat };
 
-  /** Đặt zoom quanh điểm (px, py) — toạ độ so với tâm khung; giữ điểm dưới con trỏ đứng yên, kẹp phần kéo trong mép ảnh. */
   const apply = useCallback((s: number, px: number, py: number, base?: View) => {
     const { view: v, fit: f, box: b, nat: n } = live.current;
     if (!n) return;
@@ -173,7 +158,6 @@ function Stage({ image, onClose }: { image: ImageViewerItem; onClose: () => void
     return () => stage.removeEventListener('wheel', onWheel);
   }, [stage, apply]);
 
-  // Pointer: 1 ngón kéo (khi đang zoom), 2 ngón chụm; chạm không di chuyển = "tap" (đúp trên ảnh → zoom, một lần ngoài ảnh → đóng)
   const pts = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<{ moved: boolean; onImage: boolean; startX: number; startY: number; pinch?: { d: number; mx: number; my: number; view: View } } | null>(null);
   const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
@@ -206,7 +190,6 @@ function Stage({ image, onClose }: { image: ImageViewerItem; onClose: () => void
     if (g.pinch && pts.current.size >= 2) {
       const { d, mx, my } = pinchInfo();
       const base = g.pinch.view;
-      // Zoom quanh tâm chụm lúc đầu, rồi dời theo tâm chụm hiện tại
       const s = base.s * (d / g.pinch.d);
       apply(s, g.pinch.mx, g.pinch.my, { ...base, tx: base.tx + (mx - g.pinch.mx), ty: base.ty + (my - g.pinch.my) });
       return;
@@ -221,7 +204,6 @@ function Stage({ image, onClose }: { image: ImageViewerItem; onClose: () => void
     pts.current.delete(e.pointerId);
     const g = gesture.current;
     if (pts.current.size > 0) {
-      // Nhấc một ngón khi đang chụm → ngón còn lại tiếp tục kéo, không tính là tap
       if (g) g.pinch = undefined;
       return;
     }

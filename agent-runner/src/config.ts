@@ -2,7 +2,6 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import { adapters, type ExecutorKind, isExecutorKind } from './executor/run';
 
-/** Cấu hình runner (agents.yaml). Kiểm tra bằng tay (không phụ thuộc thư viện) — lỗi gom thành danh sách tiếng Việt. */
 export interface ExecutorConfig {
   kind: ExecutorKind;
   bin: string;
@@ -10,78 +9,37 @@ export interface ExecutorConfig {
   home?: string;
   timeoutMin: number;
   maxBudgetUsd?: number;
-  /** claude: `--max-turns` (số vòng gọi tool tối đa của một phiên). Không đặt = không giới hạn. */
   maxTurns?: number;
-  /**
-   * Cấu hình nhẹ cho phiên chat_mention / meeting_turn (TEST-141): mỗi trường đè trường cùng tên của executor, không đặt = dùng executor.
-   * Phiên ngắn chỉ gọi vài tool MCP rồi viết một tin → model nhỏ, ngân sách / số vòng thấp. Xem {@link lightExecutor}.
-   */
   light?: { model?: string; maxBudgetUsd?: number; maxTurns?: number };
   extraArgs: string[];
-  /**
-   * Lệnh phải có trong PATH của agent (TEST-180), vd `[ssh, gh, curl]` cho bot DevOps: hướng dẫn dự án bảo agent chạy lệnh nào thì máy chạy agent
-   * phải có lệnh đó. `doctor` / lúc khởi động kiểm tra — thiếu thì agent tắt (báo ngay, không hỏng giữa phiên deploy). Tên lệnh hoặc đường dẫn tuyệt đối.
-   */
   requiredBins: string[];
-  /** custom */
   args?: string[];
   resumeArgs?: string[];
   outputFormat: 'text' | 'json';
 }
 
-/**
- * Nơi agent làm việc: worktree riêng + push + PR (mặc định) | in_place = ngay trong `repo`, commit vào nhánh đang checkout rồi runner push nhánh đó lên origin, KHÔNG PR
- * | none = agent nghiệp vụ (TEST-80): không repo / git / PR, CLI chạy trong thư mục trống dưới `data_dir`, chỉ có tool MCP
- * | review = bot review: `repo` là bản clone RIÊNG chỉ để review, dùng lại cho mọi việc — trước mỗi phiên theo dõi runner dọn sạch rồi checkout
- * commit cần review (không tạo worktree theo việc); không nhận việc giao làm.
- */
 export type WorkspaceMode = 'worktree' | 'in_place' | 'none' | 'review';
 
 export interface WorkspaceConfig {
   mode: WorkspaceMode;
-  /** in_place: cho phép chạy khi đang ở nhánh base / main / master (mặc định từ chối). */
   allowBaseBranch: boolean;
-  /** in_place / review: cho phép repo có file .env ở gốc (CLI chạy trong repo nên đọc được .env đó). Mặc định không. */
   allowEnvFiles: boolean;
-  /**
-   * none (TEST-163): phiên việc có công cụ có sẵn của CLI (chạy lệnh, đọc / ghi file trong thư mục việc) dù không có repo — cho bot thiết kế
-   * (curl tải ảnh lên create_upload), DevOps (gh / ssh theo hướng dẫn). Mặc định false = chỉ tool MCP. Phiên chat / họp vẫn chỉ MCP.
-   */
   builtinTools: boolean;
-  /**
-   * TEST-288 — worktree / in_place / review, adapter có `caps.plugins` (claude): mỗi job nạp `.claude/skills` + `.claude/agents` của từng repo
-   * dự án (bản ở `origin/<base_branch>`) thành plugin `<tên repo>:`. Mặc định bật. Chat / họp / mode none không nạp.
-   */
   projectSkills: boolean;
-  /** TEST-288: nạp cả `.claude/commands` (mặc định tắt — tránh `/commit`, `/officehub-update` chồng luồng commit / trạng thái của runner). */
   projectCommands: boolean;
 }
 
-/**
- * Nơi làm của agent cho MỘT dự án OfficeHub (TEST-200): một agent (một mã NV, một bot) nhận việc của nhiều dự án, mỗi dự án một repo /
- * nhánh gốc / mode riêng — một mục của `agents[].projects`. Agent nghiệp vụ (mode none) không khai `projects`: mọi dự án dùng chung nơi
- * làm không repo ({@link defaultWorkspace}, `projectCode` rỗng).
- */
-/** Một repo của dự án (TEST-268): `name` = tên ngắn (thư mục con khi dự án nhiều repo, phạm vi dòng `doctor`), `path` = bản clone của agent. */
 export interface ProjectRepo {
   name: string;
   path: string;
 }
 
 export interface ProjectWorkspace {
-  /** Mã dự án trên OfficeHub (in hoa). '' = nơi làm không repo của agent mode none (mọi dự án). */
   projectCode: string;
-  /** Id dự án — runner đổi từ mã lúc khởi động / `doctor` (MCP get_project). Chưa có = chưa đổi được, mục này chưa nhận việc. */
   projectId?: string;
-  /**
-   * Các repo của dự án (TEST-268): `repo` đơn → một mục (tên = tên thư mục); `repos` → nhiều mục (BE / FE / APP). Một việc dùng cả các repo,
-   * agent tự xem cần sửa repo nào. Mode none → rỗng.
-   */
   repos: ProjectRepo[];
-  /** Nhánh việc tách từ `origin/<nhánh này>`, PR merge vào nó — dùng chung MỌI repo của dự án. Mode none không dùng. */
   baseBranch: string;
   workspace: WorkspaceConfig;
-  /** Lý do dự án đang tắt (mã không thấy trên OfficeHub, agent không phải thành viên, repo lỗi) — `doctor` / khởi động ghi; agent vẫn chạy. */
   problem?: string;
 }
 
@@ -91,28 +49,15 @@ export interface AgentConfig {
   telegramToken: string;
   token: string;
   envFile?: string;
-  /**
-   * `workspace` cấp agent: mode none = agent nghiệp vụ (không repo, không `projects`); mode khác = mặc định cho mục `projects` không khai
-   * `workspace`. Lúc chạy job đừng đọc trường này — dùng {@link workspaceFor}.
-   */
   workspace: WorkspaceConfig;
-  /** Repo theo dự án (TEST-200) — agent có repo BẮT BUỘC khai ít nhất một mục; agent mode none thì rỗng. */
   projects: ProjectWorkspace[];
   executor: ExecutorConfig;
 }
 
-/**
- * Dọn dữ liệu việc đã xong khỏi máy (`runner.cleanup`, TEST-247): worktree, transcript CLI, thư mục chạy, log job.
- * Chỉ xoá khi không mất gì (không còn thay đổi chưa commit, commit đã có trên origin, transcript đã gửi lên cloud).
- */
 export interface CleanupConfig {
-  /** Mặc định bật. Tắt → không dọn theo nhịp; lệnh `cleanup` vẫn chạy được. */
   enabled: boolean;
-  /** Việc đã Xong, phiên chat / họp: dọn khi lần chạy cuối đã cách ngần này giờ (mặc định 24 — việc bị mở lại ngay vẫn còn worktree). */
   afterDoneHours: number;
-  /** Việc chưa Xong mà không chạy ngần này ngày (bị bỏ / xoá / đổi người) → cũng dọn (mặc định 30). */
   staleDays: number;
-  /** Thư mục log `jobs/{id}` (output.log, activity.log) giữ ngần này ngày sau khi job kết thúc (mặc định 14). */
   logsKeepDays: number;
 }
 
@@ -123,30 +68,19 @@ export interface RunnerConfig {
   dataDir: string;
   worktreesDir: string;
   maxParallel: number;
-  /** Nhánh gốc mặc định cho mục `projects` không khai `base_branch` riêng (`runner.base_branch`, mặc định main). */
   baseBranch: string;
-  /** Định dạng log của runner: auto (terminal → pretty, còn lại json) | json | pretty. */
   logFormat: 'auto' | 'json' | 'pretty';
-  /** Gửi sự kiện "agent đang làm gì" lên OfficeHub cho người xem trực tiếp trong 3D (TEST-99). Mặc định bật. */
   activityStream: boolean;
-  /** Mỗi lần `start`, xếp luôn các việc đang giao cho agent mà không chờ tin đánh thức (TEST-158). Mặc định bật. */
   startupCatchup: boolean;
-  /** File chạy git (TEST-46). Không đặt = "git" trong PATH. */
   gitBin: string;
-  /**
-   * Loại phiên dùng MCP Code Mode (TEST-273, máy chủ: TEST-272): `runner.mcp_codemode: [chat, meeting]` → URL MCP của phiên đó thêm `codemode=1`
-   * (`tools/list` = search_tools + execute + tool ghi của hồ sơ; tool đọc gọi trong execute). Mặc định rỗng = tắt.
-   */
   mcpCodeMode: CodeModeKind[];
   cleanup: CleanupConfig;
   agents: AgentConfig[];
 }
 
-/** Loại phiên bật được Code Mode — phiên `task` (Claude Code có Bash, đọc nhiều kết quả) tạm giữ nguyên. */
 export const CODE_MODE_KINDS = ['chat', 'meeting'] as const;
 export type CodeModeKind = (typeof CODE_MODE_KINDS)[number];
 
-/** Phiên loại `kind` (chat / meeting / task…) có dùng Code Mode không. */
 export const codeModeFor = (c: Pick<RunnerConfig, 'mcpCodeMode'>, kind: string): boolean =>
   (c.mcpCodeMode as readonly string[]).includes(kind);
 
@@ -156,46 +90,31 @@ export class ConfigError extends Error {
   }
 }
 
-/** Tên nhánh git thông dụng (chữ, số, `._/-`; không bắt đầu bằng `-` — không bị hiểu thành cờ của lệnh git). */
 const BRANCH_NAME = /^[A-Za-z0-9_][A-Za-z0-9._/-]*$/;
 
-/** Tên repo trong `projects[].repos` (TEST-268): chữ thường, số, `-`. */
 const REPO_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
-/** Mã dự án OfficeHub (đã in hoa), vd TEST, WEB-2026. */
 const PROJECT_CODE = /^[A-Z0-9][A-Z0-9._-]{0,39}$/;
 
-/** Nơi làm dùng cho MỌI dự án của agent mode none (không repo); agent có repo → null (chỉ dự án khai trong `projects` mới có nơi làm). */
 export const defaultWorkspace = (a: AgentConfig): ProjectWorkspace | null =>
   a.workspace.mode === 'none' ? { projectCode: '', repos: [], baseBranch: '', workspace: a.workspace } : null;
 
-/** Dự án khai nhiều repo (TEST-268) — một repo thì mọi thứ (đường dẫn worktree, prompt, bình luận) giữ như trước. */
 export const multiRepo = (w: Pick<ProjectWorkspace, 'repos'>) => w.repos.length > 1;
 
-/** Mọi nơi làm của agent: nơi làm không repo (mode none) hoặc từng mục `projects`. */
 export const agentWorkspaces = (a: AgentConfig): ProjectWorkspace[] => {
   const fallback = defaultWorkspace(a);
   return fallback ? [fallback, ...a.projects] : [...a.projects];
 };
 
-/** Mục `projects` của một dự án (theo id đã đổi từ mã) — kể cả mục đang tắt. */
 export const declaredProject = (a: AgentConfig, projectId: string): ProjectWorkspace | undefined =>
   a.projects.find((p) => !!p.projectId && p.projectId.toLowerCase() === projectId.toLowerCase());
 
-/**
- * Nơi làm (repo / nhánh gốc / mode) của agent cho việc thuộc dự án `projectId` (TEST-200): mục `projects` của dự án đó; agent mode none →
- * nơi làm không repo cho mọi dự án; dự án không khai, hoặc mục của dự án đang tắt (`problem`) → null = việc của dự án này không chạy trên máy này.
- */
 export function workspaceFor(a: AgentConfig, projectId: string): ProjectWorkspace | null {
   const declared = declaredProject(a, projectId);
   if (declared) return declared.problem ? null : declared;
   return defaultWorkspace(a);
 }
 
-/**
- * Các nhánh gốc của mọi cặp (agent, dự án) dùng chung một repo (đã sắp xếp, không trùng) — hook pre-push nằm ở `.git/hooks` chung của repo
- * nên phải chặn push lên nhánh gốc của MỌI nơi dùng repo đó, và nội dung hook không được đổi qua lại theo agent / dự án vừa chạy.
- */
 export const repoBaseBranches = (config: Pick<RunnerConfig, 'agents'>, repo: string): string[] =>
   [
     ...new Set(
@@ -212,10 +131,8 @@ const int = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) ? v : 
 const strList = (v: unknown) =>
   Array.isArray(v) && v.every((x) => typeof x === 'string') ? (v as string[]) : undefined;
 
-/** Username bot Telegram chuẩn hoá: "@…" chữ thường. */
 export const normalizeBot = (v: string) => '@' + v.trim().replace(/^@/, '').toLowerCase();
 
-/** `child` có nằm trong (hoặc trùng) `parent` không. */
 export const isInside = (child: string, parent: string) => {
   const rel = relative(resolve(parent), resolve(child));
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
@@ -254,7 +171,6 @@ export function parseConfig(raw: unknown): RunnerConfig {
   const cleanup = parseCleanup(rn.cleanup, p);
   const mcpCodeMode = parseCodeMode(rn.mcp_codemode, p);
 
-  /** `workspace` của agent / một mục projects: mode + cờ; ghi lỗi vào danh sách, luôn trả giá trị đã chuẩn hoá. */
   const parseWorkspace = (raw: unknown, at: string): WorkspaceConfig => {
     const w = (raw ?? {}) as Record<string, unknown>;
     const mode = w.mode ?? 'worktree';
@@ -276,7 +192,6 @@ export function parseConfig(raw: unknown): RunnerConfig {
       projectCommands: w.project_commands === true,
     };
   };
-  /** Repo phải là đường dẫn tuyệt đối, ngoài `worktrees_dir`. Trả true khi đạt. */
   const checkRepo = (repo: string | undefined, at: string): boolean => {
     if (!repo || !isAbsolute(repo)) p.push(`${at}.repo phải là đường dẫn tuyệt đối`);
     else if (worktreesDir && isInside(repo, worktreesDir))
@@ -284,10 +199,6 @@ export function parseConfig(raw: unknown): RunnerConfig {
     else return true;
     return false;
   };
-  /**
-   * Repo của một mục projects (TEST-268): `repo` đơn (tương thích — một mục, tên = tên thư mục) hoặc `repos: [{ name, path }]`. Khai cả hai,
-   * `repos` rỗng, tên sai / trùng, path trùng → lỗi. Trả null khi có lỗi.
-   */
   const parseRepos = (x: any, pt: string): ProjectRepo[] | null => {
     const hasRepo = x?.repo !== undefined && x?.repo !== null;
     const hasRepos = x?.repos !== undefined && x?.repos !== null;
@@ -346,7 +257,6 @@ export function parseConfig(raw: unknown): RunnerConfig {
     const projectList: any[] = Array.isArray(a?.projects) ? a.projects : [];
     if (mode === 'none' && projectList.length)
       p.push(`${at}: workspace.mode none (agent nghiệp vụ, không repo) không khai được projects`);
-    // Repo chỉ khai theo dự án (TEST-200). Mode none (agent nghiệp vụ) không có repo; `repo` khai ở cấp agent thì bỏ qua.
     if (mode !== 'none') {
       if (a?.repo !== undefined && a?.repo !== null)
         p.push(`${at}.repo không còn dùng — chuyển vào ${at}.projects: [{ project: <mã dự án OfficeHub>, repo: … }]`);
@@ -357,8 +267,6 @@ export function parseConfig(raw: unknown): RunnerConfig {
           `${at}.projects bắt buộc — mỗi dự án OfficeHub agent làm một mục (project + repo); agent không repo dùng workspace.mode none`,
         );
     }
-    // worktrees_dir NẰM TRONG repo được phép (vd .officehub-runner/worktrees): EnvLoader dừng ở gốc worktree (.git) nên không đọc .env của
-    // repo chính; `doctor` / khởi động bắt buộc thư mục đó đã gitignore.
     const envFile = str(a?.env_file);
     if (envFile && !isAbsolute(envFile)) p.push(`${at}.env_file phải là đường dẫn tuyệt đối`);
     const e = a?.executor ?? {};
@@ -373,7 +281,6 @@ export function parseConfig(raw: unknown): RunnerConfig {
     const maxTurns = int(e.max_turns);
     if (e.max_turns !== undefined && (maxTurns === undefined || maxTurns < 1 || maxTurns > 500))
       p.push(`${at}.executor.max_turns là số nguyên từ 1 đến 500`);
-    // TEST-141: cấu hình nhẹ cho chat / họp
     let light: ExecutorConfig['light'];
     if (e.light !== undefined && e.light !== null) {
       const l = e.light;
@@ -424,12 +331,10 @@ export function parseConfig(raw: unknown): RunnerConfig {
     if (executor)
       for (const problem of adapters[executor.kind].configProblems?.(executor) ?? [])
         p.push(`${at}.executor.${problem}`);
-    // Nhánh gốc đi theo DỰ ÁN (repo nào nhánh nấy) — không khai ở cấp agent.
     if (a?.base_branch !== undefined && a?.base_branch !== null)
       p.push(
         `${at}.base_branch không còn dùng — khai ở từng mục ${at}.projects[].base_branch (bỏ trống = runner.base_branch)`,
       );
-    // TEST-200: repo theo dự án — mỗi mục một dự án OfficeHub; base_branch không khai → runner.base_branch, workspace không khai → cấp agent.
     const projects: ProjectWorkspace[] = [];
     const seenProjects = new Set<string>();
     projectList.forEach((x: any, j: number) => {
@@ -446,7 +351,6 @@ export function parseConfig(raw: unknown): RunnerConfig {
       const own = x?.workspace === undefined || x?.workspace === null ? workspace : parseWorkspace(x.workspace, pt);
       if (own.mode === 'none')
         p.push(`${pt}.workspace.mode none không dùng trong projects (dự án không repo thì không khai)`);
-      // TEST-270: in_place / review nhiều repo — CLI chạy ở thư mục cha CHUNG của các repo (không gom bằng symlink).
       if (
         (own.mode === 'in_place' || own.mode === 'review') &&
         repos &&
@@ -476,8 +380,6 @@ export function parseConfig(raw: unknown): RunnerConfig {
         executor,
       });
   });
-  // in_place làm việc thẳng trong repo (không có worktree ngăn cách), review dọn sạch (reset --hard + clean) repo trước mỗi phiên → repo đó
-  // không được dùng chung với agent khác hay dự án khác: xét trên từng path của mọi cặp (agent, dự án) — dự án nhiều repo: từng repo (TEST-268).
   const places = agents.flatMap((a) =>
     agentWorkspaces(a)
       .filter((w) => w.workspace.mode !== 'none')
@@ -506,7 +408,6 @@ export function parseConfig(raw: unknown): RunnerConfig {
   };
 }
 
-/** `runner.mcp_codemode` (TEST-273): danh sách loại phiên trong {@link CODE_MODE_KINDS}; bỏ trống = tắt. */
 function parseCodeMode(raw: unknown, p: string[]): CodeModeKind[] {
   if (raw === undefined || raw === null) return [];
   const bad = () =>
@@ -520,7 +421,6 @@ function parseCodeMode(raw: unknown, p: string[]): CodeModeKind[] {
   return [...new Set(kinds.filter((k): k is CodeModeKind => (CODE_MODE_KINDS as readonly string[]).includes(k)))];
 }
 
-/** `runner.cleanup` (TEST-247): mọi trường tuỳ chọn; sai kiểu / ngoài khoảng → ghi lỗi vào `p`. */
 function parseCleanup(raw: unknown, p: string[]): CleanupConfig {
   const c = (raw ?? {}) as Record<string, unknown>;
   if (raw !== undefined && (typeof raw !== 'object' || raw === null))
@@ -543,10 +443,6 @@ function parseCleanup(raw: unknown, p: string[]): CleanupConfig {
   };
 }
 
-/**
- * Executor cho phiên chat / họp (TEST-141): trường nào `light` có thì đè, còn lại giữ executor của agent (không khai báo `light` → y như cũ).
- * Kết quả không còn `light` (tránh áp hai lần).
- */
 export function lightExecutor(e: ExecutorConfig): ExecutorConfig {
   const { light, ...base } = e;
   if (!light) return base;
@@ -558,7 +454,6 @@ export function lightExecutor(e: ExecutorConfig): ExecutorConfig {
   };
 }
 
-/** Đọc file cấu hình YAML. Cảnh báo (không chặn) khi file đọc được bởi người khác. */
 export function loadConfig(path: string): { config: RunnerConfig; warnings: string[] } {
   if (!existsSync(path)) throw new ConfigError([`Không thấy file cấu hình ${path}`]);
   const warnings: string[] = [];
@@ -567,7 +462,6 @@ export function loadConfig(path: string): { config: RunnerConfig; warnings: stri
   return { config: parseConfig(Bun.YAML.parse(readFileSync(path, 'utf8'))), warnings };
 }
 
-/** Đọc env_file dạng KEY=VALUE (bỏ dòng trống / #). Không hỗ trợ nội suy. */
 export function readEnvFile(path: string): Record<string, string> {
   const env: Record<string, string> = {};
   for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {

@@ -6,7 +6,6 @@ using static OfficeHub.Mcp.Tools.ToolHelpers;
 
 namespace OfficeHub.Mcp.Tools;
 
-/// <summary>Luồng duyệt dùng chung (nghỉ phép, giải trình, tăng ca). Ai được duyệt bước nào do Api quyết định.</summary>
 [McpServerToolType]
 public sealed class ApprovalTools
 {

@@ -15,14 +15,10 @@ namespace OfficeHub.Modules.Projects.Features;
 public sealed record MilestoneDto(Guid Id, int Order, string Title, DateOnly? DueOn, MilestoneStatus Status, Guid? InstallmentId, string? InstallmentTitle,
     DateOnly? InstallmentDueOn, DateOnly? AcceptedOn, string? AcceptedByName, string? Note, int TasksOpen, int TasksDone, List<MilestoneAttachmentDto> Attachments);
 public sealed record UpsertMilestone(string Title, DateOnly? DueOn = null, Guid? InstallmentId = null, string? Note = null);
-/// <param name="Force">true = vẫn nghiệm thu khi mốc còn việc chưa xong (TEST-276); false mà còn việc mở → 409 kèm openTasks + tasks.</param>
-/// <param name="UploadIds">Vé tải lên biên bản / ảnh (<c>POST /milestones/{mid}/uploads</c>) gắn ngay khi nghiệm thu (TEST-277); không bắt buộc.</param>
 public sealed record AcceptMilestone(DateOnly AcceptedOn, string? Note = null, bool Force = false, List<Guid>? UploadIds = null);
 public sealed record MilestoneOpenTaskDto(string Code, string Title);
-/// <param name="Reason">Lý do huỷ nghiệm thu (bắt buộc, ≤ 500 ký tự — TEST-278).</param>
 public sealed record UnacceptMilestone(string? Reason);
 
-/// <summary>Mốc nghiệm thu. Gắn đợt thu của một trong các hợp đồng bán của dự án; nghiệm thu → đợt thu đến hạn (module Sales báo kế toán + người phụ trách HĐ).</summary>
 internal static class MilestoneEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -96,7 +92,7 @@ internal static class MilestoneEndpoints
         var (m, p) = await LoadAsync(mid, db, ct);
         if (m is null || p is null || !v.CanSee(p.Id)) return TypedResults.NotFound();
         if (!v.CanManage(p.Id)) return ProjectEndpoints.Forbidden("Chỉ quản lý dự án hoặc HR được sửa mốc");
-        if (p.Status != ProjectStatus.Active) return Problems.Conflict("Dự án đã đóng"); // TEST-249
+        if (p.Status != ProjectStatus.Active) return Problems.Conflict("Dự án đã đóng");
         if (m.Status == MilestoneStatus.Accepted && r.InstallmentId != m.InstallmentId) return Problems.Conflict("Mốc đã nghiệm thu, không đổi đợt thu");
         var val = await ValidateAsync(r, p, mid, db, sales, ct);
         if (val.Failed) return val.Problem();
@@ -112,13 +108,12 @@ internal static class MilestoneEndpoints
         var (m, p) = await LoadAsync(mid, db, ct);
         if (m is null || p is null || !v.CanSee(p.Id)) return TypedResults.NotFound();
         if (!v.CanManage(p.Id)) return ProjectEndpoints.Forbidden("Chỉ quản lý dự án hoặc HR được xoá mốc");
-        if (p.Status != ProjectStatus.Active) return Problems.Conflict("Dự án đã đóng"); // TEST-249
+        if (p.Status != ProjectStatus.Active) return Problems.Conflict("Dự án đã đóng");
         if (m.Status == MilestoneStatus.Accepted) return Problems.Conflict("Mốc đã nghiệm thu, không xoá được");
-        // TEST-277: tệp đã gắn (dòng xoá theo cascade) + vé đang treo của mốc → xoá file S3 sau khi xoá DB (vé: cả key tạm)
         var keys = await db.MilestoneAttachments.Where(a => a.MilestoneId == mid).Select(a => a.FileKey).ToListAsync(ct);
         var tickets = await db.MilestoneUploadTickets.Where(x => x.MilestoneId == mid).ToListAsync(ct);
         db.MilestoneUploadTickets.RemoveRange(tickets);
-        db.Milestones.Remove(m); // việc gắn mốc → MilestoneId = null (FK SetNull)
+        db.Milestones.Remove(m);
         await db.SaveChangesAsync(ct);
         await CommentFileEndpoints.DeleteFilesAsync(files,
             keys.Concat(tickets.SelectMany(x => new[] { x.FileKey, S3FileStorage.StagingPrefix + x.FileKey })), ct);
@@ -132,7 +127,7 @@ internal static class MilestoneEndpoints
         var (m, p) = await LoadAsync(mid, db, ct);
         if (m is null || p is null || !v.CanSee(p.Id)) return TypedResults.NotFound();
         if (!v.CanManage(p.Id)) return ProjectEndpoints.Forbidden("Chỉ quản lý dự án hoặc HR được nghiệm thu");
-        if (p.Status != ProjectStatus.Active) return Problems.Conflict("Dự án đã đóng"); // TEST-249
+        if (p.Status != ProjectStatus.Active) return Problems.Conflict("Dự án đã đóng");
         if (m.Status == MilestoneStatus.Accepted) return Problems.Conflict("Mốc đã nghiệm thu");
         if (r.AcceptedOn > clock.Today) return new Validation().Add("acceptedOn", "Ngày nghiệm thu không ở tương lai").Problem();
         var open = db.Tasks.Where(t => t.MilestoneId == m.Id && t.CompletedAt == null);
@@ -146,7 +141,6 @@ internal static class MilestoneEndpoints
                 ["tasks"] = list.Select(t => new MilestoneOpenTaskDto(EffortRules.TaskCode(p.Code, t.Number), t.Title)).ToList(),
             });
         }
-        // TEST-277: gắn biên bản / ảnh trong cùng lần nghiệm thu — tệp lỗi thì chưa nghiệm thu
         var uploadIds = (r.UploadIds ?? []).Where(u => u != Guid.Empty).Distinct().ToList();
         var (invalid, notReady) = await MilestoneFileEndpoints.AttachTicketsAsync(m.Id, uploadIds, v, db, files, clock.Now, ct);
         if (invalid is not null) return invalid;
@@ -161,16 +155,12 @@ internal static class MilestoneEndpoints
             && await sales.MarkAcceptedAsync(iid, r.AcceptedOn, m.Title, $"{p.Code} · {p.Name}",
                 await db.MilestoneAttachments.CountAsync(a => a.MilestoneId == m.Id, ct), ct) is { } before)
         {
-            m.InstallmentDueBefore = before; // TEST-278: huỷ nghiệm thu trả lại hạn này
+            m.InstallmentDueBefore = before;
             await db.SaveChangesAsync(ct);
         }
         return TypedResults.NoContent();
     }
 
-    /// <summary>
-    /// Huỷ nghiệm thu (bấm nhầm — TEST-278): quản lý dự án / HR, bắt buộc lý do. Đợt thu gắn mốc đã có tiền thu → 409, không đổi gì. Được → module Sales trả lại
-    /// hạn đợt thu cũ (nếu kế toán chưa sửa) + báo kế toán; mốc về Chưa nghiệm thu, lý do nối vào ghi chú. Tệp biên bản (TEST-277) giữ nguyên.
-    /// </summary>
     private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> UnacceptAsync(Guid mid, UnacceptMilestone r, ClaimsPrincipal user,
         ProjectsDbContext db, ProjectAccess access, ISalesContractsLookup sales, ProjectClock clock, CancellationToken ct)
     {

@@ -15,6 +15,13 @@ jobs:
       - run: dotnet build -warnaserror
       - run: dotnet test --no-build
 
+  comments:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun scripts/check-comments.ts
+
   frontend:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: frontend } }

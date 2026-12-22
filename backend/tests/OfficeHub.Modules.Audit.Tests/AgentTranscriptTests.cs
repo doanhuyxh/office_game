@@ -9,7 +9,6 @@ using OfficeHub.Modules.Audit.Infrastructure;
 
 namespace OfficeHub.Modules.Audit.Tests;
 
-/// <summary>TEST-144: transcript phiên agent — kiểm tra bản gửi lên, mã hoá như lương (AES-GCM) trước khi lên S3, tên file tải về.</summary>
 public class AgentTranscriptTests
 {
     private static byte[] Gzip(string text)
@@ -60,10 +59,9 @@ public class AgentTranscriptTests
         var gz = Gzip("{\"type\":\"assistant\",\"text\":\"bí mật nghiệp vụ\"}\n");
         var sealedBytes = AgentTranscriptStore.Seal(crypto, gz);
         var stored = Encoding.UTF8.GetString(sealedBytes);
-        Assert.StartsWith("v2:", stored); // cùng định dạng / khoá với lương, CCCD
+        Assert.StartsWith("v2:", stored);
         Assert.DoesNotContain(Convert.ToBase64String(gz), stored);
         Assert.Equal(gz, AgentTranscriptStore.Open(crypto, sealedBytes));
-        // Khoá khác / file bị sửa → không mở được
         var other = new AesGcmFieldEncryptor(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
         Assert.ThrowsAny<CryptographicException>(() => AgentTranscriptStore.Open(other, sealedBytes));
         Assert.Equal(64, AgentTranscriptStore.Sha256Hex(gz).Length);

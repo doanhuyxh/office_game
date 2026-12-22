@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
-/** Bề ngang thật (px) của phần tử — biểu đồ SVG vẽ theo px thật để chữ trục không co lại trên điện thoại. */
 export function useElementWidth<T extends HTMLElement>(fallback = 640) {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(fallback);

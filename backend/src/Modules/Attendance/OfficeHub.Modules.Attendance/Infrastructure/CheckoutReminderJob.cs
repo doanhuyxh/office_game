@@ -10,11 +10,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Attendance.Infrastructure;
 
-/// <summary>
-/// Mỗi 10 phút: (1) hết ca mà vẫn đang "vào" → nhắc chấm ra; (2) sáng hôm sau, hôm qua thiếu giờ ra và chưa giải trình → nhắc gửi giải trình.
-/// Mỗi (nhân viên, ngày, loại) nhắc tối đa 1 lần (bảng attendance.reminders). Mặc định chỉ chuông; email bật bằng Attendance__Reminders__Email.
-/// Chỉ chạy trong host Api, giả định một instance.
-/// </summary>
 internal sealed class CheckoutReminderJob(IServiceScopeFactory scopes, IOptionsMonitor<ReminderSettings> settings, ILogger<CheckoutReminderJob> log, JobMonitor monitor)
     : BackgroundService
 {
@@ -23,7 +18,7 @@ internal sealed class CheckoutReminderJob(IServiceScopeFactory scopes, IOptionsM
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         var job = monitor.Register("attendance.checkout-reminder", "Nhắc quên chấm ra", Interval);
-        await Task.Delay(TimeSpan.FromSeconds(45), stop); // đợi migration / seed xong
+        await Task.Delay(TimeSpan.FromSeconds(45), stop);
         using var timer = new PeriodicTimer(Interval);
         do
         {
@@ -50,7 +45,6 @@ internal sealed class CheckoutReminderJob(IServiceScopeFactory scopes, IOptionsM
         if (employees.Count == 0) return 0;
         var ids = employees.Keys.ToList();
 
-        // Lần chấm cuối trong ngày của từng người (hôm nay, hôm qua)
         var last = await db.Events.AsNoTracking()
             .Where(e => ids.Contains(e.EmployeeId) && (e.WorkDate == today || e.WorkDate == yesterday))
             .GroupBy(e => new { e.EmployeeId, e.WorkDate })
@@ -61,7 +55,6 @@ internal sealed class CheckoutReminderJob(IServiceScopeFactory scopes, IOptionsM
         bool already(Guid emp, DateOnly d, ReminderKind k) => sent.Any(x => x.EmployeeId == emp && x.WorkDate == d && x.Kind == k);
 
         var count = 0;
-        // (1) Hôm nay: quên chấm ra
         foreach (var x in last.Where(x => x.WorkDate == today && x.Type == PunchType.In && !already(x.EmployeeId, today, ReminderKind.Checkout)))
         {
             var shift = await svc.ShiftForAsync(x.EmployeeId, today, ct);
@@ -73,7 +66,6 @@ internal sealed class CheckoutReminderJob(IServiceScopeFactory scopes, IOptionsM
             count++;
         }
 
-        // (2) Hôm qua: thiếu giờ ra, chưa giải trình
         var openYesterday = last.Where(x => x.WorkDate == yesterday && x.Type == PunchType.In && !already(x.EmployeeId, yesterday, ReminderKind.MissingCheckout))
             .Select(x => x.EmployeeId).ToList();
         if (openYesterday.Count > 0)
@@ -96,7 +88,6 @@ internal sealed class CheckoutReminderJob(IServiceScopeFactory scopes, IOptionsM
         return count;
     }
 
-    /// <summary>Ghi dấu đã nhắc trước khi gửi; trùng khoá (lần chạy song song) → bỏ qua.</summary>
     private static async Task<bool> MarkAsync(AttendanceDbContext db, Guid employeeId, DateOnly day, ReminderKind kind, DateTimeOffset now, CancellationToken ct)
     {
         var r = new AttendanceReminder { EmployeeId = employeeId, WorkDate = day, Kind = kind, SentAt = now };

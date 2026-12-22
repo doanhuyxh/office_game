@@ -1,5 +1,3 @@
-// Test tích hợp cả luồng, KHÔNG cần mạng / OfficeHub / Telegram thật:
-// Telegram giả + MCP giả (Bun.serve) + CLI agent giả (script sh, adapter custom) + repo git có origin là repo bare tạm.
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,23 +18,15 @@ const root = mkdtempSync(join(tmpdir(), 'runner-flow-'));
 const comments: { task: string; content: string }[] = [];
 let authOk = true;
 const presence: any[] = [];
-/** Phiên mức dùng AI runner gửi tới /mcp/usage (TEST-135), theo thứ tự nhận. */
 const usage: any[] = [];
-/** Sự kiện xem trực tiếp runner gửi tới /mcp/activity (TEST-99), theo thứ tự nhận. */
 const activity: any[] = [];
-/** true = /mcp/activity nhận request rồi im lặng (máy chủ treo) — job vẫn phải xong. */
 let activityHang = false;
-/** Kết quả MCP list_my_tasks (TEST-158); null = tool chưa có (OfficeHub bản cũ) → lỗi. */
 let mine: any[] | null = null;
 let mineCalls = 0;
-/** Thay kết quả MCP get_task trong một test (TEST-180: đọc lại việc sau phiên follow); null = dùng `tasks`. */
 let getTaskHook: ((a: any) => any) | null = null;
-/** > 0 → get_task trả lỗi MCP ngần ấy lần (máy chủ tạm lỗi — runner phải thử lại nhận tin). */
 let getTaskFails = 0;
-/** Kết quả MCP get_project theo mã dự án (TEST-200); mã không có ở đây → tool trả lỗi (không thấy dự án). */
 const HUB_PROJECTS: Record<string, any> = { TEST: { project: { id: P, code: 'TEST', canWork: true } } };
 let hubProjects = HUB_PROJECTS;
-/** Kết quả MCP list_chats (TEST-81). */
 let chats: any[] = [];
 let updatesServed = false;
 const servers: { stop: () => void }[] = [];
@@ -75,10 +65,6 @@ const run = async (cmd: string[], cwd: string) => {
   return r.out;
 };
 
-/**
- * HEAD của `dir`, hash ngắn (7 ký tự) có cả chữ số lẫn chữ cái: `commitRefs` bỏ chuỗi hex toàn số / toàn chữ
- * (tránh nhầm số thường) → hash ngẫu nhiên như "1234567" (~4%) làm test chập chờn. Không đạt → đổi message, commit lại.
- */
 const refHead = async (dir: string) => {
   for (let i = 0; ; i++) {
     const h = await run(['git', 'rev-parse', 'HEAD'], dir);
@@ -88,7 +74,6 @@ const refHead = async (dir: string) => {
 };
 
 beforeAll(async () => {
-  // repo: origin bare + bản clone của agent
   const origin = join(root, 'origin.git'),
     seed = join(root, 'seed'),
     repo = join(root, 'agent-repo');
@@ -100,11 +85,9 @@ beforeAll(async () => {
   await run(['git', 'remote', 'add', 'origin', origin], seed);
   await run(['git', 'push', 'origin', 'main'], seed);
   await run(['git', 'clone', origin, repo], root);
-  // TEST-46: danh tính lấy từ cấu hình git sẵn có (ở đây: cấu hình của repo) — runner không tự đặt
   await run(['git', 'config', 'user.name', 'Chu Du An'], repo);
   await run(['git', 'config', 'user.email', 'owner@example.vn'], repo);
 
-  // MCP giả
   const mcp = Bun.serve({
     port: 0,
     async fetch(req) {
@@ -155,7 +138,6 @@ beforeAll(async () => {
       return reply({ isError: true, content: [{ type: 'text', text: 'tool lạ' }] });
     },
   });
-  // Telegram giả: lần đầu trả 2 tin (1 hợp lệ, 1 người thật giả mạo), sau đó trả rỗng
   const tg = Bun.serve({
     port: 0,
     async fetch(req) {
@@ -202,7 +184,6 @@ beforeAll(async () => {
   });
   servers.push(mcp, tg);
 
-  // CLI agent giả: ghi tham số + kiểm tra env, commit một file (TEST-46: sửa agent-runner/), in dòng JSON kết quả
   const bin = join(root, 'fake-agent.sh');
   writeFileSync(
     bin,
@@ -223,7 +204,7 @@ echo '{"session_id":"sess-xyz","model":"fake-model-1","cost_usd":0.42,"input_tok
   );
   chmodSync(bin, 0o755);
   const envFile = join(root, 'agent.env');
-  writeFileSync(envFile, 'APP_MODE=test\n'); // env_file chỉ cho biến thử nghiệm — không còn đặt danh tính git
+  writeFileSync(envFile, 'APP_MODE=test\n');
   process.env.LEAK = 'runner-secret-should-not-pass';
 
   gitBin = Bun.which('git')!;
@@ -276,13 +257,13 @@ test('doctor: CLI, token đúng nhân viên, repo + hook, bot Telegram', async (
   const lines = (await runner.checkAgents()).map(formatFinding);
   expect(lines.filter((l) => l.startsWith('✘'))).toEqual([]);
   expect(lines.join('\n')).toContain('token AI đúng nhân viên');
-  expect(lines.join('\n')).toContain('NV120: CLI custom'); // TEST-64: kind + bin + version + model cấu hình
+  expect(lines.join('\n')).toContain('NV120: CLI custom');
   expect(lines.join('\n')).toContain('model: mặc định của CLI');
   expect(lines.join('\n')).toContain('commit đứng tên Chu Du An <owner@example.vn>');
   expect(lines[0]).toContain(`(${gitBin})`);
   expect(lines.join('\n')).toContain(
     '⚠ NV120 (dự án TEST): repo đang ở nhánh main — nhánh việc tách từ origin/main và PR merge vào main',
-  ); // cảnh báo, không chặn
+  );
   expect(existsSync(join(root, 'agent-repo/.git/hooks/commit-msg'))).toBe(true);
   expect(readFileSync(join(root, 'agent-repo/.git/hooks/pre-push'), 'utf8')).toContain('officehub-agent-runner');
 }, 30000);
@@ -292,32 +273,30 @@ test('tin Telegram hợp lệ → job chạy trong worktree ngoài repo → push
   void runner.listen(s);
   void runner.schedule();
   expect(await waitFor(() => comments.length >= 1)).toBe(true);
-  expect(comments.length).toBe(1); // tin của người thật giả mạo không tạo job
+  expect(comments.length).toBe(1);
   const c = comments[0]!;
   expect(c.task).toBe(T1);
   expect(c.content).toContain('agent-runner');
   expect(c.content).toContain('Chi phí: $0.42');
-  expect(c.content).toContain('- Model: fake-model-1'); // TEST-64: model CLI báo
+  expect(c.content).toContain('- Model: fake-model-1');
   expect(authOk).toBe(true);
   const wt = join(root, 'worktrees/NV120/TEST-45');
   expect(existsSync(join(wt, '.git'))).toBe(true);
   const remote = await sh(['git', 'ls-remote', '--heads', 'origin', 'agent/nv120/test-45'], join(root, 'agent-repo'));
-  expect(remote.out).toContain('agent/nv120/test-45'); // runner đã push nhánh (gh có / không thì PR tuỳ máy)
+  expect(remote.out).toContain('agent/nv120/test-45');
   const job = store.db.query<any, []>(`SELECT * FROM jobs WHERE task_code = 'TEST-45'`).get()!;
   expect(job.status).toBe('done');
   expect(job.model).toBe('fake-model-1');
   expect(job.session_id).toBe('sess-xyz');
   expect(job.cost_usd).toBe(0.42);
   const log = readFileSync(join(root, 'data/jobs', String(job.id), 'output.log'), 'utf8');
-  expect(log).toContain('token=yes'); // OFFICEHUB_TOKEN có trong env + mcp.json dùng biến, không chứa token
+  expect(log).toContain('token=yes');
   expect(log).toContain(`home=${join(root, 'home')}`);
-  expect(log).not.toContain('runner-secret-should-not-pass'); // env của runner không lọt sang CLI
+  expect(log).not.toContain('runner-secret-should-not-pass');
   expect(log).not.toContain(TOKEN);
-  expect(existsSync(join(root, 'data/jobs', String(job.id), 'mcp.json'))).toBe(false); // dọn file tạm
-  // Văn phòng 3D: báo đang làm việc TEST-45 khi bắt đầu, rảnh khi xong
+  expect(existsSync(join(root, 'data/jobs', String(job.id), 'mcp.json'))).toBe(false);
   const working = presence.findIndex((p) => p.state === 'working');
   expect(presence[working]?.task).toStartWith('TEST-45');
-  // TEST-121: push được nhưng gh không tạo được PR (origin là repo bare, không phải GitHub) → ⚠ "Không tạo được PR" thay vì rảnh
   const after = presence.slice(working + 1);
   if (job.pr_url) expect(after.some((p) => p.state === 'idle')).toBe(true);
   else
@@ -328,16 +307,13 @@ test('tin Telegram hợp lệ → job chạy trong worktree ngoài repo → push
       taskId: T1,
       projectId: P,
     });
-  // Xem trực tiếp (TEST-99): bắt đầu phiên kèm tên việc → kết thúc phiên kèm chi phí + model thật
   const start = activity.findIndex((e) => e.kind === 'session_start');
-  expect(activity[start]).toMatchObject({ id: 'session', kind: 'session_start' }); // agent thử không cấu hình model → model thật chỉ có ở session_end
+  expect(activity[start]).toMatchObject({ id: 'session', kind: 'session_start' });
   expect(activity[start].task).toStartWith('TEST-45 · ');
-  // Bộ gửi chạy ở nền (job không chờ nó) → kết thúc phiên tới ngay sau, không nhất thiết trước bình luận
   expect(await waitFor(() => activity.slice(start + 1).some((e) => e.kind === 'session_end'), 3000)).toBe(true);
   const end = activity.slice(start + 1).find((e) => e.kind === 'session_end');
   expect(end).toMatchObject({ id: 'session-end', ok: true, costUsd: 0.42, model: 'fake-model-1' });
   expect(JSON.stringify(activity)).not.toContain(TOKEN);
-  // Mức dùng AI (TEST-135): sau phiên runner gửi /mcp/usage ở nền (CLI tự khai báo: không báo cache → null, không phải 0)
   expect(await waitFor(() => usage.some((u) => u.taskCode === 'TEST-45'), 3000)).toBe(true);
   const u = usage.find((x) => x.taskCode === 'TEST-45');
   expect(u).toMatchObject({ kind: 'task', taskId: T1, projectId: P, executor: 'custom', costUsd: 0.42, turns: null });
@@ -359,8 +335,6 @@ test('tin Telegram hợp lệ → job chạy trong worktree ngoài repo → push
 test('việc được đánh thức lại → nối phiên cũ (resume_args) trong cùng worktree', async () => {
   const s = runner.agents.get('NV120')!;
   const before = comments.length;
-  // Lỗi 2026-11-14 (job TEST-97): bộ gửi "xem trực tiếp" làm runner treo ở cuối job → không ghi kết quả, không bình luận chi phí.
-  // Ở đây /mcp/activity treo hẳn: job vẫn phải xong, ghi kết quả và bình luận như thường (bộ gửi không nằm trên đường đi của job).
   activityHang = true;
   const t0 = Date.now();
   const id = await runner.accept(s, {
@@ -379,7 +353,6 @@ test('việc được đánh thức lại → nối phiên cũ (resume_args) tro
   const args = readFileSync(join(root, 'data/jobs', String(id), 'args.txt'), 'utf8');
   expect(args).toContain('--session sess-xyz');
   expect(args).toContain(join(root, 'worktrees/NV120/TEST-45'));
-  // TEST-142: nối phiên → bỏ đọc lại vai trò / dự án; prompt luôn đòi mục Bàn giao
   const prompt = readFileSync(join(root, 'data/jobs', String(id), 'prompt-copy.md'), 'utf8');
   expect(prompt).toContain('NỐI TIẾP');
   expect(prompt).not.toContain('1. get_my_role');
@@ -411,7 +384,6 @@ test('TEST-142: lần trước cách > 10 phút → phiên mới + đọc Bàn g
   const remoteHead = async () =>
     (await sh(['git', 'ls-remote', '--heads', 'origin', branch], repo)).out.split(/\s/)[0]!;
 
-  // 1) cách 11 phút → không nối phiên (cache đã hết), prompt bảo đọc Bàn giao + lịch sử nhánh
   store.db.run(`UPDATE task_sessions SET updated_at = ? WHERE task_id = ?`, [
     new Date(Date.now() - 11 * 60_000).toISOString(),
     T1,
@@ -422,7 +394,6 @@ test('TEST-142: lần trước cách > 10 phút → phiên mới + đọc Bàn g
   expect(gap.prompt).toContain('1. get_my_role');
   expect(store.session(T1)!.resumes).toBe(0);
 
-  // 2) máy mới: xoá worktree + nhánh local + bảng phiên; nhánh vẫn còn trên origin (đã push ở các job trước)
   const before = await remoteHead();
   expect(before).toMatch(/^[0-9a-f]{40}$/);
   await run(['git', 'worktree', 'remove', '--force', wt], repo);
@@ -430,13 +401,12 @@ test('TEST-142: lần trước cách > 10 phút → phiên mới + đọc Bàn g
   store.db.run(`DELETE FROM task_sessions`);
   const fresh = await runTask();
   expect(fresh.args).not.toContain('--session');
-  expect(fresh.prompt).toContain('ĐÃ TỪNG LÀM'); // nhánh có trên origin → làm tiếp
-  // worktree dựng lại từ origin/<nhánh>: có commit cũ, commit mới nằm trên, push được (fast-forward, hook không chặn)
+  expect(fresh.prompt).toContain('ĐÃ TỪNG LÀM');
   expect((await sh(['git', 'merge-base', '--is-ancestor', before, 'HEAD'], wt)).code).toBe(0);
   const after = await remoteHead();
   expect(after).not.toBe(before);
   expect((await sh(['git', 'merge-base', '--is-ancestor', before, after], repo)).code).toBe(0);
-  expect(comments.at(-1)!.content).not.toContain('git push lỗi'); // (gh không đăng nhập trên máy test → chỉ phần tạo PR báo lỗi)
+  expect(comments.at(-1)!.content).not.toContain('git push lỗi');
 }, 60000);
 
 test('việc không còn giao cho agent → bỏ, không chạy', async () => {
@@ -456,7 +426,6 @@ test('commit đứng tên tài khoản git của máy + trailer Agent / Task; fo
   expect(log.out).toContain('Chu Du An <owner@example.vn>');
   expect(log.out).toContain('Agent: NV120');
   expect(log.out).toContain('Task: TEST-45');
-  // commit của người (không có biến OFFICEHUB_AGENT) → hook không thêm gì
   writeFileSync(join(wt, 'human.txt'), 'x');
   await sh(['git', 'add', 'human.txt'], wt);
   await sh(['git', '-c', 'user.name=Nguoi', '-c', 'user.email=n@n', 'commit', '-qm', 'người sửa'], wt, {
@@ -464,7 +433,6 @@ test('commit đứng tên tài khoản git của máy + trailer Agent / Task; fo
     OFFICEHUB_AGENT: '',
   } as any);
   expect((await sh(['git', 'log', '-1', '--format=%B'], wt)).out).not.toContain('Agent:');
-  // viết lại lịch sử rồi đẩy đè → hook chặn
   await sh(['git', 'reset', '-q', '--hard', 'HEAD~2'], wt);
   writeFileSync(join(wt, 'other.txt'), 'y');
   await sh(['git', 'add', 'other.txt'], wt);
@@ -507,7 +475,6 @@ test('agent sửa agent-runner/ → runner không push, hook pre-push cũng ch�
   expect(main.code).not.toBe(0);
 }, 30000);
 
-// ---------------- mode in_place: commit thẳng vào nhánh đang checkout, runner push nhánh đó — không PR ----------------
 const inPlaceSetup = async (name = 'agent-repo-ip', branch = 'work') => {
   const repo = join(root, name);
   if (!existsSync(repo)) {
@@ -571,17 +538,15 @@ test('in_place: commit vào nhánh đang checkout → runner push nhánh đó l�
   expect(comments.at(-1)!.content).toContain('đã push lên origin');
   expect(comments.at(-1)!.content).not.toContain('CHƯA push');
   expect(comments.at(-1)!.content).toContain('`work`');
-  expect(await run(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], repo)).toBe('work'); // vẫn nhánh cũ
+  expect(await run(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], repo)).toBe('work');
   expect(await run(['git', 'rev-list', '--count', `${headBefore}..HEAD`], repo)).toBe('1');
   const msg = await run(['git', 'log', '-1', '--format=%an <%ae>%n%B'], repo);
   expect(msg).toContain('Chu Du An <owner@example.vn>');
-  expect(msg).not.toContain('Agent: NV120'); // không có hook commit-msg → không có trailer
-  // runner đã push đúng commit của agent lên origin/work
+  expect(msg).not.toContain('Agent: NV120');
   expect(await run(['git', 'ls-remote', '--heads', 'origin', 'work'], repo)).toStartWith(
     await run(['git', 'rev-parse', 'HEAD'], repo),
   );
-  expect((await run(['git', 'worktree', 'list'], repo)).split('\n').length).toBe(1); // không tạo worktree
-  // in_place không dùng hook: runner không cài hook nào trong repo này
+  expect((await run(['git', 'worktree', 'list'], repo)).split('\n').length).toBe(1);
   expect(existsSync(join(repo, '.git/hooks/pre-push'))).toBe(false);
   expect(existsSync(join(repo, '.git/hooks/commit-msg'))).toBe(false);
 }, 30000);
@@ -596,8 +561,8 @@ test('in_place: repo còn thay đổi chưa commit → không chạy agent, báo
   expect(job.reason).toContain('chưa commit');
   expect(comments.length).toBe(before + 1);
   expect(comments.at(-1)!.content).toContain('KHÔNG chạy');
-  expect(await run(['git', 'rev-parse', 'HEAD'], repo)).toBe(head); // agent không chạy → không có commit
-  expect(await waitFor(() => presence.at(-1)?.error === 'Không chạy được', 3000)).toBe(true); // TEST-121
+  expect(await run(['git', 'rev-parse', 'HEAD'], repo)).toBe(head);
+  expect(await waitFor(() => presence.at(-1)?.error === 'Không chạy được', 3000)).toBe(true);
   rmSync(join(repo, 'dang-lam-do.txt'));
 }, 30000);
 
@@ -612,7 +577,6 @@ test('in_place: đang ở nhánh main hoặc detached HEAD → từ chối', asy
 
 test('in_place: remote đã có commit khác → không push được, báo trong việc, commit vẫn ở máy (không force)', async () => {
   const { repo, exec } = await inPlaceSetup();
-  // người khác đẩy commit lên origin/work sau lần push trước
   const other = join(root, 'other-clone');
   await run(['git', 'clone', '-q', '-b', 'work', join(root, 'origin.git'), other], root);
   writeFileSync(join(other, 'cua-nguoi-khac.txt'), 'x');
@@ -623,9 +587,8 @@ test('in_place: remote đã có commit khác → không push được, báo tron
   const { job } = await exec();
   expect(job.status).toBe('done');
   expect(comments.at(-1)!.content).toContain('CHƯA push — git push lỗi');
-  expect(await waitFor(() => presence.at(-1)?.error === 'Không push được', 3000)).toBe(true); // TEST-121
-  expect(await run(['git', 'ls-remote', '--heads', 'origin', 'work'], repo)).toStartWith(remoteHead); // remote không bị đè
-  // người thật xử lý (pull --rebase) → lần sau push lại được cả commit cũ
+  expect(await waitFor(() => presence.at(-1)?.error === 'Không push được', 3000)).toBe(true);
+  expect(await run(['git', 'ls-remote', '--heads', 'origin', 'work'], repo)).toStartWith(remoteHead);
   await run(['git', 'pull', '-q', '--rebase', 'origin', 'work'], repo);
   await exec();
   expect(comments.at(-1)!.content).toContain('đã push lên origin');
@@ -637,7 +600,7 @@ test('in_place: agent chạm agent-runner/ → runner KHÔNG push', async () => 
   expect(job.status).toBe('done');
   expect(comments.at(-1)!.content).toContain('agent-runner/');
   expect(comments.at(-1)!.content).toContain('runner KHÔNG push');
-  expect(await waitFor(() => presence.at(-1)?.error === 'Không push được', 3000)).toBe(true); // TEST-121
+  expect(await waitFor(() => presence.at(-1)?.error === 'Không push được', 3000)).toBe(true);
   expect(await run(['git', 'ls-remote', '--heads', 'origin', 'work-prot'], repo)).toBe('');
 }, 30000);
 
@@ -664,12 +627,10 @@ test('hook pre-push bị xoá → job kế tiếp tự tạo lại trước khi 
   expect(await waitFor(() => comments.length > before)).toBe(true);
   expect(readFileSync(join(hooks, 'pre-push'), 'utf8')).toContain('officehub-agent-runner');
   expect(readFileSync(join(hooks, 'commit-msg'), 'utf8')).toContain('officehub-agent-runner');
-  // commit của job vừa chạy đã có trailer → hook có mặt TRƯỚC khi agent commit
   const wt = join(root, 'worktrees/NV120/TEST-45');
   expect((await sh(['git', 'log', '-1', '--format=%B'], wt)).out).toContain('Agent: NV120');
 }, 30000);
 
-/** Việc T1 đang ở cột đánh thức bot theo dõi, NV120 (emp-1) là người theo dõi, người làm là người khác (TEST-180). */
 const followTask = (over: Record<string, unknown> = {}, followers: any[] = [{ employeeId: 'emp-1' }]) => ({
   ...tasks[T1],
   task: { ...tasks[T1].task, assigneeEmployeeId: 'emp-9', columnId: 'c-deploy', ...over },
@@ -678,7 +639,6 @@ const followTask = (over: Record<string, unknown> = {}, followers: any[] = [{ em
   comments: [{ id: 'c-old', authorName: 'Bot Thử', byBot: true }],
   activities: [],
 });
-/** Như {@link followTask} nhưng từ lần đọc thứ `from` trở đi có thêm bình luận mới của chính agent (= agent đã làm bước của mình). */
 const actedAfter = (detail: any, from: number) => {
   let calls = 0;
   return () =>
@@ -702,7 +662,6 @@ test('column_entered (TEST-180) mode worktree: không theo dõi / cột không �
     expect(await runner.accept(s, followWake)).toBeNull();
     tasks[T1] = followTask({ columnId: 'c-doing' });
     expect(await runner.accept(s, followWake)).toBeNull();
-    // TEST-185: cột chọn bot khác → bỏ; chọn chính agent → chạy (ca dưới dùng cột có agent trong danh sách)
     const picked = (ids: string[]) => {
       const d = followTask();
       return {
@@ -712,7 +671,6 @@ test('column_entered (TEST-180) mode worktree: không theo dõi / cột không �
     };
     tasks[T1] = picked(['emp-khac']);
     expect(await runner.accept(s, followWake)).toBeNull();
-    // agent có làm (bình luận mới sau phiên: lần đọc thứ 3 = sau phiên) → runner bình luận chi phí
     const detail = picked(['emp-khac', 'emp-1']);
     getTaskHook = actedAfter(detail, 3);
     const before = comments.length;
@@ -721,7 +679,7 @@ test('column_entered (TEST-180) mode worktree: không theo dõi / cột không �
     expect(await waitFor(() => store.getJob(id!)?.status === 'done', 15000)).toBe(true);
     const job = store.getJob(id!)!;
     expect(job.kind).toBe('follow');
-    expect(job.key).toBe(`NV120:${T1}`); // khoá riêng agent — không đụng job việc của người làm
+    expect(job.key).toBe(`NV120:${T1}`);
     expect(job.pr_url).toBeNull();
     expect(comments.length).toBe(before + 1);
     expect(comments.at(-1)!.task).toBe(T1);
@@ -731,23 +689,20 @@ test('column_entered (TEST-180) mode worktree: không theo dõi / cột không �
     const prompt = readFileSync(join(root, 'data/jobs', String(id), 'prompt-copy.md'), 'utf8');
     for (const t of ['NGƯỜI THEO DÕI', 'CÓ columnGuide', 'DỪNG NGAY', 'gh pr checkout', 'Repo CHỈ ĐỌC'])
       expect(prompt).toContain(t);
-    // commit CLI giả tạo trong worktree không được push lên origin
     expect((await sh(['git', 'ls-remote', '--heads', 'origin'], wt)).out).not.toContain('FOLLOW');
-    // hook pre-push chặn mọi push khi phiên chỉ đọc
     const push = await sh(['git', 'push', 'origin', 'HEAD:refs/heads/thu-follow'], wt, {
       ...process.env,
       OFFICEHUB_READONLY: '1',
     } as any);
     expect(push.code).not.toBe(0);
     expect(push.err).toContain('chỉ đọc');
-    // lần sau: dùng lại worktree, đưa về origin/main (bỏ commit cũ); agent KHÔNG làm gì (cột không phải bước của nó) → không bình luận
     const head = (await sh(['git', 'rev-parse', 'HEAD'], wt)).out;
     getTaskHook = () => detail;
     const quiet = comments.length;
     const again = await runner.accept(s, followWake);
     expect(await waitFor(() => store.getJob(again!)?.status === 'done', 15000)).toBe(true);
     expect(comments.length).toBe(quiet);
-    expect(store.getJob(again!)!.cost_usd).toBe(0.42); // chi phí vẫn ghi (gửi "Mức dùng AI"), chỉ không bình luận lên việc
+    expect(store.getJob(again!)!.cost_usd).toBe(0.42);
     const originMain = (await sh(['git', 'rev-parse', 'origin/main'], wt)).out;
     expect((await sh(['git', 'rev-parse', 'HEAD~1'], wt)).out).toBe(originMain);
     expect((await sh(['git', 'rev-parse', 'HEAD'], wt)).out).not.toBe(head);
@@ -767,7 +722,6 @@ test('column_entered (TEST-225): commit trong bình luận chưa có trên origi
   };
   const started = (id: number) => existsSync(join(root, 'data/jobs', String(id), 'args.txt'));
   try {
-    // người làm đã commit (ở máy họ) và ghi hash vào bình luận, nhưng runner của họ chưa push
     await run(['git', 'checkout', '-q', '-b', 'viec-nguoi-lam'], seed);
     writeFileSync(join(seed, 'ket-qua.txt'), 'xong\n');
     await run(['git', 'add', '.'], seed);
@@ -781,24 +735,21 @@ test('column_entered (TEST-225): commit trong bình luận chưa có trên origi
     const id = await runner.accept(s, followWake);
     expect(id).not.toBeNull();
     expect(await waitFor(() => store.getJob(id!)?.status === 'running')).toBe(true);
-    await Bun.sleep(700); // vài nhịp fetch: vẫn chưa có trên origin → CLI chưa được chạy
+    await Bun.sleep(700);
     expect(started(id!)).toBe(false);
     expect(store.getJob(id!)!.status).toBe('running');
     await run(['git', 'push', '-q', 'origin', 'viec-nguoi-lam'], seed);
     expect(await waitFor(() => store.getJob(id!)?.status === 'done', 15000)).toBe(true);
     expect(started(id!)).toBe(true);
-    // repo của agent đã fetch được commit → agent checkout được trong worktree chỉ đọc
     const wt = join(root, 'worktrees/NV120/FOLLOW-TEST-45');
     expect((await sh(['git', 'cat-file', '-t', hash], wt)).out).toBe('commit');
 
-    // hash không bao giờ có trên origin (người làm "CHƯA push" / chuỗi không phải commit) → hết trần vẫn chạy
     getTaskHook = () => withComment('Commit abc1234 trên main');
     runner.followCommitWait = { pollMs: 100, maxMs: 400 };
     const late = await runner.accept(s, followWake);
     expect(await waitFor(() => store.getJob(late!)?.status === 'done', 15000)).toBe(true);
     expect(started(late!)).toBe(true);
 
-    // hash chỉ có trong bình luận của CHÍNH agent (bot review nhắc lại hash không tìm thấy) → không chờ
     getTaskHook = () => {
       const d = followTask();
       return { ...d, comments: [{ id: 'c-old', authorName: 'Bot Thử', byBot: true, content: 'Không thấy abc1234' }] };
@@ -816,9 +767,7 @@ test('column_entered (TEST-225): commit trong bình luận chưa có trên origi
 test('in_place: gỡ hook do runner cài, giữ nguyên hook của người dùng', async () => {
   const { repo, exec } = await inPlaceSetup();
   const hooks = join(repo, '.git/hooks');
-  // hook của runner (có dấu) bị gỡ — cả ở lần job kế tiếp, không chỉ ở doctor
   writeFileSync(join(hooks, 'commit-msg'), '#!/bin/sh\n# officehub-agent-runner commit-msg — do runner cài\nexit 0\n');
-  // hook của người dùng (không có dấu) giữ nguyên
   writeFileSync(join(hooks, 'pre-push'), '#!/bin/sh\n# hook riêng của chủ máy\nexit 0\n');
   const { job } = await exec();
   expect(job.status).toBe('done');
@@ -827,12 +776,10 @@ test('in_place: gỡ hook do runner cài, giữ nguyên hook của người dùn
   rmSync(join(hooks, 'pre-push'));
 }, 30000);
 
-// ---------------- mode none (TEST-80): agent nghiệp vụ — không repo / git / PR, chỉ tool MCP ----------------
 const noneSetup = async (
   workspace: Record<string, unknown> = { mode: 'none' },
   executorExtra: Record<string, unknown> = {},
 ) => {
-  // CLI giả không đụng git: ghi tham số + thư mục chạy, in dòng JSON kết quả
   const bin = join(root, 'fake-biz-agent.sh');
   writeFileSync(
     bin,
@@ -849,7 +796,7 @@ echo '{"session_id":"sess-biz","model":"fake-model-1","cost_usd":0.1,"summary":"
   chmodSync(bin, 0o755);
   const base = runner.config.agents[0]!;
   const raw = {
-    git: { executable: '/khong/co/git' }, // mode none không cần git
+    git: { executable: '/khong/co/git' },
     officehub: { mcp_url: runner.config.mcpUrl },
     telegram: { api_url: runner.config.telegramApiUrl, group_chat_id: '-1001234567890' },
     runner: { data_dir: join(root, 'data-none'), worktrees_dir: join(root, 'worktrees'), max_parallel: 1 },
@@ -896,10 +843,10 @@ echo '{"session_id":"sess-biz","model":"fake-model-1","cost_usd":0.1,"summary":"
 
 test('none: doctor không cần repo / git / gh; job chạy trong thư mục trống cố định, bình luận không có PR, nối phiên cùng thư mục', async () => {
   const { lines, exec, dataDir } = await noneSetup();
-  expect(lines.filter((l) => l.startsWith('✘'))).toEqual([]); // git.executable sai không tắt agent mode none
+  expect(lines.filter((l) => l.startsWith('✘'))).toEqual([]);
   const text = lines.join('\n');
   expect(text).toContain('workspace none');
-  expect(text).toContain('runner không tắt được công cụ có sẵn'); // adapter custom: cảnh báo
+  expect(text).toContain('runner không tắt được công cụ có sẵn');
   expect(text).not.toContain('gh ');
   expect(text).not.toContain('hook');
   const before = comments.length;
@@ -916,16 +863,14 @@ test('none: doctor không cần repo / git / gh; job chạy trong thư mục tr�
   const work = join(dataDir, 'work/NV120/TEST-45');
   const out1 = readFileSync(join(dataDir, 'jobs', String(job.id), 'output.log'), 'utf8');
   expect(out1).toContain(`cwd=${require('node:fs').realpathSync(work)}`);
-  expect(out1).toContain('files=0'); // thư mục trống: prompt / mcp.json nằm ở thư mục job, không nằm trong nơi CLI chạy
+  expect(out1).toContain('files=0');
   expect(readFileSync(join(dataDir, 'jobs', String(job.id), 'args.txt'), 'utf8')).not.toContain('--session');
-  expect(existsSync(join(root, 'worktrees/NV120/TEST-45/.git'))).toBe(true); // của test worktree trước đó — mode none không tạo gì thêm
+  expect(existsSync(join(root, 'worktrees/NV120/TEST-45/.git'))).toBe(true);
   expect(existsSync(join(dataDir, 'jobs', String(job.id), 'mcp.json'))).toBe(false);
-  // việc bị trả về → cùng thư mục + nối phiên cũ
   const again = await exec();
   const args = readFileSync(join(dataDir, 'jobs', String(again.job.id), 'args.txt'), 'utf8');
   expect(args).toContain('--session sess-biz');
   expect(args).toContain(work);
-  // 3D: vẫn báo đang làm → rảnh
   expect(await waitFor(() => presence.at(-1)?.state === 'idle', 3000)).toBe(true);
 }, 30000);
 
@@ -934,7 +879,7 @@ test('none + builtin_tools (TEST-163): doctor cảnh báo có shell, prompt phi�
   expect(lines.filter((l) => l.startsWith('✘'))).toEqual([]);
   const text = lines.join('\n');
   expect(text).toContain('workspace none + builtin_tools');
-  expect(text).not.toContain('runner không tắt được công cụ có sẵn'); // có shell là chủ ý → không cảnh báo adapter
+  expect(text).not.toContain('runner không tắt được công cụ có sẵn');
   const { job } = await exec();
   expect(job.status).toBe('done');
   const prompt = readFileSync(join(dataDir, 'jobs', String(job.id), 'prompt-copy.md'), 'utf8');
@@ -949,7 +894,7 @@ test('column_entered (TEST-180) mode none + builtin_tools: thư mục trống c�
   const saved = tasks[T1];
   try {
     tasks[T1] = followTask({ done: true, columnId: 'c-done' }, [{ employeeId: 'emp-1' }]);
-    expect(await r.accept(s, followWake)).toBeNull(); // cột hoàn thành không bật đánh thức
+    expect(await r.accept(s, followWake)).toBeNull();
     getTaskHook = actedAfter(followTask(), 3);
     const before = comments.length;
     const id = await r.accept(s, followWake);
@@ -1005,7 +950,6 @@ test('column_entered (TEST-180) mode in_place → không chạy CLI, bình luậ
   }
 }, 30000);
 
-/** Agent NV120 workspace review: thư mục review là bản clone RIÊNG của origin; CLI giả thoát 9 nếu hai phiên chạy chồng trên thư mục. */
 const reviewSetup = async () => {
   const repo = join(root, 'review-repo');
   if (!existsSync(repo)) {
@@ -1076,7 +1020,6 @@ test('workspace review: một thư mục cho mọi việc — dọn sạch (gi�
     return { ...d, comments: [...d.comments, { id: 'c-kq', authorName: 'Dev Thử', byBot: true, content }] };
   };
   try {
-    // người làm đã push commit H lên nhánh riêng, ghi hash ngắn trong bình luận
     await run(['git', 'checkout', '-q', '-b', 'viec-review'], seed);
     writeFileSync(join(seed, 'review.txt'), 'v1\n');
     await run(['git', 'add', '.'], seed);
@@ -1091,10 +1034,9 @@ test('workspace review: một thư mục cho mọi việc — dọn sạch (gi�
     expect(readFileSync(join(dataDir, 'jobs', String(id), 'args.txt'), 'utf8')).toContain(`--cwd ${repo} `);
     for (const t of ['thư mục REVIEW riêng', h.slice(0, 7), 'KHÔNG xoá node_modules', 'Ngay TRƯỚC update_task_status'])
       expect(prompt(id!)).toContain(t);
-    expect(await head('HEAD~1')).toBe(h); // CLI giả commit trên commit cần review
-    expect(existsSync(join(root, 'worktrees-review/NV120/FOLLOW-TEST-45'))).toBe(false); // không tạo worktree theo việc
+    expect(await head('HEAD~1')).toBe(h);
+    expect(existsSync(join(root, 'worktrees-review/NV120/FOLLOW-TEST-45'))).toBe(false);
 
-    // phiên trước để lại rác + cache: lần sau rác mất, cache còn; bình luận không có hash → origin/main
     writeFileSync(join(repo, 'rac.txt'), 'x\n');
     writeFileSync(join(repo, 'review.txt'), 'sua tay\n');
     require('node:fs').mkdirSync(join(repo, 'node_modules/goi'), { recursive: true });
@@ -1112,7 +1054,6 @@ test('workspace review: một thư mục cho mọi việc — dọn sạch (gi�
     expect(existsSync(join(repo, 'node_modules/goi/index.js'))).toBe(true);
     expect(existsSync(join(repo, 'src/Api/bin/app.dll'))).toBe(true);
 
-    // hai việc cùng chờ → mỗi agent chỉ một job chạy một lúc (store), nên không phiên nào chạy chồng trên thư mục review
     getTaskHook = (a: any) => (a.task === T2 ? withComment(h.slice(0, 7), T2, 'TEST-46') : withComment(h.slice(0, 7)));
     const a1 = await r.accept(s, followWake);
     const a2 = await r.accept(s, { ...followWake, task_id: T2, task_code: 'TEST-46' });
@@ -1126,7 +1067,6 @@ test('workspace review: một thư mục cho mọi việc — dọn sạch (gi�
     expect(st.getJob(a2!)!.status).toBe('done');
     expect(await head('HEAD~1')).toBe(h);
 
-    // việc giao làm cho agent review → không chạy CLI, bình luận lý do
     getTaskHook = null;
     const before = comments.length;
     const task = await r.accept(s, {
@@ -1173,7 +1113,7 @@ test('job hết giờ → văn phòng 3D báo lỗi "Hết giờ" (không bị f
   const ex = r.agents.get('NV120')!.cfg.executor;
   const min = ex.timeoutMin;
   writeFileSync(join(root, 'slow'), '');
-  ex.timeoutMin = 0.005; // 300 ms < sleep 1 của CLI giả
+  ex.timeoutMin = 0.005;
   try {
     const before = presence.length;
     const { job } = await exec();
@@ -1189,7 +1129,7 @@ test('job hết giờ → văn phòng 3D báo lỗi "Hết giờ" (không bị f
     });
     expect(presence.slice(before).some((p) => p.state === 'working')).toBe(true);
     await Bun.sleep(200);
-    expect(presence.at(-1)?.state).toBe('error'); // finally gọi idle() không xoá lỗi
+    expect(presence.at(-1)?.state).toBe('error');
   } finally {
     rmSync(join(root, 'slow'), { force: true });
     ex.timeoutMin = min;
@@ -1198,13 +1138,13 @@ test('job hết giờ → văn phòng 3D báo lỗi "Hết giờ" (không bị f
   const { job } = await exec();
   expect(job.status).toBe('done');
   expect(await waitFor(() => presence.at(-1)?.state === 'idle', 3000)).toBe(true);
-  expect(presence.slice(before).map((p) => p.state)).toEqual(['working', 'idle']); // job kế xoá lỗi
+  expect(presence.slice(before).map((p) => p.state)).toEqual(['working', 'idle']);
   r.stop();
 }, 30000);
 
 test('runner dừng giữa phiên → job về hàng đợi (không ghi lỗi, không bình luận "phiên lỗi"); khởi động lại thì chạy tiếp', async () => {
   const { r, st } = await noneSetup();
-  writeFileSync(join(root, 'slow'), ''); // CLI giả ngủ 1 giây
+  writeFileSync(join(root, 'slow'), '');
   const before = comments.length;
   try {
     const s = r.agents.get('NV120')!;
@@ -1219,8 +1159,7 @@ test('runner dừng giữa phiên → job về hàng đợi (không ghi lỗi, k
     expect(after.reason).toBe('runner dừng giữa phiên');
     expect(after.started_at).toBeNull();
     expect(comments.length).toBe(before);
-    expect(r.agents.get('NV120')!.presence.state.state).toBe('idle'); // không báo lỗi lên văn phòng 3D
-    // lần khởi động sau lấy lại đúng job đó
+    expect(r.agents.get('NV120')!.presence.state.state).toBe('idle');
     expect(st.claimNext(1, ['NV120'])?.id).toBe(job.id);
     st.finish(job.id, 'skipped', { reason: 'dọn test' });
   } finally {
@@ -1228,7 +1167,6 @@ test('runner dừng giữa phiên → job về hàng đợi (không ghi lỗi, k
   }
 }, 30000);
 
-// ---------------- bắt bù lúc khởi động (TEST-158) ----------------
 test('TEST-158: start → việc đang giao chưa có tin Telegram được chạy luôn; việc chờ người không chạy; khởi động lại không chạy lại; --no-catchup / cấu hình tắt → không hỏi', async () => {
   const T3 = '01a1ced9-0a22-713a-b89d-00000000c158',
     T4 = '01a1ced9-0a22-713a-b89d-00000000d158';
@@ -1248,7 +1186,6 @@ test('TEST-158: start → việc đang giao chưa có tin Telegram được ch�
   const jobsOf = (st: Store, key: string) =>
     st.db.query<any, [string]>(`SELECT * FROM jobs WHERE task_id = ?`).all(key);
   try {
-    // 1) khởi động: không có tin Telegram nào cho T3 → vẫn chạy
     const a = await noneSetup();
     const before = comments.length;
     const calls = mineCalls;
@@ -1256,11 +1193,10 @@ test('TEST-158: start → việc đang giao chưa có tin Telegram được ch�
     expect(await waitFor(() => comments.slice(before).some((c) => c.task === T3))).toBe(true);
     expect(await waitFor(() => jobsOf(a.st, T3)[0]?.status === 'done', 3000)).toBe(true);
     expect(mineCalls).toBe(calls + 1);
-    expect(jobsOf(a.st, T4)).toEqual([]); // bot đã báo, đang chờ người duyệt
+    expect(jobsOf(a.st, T4)).toEqual([]);
     a.r.stop();
     await started;
 
-    // 2) khởi động lại ngay (cùng runner.db): việc vừa xong không chạy lại
     const b = await noneSetup();
     const again = b.r.start({ modelCheck: false });
     expect(await waitFor(() => mineCalls === calls + 2, 5000)).toBe(true);
@@ -1269,7 +1205,6 @@ test('TEST-158: start → việc đang giao chưa có tin Telegram được ch�
     b.r.stop();
     await again;
 
-    // 3) --no-catchup → không hỏi list_my_tasks
     const c = await noneSetup();
     const off = c.r.start({ modelCheck: false, catchUp: false });
     await Bun.sleep(700);
@@ -1277,7 +1212,6 @@ test('TEST-158: start → việc đang giao chưa có tin Telegram được ch�
     c.r.stop();
     await off;
 
-    // 4) runner.startup_catchup: false → cũng không hỏi
     const d = await noneSetup();
     d.r.config.startupCatchup = false;
     const offCfg = d.r.start({ modelCheck: false });
@@ -1291,7 +1225,6 @@ test('TEST-158: start → việc đang giao chưa có tin Telegram được ch�
   }
 }, 60000);
 
-// ---------------- log từng bước lúc khởi động (TEST-159) ----------------
 test('TEST-159: checkAgents có progress → mỗi bước báo TRƯỚC kết quả của nó, kết quả báo ngay trùng danh sách trả về', async () => {
   const seen: { kind: 'step' | 'finding'; text: string; agent?: string }[] = [];
   const findings = await runner.checkAgents({
@@ -1317,12 +1250,11 @@ test('TEST-159: checkAgents có progress → mỗi bước báo TRƯỚC kết q
   const at = order.map((o) => steps.findIndex((e) => e.text.startsWith(o)));
   expect(at.every((i) => i >= 0)).toBe(true);
   expect([...at].sort((a, b) => a - b)).toEqual(at);
-  expect(steps.at(-1)!.text).toContain('không chạy thử'); // --no-model-check: nói rõ không chạy thử
-  // bước tới trước kết quả của chính nó
+  expect(steps.at(-1)!.text).toContain('không chạy thử');
   const i = (kind: string, part: string) => seen.findIndex((e) => e.kind === kind && e.text.includes(part));
   expect(i('step', 'kiểm tra git của runner')).toBeLessThan(i('finding', 'git: '));
   expect(i('step', 'kiểm tra token AI')).toBeLessThan(i('finding', 'token AI đúng nhân viên'));
-  expect(i('finding', 'CLI custom')).toBeLessThan(i('step', 'kiểm tra token AI')); // kết quả bước trước có trước khi sang bước sau
+  expect(i('finding', 'CLI custom')).toBeLessThan(i('step', 'kiểm tra token AI'));
   expect(i('step', 'kiểm tra bot Telegram')).toBeLessThan(i('finding', 'bot Telegram @agent_dev01_bot'));
 }, 30000);
 
@@ -1333,9 +1265,7 @@ test('TEST-159: start → log đủ 6 giai đoạn đúng thứ tự, bước ki
   console.log = (...a: unknown[]) => {
     try {
       lines.push(JSON.parse(String(a[0])));
-    } catch {
-      /* dòng không phải log JSON */
-    }
+    } catch {}
   };
   let started: Promise<void>;
   try {
@@ -1370,7 +1300,6 @@ test('TEST-159: start → log đủ 6 giai đoạn đúng thứ tự, bước ki
   });
 }, 30000);
 
-// ---------------- chat_mention (TEST-81): người thật @nhắc bot trong chat → phiên ngắn chỉ có tool MCP ----------------
 test('chat_mention: tin Telegram → job chat trong thư mục riêng của hội thoại, không bình luận vào việc, nối phiên ≤ 10 phút; đã đọc hết → bỏ', async () => {
   const { r, st, dataDir } = await noneSetup();
   const s = r.agents.get('NV120')!;
@@ -1391,7 +1320,7 @@ test('chat_mention: tin Telegram → job chat trong thư mục riêng của hộ
   const file = (job: { id: number }, name: string) => readFileSync(join(dataDir, 'jobs', String(job.id), name), 'utf8');
 
   chats = [{ conversation: C, type: 'room', unread: 0, mentionedUnread: 0 }];
-  expect(await r.onMessage(s, wake)).toBeNull(); // không còn tin nhắc chưa đọc → không xếp hàng
+  expect(await r.onMessage(s, wake)).toBeNull();
 
   chats = [{ conversation: C, type: 'room', unread: 3, mentionedUnread: 1 }];
   const before = comments.length,
@@ -1399,7 +1328,7 @@ test('chat_mention: tin Telegram → job chat trong thư mục riêng của hộ
     activityBefore = activity.length;
   const id = await r.onMessage(s, wake);
   expect(id).not.toBeNull();
-  expect(await r.onMessage(s, wake)).toBeNull(); // tin lặp khi job còn chờ → gộp
+  expect(await r.onMessage(s, wake)).toBeNull();
   const job = await runNext();
   expect(job).toMatchObject({
     id: id!,
@@ -1409,7 +1338,7 @@ test('chat_mention: tin Telegram → job chat trong thư mục riêng của hộ
     cost_usd: 0.1,
     pr_url: null,
   });
-  expect(comments.length).toBe(before); // không bình luận vào việc
+  expect(comments.length).toBe(before);
   const work = join(dataDir, 'work/NV120', `chat-${C}`);
   expect(file(job, 'args.txt')).toContain(work);
   expect(file(job, 'args.txt')).not.toContain('--session');
@@ -1417,16 +1346,13 @@ test('chat_mention: tin Telegram → job chat trong thư mục riêng của hộ
   expect(prompt).toContain(`read_chat ${C}`);
   expect(prompt).not.toContain('NỐI TIẾP');
   await Bun.sleep(300);
-  expect(presence.slice(presenceBefore).some((p) => p.state === 'working')).toBe(false); // chat không đổi trạng thái 3D
-  // Xem trực tiếp: phiên chat chỉ có nhãn chung, không có nội dung / id hội thoại
+  expect(presence.slice(presenceBefore).some((p) => p.state === 'working')).toBe(false);
   expect(
     activity
       .slice(activityBefore)
       .filter((e) => e.kind === 'session_start')
       .map((e) => e.task),
   ).toEqual(['Trả lời tin nhắn']);
-  // Mức dùng AI (TEST-135): phiên chat cũng được gửi, không có id / mã việc
-  // mỗi test dựng runner.db mới (số job đếm lại từ 1) → so cả mã DB trong sourceId
   const sid = `:${st.dbId()}:NV120:${job.id}`;
   expect(await waitFor(() => usage.some((x) => x.sourceId.endsWith(sid)), 3000)).toBe(true);
   const u = usage.find((x) => x.sourceId.endsWith(sid));
@@ -1434,12 +1360,10 @@ test('chat_mention: tin Telegram → job chat trong thư mục riêng của hộ
   expect(u.taskId).toBeUndefined();
   expect(u.taskCode).toBeUndefined();
 
-  // nhắc lần nữa trong 10 phút → nối phiên cũ của hội thoại
   await r.onMessage(s, wake);
   const second = await runNext();
   expect(file(second, 'args.txt')).toContain('--session sess-biz');
   expect(file(second, 'prompt-copy.md')).toContain('NỐI TIẾP');
-  // phiên cũ quá 10 phút (TEST-142) → mở phiên mới
   st.db.run(`UPDATE task_sessions SET updated_at = ? WHERE task_id = ?`, [
     new Date(Date.now() - 11 * 60_000).toISOString(),
     `NV120:${C}`,
@@ -1447,7 +1371,6 @@ test('chat_mention: tin Telegram → job chat trong thư mục riêng của hộ
   await r.onMessage(s, wake);
   expect(file(await runNext(), 'args.txt')).not.toContain('--session');
 
-  // agent đã đọc hết trước khi tới lượt chạy → job bị bỏ, không gọi CLI
   await r.onMessage(s, wake);
   chats = [{ conversation: C, type: 'room', unread: 0, mentionedUnread: 0 }];
   const skipped = await runNext();
@@ -1461,13 +1384,13 @@ test('chat_mention: tin nhắc mới tới khi job cùng hội thoại đang ch�
   const OFFICE = '01a1d000-0000-7000-8000-0000000ff1ce';
   chats = [{ conversation: 'office', type: 'office', unread: 1, mentionedUnread: 1 }];
   const w = { employee_code: 'NV120', conversation_id: OFFICE, message_id: '01a1d000-0000-7000-8000-00000000beef' };
-  writeFileSync(join(root, 'slow'), ''); // CLI giả chạy 1 giây
+  writeFileSync(join(root, 'slow'), '');
   try {
     const id = (await r.accept(s, { kind: 'chat', ...w }))!;
     const job = st.claimNext(1, ['NV120'])!;
     const running = r.process(job);
     await Bun.sleep(300);
-    expect(await r.accept(s, { kind: 'chat', ...w })).toBeNull(); // đang chạy → không xếp thêm, đánh dấu rerun
+    expect(await r.accept(s, { kind: 'chat', ...w })).toBeNull();
     expect(st.getJob(id)!.rerun).toBe(1);
     await running;
     expect(st.getJob(id)!.status).toBe('done');
@@ -1475,7 +1398,7 @@ test('chat_mention: tin nhắc mới tới khi job cùng hội thoại đang ch�
     const next = st.db
       .query<any, [string]>(`SELECT * FROM jobs WHERE task_id = ? AND status = 'queued'`)
       .get(`NV120:${OFFICE}`);
-    expect(next?.kind).toBe('chat'); // lượt chạy thêm đã vào hàng đợi
+    expect(next?.kind).toBe('chat');
     st.finish(next.id, 'skipped');
   } finally {
     rmSync(join(root, 'slow'), { force: true });
@@ -1487,21 +1410,21 @@ test('việc: tin đánh thức mới tới khi job cùng việc đang chạy (n
   const s = r.agents.get('NV120')!;
   const wake = { kind: 'task' as const, employee_code: 'NV120', project_id: P, task_id: T1, task_code: 'TEST-45' };
   st.db.run(`DELETE FROM jobs WHERE task_id = ? AND status IN ('queued', 'running')`, [T1]);
-  writeFileSync(join(root, 'slow'), ''); // CLI giả chạy 1 giây
+  writeFileSync(join(root, 'slow'), '');
   try {
     const id = (await r.accept(s, wake))!;
     const running = r.process(st.claimNext(1, ['NV120'])!);
     await Bun.sleep(300);
-    expect(await r.accept(s, wake)).toBeNull(); // đang chạy → không xếp thêm, đánh dấu rerun
+    expect(await r.accept(s, wake)).toBeNull();
     expect(st.getJob(id)!.rerun).toBe(1);
     await running;
     expect(st.getJob(id)!.status).toBe('done');
     const next = st.db.query<any, [string]>(`SELECT * FROM jobs WHERE task_id = ? AND status = 'queued'`).get(T1);
-    expect(next).toMatchObject({ kind: 'task', task_code: 'TEST-45' }); // lượt chạy thêm đã vào hàng đợi
+    expect(next).toMatchObject({ kind: 'task', task_code: 'TEST-45' });
     rmSync(join(root, 'slow'), { force: true });
     await r.process(st.claimNext(1, ['NV120'])!);
     expect(st.getJob(next.id)!.status).toBe('done');
-    expect(st.getJob(next.id)!.rerun).toBeNull(); // không có tin mới giữa lượt này → không chạy thêm nữa
+    expect(st.getJob(next.id)!.rerun).toBeNull();
     expect(readFileSync(join(dataDir, 'jobs', String(next.id), 'args.txt'), 'utf8')).toContain('--session sess-biz');
     expect(st.db.query(`SELECT 1 FROM jobs WHERE task_id = ? AND status = 'queued'`).get(T1)).toBeNull();
   } finally {
@@ -1517,27 +1440,23 @@ test('nhận tin: không hỏi lại được OfficeHub → thử lại theo nh�
   st.db.run(`DELETE FROM jobs WHERE task_id = ? AND status IN ('queued', 'running')`, [T1]);
   r.admitRetryMs = [50, 50];
   try {
-    // lỗi 2 lần → lần thử lại thứ 2 thành công
     getTaskFails = 2;
     expect(await r.accept(s, wake)).toBeNull();
     expect(await waitFor(() => !!queued(), 3000)).toBe(true);
     expect(getTaskFails).toBe(0);
     st.finish(queued().id, 'skipped');
 
-    // lỗi quá số lượt thử lại → bỏ hẳn
     getTaskFails = 5;
     await r.accept(s, wake);
     await Bun.sleep(400);
-    expect(getTaskFails).toBe(2); // 1 lần đầu + 2 lần thử lại
+    expect(getTaskFails).toBe(2);
     expect(queued()).toBeNull();
 
-    // lệnh run: không thử lại
     getTaskFails = 1;
     expect(await r.runNow(s, wake)).toEqual({ problem: 'Việc không chạy được (xem log ở trên)' });
     await Bun.sleep(200);
     expect(queued()).toBeNull();
 
-    // stop() huỷ lần thử lại đang chờ
     getTaskFails = 1;
     r.admitRetryMs = [150];
     await r.accept(s, wake);
@@ -1552,14 +1471,12 @@ test('nhận tin: không hỏi lại được OfficeHub → thử lại theo nh�
 test('nhánh gốc theo dự án (projects[].base_branch): nhánh việc tách từ origin/<nhánh gốc của dự án>, hook chặn push lên nhánh gốc của mọi agent dùng chung repo', async () => {
   const seed = join(root, 'seed'),
     repo = join(root, 'agent-repo');
-  // origin có thêm nhánh developer đi trước main một commit
   await run(['git', 'checkout', '-b', 'developer'], seed);
   writeFileSync(join(seed, 'dev-only.txt'), 'chỉ có trên developer\n');
   await run(['git', 'add', 'dev-only.txt'], seed);
   await run(['git', 'commit', '-m', 'developer đi trước main'], seed);
   await run(['git', 'push', 'origin', 'developer'], seed);
 
-  // hai agent dùng chung một repo: agent web (NV120) base developer, agent app (NV121) base main (mặc định của runner)
   const base = runner.config.agents[0]!;
   const config: RunnerConfig = {
     ...runner.config,
@@ -1586,14 +1503,11 @@ test('nhánh gốc theo dự án (projects[].base_branch): nhánh việc tách t
     await r.process(st.claimNext(1, ['NV120'])!);
     expect(st.getJob(id)!.status).toBe('done');
     const wt = join(config.worktreesDir, 'NV120/TEST-77');
-    // nhánh việc tách từ origin/developer (có file chỉ developer có), không phải main
     expect(existsSync(join(wt, 'dev-only.txt'))).toBe(true);
     const devTip = (await sh(['git', 'rev-parse', 'origin/developer'], wt)).out;
     expect((await sh(['git', 'merge-base', 'HEAD', 'origin/developer'], wt)).out).toBe(devTip);
-    // nhánh việc đã lên origin, chỉ hơn developer đúng commit của agent
     expect((await sh(['git', 'ls-remote', '--heads', 'origin', 'agent/nv120/test-77'], wt)).out).not.toBe('');
     expect((await sh(['git', 'rev-list', '--count', 'origin/developer..HEAD'], wt)).out).toBe('1');
-    // hook chung của repo chặn nhánh gốc của CẢ HAI agent
     const hook = readFileSync(join(repo, '.git/hooks/pre-push'), 'utf8');
     expect(hook).toContain('refs/heads/developer|refs/heads/main|refs/heads/master');
     const toDev = await sh(['git', 'push', 'origin', 'HEAD:developer'], wt);
@@ -1602,7 +1516,6 @@ test('nhánh gốc theo dự án (projects[].base_branch): nhánh việc tách t
   } finally {
     getTaskHook = null;
     r.stop();
-    // trả hook về cấu hình của runner chính (các test khác dùng chung repo)
     await runner.checkAgents({ only: 'NV120', telegram: false });
   }
 }, 30000);
@@ -1610,13 +1523,11 @@ test('nhánh gốc theo dự án (projects[].base_branch): nhánh việc tách t
 test('TEST-200: một agent nhiều dự án — việc dự án A vào repo A (nhánh gốc A), dự án B vào repo B; dự án chưa gắn / đang tắt → skipped + bình luận; doctor chỉ tắt dự án lỗi; bắt bù bỏ việc dự án chưa gắn', async () => {
   const seed = join(root, 'seed'),
     repoA = join(root, 'agent-repo');
-  // Dự án A: repo có sẵn, nhánh gốc riêng release-a (đi trước main một commit)
   await run(['git', 'checkout', '-B', 'release-a', 'main'], seed);
   writeFileSync(join(seed, 'a-only.txt'), 'chỉ có trên release-a\n');
   await run(['git', 'add', 'a-only.txt'], seed);
   await run(['git', 'commit', '-m', 'release-a đi trước main'], seed);
   await run(['git', 'push', 'origin', 'release-a'], seed);
-  // Dự án B: origin + bản clone KHÁC hẳn
   const originB = join(root, 'origin-b.git'),
     seedB = join(root, 'seed-b'),
     repoB = join(root, 'agent-repo-b');
@@ -1648,7 +1559,6 @@ test('TEST-200: một agent nhiều dự án — việc dự án A vào repo A (
     baseBranch,
     workspace: base.workspace,
   });
-  // 2 dự án chạy được + 3 dự án lỗi theo 3 kiểu
   const config: RunnerConfig = {
     ...runner.config,
     dataDir: join(root, 'data-multi'),
@@ -1659,9 +1569,9 @@ test('TEST-200: một agent nhiều dự án — việc dự án A vào repo A (
         projects: [
           project('PA', repoA, 'release-a'),
           project('PB', repoB),
-          project('GONE', repoB), // mã không có trên OfficeHub
-          project('NOMEM', repoB), // agent không phải thành viên
-          project('BAD', join(root, 'khong-co-repo')), // repo lỗi
+          project('GONE', repoB),
+          project('NOMEM', repoB),
+          project('BAD', join(root, 'khong-co-repo')),
         ],
       },
     ],
@@ -1677,7 +1587,7 @@ test('TEST-200: một agent nhiều dự án — việc dự án A vào repo A (
   const all: Record<string, any> = {
     [tid(1)]: detail(tid(1), PA, 'PA-1'),
     [tid(2)]: detail(tid(2), PB, 'PB-2'),
-    [tid(3)]: detail(tid(3), P, 'TEST-90'), // dự án không khai trong projects
+    [tid(3)]: detail(tid(3), P, 'TEST-90'),
     [tid(4)]: detail(tid(4), BAD, 'BAD-3'),
     [tid(5)]: detail(tid(5), PA, 'PA-5'),
   };
@@ -1697,7 +1607,6 @@ test('TEST-200: một agent nhiều dự án — việc dự án A vào repo A (
   };
   const outputOf = (jobId: number) => readFileSync(join(config.dataDir, 'jobs', String(jobId), 'output.log'), 'utf8');
   try {
-    // doctor: dự án lỗi chỉ tắt riêng dự án đó (⚠), agent vẫn bật
     const lines = (await r.checkAgents({ only: 'NV120', telegram: false })).map(formatFinding);
     const text = lines.join('\n');
     expect(lines.filter((l) => l.startsWith('✘'))).toEqual([]);
@@ -1711,27 +1620,24 @@ test('TEST-200: một agent nhiều dự án — việc dự án A vào repo A (
     expect(s.enabled).toBe(true);
     expect(s.cfg.projects.map((p) => !!p.problem)).toEqual([false, false, true, true, true]);
 
-    // việc dự án A → worktree của repo A, tách từ origin/release-a, push lên origin A; hook chặn nhánh gốc của dự án
     const a = await runTask(1);
     expect(a.status).toBe('done');
     const wtA = join(config.worktreesDir, 'NV120/PA-1');
     expect(existsSync(join(wtA, 'a-only.txt'))).toBe(true);
     expect((await sh(['git', 'rev-list', '--count', 'origin/release-a..HEAD'], wtA)).out).toBe('1');
     expect((await sh(['git', 'ls-remote', '--heads', 'origin', 'agent/nv120/pa-1'], repoA)).out).not.toBe('');
-    expect(outputOf(a.id)).toContain('base=release-a"'); // OFFICEHUB_BASE_BRANCH theo dự án của job
+    expect(outputOf(a.id)).toContain('base=release-a"');
     expect(readFileSync(join(repoA, '.git/hooks/pre-push'), 'utf8')).toContain('refs/heads/release-a|');
 
-    // việc dự án B → repo B (origin khác), nhánh gốc main
     const b = await runTask(2);
     expect(b.status).toBe('done');
     const wtB = join(config.worktreesDir, 'NV120/PB-2');
     expect(existsSync(join(wtB, 'b-only.txt'))).toBe(true);
-    expect(existsSync(join(wtB, 'AGENTS.md'))).toBe(false); // không phải repo A
+    expect(existsSync(join(wtB, 'AGENTS.md'))).toBe(false);
     expect((await sh(['git', 'ls-remote', '--heads', originB, 'agent/nv120/pb-2'], root)).out).not.toBe('');
     expect((await sh(['git', 'ls-remote', '--heads', 'origin', 'agent/nv120/pb-2'], repoA)).out).toBe('');
     expect(outputOf(b.id)).toContain('base=main"');
 
-    // dự án không khai trong projects → skipped + bình luận, không chạy CLI
     const before = comments.length;
     const none = await runTask(3);
     expect(none.status).toBe('skipped');
@@ -1744,12 +1650,10 @@ test('TEST-200: một agent nhiều dự án — việc dự án A vào repo A (
     });
     expect(existsSync(join(config.worktreesDir, 'NV120/TEST-90'))).toBe(false);
 
-    // dự án đang tắt (repo lỗi) → skipped + bình luận nêu lý do, KHÔNG rơi về repo khác
     const off = await runTask(4);
     expect(off.status).toBe('skipped');
     expect(comments.at(-1)!.content).toContain('KHÔNG chạy: dự án BAD đang tắt trên máy chạy agent');
 
-    // tin column_entered của dự án chưa gắn repo → không xếp hàng
     all[tid(3)] = { ...followTask(), task: { ...followTask().task, id: tid(3), projectId: P, code: 'TEST-90' } };
     const follow = {
       kind: 'follow' as const,
@@ -1760,7 +1664,6 @@ test('TEST-200: một agent nhiều dự án — việc dự án A vào repo A (
     };
     expect(await r.accept(s, follow)).toBeNull();
 
-    // bắt bù lúc khởi động: chỉ việc của dự án có repo vào hàng đợi
     const row = (n: number) => {
       const t = all[tid(n)].task;
       return {
@@ -1777,7 +1680,6 @@ test('TEST-200: một agent nhiều dự án — việc dự án A vào repo A (
     const queued = st.db.query<any, []>(`SELECT task_code FROM jobs WHERE status = 'queued'`).all();
     expect(queued).toEqual([{ task_code: 'PA-5' }]);
 
-    // mọi dự án lỗi → agent tắt
     hubProjects = {};
     const dead = (await r.checkAgents({ only: 'NV120', telegram: false })).map(formatFinding);
     expect(dead.some((l) => l.startsWith('✘ NV120: không dự án nào trong projects chạy được'))).toBe(true);
@@ -1787,7 +1689,6 @@ test('TEST-200: một agent nhiều dự án — việc dự án A vào repo A (
     mine = null;
     hubProjects = HUB_PROJECTS;
     r.stop();
-    // trả hook của repo A về cấu hình của runner chính (các test khác dùng chung repo)
     await runner.checkAgents({ only: 'NV120', telegram: false });
   }
 }, 60000);
@@ -1802,7 +1703,6 @@ test('task_closed (TEST-247): việc sang Xong → dọn worktree + nhánh local
     chat: { id: -1001234567890, type: 'supergroup' },
     text: `{"employee_code":"NV120","project_id":"${P}","task_id":"${T1}","task_code":"TEST-45","event":"task_closed"}`,
   });
-  // agent làm việc T1 một lượt: worktree có commit, runner đã push nhánh (scheduler của test đầu có thể đang chạy → chờ job xong)
   await runner.checkAgents({ only: 'NV120', telegram: false, modelCheck: false });
   const wake = { kind: 'task' as const, employee_code: 'NV120', project_id: P, task_id: T1, task_code: 'TEST-45' };
   const first = await runner.accept(s, wake);
@@ -1811,27 +1711,23 @@ test('task_closed (TEST-247): việc sang Xong → dọn worktree + nhánh local
   if (first)
     expect(await waitFor(() => ['done', 'failed', 'skipped'].includes(store.getJob(first)!.status))).toBe(true);
   expect(existsSync(join(wt, '.git'))).toBe(true);
-  // test trước (force push bị chặn…) có thể để lại commit chưa push → đưa worktree về đúng bản trên origin (commit chưa push thì runner giữ lại)
   await sh(['git', 'fetch', 'origin', '+refs/heads/agent/nv120/test-45:refs/remotes/origin/agent/nv120/test-45'], wt);
   await sh(['git', 'reset', '--hard', 'origin/agent/nv120/test-45'], wt);
   const local = () => sh(['git', 'branch', '--list', 'agent/nv120/test-45'], repo).then((r) => r.out);
   expect(await local()).toContain('agent/nv120/test-45');
   try {
-    // tin tới nhưng OfficeHub báo việc chưa xong (tin giả / mở lại) → giữ nguyên
     expect(await runner.onMessage(s, closed(1) as any)).toBeNull();
     expect(existsSync(wt)).toBe(true);
 
     tasks[T1].task.done = true;
-    // job của việc đang chạy (giả lập: dòng running, scheduler không lấy) → chưa xoá, dọn khi job xong
     const id = store.enqueue('NV120', T1, 'TEST-45', P)!;
     store.db.run(`UPDATE jobs SET status = 'running', started_at = ? WHERE id = ?`, [new Date().toISOString(), id]);
     await runner.onMessage(s, closed(2) as any);
     expect(existsSync(wt)).toBe(true);
-    await runner.process(store.getJob(id)!); // việc đã xong → job bỏ qua, rồi dọn ở nền
+    await runner.process(store.getJob(id)!);
     expect(await waitFor(() => !existsSync(wt))).toBe(true);
     expect(await local()).toBe('');
     expect(store.session(T1)!.cleaned_at).not.toBeNull();
-    // nhánh vẫn trên origin → mở lại thì lấy về
     const remote = await sh(['git', 'ls-remote', '--heads', 'origin', 'agent/nv120/test-45'], repo);
     expect(remote.out).toContain('agent/nv120/test-45');
   } finally {

@@ -20,26 +20,15 @@ using OfficeHub.Modules.Settings.Infrastructure;
 
 namespace OfficeHub.Modules.Settings.Features;
 
-/// <param name="Source">"db" = đang dùng cấu hình lưu trên trang; "env" = chưa lưu, đang đọc .env; "default" = chưa lưu, nhóm không có .env
-/// (<see cref="SettingsGroups.DefaultsOnly"/>) → giá trị mặc định trong code.</param>
-/// <param name="Secrets">Khoá bí mật → đã đặt hay chưa. KHÔNG BAO GIỜ có giá trị.</param>
 public sealed record SettingsGroupDto(string Group, string Name, string Source, DateTimeOffset? UpdatedAt, string? UpdatedBy,
     JsonObject Values, IReadOnlyDictionary<string, bool> Secrets);
 
-/// <param name="Secrets">Bí mật mới; để trống / null = giữ giá trị cũ.</param>
-/// <param name="ClearSecrets">Khoá bí mật muốn xoá hẳn (vd SMTP không cần mật khẩu).</param>
 public sealed record SaveSettingsRequest(JsonObject? Values, Dictionary<string, string?>? Secrets, string[]? ClearSecrets);
 
-/// <param name="KeyScope">Chỉ nhóm YouTube khi kiểm tra đạt (TEST-299): kết quả dò quyền hạn của khoá. Nhóm khác luôn null.</param>
 public sealed record SettingsTestResult(bool Ok, string Message, YouTubeKeyScope? KeyScope = null);
 
-/// <param name="To">SMTP: email nhận thư thử (trống = email của admin đang đăng nhập). Nhóm khác bỏ qua.</param>
 public sealed record SettingsTestRequest(string? To);
 
-/// <summary>
-/// Cấu hình hệ thống (TEST-41): GET / PUT / DELETE <c>/api/system/settings/{group}</c> + POST <c>/{group}/test</c>. Chỉ admin (AuthPolicies.Admin);
-/// prefix /api/system nằm NGOÀI allowlist token AI. Lưu / xoá → <see cref="RuntimeConfig.Invalidate"/> → có hiệu lực ngay, không khởi động lại.
-/// </summary>
 internal static class SettingsEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -64,7 +53,7 @@ internal static class SettingsEndpoints
             return new(def.Group, def.Name, "db", s.UpdatedAt, s.UpdatedBy, (JsonObject)s.Values.DeepClone(),
                 def.SecretKeys.ToDictionary(k => k, k => s.Secrets.ContainsKey(k)));
         var secrets = def.SecretKeys.ToDictionary(k => k, k => runtime.CurrentSecret(def.Group, k) is not null);
-        if (def.Group == SettingsGroups.Fcm) secrets["serviceAccountJson"] = runtime.Fcm.Enabled; // .env: file service account
+        if (def.Group == SettingsGroups.Fcm) secrets["serviceAccountJson"] = runtime.Fcm.Enabled;
         var source = SettingsGroups.DefaultsOnly.Contains(def.Group) ? "default" : "env";
         return new(def.Group, def.Name, source, null, null, runtime.EnvValues(def.Group), secrets);
     }
@@ -83,7 +72,6 @@ internal static class SettingsEndpoints
         return TypedResults.Ok(ToDto(def, runtime));
     }
 
-    /// <summary>Ghi (tạo / sửa) dòng cấu hình của một nhóm. Người gọi tự <see cref="RuntimeConfig.Invalidate"/> sau đó.</summary>
     internal static async Task SaveRowAsync(SettingsDbContext db, IFieldEncryptor enc, SettingsGroupDef def, JsonObject values,
         Dictionary<string, string> secrets, ClaimsPrincipal user, TimeProvider clock, CancellationToken ct)
     {
@@ -93,7 +81,6 @@ internal static class SettingsEndpoints
             row = new SystemSetting { Group = def.Group, Name = def.Name, ValuesJson = "{}" };
             db.Settings.Add(row);
         }
-        // Không đổi bí mật → giữ token cũ (lịch sử sửa không ghi "đã đổi" giả).
         var oldSecrets = string.IsNullOrEmpty(row.SecretsEncrypted) ? [] : SettingsStore.DecryptSecrets(enc, row.SecretsEncrypted);
         if (!SameSecrets(oldSecrets, secrets) || db.Entry(row).State == EntityState.Added)
             row.SecretsEncrypted = SettingsStore.EncryptSecrets(enc, secrets);
@@ -108,7 +95,6 @@ internal static class SettingsEndpoints
     private static bool SameSecrets(Dictionary<string, string> a, Dictionary<string, string> b) =>
         a.Count == b.Count && a.All(kv => b.TryGetValue(kv.Key, out var x) && x == kv.Value);
 
-    /// <summary>Xoá cấu hình trong DB → quay về đọc .env (nhóm bảo mật: về mặc định).</summary>
     private static async Task<Results<Ok<SettingsGroupDto>, ProblemHttpResult>> ResetAsync(string group, SettingsDbContext db, RuntimeConfig runtime,
         IFileStorage files, CancellationToken ct)
     {
@@ -120,12 +106,11 @@ internal static class SettingsEndpoints
             db.Settings.Remove(row);
             await db.SaveChangesAsync(ct);
         }
-        if (logo is not null) await CompanyEndpoints.DeleteQuietlyAsync(files, logo, ct); // về mặc định = bỏ cả logo
+        if (logo is not null) await CompanyEndpoints.DeleteQuietlyAsync(files, logo, ct);
         runtime.Invalidate();
         return TypedResults.Ok(ToDto(def, runtime));
     }
 
-    /// <summary>Thử cấu hình ĐANG CÓ HIỆU LỰC (lưu trước rồi mới kiểm tra). Luôn 200 kèm ok / thông điệp; SMTP: email nhận sai → 400 (trường <c>to</c>).</summary>
     private static async Task<Results<Ok<SettingsTestResult>, ValidationProblem, ProblemHttpResult>> TestAsync(string group, SettingsTestRequest? req,
         HttpContext http, ClaimsPrincipal user, IFileStorage files, IEmailSender email, IPushSender push, ITelegramWakeup telegram, IYouTubeKeyCheck youtube, OfficeNetwork network,
         RuntimeConfig runtime, TimeProvider clock, CancellationToken ct)

@@ -2,7 +2,6 @@ using OfficeHub.Realtime.Simulation;
 
 namespace OfficeHub.Realtime.Tests;
 
-/// <summary>Kiểm tra bản đồ thật (shared/office-map.json) + lưới va chạm của server.</summary>
 public class NavGridTests
 {
     private static readonly string Shared = FindShared();
@@ -34,11 +33,9 @@ public class NavGridTests
     [Fact]
     public void Walls_block_except_doors()
     {
-        // Tường nam phòng Giám đốc (z = 8), cửa ở x 8.5–9.5
         Assert.False(Map.CanStand(2.25, 7.95));
         Assert.True(Map.CanStand(8.75, 7.95));
         Assert.True(Map.CanStand(9.25, 8.1));
-        // Tường giữa phòng Giám đốc và Hội trường (x = 10)
         Assert.False(Map.CanStand(9.95, 2.75));
     }
 
@@ -54,14 +51,12 @@ public class NavGridTests
     public void Can_sit_on_chairs_beanbags_and_sofas()
     {
         var sittable = Map.Objects.Where(o => OfficeMap.Sittable.Contains(o.Prefab)).ToList();
-        Assert.Contains(sittable, o => o.Id.StartsWith("booth-1-chair"));   // phòng gọi
-        Assert.Contains(sittable, o => o.Id.StartsWith("pantry-table-1-chair")); // pantry
+        Assert.Contains(sittable, o => o.Id.StartsWith("booth-1-chair"));
+        Assert.Contains(sittable, o => o.Id.StartsWith("pantry-table-1-chair"));
         Assert.All(sittable, o => Assert.True(Map.CanStand(o.X, o.Z), $"Không ngồi được {o.Id}"));
-        // sofa là vật cản trong lưới nhưng vẫn ngồi được
         var sofa = Map.Objects.First(o => o.Id == "lounge-sofa-2");
         Assert.False(Map.Nav.Walkable(sofa.X, sofa.Z));
         Assert.True(Map.CanStand(sofa.X, sofa.Z));
-        // bàn (không phải đồ ngồi) vẫn bị chặn
         var table = Map.Objects.First(o => o.Id == "pantry-table-1");
         Assert.False(Map.CanStand(table.X, table.Z));
     }
@@ -73,30 +68,30 @@ public class NavGridTests
     [InlineData(25.0, 28.0, "reception")]
     [InlineData(23.0, 19.0, "work")]
     [InlineData(46.5, 6.0, "quiet")]
-    [InlineData(37.5, 6.0, "dept-kt")] // Kế toán thu còn x 35–40
-    [InlineData(41.0, 6.0, "quiet")]   // Phòng yên tĩnh mở rộng sang x 40–50
-    [InlineData(55.0, 5.0, "dept-studio")] // cánh đông Nội dung số
+    [InlineData(37.5, 6.0, "dept-kt")]
+    [InlineData(41.0, 6.0, "quiet")]
+    [InlineData(55.0, 5.0, "dept-studio")]
     [InlineData(56.0, 22.0, "studio-prep")]
     public void Zone_lookup(double x, double z, string zone) => Assert.Equal(zone, Map.ZoneAt(x, z));
 
     [Theory]
-    [InlineData(26.0, 3.0, "meeting-large", true)] // phòng họp: kênh riêng, cả phòng nghe rõ
+    [InlineData(26.0, 3.0, "meeting-large", true)]
     [InlineData(16.0, 6.5, "meeting-hall", true)]
     [InlineData(48.0, 9.5, "booth-1", true)]
-    [InlineData(3.0, 3.0, "bgd", false)] // phòng có tường nhưng không phải phòng họp: vẫn kênh riêng + chia sẻ màn hình
-    [InlineData(55.0, 5.0, "studio", false)] // Studio Nội dung: kênh riêng của đội, nghe theo khoảng cách
-    [InlineData(63.5, 5.0, "film-main", true)] // phòng quay / livestream / thu âm: như phòng họp
+    [InlineData(3.0, 3.0, "bgd", false)]
+    [InlineData(55.0, 5.0, "studio", false)]
+    [InlineData(63.5, 5.0, "film-main", true)]
     [InlineData(65.0, 15.0, "live-1", true)]
     [InlineData(65.0, 27.0, "recording", true)]
-    [InlineData(56.0, 22.0, "open", false)] // khu chuẩn bị Studio: kênh chung
-    [InlineData(23.0, 19.0, "open", false)] // khu mở, sảnh, pantry: kênh chung theo khoảng cách
+    [InlineData(56.0, 22.0, "open", false)]
+    [InlineData(23.0, 19.0, "open", false)]
     [InlineData(25.0, 28.0, "open", false)]
     public void Voice_channel_by_position(double x, double z, string channel, bool meeting)
     {
         var ch = Map.VoiceAt(x, z);
         Assert.Equal(channel, ch.Id);
         Assert.Equal(meeting, ch.Meeting);
-        Assert.Equal(channel != "open", ch.ScreenShare); // mọi phòng có tường được chia sẻ màn hình
+        Assert.Equal(channel != "open", ch.ScreenShare);
         Assert.Equal($"officehub-{channel}", ch.LiveKitRoom);
     }
 }

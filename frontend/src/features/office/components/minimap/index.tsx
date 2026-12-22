@@ -3,10 +3,9 @@ import { wallRect, wallSegments } from '../../engine/navGrid';
 import { OFFICE_MAP } from '../../engine/officeMap';
 import type { OfficeScene } from '../../engine/OfficeScene';
 
-const SCALE = 9; // px / m
+const SCALE = 9;
 const FLOOR: Record<string, string> = { office: '#e8dfd0', meeting: '#dbe7f5', booth: '#e0eef8', open: '#f1f5f9', lounge: '#d9efdf', lobby: '#f6ead2', pantry: '#f5efcf', studio: '#e4dcf2' };
 
-/** Vẽ lớp tĩnh (sàn, tường, bàn ghế) một lần. */
 function drawStatic(ctx: CanvasRenderingContext2D) {
   const m = OFFICE_MAP, f = m.floor;
   const X = (x: number) => (x - f.x0) * SCALE, Z = (z: number) => (z - f.z0) * SCALE;
@@ -26,13 +25,8 @@ function drawStatic(ctx: CanvasRenderingContext2D) {
   wall(f, false, m.outerDoors);
 }
 
-/** Màu chấm người khác (TEST-122): người thật cam, bot tím, bot chờ người vàng, bot lỗi đỏ (to hơn, nhấp nháy). */
 const DOT = { person: '#f97316', bot: '#a855f7', waiting: '#f59e0b', error: '#ef4444' } as const;
 
-/**
- * Bản đồ nhỏ góc phải: mình (xanh, có hướng), người thật (cam), bot (tím / chờ người vàng / lỗi đỏ nhấp nháy), điểm đang đi tới.
- * Bấm vào bản đồ → đi tới đó. Vẽ bot cần chú ý sau cùng để không bị chấm khác che.
- */
 export function Minimap({ scene }: { scene: OfficeScene | null }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const f = OFFICE_MAP.floor;
@@ -48,7 +42,7 @@ export function Minimap({ scene }: { scene: OfficeScene | null }) {
     let raf = 0, last = 0;
     const draw = (t: number) => {
       raf = requestAnimationFrame(draw);
-      if (t - last < 150) return; // ~7 lần/giây là đủ
+      if (t - last < 150) return;
       last = t;
       const s = scene.snapshot();
       ctx.drawImage(base, 0, 0);

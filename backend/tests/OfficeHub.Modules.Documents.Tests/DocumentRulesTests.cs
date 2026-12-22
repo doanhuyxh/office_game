@@ -20,8 +20,8 @@ public class DocumentRulesTests
     [Theory]
     [InlineData(AssetStatus.Draft, false, true)]
     [InlineData(AssetStatus.Draft, true, true)]
-    [InlineData(AssetStatus.Published, true, true)]   // ban hành tự động (TEST-111): sửa được file tải nhầm
-    [InlineData(AssetStatus.Published, false, false)] // ban hành qua duyệt: khoá
+    [InlineData(AssetStatus.Published, true, true)]
+    [InlineData(AssetStatus.Published, false, false)]
     [InlineData(AssetStatus.PendingApproval, false, false)]
     [InlineData(AssetStatus.Archived, true, false)]
     [InlineData(AssetStatus.Destroyed, true, false)]

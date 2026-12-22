@@ -4,11 +4,6 @@ import { SearchSelectField } from '@/components/common/SearchSelectField';
 import { departmentAncestors, departmentTree, type IDepartment } from '@/features/employees';
 import { cn } from '@/utils/cn';
 
-/**
- * Chọn phòng ban tham gia dự án (TEST-40) + đánh dấu tối đa một phòng chủ trì. Nhân viên các phòng này xem được dự án (chỉ đọc) —
- * back-end kiểm tra (≤ 20 phòng, phòng phải tồn tại, chủ trì nằm trong danh sách).
- * Lựa chọn hiện theo cây cha – con (TEST-68); chọn phòng cha không kéo theo phòng con (mỗi phòng chọn độc lập).
- */
 export function DepartmentPicker({ departments, value, lead, onChange, error, leadError }: {
   departments: IDepartment[];
   value: string[];

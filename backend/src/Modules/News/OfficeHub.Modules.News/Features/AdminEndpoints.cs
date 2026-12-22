@@ -13,10 +13,6 @@ using static OfficeHub.Modules.News.Features.PostEndpoints;
 
 namespace OfficeHub.Modules.News.Features;
 
-/// <summary>
-/// HR / admin: ẩn / hiện bài và bình luận (bắt buộc lý do, báo cho tác giả), ghim bài toàn công ty. HR chỉ kiểm duyệt được nội dung mình
-/// xem được — bài "Chỉ mình tôi" / danh sách riêng không có đường vào (như tin nhắn 1-1).
-/// </summary>
 public static class AdminEndpoints
 {
     public static void Map(RouteGroupBuilder g)

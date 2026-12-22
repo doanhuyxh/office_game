@@ -7,7 +7,6 @@ import { useReactors } from '../../hooks/useNews';
 import type { ReactionType } from '../../types/news.types';
 import { REACTIONS, reactionOf } from '../../utils/labels';
 
-/** Nút "Thích" + bảng 6 cảm xúc hiện khi rê chuột / giữ (như Facebook). Bấm lại cảm xúc đang chọn = gỡ. */
 export function ReactionButton({ mine, onReact, compact, disabled }: { mine: ReactionType | null; onReact: (t: ReactionType | null) => void; compact?: boolean; disabled?: boolean }) {
   const cur = mine ? reactionOf(mine) : null;
   return (
@@ -32,7 +31,6 @@ export function ReactionButton({ mine, onReact, compact, disabled }: { mine: Rea
   );
 }
 
-/** "👍❤️ 12" — bấm để xem ai đã thả. */
 export function ReactionSummaryLine({ kind, id, total, counts }: { kind: 'posts' | 'comments'; id: string; total: number; counts?: Partial<Record<ReactionType, number>> }) {
   const [open, setOpen] = useState(false);
   if (total <= 0) return null;

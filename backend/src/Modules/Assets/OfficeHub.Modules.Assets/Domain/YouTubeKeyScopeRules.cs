@@ -3,47 +3,28 @@ using OfficeHub.Modules.Assets.Contracts;
 
 namespace OfficeHub.Modules.Assets.Domain;
 
-/// <summary>
-/// Một API Google dò quyền của khoá (TEST-299): lời gọi CHỈ ĐỌC, KHÔNG TÍNH PHÍ kể cả khi thành công, nhận khoá qua header <c>X-Goog-Api-Key</c>.
-/// <paramref name="Url"/> = host Google cố định (không nhận từ người dùng); <c>YouTube__ProbeUrl</c> (chỉ test) thay host bằng
-/// <c>{ProbeUrl}/{Id}/{PathAndQuery}</c>.
-/// </summary>
 public sealed record YouTubeKeyProbeDef(string Id, string Name, string Url, string Call, IReadOnlyDictionary<string, string> Headers)
 {
-    /// <summary>Đường dẫn + query (không host) — dùng khi trỏ sang máy chủ giả.</summary>
     public string PathAndQuery => new Uri(Url).PathAndQuery.TrimStart('/');
 }
 
-/// <summary>Quy tắc thuần (có test) dò quyền hạn của khoá YouTube bằng cách gọi thử: danh sách API, phân loại lỗi, nhận xét bảo mật.</summary>
 public static class YouTubeKeyScopeRules
 {
-    /// <summary>Timeout của MỖI lời gọi dò (chạy song song; quá giờ → "Không xác định được").</summary>
     public static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(6);
 
     public const string YouTubeId = "youtube";
     public const string ConsoleUrl = "https://console.cloud.google.com/apis/credentials";
 
-    /// <summary>
-    /// API dò ngoài YouTube (YouTube đã thử ở bước Kiểm tra — <c>channels.list</c>). Đã bỏ: Custom Search (mỗi truy vấn tính vào hạn mức trả phí),
-    /// Geocoding / Maps Static (mỗi lời gọi tính phí).
-    /// </summary>
     public static readonly IReadOnlyList<YouTubeKeyProbeDef> Probes =
     [
-        // Liệt kê model: không sinh nội dung → không tính token.
         new("gemini", "Gemini API (Generative Language)", "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", "models.list",
             new Dictionary<string, string>()),
-        // Danh sách ngôn ngữ hỗ trợ: không gửi ký tự nào (Translation tính phí theo ký tự dịch / nhận diện).
         new("translate", "Cloud Translation API", "https://translation.googleapis.com/language/translate/v2/languages", "languages (v2)",
             new Dictionary<string, string>()),
-        // Place Details chỉ lấy trường id = SKU "Place Details Essentials (IDs Only)", miễn phí. Place ID mẫu trong tài liệu Google.
         new("places", "Places API (New)", "https://places.googleapis.com/v1/places/ChIJN1t_tDeuEmsRUsoyG83frY4", "places.get (field mask id)",
             new Dictionary<string, string> { ["X-Goog-FieldMask"] = "id" }),
     ];
 
-    /// <summary>
-    /// Phân loại phản hồi theo <c>error.details[].reason</c> (<c>google.rpc.ErrorInfo</c>, danh sách <c>google.api.ErrorReason</c>), không theo mã HTTP.
-    /// <paramref name="status"/> null = không gọi được (mạng / quá giờ).
-    /// </summary>
     public static YouTubeKeyProbeStatus Classify(int? status, string? body)
     {
         if (status is null) return YouTubeKeyProbeStatus.Unknown;
@@ -59,7 +40,6 @@ public static class YouTubeKeyScopeRules
         };
     }
 
-    /// <summary>Reason của ErrorInfo đầu tiên trong <c>error.details</c>; body không phải JSON / không có → null.</summary>
     public static string? ErrorReason(string? body)
     {
         if (string.IsNullOrWhiteSpace(body)) return null;
@@ -100,11 +80,9 @@ public static class YouTubeKeyScopeRules
 
     public static YouTubeKeyApiProbe Row(YouTubeKeyProbeDef def, YouTubeKeyProbeStatus s) => new(def.Id, def.Name, def.Call, s, Label(s), Note(s));
 
-    /// <summary>Dòng YouTube: đã gọi được ở bước Kiểm tra (chỉ dò tiếp khi bước đó đạt).</summary>
     public static YouTubeKeyApiProbe YouTubeRow() => new(YouTubeId, "YouTube Data API v3", "channels.list (bước Kiểm tra)", YouTubeKeyProbeStatus.Allowed,
         Label(YouTubeKeyProbeStatus.Allowed), "API khoá cần dùng");
 
-    /// <summary>Nhận xét bảo mật trên kết quả dò (gồm cả dòng YouTube).</summary>
     public static YouTubeKeyScope Assess(IReadOnlyList<YouTubeKeyApiProbe> apis)
     {
         var others = apis.Where(a => a.Api != YouTubeId).ToList();

@@ -17,27 +17,17 @@ using OfficeHub.Modules.Projects.Infrastructure;
 
 namespace OfficeHub.Modules.Projects.Features;
 
-/// <param name="Minutes">15 / 60 / 1440 — bỏ trống = 60.</param>
 public sealed record NewUploadLink(int? Minutes = null);
-/// <param name="Token">Chỉ trả MỘT lần lúc tạo (DB giữ hash) — FE dựng URL <c>/u/{token}</c> + mã QR.</param>
 public sealed record UploadLinkCreatedDto(Guid Id, string Token, DateTimeOffset ExpiresAt);
 public sealed record UploadLinkDto(Guid Id, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt, int FileCount);
-/// <summary>Trang công khai: CHỈ mã việc + hạn + giới hạn (không tên việc, mô tả, bình luận, id).</summary>
 public sealed record PublicUploadLinkDto(string TaskCode, DateTimeOffset ExpiresAt, int FileCount, int MaxFiles, int MaxFilesPerComment);
 public sealed record PublicUploadRequest(string? FileName, long Size);
-/// <param name="FileCount">Tổng số tệp đã gửi qua link sau lần này.</param>
 public sealed record PublicUploadDoneDto(int FileCount);
 
-/// <summary>
-/// Link tải tệp từ thiết bị khác cho bình luận việc (TEST-175). Người đã đăng nhập (thành viên dự án đang chạy, trên web) tạo link hạn 15 phút / 1 giờ / 24 giờ;
-/// ai có link mở trang công khai <c>/u/{token}</c> (không đăng nhập) → xin vé presigned PUT bằng token → PUT thẳng S3 → đăng một bình luận đứng tên người tạo link,
-/// nhãn "Qua link tải lên" (lưu id link + IP + User-Agent để tra soát). Hết hạn / thu hồi / dự án đóng / người tạo rời dự án → 410.
-/// </summary>
 internal static class UploadLinkEndpoints
 {
     public const string RateLimitPolicy = "projects-upload-link";
 
-    /// <summary>Giới hạn theo IP cho endpoint công khai (khoá IP + đường dẫn, như đăng nhập).</summary>
     public static void AddRateLimit(IServiceCollection services) =>
         services.Configure<RateLimiterOptions>(o => o.AddPolicy(RateLimitPolicy, ctx => RateLimitPartition.GetFixedWindowLimiter(
             $"{ctx.Connection.RemoteIpAddress}|{ctx.Request.Path}",
@@ -50,7 +40,6 @@ internal static class UploadLinkEndpoints
         g.MapDelete("/upload-links/{id:guid}", RevokeAsync);
     }
 
-    /// <summary>Nhóm công khai <c>/api/projects/public/upload-links</c>: AllowAnonymous, chỉ nhận token trong đường dẫn (không dùng cookie).</summary>
     public static void MapPublic(RouteGroupBuilder g)
     {
         g.MapGet("/{token}", InfoAsync);
@@ -79,7 +68,6 @@ internal static class UploadLinkEndpoints
         return TypedResults.Ok(new UploadLinkCreatedDto(link.Id, token, link.ExpiresAt));
     }
 
-    /// <summary>Link còn hạn CỦA TÔI trên việc (không có token — chỉ để xem số tệp / thu hồi).</summary>
     private static async Task<Results<Ok<List<UploadLinkDto>>, NotFound>> ListAsync(Guid tid, ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access,
         ProjectClock clock, CancellationToken ct)
     {
@@ -92,7 +80,6 @@ internal static class UploadLinkEndpoints
             .OrderByDescending(x => x.CreatedAt).Select(x => new UploadLinkDto(x.Id, x.CreatedAt, x.ExpiresAt, x.FileCount)).ToListAsync(ct));
     }
 
-    /// <summary>Thu hồi: chỉ người tạo link. Vé đang treo của link bị bỏ (dọn theo <see cref="UploadCleanup"/>).</summary>
     private static async Task<Results<NoContent, NotFound>> RevokeAsync(Guid id, ClaimsPrincipal user, ProjectsDbContext db, ProjectClock clock, CancellationToken ct)
     {
         var uid = user.GetUserId();
@@ -103,14 +90,11 @@ internal static class UploadLinkEndpoints
         return TypedResults.NoContent();
     }
 
-    // ---- Công khai ----
-
     private sealed record Resolved(CommentUploadLink Link, TaskItem Task, Project Project, ProjectViewer Creator);
 
     private static ProblemHttpResult Gone() =>
         TypedResults.Problem("Link đã hết hạn hoặc bị thu hồi", statusCode: StatusCodes.Status410Gone);
 
-    /// <summary>Token → link còn hiệu lực. Sai dạng / không có → 404; hết hạn / thu hồi / dự án đóng / người tạo không còn là thành viên → 410.</summary>
     private static async Task<(Resolved? Ok, IResult? Error)> ResolveAsync(string token, ProjectsDbContext db, ProjectAccess access, ProjectClock clock, CancellationToken ct)
     {
         if (!UploadLinkRules.LooksLikeToken(token)) return (null, TypedResults.NotFound());
@@ -149,11 +133,9 @@ internal static class UploadLinkEndpoints
     {
         var (ok, error) = await ResolveAsync(token, db, access, clock, ct);
         if (ok is null) return error!;
-        // Qua link: phải có ít nhất một tệp (ghi chú tuỳ chọn) — trang này để gửi tệp, không phải kênh bình luận chữ.
         if (r.UploadIds is not { Count: > 0 }) return new Validation().Add("uploadIds", "Chọn ít nhất một tệp để gửi").Problem();
         var via = new CommentVia(ok.Link.Id, http.Connection.RemoteIpAddress?.ToString(), UserAgents.Clean(http.Request.Headers.UserAgent));
         var res = await TaskEndpoints.PostCommentAsync(ok.Task, ok.Project, ok.Creator, false, r, via, db, access, dir, notifier, telegram, clock, files, streak, ct);
-        // Không trả id bình luận / việc ra ngoài — chỉ số tệp đã gửi qua link
         return res.Result is Created<Guid> ? TypedResults.Ok(new PublicUploadDoneDto(ok.Link.FileCount)) : res.Result;
     }
 }

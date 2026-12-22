@@ -4,12 +4,10 @@ using System.Text.RegularExpressions;
 
 namespace OfficeHub.Modules.Identity.Domain;
 
-/// <summary>Quy tắc OAuth 2.1 thuần (không DB) — có unit test trong tests/OfficeHub.Modules.Identity.Tests.</summary>
 public static partial class OAuthRules
 {
     public static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(2);
     public static readonly TimeSpan AccessTokenLifetime = TimeSpan.FromHours(1);
-    /// <summary>Refresh token trượt 30 ngày; grant sống tối đa 1 năm rồi phải đồng ý lại.</summary>
     public static readonly TimeSpan RefreshLifetime = TimeSpan.FromDays(30);
     public static readonly TimeSpan GrantMaxLifetime = TimeSpan.FromDays(365);
     public const int MaxRedirectUris = 10;
@@ -20,10 +18,6 @@ public static partial class OAuthRules
     public static bool IsLoopback(Uri u) =>
         u.Scheme == Uri.UriSchemeHttp && (u.Host is "localhost" or "127.0.0.1" or "[::1]" || u.IsLoopback);
 
-    /// <summary>
-    /// https, http loopback (ứng dụng chạy trên máy: Claude Code, Codex…) hoặc scheme riêng của ứng dụng (cursor://…).
-    /// Không fragment, không userinfo, ≤ 2000 ký tự.
-    /// </summary>
     public static bool IsValidRedirectUri(string? value)
     {
         if (string.IsNullOrWhiteSpace(value) || value.Length > 2000) return false;
@@ -34,7 +28,6 @@ public static partial class OAuthRules
         return SchemeRegex().IsMatch(u.Scheme) && !ForbiddenSchemes.Contains(u.Scheme);
     }
 
-    /// <summary>Khớp tuyệt đối; riêng http loopback bỏ qua cổng (RFC 8252 §7.3 — ứng dụng chọn cổng ngẫu nhiên lúc chạy).</summary>
     public static bool RedirectMatches(IEnumerable<string> registered, string requested)
     {
         if (!Uri.TryCreate(requested, UriKind.Absolute, out var req)) return false;
@@ -48,10 +41,8 @@ public static partial class OAuthRules
         return false;
     }
 
-    /// <summary>code_challenge S256 = base64url(SHA-256) = 43 ký tự.</summary>
     public static bool IsValidChallenge(string? challenge) => challenge is not null && ChallengeRegex().IsMatch(challenge);
 
-    /// <summary>RFC 7636: verifier 43–128 ký tự [A-Za-z0-9-._~]; so sánh thời gian hằng.</summary>
     public static bool VerifyPkce(string? verifier, string challenge)
     {
         if (verifier is null || !VerifierRegex().IsMatch(verifier)) return false;
@@ -59,7 +50,6 @@ public static partial class OAuthRules
         return CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(computed), Encoding.ASCII.GetBytes(challenge));
     }
 
-    /// <summary>resource (RFC 8707) phải thuộc chính máy chủ này (cùng scheme + host + cổng với App__BaseUrl).</summary>
     public static bool ResourceAllowed(string? resource, string baseUrl)
     {
         if (string.IsNullOrWhiteSpace(resource)) return true;
@@ -68,7 +58,6 @@ public static partial class OAuthRules
             && string.Equals(r.Authority, b.Authority, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Thêm tham số vào redirect_uri (giữ query sẵn có).</summary>
     public static string AppendQuery(string uri, IEnumerable<KeyValuePair<string, string?>> values)
     {
         var parts = values.Where(v => v.Value is not null).Select(v => $"{Uri.EscapeDataString(v.Key)}={Uri.EscapeDataString(v.Value!)}");

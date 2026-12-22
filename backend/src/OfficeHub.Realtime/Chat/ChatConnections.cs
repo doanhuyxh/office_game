@@ -5,7 +5,6 @@ namespace OfficeHub.Realtime.Chat;
 
 public sealed record ChatConnection(string UserId, string? AuthCookie, HubCallerContext Context);
 
-/// <summary>Kết nối chat đang mở (một tài khoản có thể nhiều kết nối). Cookie dùng để gọi Api thay người dùng và kiểm tra lại phiên.</summary>
 public sealed class ChatConnections
 {
     private readonly ConcurrentDictionary<string, ChatConnection> _byConnection = new();

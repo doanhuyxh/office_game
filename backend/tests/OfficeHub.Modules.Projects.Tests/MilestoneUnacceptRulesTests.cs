@@ -2,7 +2,6 @@ using OfficeHub.Modules.Projects.Domain;
 
 namespace OfficeHub.Modules.Projects.Tests;
 
-/// <summary>TEST-278: huỷ nghiệm thu nối dòng lý do vào ghi chú, luôn ≤ 1000 ký tự và dòng huỷ không bị cắt mất.</summary>
 public class MilestoneUnacceptRulesTests
 {
     private static readonly DateOnly On = new(2026, 12, 8);

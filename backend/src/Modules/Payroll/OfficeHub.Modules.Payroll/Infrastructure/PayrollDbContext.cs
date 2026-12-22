@@ -68,7 +68,6 @@ public sealed class DesignTimeFactory : IDesignTimeDbContextFactory<PayrollDbCon
             .Options);
 }
 
-/// <summary>Migrate + tạo bộ thông số mặc định (hiệu lực từ 2026-01-01) nếu chưa có — HR / kế toán phải rà lại ở trang Bảng lương → Thông số.</summary>
 internal sealed class PayrollMigrator(IServiceProvider sp, IConfiguration config, TimeProvider clock) : IHostedService
 {
     public async Task StartAsync(CancellationToken ct)

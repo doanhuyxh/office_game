@@ -4,10 +4,6 @@ using OfficeHub.Realtime.Hubs;
 
 namespace OfficeHub.Realtime.Simulation;
 
-/// <summary>
-/// Vòng lặp 10 Hz: bot đang đi bộ bước tiếp (<see cref="BotPresence.Step"/>), gom vị trí đã thay đổi (người + bot) và phát cho cả phòng
-/// trong một gói. Bot tới phòng có tường → báo Api cấp quyền kênh chat phòng (như người thật bước vào phòng).
-/// </summary>
 public sealed class OfficeLoop(Presence presence, BotPresence bots, ChatApi chatApi, IHubContext<OfficeRoomHub, IOfficeClient> hub, ILogger<OfficeLoop> log)
     : BackgroundService
 {
@@ -37,7 +33,6 @@ public sealed class OfficeLoop(Presence presence, BotPresence bots, ChatApi chat
                 {
                     if (!b.Dirty) continue;
                     b.Dirty = false;
-                    // Người thật của tài khoản đang trong văn phòng → không có avatar bot riêng
                     if (!presence.TryGet(b.UserId, out _)) changed.Add(new PositionDto(b.UserId, b.X, b.Z, b.R, b.Anim));
                 }
                 if (changed.Count > 0)
@@ -50,7 +45,6 @@ public sealed class OfficeLoop(Presence presence, BotPresence bots, ChatApi chat
         }
     }
 
-    /// <summary>Thành viên kênh chat phòng là theo TÀI KHOẢN (lưu ở Api) — người thật đăng nhập cùng tài khoản vẫn thấy lịch sử.</summary>
     private void JoinRoomInBackground(string userId, string roomId) => _ = Task.Run(async () =>
     {
         try { await chatApi.JoinRoomAsync(userId, roomId); }

@@ -3,7 +3,6 @@ import { StatusBadge } from '@/components/common/StatusBadge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/common/table';
 import type { IProjectAppendix } from '../../types/project.types';
 
-/** Phụ lục — bảng thành viên (người / bot) + vai trò + quyền hạn của vai trò (do back-end tính). */
 export function AppendixMembers({ a, labels }: { a: IProjectAppendix; labels: (keys: string[]) => string[] }) {
   const byRole = { Manager: labels(a.personas.find((p) => p.key === 'manager')?.allowed ?? []), Member: labels(a.personas.find((p) => p.key === 'member')?.allowed ?? []) };
   return (

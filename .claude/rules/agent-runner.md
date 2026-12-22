@@ -22,3 +22,4 @@ Chi tiết: [.claude/business/agent-runner.md](../business/agent-runner.md) · c
 - Dữ liệu từ ngoài có kiểu ở biên (`hub/types.ts`), không `any` (trừ phần đọc stream-json của CLI).
 - Hằng số nhịp / ngưỡng ở `policy.ts`; dừng giữa phiên → `RunnerStopped` → `store.requeue`.
 - Phiên `claude` chạy với `--setting-sources user`: `.claude/settings.json` + hook của repo không áp cho bot; luật cho bot phải nằm trong AGENTS.md / prompt. Skill / subagent dự án nạp qua plugin theo job từ `origin/<base>` (`workspace/plugins.ts`, TEST-288) — không bật `--setting-sources project`.
+- **Comment (luật 11)**: không viết comment (kể cả JSDoc). Chỉ giữ một dòng nêu bẫy / ràng buộc không hiển nhiên của thư viện, nền tảng ngoài (ghi rõ tên) hoặc URL tham chiếu ngoài; chỉ thị `biome-ignore`, `@ts-expect-error` vẫn dùng được. Lý do nghiệp vụ → `.claude/business/`, bẫy đã gặp → `pitfalls.md`, lý do thay đổi → commit. `bun scripts/check-comments.ts` phải pass.

@@ -2,16 +2,14 @@ using OfficeHub.Modules.Projects.Domain;
 
 namespace OfficeHub.Modules.Projects.Tests;
 
-/// <summary>TEST-215: sổ tay dự án — quyền (thành viên / quản lý / token AI / trang khoá / dự án đóng), giới hạn, cây, đoạn trích tìm kiếm.</summary>
 public class WikiRulesTests
 {
-    // ---- Quyền sửa ----
     [Fact]
     public void Non_member_cannot_edit() => Assert.Equal(403, WikiRules.EditDenial(canWork: false, canManage: false, active: true, byToken: false)!.Status);
 
     [Theory]
     [InlineData(false, false)]
-    [InlineData(false, true)]  // token AI của thành viên: được tạo / sửa / nối thêm
+    [InlineData(false, true)]
     [InlineData(true, false)]
     [InlineData(true, true)]
     public void Members_and_bots_edit_open_pages_in_active_project(bool canManage, bool byToken) =>
@@ -37,7 +35,6 @@ public class WikiRulesTests
     [Fact]
     public void Closed_project_manager_on_web_ok() => Assert.Null(WikiRules.EditDenial(true, true, active: false, byToken: false));
 
-    // ---- Quyền quản lý (xoá, khoá, khôi phục) ----
     [Fact]
     public void Manage_manager_on_web_ok_even_when_closed()
     {
@@ -57,10 +54,9 @@ public class WikiRulesTests
         Assert.Equal((true, false), WikiRules.Flags(canWork: true, canManage: false, active: true, byToken: false, locked: false));
         Assert.Equal((false, false), WikiRules.Flags(true, false, true, false, locked: true));
         Assert.Equal((true, true), WikiRules.Flags(true, true, true, false, locked: true));
-        Assert.Equal((false, false), WikiRules.Flags(false, false, true, false, false)); // người xem nhờ phòng ban: chỉ đọc
+        Assert.Equal((false, false), WikiRules.Flags(false, false, true, false, false));
     }
 
-    // ---- Chuẩn hoá + giới hạn ----
     [Fact]
     public void Title_and_summary_are_one_line()
     {
@@ -101,9 +97,7 @@ public class WikiRulesTests
     [InlineData("cũ\n\n\n", "\nmới\n", "cũ\n\nmới")]
     public void Append_separates_paragraphs(string content, string text, string expected) => Assert.Equal(expected, WikiRules.Append(content, text));
 
-    // ---- Cây ----
     private static readonly Guid A = Guid.NewGuid(), B = Guid.NewGuid(), C = Guid.NewGuid(), D = Guid.NewGuid(), E = Guid.NewGuid();
-    // A > B > C > D (4 cấp), E gốc
     private static readonly List<WikiNode> Tree = [new(A, null), new(B, A), new(C, B), new(D, C), new(E, null)];
 
     [Fact]
@@ -127,16 +121,16 @@ public class WikiRulesTests
     [Fact]
     public void Move_counts_subtree_height()
     {
-        Assert.Null(WikiRules.PlacementError(B, null, Tree));       // B > C > D lên gốc: 3 cấp
-        Assert.Null(WikiRules.PlacementError(B, E, Tree));          // E > B > C > D: đúng 4 cấp
-        Assert.NotNull(WikiRules.PlacementError(B, C, Tree));       // dưới con của chính nó
+        Assert.Null(WikiRules.PlacementError(B, null, Tree));
+        Assert.Null(WikiRules.PlacementError(B, E, Tree));
+        Assert.NotNull(WikiRules.PlacementError(B, C, Tree));
     }
 
     [Fact]
     public void Move_subtree_depth_boundary()
     {
-        Assert.Null(WikiRules.PlacementError(C, E, Tree));          // E > C > D: 3 cấp
-        Assert.NotNull(WikiRules.PlacementError(A, E, Tree));       // E > A > B > C > D: 5 cấp
+        Assert.Null(WikiRules.PlacementError(C, E, Tree));
+        Assert.NotNull(WikiRules.PlacementError(A, E, Tree));
     }
 
     [Fact]
@@ -148,7 +142,6 @@ public class WikiRulesTests
         Assert.Equal([z, x, y], WikiRules.Reorder([x, y], z, -5));
     }
 
-    // ---- Đoạn trích tìm kiếm ----
     [Fact]
     public void Snippet_around_match_with_ellipsis()
     {
@@ -172,7 +165,6 @@ public class WikiRulesTests
         Assert.Equal("", WikiRules.Snippet("", "x"));
     }
 
-    // ---- Tuỳ chọn giao diện (vị trí mục lục) ----
     [Theory]
     [InlineData("left", true)]
     [InlineData("right", true)]

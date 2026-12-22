@@ -35,7 +35,6 @@ internal sealed class SalesContractsLookup(SalesDbContext db, IEmployeeDirectory
     public async Task<IReadOnlySet<Guid>> VisibleToAsync(Guid userId, IReadOnlyCollection<Guid> contractIds, CancellationToken ct = default)
     {
         if (contractIds.Count == 0) return new HashSet<Guid>();
-        // Cùng quy tắc SalesViewer.CanSee: Xem tài chính thấy hết; còn lại người phụ trách + cấp quản lý của họ.
         if ((await finance.GetAsync(userId, ct)).Has(FinancePermission.View)) return contractIds.ToHashSet();
         if (await dir.GetByUserIdAsync(userId, ct) is not { IsActive: true } emp) return new HashSet<Guid>();
         var owners = (await dir.GetSubordinateIdsAsync(emp.Id, ct)).Append(emp.Id).ToList();
@@ -58,7 +57,7 @@ internal sealed class SalesContractsLookup(SalesDbContext db, IEmployeeDirectory
         {
             before = i.DueOn;
             i.DueOn = acceptedOn;
-            ResetReminders(i); // để job nhắc lại theo hạn mới
+            ResetReminders(i);
             await db.SaveChangesAsync(ct);
         }
         await notifier.NotifyAsync(new NotificationRequest(await RecipientsAsync(c, ct), NotificationCategories.ReceivableDue, $"Đã nghiệm thu: {milestoneTitle} — đến hạn thu HĐ {c.Code}",
@@ -71,7 +70,6 @@ internal sealed class SalesContractsLookup(SalesDbContext db, IEmployeeDirectory
     {
         var i = await db.Installments.Include(x => x.Collections).FirstOrDefaultAsync(x => x.Id == installmentId, ct);
         if (i is null || i.Cancelled) return UnacceptResult.NotLinked;
-        // Chỉ lần thu còn hiệu lực ở sổ Finance (dòng thu đã huỷ ở sổ không tính) — như cột "Đã thu" của hợp đồng.
         if (SalesRules.UnacceptBlocked((await calc.ByInstallmentAsync([i], ct))[i.Id])) return UnacceptResult.Blocked;
         var c = await db.Contracts.AsNoTracking().FirstAsync(x => x.Id == i.ContractId, ct);
         if (SalesRules.DueAfterUnaccept(i.DueOn, acceptedOn, restoreDueOn) is { } due)
@@ -85,7 +83,6 @@ internal sealed class SalesContractsLookup(SalesDbContext db, IEmployeeDirectory
         return UnacceptResult.Done;
     }
 
-    /// <summary>Nội dung thông báo huỷ nghiệm thu gửi kế toán / người phụ trách HĐ (TEST-278).</summary>
     internal static string UnacceptedBody(string projectName, string installmentTitle, DateOnly dueOn, string reason) =>
         $"Dự án {projectName} huỷ nghiệm thu. Đợt thu \"{installmentTitle}\" hạn {dueOn:dd/MM/yyyy}. Lý do: {reason}";
 
@@ -94,14 +91,12 @@ internal sealed class SalesContractsLookup(SalesDbContext db, IEmployeeDirectory
         i.RemindedSoonAt = null; i.RemindedDueAt = null; i.LastOverdueRemindOn = null;
     }
 
-    /// <summary>Kế toán (quyền Ghi sổ) + người phụ trách hợp đồng.</summary>
     private async Task<List<Guid>> RecipientsAsync(SalesContract c, CancellationToken ct)
     {
         var owner = (await dir.GetAsync(c.OwnerEmployeeId, ct))?.UserId;
         return (await finance.ListUserIdsAsync(FinancePermission.Record, ct)).Concat(owner is { } o ? [o] : []).Distinct().ToList();
     }
 
-    /// <summary>Đuôi thông báo nghiệm thu khi mốc có biên bản / ảnh đính kèm (TEST-277); 0 tệp → rỗng.</summary>
     internal static string AcceptedFiles(int count) => count > 0 ? $" Kèm {count} tệp biên bản." : "";
 
     public async Task<IReadOnlyList<AppendixRef>> AppendicesOfChangeRequestsAsync(IReadOnlyCollection<Guid> changeRequestIds, CancellationToken ct = default)

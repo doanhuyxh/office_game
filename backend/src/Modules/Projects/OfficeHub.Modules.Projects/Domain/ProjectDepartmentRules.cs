@@ -1,11 +1,9 @@
 namespace OfficeHub.Modules.Projects.Domain;
 
-/// <summary>Phòng ban tham gia dự án (TEST-40). Hàm thuần — test: tests/OfficeHub.Modules.Projects.Tests/ProjectDepartmentRulesTests.cs.</summary>
 public static class ProjectDepartmentRules
 {
     public const int MaxDepartments = 20;
 
-    /// <summary>Lỗi theo trường API (rỗng = hợp lệ). <paramref name="ids"/> đã bỏ trùng; <paramref name="existing"/> = id phòng ban đang có ở Organization.</summary>
     public static Dictionary<string, string> Errors(IReadOnlyCollection<Guid> ids, Guid? lead, IReadOnlySet<Guid> existing)
     {
         var e = new Dictionary<string, string>();
@@ -15,10 +13,8 @@ public static class ProjectDepartmentRules
         return e;
     }
 
-    /// <summary>Bỏ trùng + Guid rỗng, giữ thứ tự gửi lên.</summary>
     public static List<Guid> Normalize(IEnumerable<Guid>? ids) => (ids ?? []).Where(x => x != Guid.Empty).Distinct().ToList();
 
-    /// <summary>Sắp để hiển thị: phòng chủ trì trước, rồi theo tên.</summary>
     public static IEnumerable<T> Ordered<T>(IEnumerable<T> rows, Func<T, bool> isLead, Func<T, string> name) =>
         rows.OrderByDescending(isLead).ThenBy(name, StringComparer.CurrentCulture);
 }

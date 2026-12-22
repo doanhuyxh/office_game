@@ -13,10 +13,7 @@ using OfficeHub.Modules.Notification.Domain;
 
 namespace OfficeHub.Modules.Notification.Infrastructure;
 
-/// <summary>
-/// Gọi Telegram Bot API <c>sendMessage</c>. URL chứa bot token → HttpClient này TẮT log của IHttpClientFactory (NotificationModule:
-/// <c>RemoveAllLoggers</c>) và không bao giờ đưa URL / token vào thông điệp lỗi. <c>Telegram__ApiUrl</c> chỉ để test (máy chủ giả).
-/// </summary>
+// URL Telegram Bot API chứa bot token → tắt log của IHttpClientFactory (RemoveAllLoggers), không đưa URL vào thông điệp lỗi
 internal sealed class TelegramClient(IHttpClientFactory http, IConfiguration config)
 {
     public const string ClientName = "officehub-telegram";
@@ -42,13 +39,12 @@ internal sealed class TelegramClient(IHttpClientFactory http, IConfiguration con
                 if (doc.RootElement.TryGetProperty("description", out var d) && d.ValueKind == JsonValueKind.String) description = d.GetString();
                 if (doc.RootElement.TryGetProperty("parameters", out var p) && p.TryGetProperty("retry_after", out var ra) && ra.TryGetInt32(out var s)) retryAfter = s;
             }
-            catch (JsonException) { /* thân không phải JSON */ }
+            catch (JsonException) { }
             var msg = $"Telegram trả {status}{(description is null ? "" : $": {description}")}";
             return new(false, status, Trim(msg.Replace(token, "***")), retryAfter);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            // Không dùng ex.ToString(): tránh lộ URL có token nếu thư viện có ghi vào thông điệp.
             var msg = ex is TaskCanceledException ? "Hết thời gian chờ Telegram" : (ex.InnerException?.Message ?? ex.Message).Replace(token, "***");
             return new(false, null, Trim(msg), null);
         }
@@ -57,7 +53,6 @@ internal sealed class TelegramClient(IHttpClientFactory http, IConfiguration con
     private static string Trim(string s) => s.Length > 500 ? s[..500] : s;
 }
 
-/// <summary>Đưa tin đánh thức vào hàng đợi (TEST-42) + gửi thử. Chỉ tài khoản bot đang hoạt động.</summary>
 internal sealed class TelegramWakeup(NotificationDbContext db, IAccountService accounts, RuntimeConfig runtime, TelegramClient client,
     TimeProvider clock, ILogger<TelegramWakeup> log) : ITelegramWakeup
 {
@@ -123,7 +118,6 @@ internal sealed class TelegramWakeup(NotificationDbContext db, IAccountService a
     }
 }
 
-/// <summary>Gửi hàng đợi Telegram mỗi 3 giây; lỗi mạng / 429 / 5xx thử lại tối đa <see cref="TelegramQueueRules.MaxAttempts"/> lần.</summary>
 internal sealed class TelegramDispatcher(IServiceScopeFactory scopes, RuntimeConfig runtime, TelegramClient client, TimeProvider clock,
     ILogger<TelegramDispatcher> log, JobMonitor monitor) : BackgroundService
 {
@@ -175,7 +169,7 @@ internal sealed class TelegramDispatcher(IServiceScopeFactory scopes, RuntimeCon
                 (m.Status, m.NextAttemptAt, m.Error) = (next is null ? TelegramStatus.Failed : TelegramStatus.Pending, next, r.Error);
                 log.LogWarning("Gửi Telegram lỗi (lần {Attempt}, {Next}): {Error}", m.Attempts, next is null ? "bỏ" : "thử lại", r.Error);
             }
-            await db.SaveChangesAsync(ct); // lưu từng tin: lỗi giữa chừng không gửi lại tin đã gửi
+            await db.SaveChangesAsync(ct);
         }
     }
 }

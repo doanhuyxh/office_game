@@ -2,7 +2,6 @@ using OfficeHub.Modules.Projects.Domain;
 
 namespace OfficeHub.Modules.Projects.Tests;
 
-/// <summary>Link tải tệp từ thiết bị khác cho bình luận việc (TEST-175).</summary>
 public class UploadLinkRulesTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 18, 3, 0, 0, TimeSpan.Zero);
@@ -30,7 +29,7 @@ public class UploadLinkRulesTests
         var b = UploadLinkRules.NewToken();
         Assert.NotEqual(a, b);
         Assert.True(UploadLinkRules.LooksLikeToken(a));
-        Assert.Equal(43, a.Length); // 32 byte
+        Assert.Equal(43, a.Length);
         var h = UploadLinkRules.Hash(a);
         Assert.Equal(64, h.Length);
         Assert.Equal(h, UploadLinkRules.Hash(a));
@@ -42,9 +41,9 @@ public class UploadLinkRulesTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("abc")]
-    [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")] // 44 ký tự
-    [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")] // có '='
-    [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/A")] // '/' không phải base64url
+    [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")]
+    [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")]
+    [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/A")]
     public void Malformed_token_is_rejected(string? token) => Assert.False(UploadLinkRules.LooksLikeToken(token));
 
     [Fact]
@@ -52,9 +51,9 @@ public class UploadLinkRulesTests
     {
         var exp = Now.AddHours(1);
         Assert.Equal(UploadLinkState.Active, UploadLinkRules.State(exp, null, Now, projectActive: true, creatorIsMember: true));
-        Assert.Equal(UploadLinkState.Gone, UploadLinkRules.State(Now, null, Now, true, true));              // đúng lúc hết hạn
-        Assert.Equal(UploadLinkState.Gone, UploadLinkRules.State(Now.AddMinutes(-1), null, Now, true, true)); // đã hết hạn
-        Assert.Equal(UploadLinkState.Gone, UploadLinkRules.State(exp, Now.AddMinutes(-5), Now, true, true)); // thu hồi
+        Assert.Equal(UploadLinkState.Gone, UploadLinkRules.State(Now, null, Now, true, true));
+        Assert.Equal(UploadLinkState.Gone, UploadLinkRules.State(Now.AddMinutes(-1), null, Now, true, true));
+        Assert.Equal(UploadLinkState.Gone, UploadLinkRules.State(exp, Now.AddMinutes(-5), Now, true, true));
         Assert.Equal(UploadLinkState.Gone, UploadLinkRules.State(exp, null, Now, projectActive: false, creatorIsMember: true));
         Assert.Equal(UploadLinkState.Gone, UploadLinkRules.State(exp, null, Now, projectActive: true, creatorIsMember: false));
     }

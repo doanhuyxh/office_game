@@ -12,11 +12,6 @@ using OfficeHub.Modules.Projects.Infrastructure;
 
 namespace OfficeHub.Modules.Projects.Features;
 
-/// <summary>
-/// Đường nội bộ Realtime → Api (TEST-119): việc đang chờ người (duyệt / trả lời) của các bot đang online để văn phòng 3D hiện "bot cần chú ý".
-/// Không cookie — khoá <c>Chat__RealtimeToApiKey</c> (trống = <c>Chat__InternalKey</c>) qua header <see cref="AgentMeetingLiveRoute.KeyHeader"/>.
-/// Chỉ gọi trong mạng Docker — nginx chặn <c>/api/projects/internal/</c> từ ngoài. Luật nhận biết: <see cref="BotWaitRules"/>.
-/// </summary>
 internal static class BotWaitingEndpoints
 {
     public static void Map(RouteGroupBuilder g) => g.MapPost("/bot-waiting", WaitingAsync);
@@ -31,13 +26,11 @@ internal static class BotWaitingEndpoints
             return TypedResults.Problem($"Tối đa {BotWaitingRoute.MaxUsers} tài khoản mỗi lần hỏi", statusCode: StatusCodes.Status400BadRequest);
         if (userIds.Count == 0) return TypedResults.Ok(new List<BotWaiting>());
 
-        // userId → nhân viên còn làm việc
         var userOf = (await dir.ListActiveAsync(ct)).Where(e => e.UserId is { } u && userIds.Contains(u))
             .ToDictionary(e => e.Id, e => e.UserId!.Value);
         if (userOf.Count == 0) return TypedResults.Ok(new List<BotWaiting>());
         var empIds = userOf.Keys.ToList();
 
-        // Việc mở của các bot, dự án đang chạy, không còn việc phụ thuộc chưa "đủ" (TEST-199: đã xong hoặc ở cột "Việc sau được bắt đầu từ cột này")
         var ready = await db.UnblockingColumnIdsAsync(ct);
         var tasks = await (from t in db.Tasks.AsNoTracking()
                            join p in db.Projects.AsNoTracking() on t.ProjectId equals p.Id

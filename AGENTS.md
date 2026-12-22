@@ -12,7 +12,7 @@ File này chỉ chứa luật bất biến và con trỏ. Tài liệu thật n�
 | Việc còn lại / để sau / chờ chủ dự án | bảng dự án `TEST` trên OfficeHub (không ghi vào file local) |
 | Chạy / build / test / e2e / env / vận hành, kiến trúc, route, DB, front-end | mục lục [.claude/architecture/README.md](.claude/architecture/README.md) |
 | **Trước khi sửa code** (quy ước chi tiết theo phía — agent chạy qua runner không được nạp tự động, phải tự đọc) | `backend/` → [.claude/rules/backend.md](.claude/rules/backend.md) · `frontend/` → [.claude/rules/frontend.md](.claude/rules/frontend.md) · tool MCP (`OfficeHub.Mcp`, `features/mcp-tools`) → thêm [.claude/rules/mcp.md](.claude/rules/mcp.md) · `agent-runner/` → [.claude/rules/agent-runner.md](.claude/rules/agent-runner.md) |
-| Quy trình từng loại việc: tính năng mới, module mới, màn hình mới, migration, biến `.env`, tool MCP, sự kiện thông báo (bot qua runner `claude` có skill tên `office_game:<tên>`; CLI khác không nạp skill — tự mở file) | `.claude/skills/<new-feature \| new-module \| new-page \| add-migration \| add-env-var \| add-mcp-tool \| add-notification-event>/SKILL.md` |
+| Quy trình từng loại việc (bot qua runner `claude` có skill tên `office_game:<tên>`; CLI khác không nạp skill — tự mở file) | `.claude/skills/<new-feature \| new-module \| new-page \| add-migration \| add-env-var \| add-mcp-tool \| add-notification-event>/SKILL.md` |
 | Nghiệp vụ theo module (auth, nhân sự, chấm công, dự án, tài chính, MCP, agent-runner, văn phòng 3D…) | mục lục [.claude/business/README.md](.claude/business/README.md) → file mảng `index-*.md` → chỉ mở file của module |
 
 ## Luật không được vi phạm
@@ -27,6 +27,7 @@ File này chỉ chứa luật bất biến và con trỏ. Tài liệu thật n�
 8. **Xong việc phải pass**: `backend/`: `dotnet build -warnaserror` và `dotnet test`; `frontend/`: `bun run build`; đổi `agent-runner/`: `bun run typecheck`, `bun test` và `bun run format:check` (Biome, CI chặn) trong đó — chạy trước khi commit; Biome không chạy được thì `bun install --frozen-lockfile --force`, không bỏ qua. **Agent chạy qua bộ điều phối không được sửa `agent-runner/`** (runner + hook pre-push chặn).
 9. **Đổi tool MCP** (`backend/src/OfficeHub.Mcp/Tools/*.cs`) → sửa ngay catalog `frontend/src/features/mcp-tools/utils/catalog.ts` (tên, tiêu đề, mô tả, tham số, loại read/write/destructive, endpoint — màn hình `/mcp-tools`, không tự suy ra từ code) + số tool trong [mcp.md](.claude/business/mcp.md) + bảng nhóm [mcp-tools.md](.claude/business/mcp-tools.md).
 10. **Đổi endpoint nhận dữ liệu ngoài phiên đăng nhập** (`AllowAnonymous`, `/internal`, `/rt/internal`, `/mcp/*`, webhook bên thứ ba) → sửa `backend/src/OfficeHub.Api/WebhookCatalog.cs` (màn hình `/webhooks`, `WebhookCatalogTests` fail nếu lệch) + [webhooks.md](.claude/business/webhooks.md).
+11. **Không viết comment trong code** (kể cả `///`, JSDoc): trừ bẫy của thư viện / nền tảng ngoài (nêu tên), URL tham chiếu, chỉ thị công cụ; `bun scripts/check-comments.ts` (CI chặn, `--fix` xoá).
 
 ## Giữ tài liệu đúng
 

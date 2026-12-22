@@ -3,14 +3,7 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { AVATAR_CATALOG, partOf, type AvatarLook, type BodyType, type Slot } from './avatarLook';
 
-/**
- * Nhân vật GLB (Quaternius, CC0): mỗi dáng người 1 file `public/models/characters/<body>.glb` chứa 1 bộ xương + mọi phần
- * (node `part-<slot>-<id>`) + clip Idle / Walk / Run / Wave. Mỗi nhân vật = clone bộ xương, chỉ giữ 4 phần đã chọn,
- * tô màu theo vật liệu. Geometry dùng chung với file gốc; vật liệu tô màu dùng chung theo (vật liệu, màu) → không dispose.
- * File lỗi / chưa nhập → `loadBody` trả null, Avatar giữ nhân vật khối (avatar.ts).
- */
 const BASE = '/models/characters/';
-/** Model cao ~1,83 m → thu nhỏ một chút cho hợp đồ đạc low-poly. */
 export const CHARACTER_SCALE = 0.9;
 
 const loader = new GLTFLoader();
@@ -28,7 +21,6 @@ export function loadBody(body: BodyType): Promise<GLTF | null> {
   return p;
 }
 
-/** Vật liệu gốc → bản flatShading + nhám như cảnh (dùng chung). */
 const flatCache = new Map<string, THREE.MeshStandardMaterial>();
 function flat(m: THREE.MeshStandardMaterial) {
   let r = flatCache.get(m.uuid);
@@ -57,25 +49,19 @@ function tinted(src: THREE.MeshStandardMaterial, hex: string, k = 1) {
 export type ClipName = 'idle' | 'walk' | 'run' | 'wave';
 type BoneKey = 'upperL' | 'upperR' | 'lowerL' | 'lowerR' | 'footL' | 'footR' | 'armL' | 'armR' | 'foreL' | 'foreR';
 export interface CharacterRig {
-  /** Gốc nhân vật (đã scale) — thêm vào Avatar. */
   root: THREE.Object3D;
-  /** Model clone (con của root) — hạ xuống khi ngồi. */
   model: THREE.Object3D;
   mixer: THREE.AnimationMixer;
   actions: Partial<Record<ClipName, THREE.AnimationAction>>;
   bones: Partial<Record<BoneKey, THREE.Bone>>;
-  /** Độ dài cẳng chân (gối → xương bàn chân) ở tư thế bind, đơn vị model. */
   shin: number;
-  /** Vị trí xương bàn chân trước khi applySitPose ghi đè (clip không có track vị trí bàn chân → phải tự khôi phục). */
   feet: { L: { base: THREE.Vector3; wrote: THREE.Vector3 | null }; R: { base: THREE.Vector3; wrote: THREE.Vector3 | null } };
 }
 
-/** Độ cao khớp hông khi ngồi (mặt ghế ~0,5 m — furniture.ts). */
 const SEAT_HIP = 0.56;
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _knee = new THREE.Vector3(), _fwd = new THREE.Vector3(), _up = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qa = new THREE.Quaternion(), _rq = new THREE.Quaternion(), _rx = new THREE.Vector3(), _pq = new THREE.Quaternion();
 
-/** Xoay xương để trục +Y (dọc xương, quy ước Blender) chỉ theo `dir` (thế giới), trộn với tư thế animation theo `s`. */
 function aim(bone: THREE.Bone, dir: THREE.Vector3, s: number) {
   _qa.copy(bone.quaternion);
   const wq = bone.getWorldQuaternion(_q);
@@ -87,15 +73,9 @@ function aim(bone: THREE.Bone, dir: THREE.Vector3, s: number) {
   bone.updateMatrixWorld(true);
 }
 
-/**
- * Tư thế ngồi (bộ Quaternius không có clip ngồi): gọi SAU `mixer.update`. Hạ người để hông ở SEAT_HIP, đùi ra trước,
- * cẳng chân xuống sàn (nghiêng ra trước nếu dài hơn khoảng cách tới sàn), bàn chân là xương IK con của Root → dời theo.
- * Tay đưa ra trước như đang gõ bàn phím. `s` 0..1 để chuyển mượt đứng ↔ ngồi.
- */
 export function applySitPose(rig: CharacterRig, s: number) {
   const b = rig.bones;
   rig.model.position.y = 0;
-  // Khôi phục vị trí bàn chân frame trước (nếu clip không ghi lại) để không cộng dồn
   for (const side of ['L', 'R'] as const) {
     const foot = b[`foot${side}`], f = rig.feet[side];
     if (!foot) continue;
@@ -129,7 +109,6 @@ export function applySitPose(rig: CharacterRig, s: number) {
       rig.feet[side].wrote = foot.position.clone();
     }
   }
-  // Tay: cánh tay xuống-trước, cẳng tay ra trước
   for (const side of ['L', 'R'] as const) {
     const arm = b[`arm${side}`], fore = b[`fore${side}`];
     const out = side === 'L' ? 1 : -1;
@@ -139,7 +118,7 @@ export function applySitPose(rig: CharacterRig, s: number) {
   }
 }
 
-/** Node phần: `part-<slot>-<id>` (GLTFLoader có thể thêm hậu tố `_1`; phần nhiều vật liệu → nhóm có mesh con `…_0`, `…_1`). */
+/* GLTFLoader có thể thêm hậu tố `_1` vào tên node; phần nhiều vật liệu thành nhóm có mesh con `…_0`, `…_1`. */
 const PART_RE = /^part-(head|top|bottom|shoes)-([a-z0-9]+)(?:_\d+)?$/;
 const partNode = (o: THREE.Object3D) => (o.parent && PART_RE.test(o.parent.name) ? null : PART_RE.exec(o.name));
 
@@ -168,7 +147,7 @@ export function buildCharacter(gltf: GLTF, look: AvatarLook): CharacterRig {
     const mesh = o as THREE.SkinnedMesh;
     if (!mesh.isMesh) return;
     mesh.castShadow = true;
-    mesh.frustumCulled = false; // bounding sphere theo tư thế bind → dễ bị cắt nhầm khi đang chạy animation
+    mesh.frustumCulled = false;
     const slot = slotOf(mesh);
     const mat = mesh.material as THREE.MeshStandardMaterial;
     const n = mat.name;

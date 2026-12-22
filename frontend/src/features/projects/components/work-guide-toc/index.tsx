@@ -2,14 +2,8 @@ import { markdownHeadingId } from '@/components/common/markdown';
 import { cn } from '@/utils/cn';
 import type { IMarkdownHeading } from '../../utils/headings';
 
-/**
- * Mục lục hướng dẫn làm việc (TEST-183): mỗi tiêu đề `##` một dòng, bấm → cuộn mượt tới tiêu đề có id `markdownHeadingId(prefix, line)`
- * (component `Markdown` với `headingIds={prefix}`). `extra` (TEST-186): mục thêm sau tiêu đề (hướng dẫn từng cột) — id phần tử + chữ, nhãn màu tuỳ chọn.
- * Không có mục nào → không hiện gì.
- */
 export function WorkGuideToc({ headings, prefix, extra = [], className, activeId }: {
   headings: IMarkdownHeading[]; prefix: string; extra?: { id: string; text: string; color?: string }[]; className?: string;
-  /** Id tiêu đề đang đọc (sổ tay: scroll-spy) — tô sáng dòng tương ứng. */
   activeId?: string;
 }) {
   if (headings.length === 0 && extra.length === 0) return null;

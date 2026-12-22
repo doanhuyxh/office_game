@@ -20,24 +20,16 @@ public sealed record SaveGuideRequest(string? Description, string? Guide);
 public sealed record RolePersonDto(Guid Id, string Code, string FullName, string? JobTitle, string? PositionName);
 public sealed record RoleDepartmentDto(Guid Id, string Name, string? Code, string? HeadName, bool IsHead, string? Description, string? Guide);
 public sealed record RolePositionDto(Guid Id, string Name, int Level, string? Description, string? Guide);
-/// <summary>
-/// Vai trò của người đang đăng nhập — dữ liệu cho thẻ "Vai trò của tôi" và tool MCP get_my_role (cùng một nội dung).
-/// Departments: phòng của mình trước, rồi các phòng cha tới gốc.
-/// </summary>
 public sealed record MyRoleDto(RolePersonDto Me, RolePositionDto? Position, IReadOnlyList<RoleDepartmentDto> Departments,
     RolePersonDto? Manager, IReadOnlyList<string> HeadOf);
 
-/// <summary>
-/// Mô tả + hướng dẫn của phòng ban / chức vụ (mọi nhân viên và trợ lý AI đọc được). Sửa: HR; hướng dẫn phòng ban thì thêm trưởng phòng đó.
-/// Chức vụ chỉ HR sửa. Mọi lần sửa ghi vào lịch sử ([Audited]).
-/// </summary>
 internal static class GuideEndpoints
 {
     public static void Map(RouteGroupBuilder org)
     {
         var d = org.MapGroup("/departments").WithTags("Organization");
         d.MapGet("/{id:guid}", DepartmentAsync);
-        d.MapPut("/{id:guid}/guide", SaveDepartmentGuideAsync); // HR hoặc trưởng phòng đó — kiểm tra trong handler
+        d.MapPut("/{id:guid}/guide", SaveDepartmentGuideAsync);
         var p = org.MapGroup("/positions").WithTags("Organization");
         p.MapGet("/{id:guid}", PositionAsync);
         p.MapPut("/{id:guid}/guide", SavePositionGuideAsync).RequireAuthorization(AuthPolicies.Hr);
@@ -111,7 +103,6 @@ internal static class GuideEndpoints
         return TypedResults.Ok(Guide(p));
     }
 
-    /// <summary>404 (title no_employee_profile) nếu tài khoản chưa gắn hồ sơ nhân viên.</summary>
     private static async Task<Results<Ok<MyRoleDto>, ProblemHttpResult>> MyRoleAsync(ClaimsPrincipal user, OrgDbContext db, CancellationToken ct)
     {
         var uid = user.GetUserId();

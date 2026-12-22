@@ -20,11 +20,9 @@ export const contractKeys = {
 
 const base = '/api/contracts';
 export const contractApi = {
-  /** Một trang — BE lọc (filter, search) + cắt trang, chỉ giải mã lương của trang. */
   listPage: (filter: ContractFilter, search: string, q: IPageQuery) =>
     http<IPaged<IContract>>(`${base}?filter=${filter}&search=${encodeURIComponent(search)}&${pageQs(q)}`),
   summary: () => http<IContractSummary>(`${base}/summary`),
-  /** Số hợp đồng kế tiếp gợi ý (vd. 013/2026/HĐLĐ; thử việc …/HĐTV). */
   nextNumber: (type: ContractType) => http<{ number: string }>(`${base}/next-number?type=${type}`),
   my: () => http<IContract[]>(`${base}/my`),
   create: (body: IUpsertContract) => httpPost<IContract>(base, body),
@@ -37,7 +35,6 @@ export const contractApi = {
     httpUpload<IStoredFile>(`${base}/${id}${amendmentId ? `/amendments/${amendmentId}` : ''}/file`, file),
   fileUrl: (id: string, amendmentId?: string) =>
     http<{ url: string; name: string }>(`${base}/${id}${amendmentId ? `/amendments/${amendmentId}` : ''}/file`),
-  // Mẫu hợp đồng Word (HR)
   templates: () => http<IContractTemplate[]>(`${base}/templates`),
   templateFields: () => http<ITemplateField[]>(`${base}/templates/fields`),
   uploadTemplate: (file: File, name: string, contractType: string | null) => {
@@ -49,8 +46,6 @@ export const contractApi = {
   },
   templateFileUrl: (id: string) => http<{ url: string; name: string }>(`${base}/templates/${id}/file`),
   removeTemplate: (id: string) => del(`${base}/templates/${id}`),
-  /** Link tải hợp đồng đã điền từ mẫu (.docx). */
-  // Ký điện tử (ký nội bộ + OTP email)
   signRequests: () => http<ISignRequest[]>(`${base}/sign-requests`),
   createSignRequest: (contractId: string) => httpPost<ISignRequest>(`${base}/${contractId}/sign-requests`),
   cancelSignRequest: (rid: string) => del(`${base}/sign-requests/${rid}`),

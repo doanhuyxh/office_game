@@ -20,10 +20,6 @@ function Tile({ label, value, hint, tone }: { label: string; value: string; hint
   );
 }
 
-/**
- * Lãi / lỗ dự án — chỉ người có quyền Xem tài chính (back-end chặn 403 với người khác, kể cả quản lý dự án).
- * Doanh thu = giá trị hợp đồng sau thuế; VAT, nhân công (ngày công × chi phí lương), chi trực tiếp gắn dự án là chi phí. Không phân bổ chi phí chung.
- */
 export function FinancialsPanel({ d }: { d: IProjectDetail }) {
   const { data: f, isLoading, error } = useFinancials(d.project.id, true);
   if (isLoading) return <Spinner />;

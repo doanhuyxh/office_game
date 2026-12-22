@@ -10,7 +10,6 @@ using static OfficeHub.Mcp.Tools.ToolHelpers;
 
 namespace OfficeHub.Mcp.Tools;
 
-/// <summary>Đặt phòng họp. Người dùng nói giờ Việt Nam → tool đổi sang thời điểm ISO 8601 kèm múi giờ trước khi gọi Api.</summary>
 [McpServerToolType]
 public sealed class MeetingTools
 {
@@ -73,7 +72,6 @@ public sealed class MeetingTools
         return Out(new { ok = true });
     }
 
-    /// <summary>Ngày + giờ đồng hồ tại văn phòng → thời điểm ISO 8601 kèm múi giờ (vd 2026-11-07T09:00:00+07:00).</summary>
     internal static string Instant(DateOnly day, TimeOnly time, TimeZoneInfo tz)
     {
         var local = day.ToDateTime(time, DateTimeKind.Unspecified);
@@ -94,7 +92,6 @@ public sealed class MeetingTools
             $"Không có phòng '{key}'. Phòng hiện có: {string.Join(", ", rooms.OfType<JsonObject>().Select(r => $"{r["id"]} ({r["name"]})"))}");
     }
 
-    /// <summary>Mã nhân viên / email / họ tên → Id nhân viên (dùng chung với ProjectTools).</summary>
     internal static async Task<Guid> ResolveEmployeeAsync(OfficeHubApi api, string who, CancellationToken ct)
     {
         var rows = ((await api.GetAsync($"/api/org/employees?search={Q(who)}", ct)) as JsonArray ?? []).OfType<JsonObject>().ToList();

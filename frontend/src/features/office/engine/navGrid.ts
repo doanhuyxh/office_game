@@ -1,16 +1,5 @@
 import type { Door, MapObject, OfficeMapV2, Rect, Side } from './mapTypes';
 
-/**
- * Lưới va chạm + tìm đường của văn phòng. Thuần TS, không phụ thuộc Three.js.
- *
- * ⚠ PHẢI GIỐNG HỆT backend/src/OfficeHub.Realtime/Simulation/NavGrid.cs (server dùng để chặn đi xuyên tường).
- * `design/tools/render-plan.ts` ghi `shared/office-map.grid.txt` từ file này; test C# so sánh lưới của server với file đó.
- *
- * Quy tắc ô bị chặn (ô vuông cạnh `grid`, gốc tại floor.x0/z0):
- *  - Tường = dải dày 2·WALL_HALF dọc theo cạnh phòng có `walls` và cạnh sàn, trừ khoảng cửa.
- *  - Đồ vật `solid` = hình chữ nhật w×d (xoay 90° thì đổi w/d).
- *  - Ô bị chặn nếu giao với một trong các hình trên với diện tích dương (so sánh chặt, sai số EPS).
- */
 export const WALL_HALF = 0.05;
 const EPS = 1e-6;
 
@@ -21,7 +10,6 @@ export function footprint(o: Pick<MapObject, 'x' | 'z' | 'w' | 'd' | 'rot'>): Re
 
 export const sideLength = (r: Rect, side: Side) => (side === 'n' || side === 's' ? r.x1 - r.x0 : r.z1 - r.z0);
 
-/** Các đoạn tường [a, b] (tính từ góc tây / bắc của cạnh) sau khi trừ cửa. */
 export function wallSegments(r: Rect, doors: Door[] = []): { side: Side; a: number; b: number }[] {
   const out: { side: Side; a: number; b: number }[] = [];
   for (const side of ['n', 's', 'w', 'e'] as const) {
@@ -35,7 +23,6 @@ export function wallSegments(r: Rect, doors: Door[] = []): { side: Side; a: numb
   return out;
 }
 
-/** Đoạn tường → hình chữ nhật mỏng (toạ độ thật). */
 export function wallRect(r: Rect, s: { side: Side; a: number; b: number }): Rect {
   switch (s.side) {
     case 'n': return { x0: r.x0 + s.a, x1: r.x0 + s.b, z0: r.z0 - WALL_HALF, z1: r.z0 + WALL_HALF };
@@ -87,12 +74,10 @@ export class NavGrid {
     const [i, j] = this.cellOf(x, z);
     return this.freeCell(i, j);
   }
-  /** Hình tròn bán kính r đứng được không (kiểm tra 4 điểm biên + tâm). */
   fits(x: number, z: number, r: number) {
     return this.walkable(x, z) && this.walkable(x - r, z - r) && this.walkable(x + r, z - r) && this.walkable(x - r, z + r) && this.walkable(x + r, z + r);
   }
 
-  /** Ô trống gần (x, z) nhất (tìm loang). */
   nearestFree(x: number, z: number): [number, number] | null {
     const [si, sj] = this.cellOf(x, z);
     for (let rad = 0; rad < Math.max(this.cols, this.rows); rad++)
@@ -102,7 +87,6 @@ export class NavGrid {
     return null;
   }
 
-  /** A* 8 hướng (không cắt góc tường), trả về các điểm đi qua đã làm mượt; [] nếu không tới được. */
   findPath(fromX: number, fromZ: number, toX: number, toZ: number, radius = 0.22): [number, number][] {
     const start = this.walkable(fromX, fromZ) ? this.cellOf(fromX, fromZ) : this.nearestFree(fromX, fromZ);
     const goal = this.walkable(toX, toZ) ? this.cellOf(toX, toZ) : this.nearestFree(toX, toZ);
@@ -110,7 +94,7 @@ export class NavGrid {
     const N = this.cols * this.rows, idx = (i: number, j: number) => j * this.cols + i;
     const gScore = new Float64Array(N).fill(Infinity), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
     const h = (i: number, j: number) => { const dx = Math.abs(i - goal[0]), dy = Math.abs(j - goal[1]); return dx + dy + (Math.SQRT2 - 2) * Math.min(dx, dy); };
-    const open: [number, number][] = []; // [f, index] — heap nhỏ
+    const open: [number, number][] = [];
     const push = (f: number, n: number) => { open.push([f, n]); let k = open.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (open[p][0] <= open[k][0]) break; [open[p], open[k]] = [open[k], open[p]]; k = p; } };
     const pop = () => { const top = open[0], last = open.pop()!; if (open.length) { open[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < open.length && open[l][0] < open[m][0]) m = l; if (r < open.length && open[r][0] < open[m][0]) m = r; if (m === k) break; [open[m], open[k]] = [open[k], open[m]]; k = m; } } return top; };
     const s = idx(start[0], start[1]), gl = idx(goal[0], goal[1]);
@@ -126,7 +110,7 @@ export class NavGrid {
           if (!di && !dj) continue;
           const ni = ci + di, nj = cj + dj;
           if (!this.freeCell(ni, nj)) continue;
-          if (di && dj && (!this.freeCell(ci + di, cj) || !this.freeCell(ci, cj + dj))) continue; // không cắt góc
+          if (di && dj && (!this.freeCell(ci + di, cj) || !this.freeCell(ci, cj + dj))) continue;
           const n = idx(ni, nj), tentative = gScore[cur] + (di && dj ? Math.SQRT2 : 1);
           if (tentative < gScore[n]) { gScore[n] = tentative; came[n] = cur; push(tentative + h(ni, nj), n); }
         }
@@ -135,9 +119,7 @@ export class NavGrid {
     const cells: [number, number][] = [];
     for (let c = gl; c !== -1; c = c === s ? -1 : came[c]) cells.push(this.center(c % this.cols, (c / this.cols) | 0));
     cells.reverse();
-    // Đích đi được thì đi tới đúng điểm bấm; bỏ ô xuất phát
     if (this.walkable(toX, toZ) && this.fits(toX, toZ, radius)) cells[cells.length - 1] = [toX, toZ];
-    // Làm mượt: nhảy tới điểm xa nhất còn nhìn thấy
     const path: [number, number][] = [];
     let from: [number, number] = [fromX, fromZ], k = 1;
     while (k < cells.length) {
@@ -151,7 +133,6 @@ export class NavGrid {
     return path;
   }
 
-  /** Đi thẳng từ a tới b (hình tròn bán kính r) có vướng gì không. */
   clearLine(a: [number, number], b: [number, number], r: number) {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]), steps = Math.max(1, Math.ceil(len / 0.1));
     for (let k = 0; k <= steps; k++) {
@@ -161,7 +142,6 @@ export class NavGrid {
     return true;
   }
 
-  /** Các ô tới được từ (x, z) (loang 4 hướng) — để kiểm tra bản đồ. */
   reachableFrom(x: number, z: number): Uint8Array {
     const seen = new Uint8Array(this.cols * this.rows);
     const [si, sj] = this.cellOf(x, z);
@@ -178,7 +158,6 @@ export class NavGrid {
     return seen;
   }
 
-  /** Lưới dạng chữ: '#' = chặn, '.' = trống (mỗi dòng một hàng z). Dùng làm fixture so sánh với server. */
   toText() {
     const lines: string[] = [];
     for (let j = 0; j < this.rows; j++) {
@@ -189,7 +168,6 @@ export class NavGrid {
     return lines.join('\n') + '\n';
   }
 
-  /** Khu đang đứng: khu phòng ban trong khu mở trước, rồi tới phòng. */
   zoneAt(x: number, z: number): Zone | null {
     const inR = (r: Rect) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
     const a = this.map.areas.find(inR);

@@ -18,7 +18,6 @@ const codeProps = {
 };
 const digits = (v: string) => v.replace(/[^\d ]/g, '');
 
-/** Tạo lại mã dự phòng: nhập mã 6 số → hiện 10 mã mới (mã cũ hết hiệu lực). */
 function RegenerateDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const regen = useRegenerateRecoveryCodes();
   const [code, setCode] = useState('');
@@ -55,7 +54,6 @@ function RegenerateDialog({ open, onClose }: { open: boolean; onClose: () => voi
   );
 }
 
-/** Tự tắt 2FA (không áp dụng cho tài khoản bắt buộc): cần mật khẩu + mã hiện tại. */
 function DisableDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const disable = useDisableTwoFactor();
   const [f, setF] = useState({ password: '', code: '' });
@@ -91,7 +89,6 @@ function DisableDialog({ open, onClose }: { open: boolean; onClose: () => void }
   );
 }
 
-/** Thẻ "Xác thực 2 lớp" ở trang Hồ sơ: trạng thái, bật, tạo lại mã dự phòng, tắt (trừ tài khoản bắt buộc — admin / HR hoặc theo cấu hình Bảo mật). */
 export function TwoFactorCard() {
   const navigate = useNavigate();
   const { data: s } = useTwoFactorStatus();

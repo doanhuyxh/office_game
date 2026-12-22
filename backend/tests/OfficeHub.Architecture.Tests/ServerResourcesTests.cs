@@ -2,7 +2,6 @@ using OfficeHub.Api;
 
 namespace OfficeHub.Architecture.Tests;
 
-/// <summary>Trang Hệ thống → Tổng quan (TEST-124): đọc CPU / RAM / giới hạn container từ chuỗi /proc mẫu; thiếu file / sai định dạng → null.</summary>
 public class ServerResourcesTests
 {
     private const string Stat1 = """
@@ -26,7 +25,6 @@ public class ServerResourcesTests
         Assert.Equal(2, a.Cores);
         Assert.Equal(850, a.Idle);
         Assert.Equal(1000, a.Total);
-        // Δtotal = 1200 − 1000 = 200, Δidle = 970 − 850 = 120 → bận 80 / 200 = 40%
         Assert.Equal(40, ServerResources.CpuPercent(a, b));
     }
 
@@ -72,10 +70,10 @@ public class ServerResourcesTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    [InlineData("MemTotal: 8000000 kB\nMemFree: 1 kB")] // thiếu MemAvailable
+    [InlineData("MemTotal: 8000000 kB\nMemFree: 1 kB")]
     [InlineData("MemTotal: abc kB\nMemAvailable: 1 kB")]
-    [InlineData("MemTotal: 100 kB\nMemAvailable: 200 kB")] // còn dùng được > tổng
-    [InlineData("MemTotal: 100 MB\nMemAvailable: 50 MB")] // đơn vị lạ
+    [InlineData("MemTotal: 100 kB\nMemAvailable: 200 kB")]
+    [InlineData("MemTotal: 100 MB\nMemAvailable: 50 MB")]
     public void Meminfo_missing_or_malformed_is_null(string? text) => Assert.Null(ServerResources.ParseMemInfo(text));
 
     [Theory]

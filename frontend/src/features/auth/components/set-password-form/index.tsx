@@ -8,10 +8,6 @@ import { useResetPassword } from '../../hooks/useAuth';
 import { AuthShell } from '../auth-shell';
 import { NewPasswordField } from '../new-password-field';
 
-/**
- * Đặt mật khẩu từ link trong email.
- * mode="invite": nhân viên mới nhận lời mời · mode="reset": quên mật khẩu.
- */
 export function SetPasswordForm({ mode }: { mode: 'invite' | 'reset' }) {
   const { uid, token } = useSearch({ strict: false }) as { uid?: string; token?: string };
   const reset = useResetPassword();

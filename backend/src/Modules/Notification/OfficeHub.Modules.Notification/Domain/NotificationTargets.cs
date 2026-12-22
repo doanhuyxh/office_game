@@ -4,22 +4,15 @@ using OfficeHub.Modules.Notification.Contracts;
 
 namespace OfficeHub.Modules.Notification.Domain;
 
-/// <summary>TEST-237: lưu / đọc tham số target (jsonb) và tách link cũ thành target (backfill). Link sinh từ target: <see cref="NotificationLinkBuilder"/>.</summary>
 internal static partial class NotificationTargets
 {
-    /// <summary>Params → JSON lưu cột TargetParams (jsonb); null khi không có.</summary>
     public static string? ParamsJson(NotificationTarget? t) => t?.Params is { Count: > 0 } p ? JsonSerializer.Serialize(p) : null;
 
     public static IReadOnlyDictionary<string, string>? ParseParams(string? json) =>
         string.IsNullOrWhiteSpace(json) ? null : JsonSerializer.Deserialize<Dictionary<string, string>>(json);
 
-    /// <summary>Target đã lưu của một dòng thông báo (dựng URL nút email — TEST-238).</summary>
     public static NotificationTarget ToTarget(Notification n) => new(n.TargetType, n.TargetId, ParseParams(n.TargetParams));
 
-    /// <summary>
-    /// Backfill thông báo cũ (chỉ có link): tách link theo các mẫu đã biết → target có id; không khớp mẫu nào → <c>page</c> + key lấy từ path
-    /// (+ tham số truy vấn). Link null → trang chủ (key rỗng). Luôn trả target (không dòng nào còn TargetType rỗng).
-    /// </summary>
     public static NotificationTarget FromLink(string? link)
     {
         if (string.IsNullOrWhiteSpace(link)) return NotificationTarget.Page("");

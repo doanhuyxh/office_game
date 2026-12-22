@@ -7,23 +7,14 @@ using OfficeHub.Modules.Assets.Domain;
 
 namespace OfficeHub.Modules.Assets.Infrastructure;
 
-/// <summary>
-/// Cấu hình YouTube Data API v3 (TEST-297). Khoá KHÔNG ở đây: đọc qua <see cref="RuntimeConfig.YouTubeApiKey"/> mỗi lần gọi (TEST-298: lưu trên
-/// Hệ thống → Cấu hình → YouTube trước, chưa lưu → <c>YouTube__ApiKey</c> trong .env; trống cả hai → Api vẫn chạy: thêm kênh bằng ID <c>UC…</c>,
-/// bàn giao được, không đồng bộ). <c>YouTube__ApiUrl</c> / <c>YouTube__SyncInterval</c> chỉ đổi khi test (script e2e trỏ sang máy chủ giả).
-/// </summary>
 public sealed class YouTubeSettings
 {
     public const string Section = "YouTube";
     public string ApiUrl { get; set; } = "https://www.googleapis.com/youtube/v3";
-    /// <summary>Chỉ dùng khi test: rút chu kỳ job đồng bộ (mặc định 6 giờ, lần đầu 4 phút sau khởi động), vd <c>00:00:10</c>.</summary>
     public TimeSpan? SyncInterval { get; set; }
-    /// <summary>Chỉ dùng khi test (TEST-299): trỏ các lời gọi dò quyền hạn của khoá sang máy chủ giả — <c>{ProbeUrl}/{mã API}/{đường dẫn}</c>.
-    /// Trống = host Google cố định trong <see cref="Domain.YouTubeKeyScopeRules.Probes"/>.</summary>
     public string? ProbeUrl { get; set; }
 }
 
-/// <summary>Lỗi YouTube Data API (đã đổi sang câu tiếng Việt, không chứa khoá).</summary>
 internal sealed class YouTubeApiException(string message) : Exception(message);
 
 internal sealed record YtChannel(string Id, string? Title, string? Handle, string? Description, string? ThumbnailUrl, DateTimeOffset? PublishedAt,
@@ -32,21 +23,16 @@ internal sealed record YtChannel(string Id, string? Title, string? Handle, strin
 internal sealed record YtVideo(string Id, string Title, string? Description, string? ThumbnailUrl, DateTimeOffset PublishedAt, int? DurationSeconds,
     long? ViewCount, long? LikeCount, long? CommentCount, List<string> Tags);
 
-/// <summary>Một trang <c>playlistItems.list</c>: ID video + token trang kế (null = hết).</summary>
 internal sealed record YtPlaylistPage(List<string> VideoIds, string? NextPageToken);
 
-/// <summary>Các lời gọi YouTube Data API v3 cần cho kênh (chỉ đọc dữ liệu công khai, không OAuth, không <c>search.list</c>).</summary>
 internal interface IYouTubeApi
 {
     bool HasKey { get; }
 
-    /// <summary><c>channels.list</c> theo ID / handle / tên người dùng cũ; null = không có kênh.</summary>
     Task<YtChannel?> ChannelAsync(YouTubeChannelRef r, CancellationToken ct);
 
-    /// <summary><c>playlistItems.list</c> (playlist uploads, <see cref="YouTubeRules.PageSize"/> mỗi trang).</summary>
     Task<YtPlaylistPage> PlaylistPageAsync(string playlistId, string? pageToken, CancellationToken ct);
 
-    /// <summary><c>videos.list</c> (tối đa <see cref="YouTubeRules.PageSize"/> ID mỗi lần). Video riêng tư / đã xoá không có trong kết quả.</summary>
     Task<List<YtVideo>> VideosAsync(IReadOnlyList<string> ids, CancellationToken ct);
 }
 
@@ -54,13 +40,10 @@ internal sealed class YouTubeApi(IHttpClientFactory factory, IOptions<YouTubeSet
 {
     public const string HttpClientName = "youtube-data";
 
-    /// <summary>Kênh cố định dùng cho nút "Kiểm tra" (kênh Google for Developers) — chỉ cần YouTube trả 200, có hay không có kênh đều là khoá đúng.</summary>
     internal const string CheckChannelId = "UC_x5XG1OV2P6uZZ5FSM9Ttw";
 
     public bool HasKey => runtime.YouTubeApiKey is not null;
 
-    /// <summary>Nút "Kiểm tra" (TEST-298): một lần <c>channels.list?part=id</c> (1 đơn vị quota, không <c>search.list</c>). Đạt → dò quyền hạn của
-    /// khoá (TEST-299, <see cref="YouTubeKeyScopeProbe"/>) bằng CÙNG khoá đó; không đạt → không dò tiếp.</summary>
     public async Task<YouTubeKeyCheckResult> CheckAsync(CancellationToken ct = default)
     {
         if (runtime.YouTubeApiKey is not { } key) return new(false, YouTubeRules.NoApiKeyError + " — nhập khoá rồi lưu trước khi kiểm tra");
@@ -89,7 +72,6 @@ internal sealed class YouTubeApi(IHttpClientFactory factory, IOptions<YouTubeSet
         var hidden = st.ValueKind == JsonValueKind.Object && st.TryGetProperty("hiddenSubscriberCount", out var h) && h.ValueKind == JsonValueKind.True;
         string? uploads = null;
         if (c.TryGetProperty("contentDetails", out var cd) && cd.TryGetProperty("relatedPlaylists", out var rp)) uploads = Str(rp, "uploads");
-        // Ảnh bìa (TEST-301) — cùng lệnh channels.list nên không tốn thêm quota
         string? banner = null;
         if (c.TryGetProperty("brandingSettings", out var bs) && bs.TryGetProperty("image", out var img)) banner = Str(img, "bannerExternalUrl");
         return new(Str(c, "id") ?? r.Value, Str(sn, "title"), Str(sn, "customUrl") is { } cu ? (cu.StartsWith('@') ? cu : "@" + cu) : null,
@@ -130,7 +112,6 @@ internal sealed class YouTubeApi(IHttpClientFactory factory, IOptions<YouTubeSet
         return list;
     }
 
-    /// <summary>GET có khoá ở header <c>X-Goog-Api-Key</c> (không đặt trong URL → không lọt vào log HTTP). Lỗi → <see cref="YouTubeApiException"/>.</summary>
     private async Task<JsonDocument> GetAsync(string path, CancellationToken ct, string? useKey = null)
     {
         var key = useKey ?? runtime.YouTubeApiKey ?? throw new YouTubeApiException(YouTubeRules.NoApiKeyError);
@@ -165,14 +146,12 @@ internal sealed class YouTubeApi(IHttpClientFactory factory, IOptions<YouTubeSet
     private static string? Str(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
-    /// <summary>Số đếm YouTube trả dạng chuỗi ("12400"); thiếu (bị ẩn / tắt) → null.</summary>
     private static long? Long(JsonElement e, string name) =>
         Str(e, name) is { } s && long.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
 
     private static DateTimeOffset? Date(JsonElement e, string name) =>
         Str(e, name) is { } s && DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var d) ? d.ToUniversalTime() : null;
 
-    /// <summary>Ảnh lớn nhất có sẵn (high → medium → default).</summary>
     private static string? Thumb(JsonElement sn)
     {
         if (sn.ValueKind != JsonValueKind.Object || !sn.TryGetProperty("thumbnails", out var th)) return null;

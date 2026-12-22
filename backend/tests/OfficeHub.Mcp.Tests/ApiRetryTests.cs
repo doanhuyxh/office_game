@@ -8,7 +8,6 @@ using OfficeHub.Mcp.Infrastructure;
 
 namespace OfficeHub.Mcp.Tests;
 
-/// <summary>TEST-281: Api tạm không phản hồi → thử lại đúng loại lỗi, không gửi lại request ghi đã có thể tới Api, ghi log lỗi gốc.</summary>
 public class ApiRetryTests
 {
     private sealed class FakeApi(Func<int, HttpRequestMessage, CancellationToken, HttpResponseMessage> respond) : HttpMessageHandler
@@ -47,7 +46,6 @@ public class ApiRetryTests
     private static HttpRequestException Refused() =>
         new(HttpRequestError.ConnectionError, "Connection refused (api:8080)", new SocketException((int)SocketError.ConnectionRefused));
 
-    /// <summary>HttpClient.Timeout ném TaskCanceledException (inner TimeoutException) dù token của người gọi chưa huỷ.</summary>
     private static TaskCanceledException Timeout() => new("The request was canceled due to the configured HttpClient.Timeout", new TimeoutException());
 
     [Fact]

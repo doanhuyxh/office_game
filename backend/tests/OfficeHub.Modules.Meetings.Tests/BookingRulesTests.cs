@@ -4,17 +4,17 @@ namespace OfficeHub.Modules.Meetings.Tests;
 
 public class BookingRulesTests
 {
-    private static readonly DateTimeOffset Now = new(2026, 11, 6, 2, 0, 0, TimeSpan.Zero); // 09:00 giờ VN
+    private static readonly DateTimeOffset Now = new(2026, 11, 6, 2, 0, 0, TimeSpan.Zero);
     private static DateTimeOffset Vn(int day, int h, int m = 0) => new(2026, 11, day, h, m, 0, TimeSpan.FromHours(7));
 
     [Fact]
     public void Valid_booking_has_no_errors() => Assert.Empty(BookingRules.Validate(Vn(6, 10), Vn(6, 11), Now));
 
     [Theory]
-    [InlineData(10, 0, 10, 0, "endAt")]   // kết thúc = bắt đầu
-    [InlineData(10, 0, 10, 10, "endAt")]  // < 15 phút
-    [InlineData(9, 0, 17, 30, "endAt")]   // > 8 giờ
-    [InlineData(8, 0, 8, 30, "startAt")]  // quá khứ (> 5 phút)
+    [InlineData(10, 0, 10, 0, "endAt")]
+    [InlineData(10, 0, 10, 10, "endAt")]
+    [InlineData(9, 0, 17, 30, "endAt")]
+    [InlineData(8, 0, 8, 30, "startAt")]
     public void Invalid_ranges(int sh, int sm, int eh, int em, string field) =>
         Assert.Contains(BookingRules.Validate(Vn(6, sh, sm), Vn(6, eh, em), Now), e => e.Field == field);
 
@@ -31,8 +31,7 @@ public class BookingRulesTests
     {
         Assert.True(BookingRules.Overlaps(Vn(6, 9), Vn(6, 10), Vn(6, 9, 30), Vn(6, 10, 30)));
         Assert.True(BookingRules.Overlaps(Vn(6, 9), Vn(6, 12), Vn(6, 10), Vn(6, 11)));
-        Assert.False(BookingRules.Overlaps(Vn(6, 9), Vn(6, 10), Vn(6, 10), Vn(6, 11)));   // sát nhau không trùng
-        // Cùng thời điểm nhưng khác cách viết múi giờ vẫn so đúng
+        Assert.False(BookingRules.Overlaps(Vn(6, 9), Vn(6, 10), Vn(6, 10), Vn(6, 11)));
         Assert.True(BookingRules.Overlaps(Vn(6, 9), Vn(6, 10), new DateTimeOffset(2026, 11, 6, 2, 30, 0, TimeSpan.Zero), Vn(6, 11)));
     }
 }

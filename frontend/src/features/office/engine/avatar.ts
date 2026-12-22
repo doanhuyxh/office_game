@@ -3,19 +3,14 @@ import { textTexture } from './world';
 import { AVATAR_CATALOG, DEFAULT_LOOK, sameLook, type AvatarLook } from './avatarLook';
 import { applySitPose, buildCharacter, loadBody, type CharacterRig, type ClipName } from './character';
 
-/** Mã animation gửi qua hub (byte `anim`): khớp server (chỉ chuyển tiếp, không diễn giải). */
 export const ANIM = { idle: 0, walk: 1, sit: 2 } as const;
 export type AnimCode = (typeof ANIM)[keyof typeof ANIM];
 
 const PANTS = 0x334155;
-/** Nhãn tên / bong bóng bot (TEST-89: thu nhỏ) — chiều cao sprite (m) và độ cao tâm nhãn tên. */
 const LABEL_H = 0.24, STATUS_H = 0.17, LABEL_Y = 1.95;
-/** Bong bóng cần chú ý (⚠ lỗi / ⏳ chờ người, TEST-122): to hơn + dài hơn để đọc được khi zoom xa. */
 const ALERT_H = 0.21, ALERT_CHARS = 32;
-/** Bot cần chú ý: đỏ nhấp nháy (lỗi) / vàng đứng yên (chờ người). */
 export type AlertKind = 'error' | 'waiting';
 const ALERT_COLOR: Record<AlertKind, number> = { error: 0xef4444, waiting: 0xf59e0b };
-/** Màu bong bóng theo ký hiệu đầu dòng do server đặt (BotPresence.Bubble): ⚠ lỗi → đỏ, ⏳ chờ người → vàng chữ tối, còn lại tím. */
 function bubbleStyle(text: string) {
   if (text.startsWith('⚠')) return { color: '#ffffff', bg: 'rgba(220,38,38,.92)', h: ALERT_H, max: ALERT_CHARS };
   if (text.startsWith('⏳')) return { color: '#1c1917', bg: 'rgba(245,158,11,.95)', h: ALERT_H, max: ALERT_CHARS };
@@ -23,7 +18,6 @@ function bubbleStyle(text: string) {
 }
 const m = (color: THREE.ColorRepresentation) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, flatShading: true });
 
-/** Màu cho nhân vật khối dự phòng: theo bảng màu đã chọn, null = màu gần giống model gốc. */
 function blockColors(look: AvatarLook) {
   const p = AVATAR_CATALOG.palettes;
   return {
@@ -34,7 +28,6 @@ function blockColors(look: AvatarLook) {
   };
 }
 
-/** Nhân vật khối low-poly (dùng khi model GLB chưa tải xong / lỗi). Trả về nhóm + các khớp. */
 function buildBlocks(look: AvatarLook) {
   const c = blockColors(look);
   const body = new THREE.Group(), legL = new THREE.Group(), legR = new THREE.Group(), armL = new THREE.Group(), armR = new THREE.Group();
@@ -67,10 +60,6 @@ const disposeOwned = (root: THREE.Object3D) => root.traverse((o) => {
   if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); }
 });
 
-/**
- * Nhân vật trong văn phòng: model GLB theo ngoại hình (character.ts) hoặc khối dự phòng, nhãn tên, vòng dưới chân
- * (mình: xanh dương; đang nói: xanh lá). `setLook` đổi ngoại hình tại chỗ (người khác đổi → `LookChanged`).
- */
 export class Avatar {
   readonly root = new THREE.Group();
   private blocks: ReturnType<typeof buildBlocks> | null = null;
@@ -85,20 +74,15 @@ export class Avatar {
   private t = Math.random() * 10;
   private talk: THREE.Mesh;
   private ring: THREE.Mesh | null = null;
-  /** Vòng cần chú ý dưới chân (ngoài vòng "của tôi" / "đang nói" — không đè lên). */
   private alertRing: THREE.Mesh;
   private alertKind: AlertKind | null = null;
-  /** Dòng "đang làm gì" phía trên nhãn tên (bot đang làm việc qua MCP); null = không hiện. */
   private status: THREE.Sprite | null = null;
   private statusText: string | null = null;
-  /** Chữ bong bóng "đang làm gì" hiện tại (menu bấm vào bot — TEST-127); null = không có. */
   get statusLine() { return this.statusText; }
   private disposed = false;
   anim: AnimCode = ANIM.idle;
-  /** Đang nói (voice) → vòng xanh lá nhấp nháy dưới chân. */
   speaking = false;
 
-  /** `bot` = tài khoản bot đang làm việc qua MCP: nhãn tím "AI · tên". */
   constructor(readonly id: string, name: string, isMe: boolean, look: AvatarLook = DEFAULT_LOOK, labelVisible = true, readonly bot = false) {
     if (isMe) {
       this.ring = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.4, 32), new THREE.MeshBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.8 }));
@@ -137,7 +121,6 @@ export class Avatar {
     return label;
   }
 
-  /** Đổi nhãn tên tại chỗ (HR sửa họ tên → sự kiện `NameChanged`). */
   setName(name: string) {
     if (name === this.name) return;
     this.name = name;
@@ -152,7 +135,6 @@ export class Avatar {
 
   get currentLook() { return this.look; }
 
-  /** Bot cần chú ý (TEST-122): vòng dưới chân đỏ nhấp nháy (lỗi) / vàng đứng yên (chờ người); null = gỡ. */
   setAlert(kind: AlertKind | null) {
     if (kind === this.alertKind) return;
     this.alertKind = kind;
@@ -163,10 +145,6 @@ export class Avatar {
     mat.opacity = 0.85;
   }
 
-  /**
-   * Bot đang làm gì ("Chuyển trạng thái việc · WEB-12") — bong bóng nhỏ sát trên tên (TEST-89): tím ≤ 24 ký tự; dòng cần chú ý (TEST-122)
-   * "⚠ …" nền đỏ / "⏳ …" nền vàng chữ tối, to hơn, ≤ 32 ký tự. null = gỡ.
-   */
   setStatus(text: string | null) {
     if (text === this.statusText) return;
     this.statusText = text;
@@ -183,7 +161,6 @@ export class Avatar {
     });
     this.status = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
     this.status.scale.set(st.h * aspect, st.h, 1);
-    // Neo cùng điểm với nhãn tên, đẩy lên theo chiều dọc màn hình (center) → luôn sát ngay trên nhãn, không che nhãn ở mọi góc camera
     this.status.position.y = LABEL_Y;
     this.status.center.set(0.5, -(LABEL_H / 2 + 0.015) / st.h);
     this.status.renderOrder = 10;
@@ -191,7 +168,6 @@ export class Avatar {
     this.root.add(this.status);
   }
 
-  /** Đổi ngoại hình: hiện khối theo màu mới ngay (nếu chưa có model), tải model GLB rồi thay. */
   setLook(look: AvatarLook) {
     if (sameLook(look, this.look)) return;
     this.applyLook(look, false);
@@ -221,7 +197,6 @@ export class Avatar {
     this.root.add(rig.root);
   }
 
-  /** Vẫy tay một lần (editor xem trước). */
   wave() {
     const a = this.rig?.actions.wave;
     if (!a) return;
@@ -232,7 +207,6 @@ export class Avatar {
     mixer.addEventListener('finished', done);
   }
 
-  /** Cập nhật dáng theo anim (gọi mỗi frame). */
   update(dt: number) {
     this.t += dt;
     this.talk.visible = this.speaking;
@@ -280,7 +254,6 @@ export class Avatar {
   dispose() {
     this.disposed = true;
     if (this.blocks) disposeOwned(this.blocks.body);
-    // Model GLB: geometry + vật liệu dùng chung (cache trong character.ts) → không dispose; chỉ dừng animation.
     if (this.rig) { this.rig.mixer.stopAllAction(); this.rig.mixer.uncacheRoot(this.rig.model); }
     for (const o of [this.talk, this.ring, this.alertRing]) { o?.geometry.dispose(); (o?.material as THREE.Material | undefined)?.dispose(); }
     this.label.material.map?.dispose();

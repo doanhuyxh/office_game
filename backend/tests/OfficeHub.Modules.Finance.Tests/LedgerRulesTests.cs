@@ -36,8 +36,8 @@ public class LedgerRulesTests
     {
         Assert.Contains("date", Fields(TxKind.Expense, 10, A, null, Today.AddDays(1)));
         var locked = new DateOnly(2026, 10, 31);
-        Assert.Contains("date", Fields(TxKind.Expense, 10, A, null, locked, locked));            // đúng ngày khoá = đã khoá
-        Assert.Empty(Fields(TxKind.Expense, 10, A, null, locked.AddDays(1), locked));           // ngày sau khoá được ghi
+        Assert.Contains("date", Fields(TxKind.Expense, 10, A, null, locked, locked));
+        Assert.Empty(Fields(TxKind.Expense, 10, A, null, locked.AddDays(1), locked));
     }
 
     private static LedgerEntry Entry(TxKind k, long amount, Guid acc, Guid? to = null, TxStatus st = TxStatus.Active) =>
@@ -49,7 +49,7 @@ public class LedgerRulesTests
         LedgerEntry[] entries =
         [
             Entry(TxKind.Income, 1_000, A), Entry(TxKind.Expense, 300, A), Entry(TxKind.Transfer, 200, A, B),
-            Entry(TxKind.Income, 999, A, st: TxStatus.Voided), // đã huỷ: không tính
+            Entry(TxKind.Income, 999, A, st: TxStatus.Voided),
         ];
         Assert.Equal(5_000 + 1_000 - 300 - 200, LedgerRules.Balance(5_000, entries, A));
         Assert.Equal(0 + 200, LedgerRules.Balance(0, entries, B));

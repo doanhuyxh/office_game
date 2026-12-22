@@ -5,9 +5,9 @@ namespace OfficeHub.Architecture.Tests;
 public class PagingTests
 {
     [Theory]
-    [InlineData(0, null, 1, 20)]   // page < 1 → 1; pageSize bỏ trống → mặc định
-    [InlineData(3, 0, 3, 1)]       // pageSize < 1 → 1
-    [InlineData(2, 999, 2, 200)]   // pageSize > tối đa → tối đa
+    [InlineData(0, null, 1, 20)]
+    [InlineData(3, 0, 3, 1)]
+    [InlineData(2, 999, 2, 200)]
     public void Normalizes_page_and_size(int page, int? size, int expectedPage, int expectedSize) =>
         Assert.Equal((expectedPage, expectedSize), Paging.Normalize(page, size));
 
@@ -20,7 +20,7 @@ public class PagingTests
         Assert.Equal(Enumerable.Range(21, 20), p2.Items);
         var last = Paging.Of(all, 3, 20);
         Assert.Equal(Enumerable.Range(41, 5), last.Items);
-        Assert.Empty(Paging.Of(all, 4, 20).Items); // quá trang cuối → rỗng, Total vẫn đúng
+        Assert.Empty(Paging.Of(all, 4, 20).Items);
         Assert.Equal(45, Paging.Of(all, 4, 20).Total);
     }
 

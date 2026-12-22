@@ -1,16 +1,4 @@
-/**
- * Thêm / cập nhật component shadcn/ui — dùng thay cho `bunx shadcn add`.
- *
- *   bun run ui:add button dialog            # thêm
- *   bun run ui:add card --overwrite         # ghi đè bản đang có
- *
- * Vì sao cần script này: registry `new-york-v4` (Tailwind v4) của shadcn đang viết sẵn
- * `import { cn } from "cn"` trong mã nguồn component, CLI không đổi sang alias của dự án và còn
- * tự cài gói npm rác tên `cn`. Script gọi CLI chính thức rồi:
- *   1. đổi `from "cn"` → `from "@/utils/cn"` trong thư mục ui (components.json → aliases.ui);
- *   2. gỡ gói `cn` nếu CLI vừa cài.
- * Khi shadcn sửa registry, script vẫn chạy đúng (bước 1, 2 không làm gì).
- */
+/* Registry `new-york-v4` của shadcn viết sẵn `import { cn } from "cn"`; CLI không đổi sang alias dự án và tự cài gói npm rác `cn`. */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -28,7 +16,6 @@ const run = (cmd: string[]) => {
 
 run(['bunx', '--bun', 'shadcn@latest', 'add', ...args, '--yes']);
 
-// 1) Sửa import cn trong thư mục ui
 const config = JSON.parse(readFileSync(join(root, 'components.json'), 'utf8'));
 const uiDir = join(root, 'src', (config.aliases.ui as string).replace(/^@\//, ''));
 const utilsAlias: string = config.aliases.utils;
@@ -44,7 +31,6 @@ for (const file of readdirSync(uiDir).filter((f) => f.endsWith('.tsx') || f.ends
 }
 if (fixed) console.log(`✔ Đã sửa import cn → "${utilsAlias}" trong ${fixed} file`);
 
-// 2) Gỡ gói rác `cn` nếu CLI vừa cài
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 if (pkg.dependencies?.cn) {
   run(['bun', 'remove', 'cn']);

@@ -11,19 +11,9 @@ using OfficeHub.Modules.Identity.Domain;
 
 namespace OfficeHub.Modules.Identity.Infrastructure;
 
-/// <summary>
-/// Cache xác thực trong RAM (TEST-244): "ảnh chụp" tài khoản theo userId (cookie + token AI dùng chung) và token AI theo hash.
-/// Thay cho việc đọc users / user_claims / user_roles / roles / role_claims / access_tokens / oauth_grants ở MỌI request.
-/// <para>An toàn: mọi chỗ đổi trạng thái tài khoản / token xoá cache NGAY (<see cref="AuthCacheInvalidator"/>, gọi từ
-/// <see cref="AuthCacheSaveChangesInterceptor"/> cho mọi SaveChanges và tường minh ở các câu ExecuteUpdate) → đăng xuất, khoá,
-/// đổi vai trò, thu hồi token có hiệu lực ở request kế tiếp. <see cref="Ttl"/> chỉ là lưới an toàn.</para>
-/// ⚠ Chỉ đúng khi chạy MỘT bản Api: xoá cache không tới tiến trình khác (≥ 2 bản → làm B3: Redis + phát lệnh xoá).
-/// </summary>
 public static class AuthCacheTags
 {
-    /// <summary>Gắn cho mọi mục cache xác thực — đổi vai trò (bảng roles / role_claims) thì xoá hết.</summary>
     public const string All = "identity";
-    /// <summary>Gắn cho mọi ảnh chụp token — thu hồi OAuth theo refresh token / mã dùng lại (không biết token nào) thì xoá hết token.</summary>
     public const string Tokens = "identity:tokens";
     public static string User(Guid userId) => $"user:{userId}";
     public static string Token(Guid tokenId) => $"token:{tokenId}";
@@ -35,7 +25,6 @@ public static class AuthCacheTags
 
 public sealed record CachedClaim(string Type, string Value);
 
-/// <summary>Ảnh chụp xác thực của một tài khoản. <see cref="Claims"/> = đúng các claim <c>AppClaimsFactory</c> dựng (gồm security stamp, vai trò).</summary>
 [ImmutableObject(true)]
 public sealed record UserAuthSnapshot(
     Guid UserId, string? SecurityStamp, bool IsActive, bool MustChangePassword, bool LockoutEnabled, DateTimeOffset? LockoutEnd,
@@ -45,10 +34,6 @@ public sealed record UserAuthSnapshot(
 
     public IEnumerable<string> Tags => [AuthCacheTags.All, AuthCacheTags.User(UserId)];
 
-    /// <summary>
-    /// Dựng lại principal từ claim đã cache. Claim "chưa bật 2FA" tính lại theo chính sách hiện hành (<paramref name="twoFactor"/>, TEST-258)
-    /// → admin đổi phạm vi bắt buộc 2FA có hiệu lực ở request kế tiếp, không chờ cache hết hạn.
-    /// </summary>
     public ClaimsIdentity ToIdentity(string authenticationType, string nameType, string roleType, TwoFactorSettings twoFactor)
     {
         var claims = Claims.Where(c => c.Type != ClaimNames.MustSetupTwoFactor).Select(c => new Claim(c.Type, c.Value)).ToList();
@@ -62,7 +47,6 @@ public sealed record UserAuthSnapshot(
             principal.Claims.Select(c => new CachedClaim(c.Type, c.Value)).ToArray(), loadedAt);
 }
 
-/// <summary>Ảnh chụp token AI (PAT hoặc access token OAuth) theo hash. Không chứa token rõ.</summary>
 [ImmutableObject(true)]
 public sealed record TokenAuthSnapshot(
     Guid TokenId, Guid UserId, string Name, DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt, Guid? GrantId, bool GrantRevoked,
@@ -75,14 +59,8 @@ public sealed record TokenAuthSnapshot(
         : [AuthCacheTags.All, AuthCacheTags.Tokens, AuthCacheTags.User(UserId), AuthCacheTags.Token(TokenId)];
 }
 
-/// <summary>
-/// Xoá cache xác thực (singleton). Ngoài <c>HybridCache.RemoveByTagAsync</c> còn ghi mốc xoá theo tag: ảnh chụp được đọc từ DB
-/// TRƯỚC mốc đó (factory chạy song song với thay đổi — đọc dữ liệu cũ rồi ghi vào cache sau khi đã xoá) bị coi là cũ và đọc lại.
-/// Mốc dùng <see cref="Stopwatch.GetTimestamp"/> (đơn điệu, không phụ thuộc giờ hệ thống).
-/// </summary>
 public sealed class AuthCacheInvalidator(HybridCache cache)
 {
-    /// <summary>Mốc xoá cũ hơn khoảng này không còn ý nghĩa (mục cache đã hết hạn) → dọn để từ điển không phình.</summary>
     private static readonly long PruneAfter = (long)(AuthCache.Ttl.TotalSeconds * 2 * Stopwatch.Frequency);
     private const int PruneThreshold = 4096;
     private readonly ConcurrentDictionary<string, long> _invalidatedAt = new();
@@ -95,13 +73,11 @@ public sealed class AuthCacheInvalidator(HybridCache cache)
         var now = Now();
         foreach (var tag in tags) _invalidatedAt[tag] = now;
         if (_invalidatedAt.Count > PruneThreshold) Prune(now);
-        // Không truyền ct của request: đã ghi DB thì phải xoá cache dù client ngắt kết nối.
         await cache.RemoveByTagAsync(tags, CancellationToken.None);
     }
 
     public ValueTask InvalidateUserAsync(Guid userId) => InvalidateAsync([AuthCacheTags.User(userId)]);
 
-    /// <summary>true = ảnh chụp đọc từ DB không muộn hơn lần xoá gần nhất của một tag của nó → không dùng.</summary>
     public bool IsStale(long loadedAt, IEnumerable<string> tags)
     {
         foreach (var tag in tags)
@@ -109,7 +85,6 @@ public sealed class AuthCacheInvalidator(HybridCache cache)
         return false;
     }
 
-    /// <summary>Chỉ cho cache đọc lại một khoá (vd sau khi ghi LastUsedAt) — không phải thu hồi.</summary>
     public ValueTask RemoveKeyAsync(string key) => cache.RemoveAsync(key, CancellationToken.None);
 
     private void Prune(long now)
@@ -119,12 +94,10 @@ public sealed class AuthCacheInvalidator(HybridCache cache)
     }
 }
 
-/// <summary>Đọc ảnh chụp xác thực qua cache (scoped — factory dùng UserManager / DbContext của request).</summary>
 public sealed class AuthCache(
     HybridCache cache, AuthCacheInvalidator invalidator, UserManager<AppUser> users, IUserClaimsPrincipalFactory<AppUser> principals,
     OfficeIdentityDbContext db)
 {
-    /// <summary>Lưới an toàn: ảnh chụp sống tối đa 60 giây kể cả khi lỡ một chỗ quên xoá cache.</summary>
     public static readonly TimeSpan Ttl = TimeSpan.FromSeconds(60);
     private const int MaxAttempts = 3;
 
@@ -135,7 +108,6 @@ public sealed class AuthCache(
         Flags = HybridCacheEntryFlags.DisableDistributedCache,
     };
 
-    /// <summary>null = không có tài khoản (không lưu kết quả rỗng vào cache).</summary>
     public async Task<UserAuthSnapshot?> GetUserAsync(Guid userId, CancellationToken ct = default)
     {
         var key = AuthCacheTags.UserKey(userId);
@@ -148,17 +120,14 @@ public sealed class AuthCache(
             if (!invalidator.IsStale(snap.LoadedAt, snap.Tags)) return snap;
             await cache.RemoveAsync(key, CancellationToken.None);
         }
-        return await LoadUserAsync(userId, ct); // bị xoá liên tục → đọc thẳng DB, không cache
+        return await LoadUserAsync(userId, ct);
     }
 
-    /// <summary>null = không có token với hash này (không lưu kết quả rỗng → chuỗi ngẫu nhiên không làm phình cache).</summary>
     public async Task<TokenAuthSnapshot?> GetTokenAsync(string tokenHash, CancellationToken ct = default)
     {
         var key = AuthCacheTags.TokenKey(tokenHash);
         for (var i = 0; i < MaxAttempts; i++)
         {
-            // Tag theo user / token / grant chỉ biết sau khi đọc → không truyền ở đây; độ tươi do IsStale(snap.Tags) đảm bảo,
-            // HybridCache chỉ cần tag chung để RemoveByTag xoá khỏi RAM.
             var snap = await cache.GetOrCreateAsync(key, (self: this, tokenHash),
                 static async (s, c) => await s.self.LoadTokenAsync(s.tokenHash, c), Entry, [AuthCacheTags.All, AuthCacheTags.Tokens], ct);
             if (snap is null) { await cache.RemoveAsync(key, CancellationToken.None); return null; }
@@ -170,7 +139,7 @@ public sealed class AuthCache(
 
     private async Task<UserAuthSnapshot?> LoadUserAsync(Guid userId, CancellationToken ct)
     {
-        var loadedAt = AuthCacheInvalidator.Now(); // lấy mốc TRƯỚC khi đọc DB
+        var loadedAt = AuthCacheInvalidator.Now();
         var user = await users.FindByIdAsync(userId.ToString());
         if (user is null) return null;
         var principal = await principals.CreateAsync(user);

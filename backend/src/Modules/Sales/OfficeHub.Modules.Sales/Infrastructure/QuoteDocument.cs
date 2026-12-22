@@ -8,10 +8,6 @@ namespace OfficeHub.Modules.Sales.Infrastructure;
 
 public sealed record QuoteFieldDto(string Name, string Description, string Example);
 
-/// <summary>
-/// File Word báo giá: mẫu của công ty (Cấu hình → tải lên, S3 <c>sales/templates/</c>) hoặc mẫu mặc định sinh bằng code.
-/// Trường <c>{{Ten}}</c> như mẫu hợp đồng lao động; dòng bảng chứa <c>{{HM_…}}</c> lặp theo từng hạng mục (<see cref="DocxTemplate"/>).
-/// </summary>
 internal static class QuoteDocument
 {
     public const string RowPrefix = "HM_";
@@ -58,7 +54,6 @@ internal static class QuoteDocument
         return DocxTemplate.Fill(template, values, rows, RowPrefix);
     }
 
-    /// <summary>Mẫu mặc định (A4, Times New Roman) — cũng là file để công ty tải về sửa thành mẫu riêng.</summary>
     public static byte[] DefaultTemplate()
     {
         using var ms = new MemoryStream();

@@ -17,7 +17,6 @@ function List({ items, loading, empty, showRequester }: { items: IApproval[]; lo
   return <div className="grid gap-3">{items.map((a) => <ApprovalCard key={a.id} item={a} showRequester={showRequester} />)}</div>;
 }
 
-/** Phê duyệt: đơn chờ tôi duyệt (quản lý / người được uỷ quyền / HR), đơn tôi đã gửi (mọi người), uỷ quyền duyệt. */
 export function ApprovalsPage() {
   const { data: me } = useMe();
   const isHr = hasRole(me, 'admin', 'hr');
@@ -27,7 +26,6 @@ export function ApprovalsPage() {
   const [delegating, setDelegating] = useState(false);
   const count = inbox.data?.length ?? 0;
   const canDelegate = delegations.data?.canDelegate ?? false;
-  // Tab trên URL (?tab=…) giữ khi reload. Chưa chọn: đợi hộp duyệt tải xong — có đơn chờ → "Chờ tôi duyệt", không → "Đơn của tôi".
   const [urlTab, setTab] = useTabParam('', ['inbox', 'mine', 'delegations']);
   const tab = urlTab || (inbox.isSuccess && count === 0 ? 'mine' : 'inbox');
   return (

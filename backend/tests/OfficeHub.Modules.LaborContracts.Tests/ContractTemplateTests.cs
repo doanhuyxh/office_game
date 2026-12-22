@@ -40,10 +40,10 @@ public class ContractFieldsTests
         var v = ContractFields.Values(new ContractFields.Source("Nguyễn Văn An", "NV012", new DateOnly(1995, 8, 15), null, null, "Kỹ thuật", "Chuyên viên",
             "HĐ-01", ContractType.Indefinite, null, new DateOnly(2026, 11, 1), null, null, 15_000_000m, null, new DateOnly(2026, 11, 6)));
         Assert.Equal("15.000.000", v["Luong"]);
-        Assert.Equal("Mười lăm triệu đồng", v["luongbangchu"]); // không phân biệt hoa thường
+        Assert.Equal("Mười lăm triệu đồng", v["luongbangchu"]);
         Assert.Equal("15/08/1995", v["NgaySinh"]);
         Assert.Equal("Không xác định", v["NgayKetThuc"]);
-        Assert.Equal("Chuyên viên", v["ChucDanh"]);              // không có chức danh HĐ → chức vụ
+        Assert.Equal("Chuyên viên", v["ChucDanh"]);
         Assert.Equal("ngày 06 tháng 11 năm 2026", v["NgayHienTai"]);
         Assert.Equal("", v["PhuCap"]);
     }
@@ -51,7 +51,6 @@ public class ContractFieldsTests
 
 public class DocxTemplateTests
 {
-    /// <summary>Đoạn văn mà Word đã tách trường thành nhiều run có định dạng khác nhau.</summary>
     private static MemoryStream BuildDocx(params Run[][] paragraphs)
     {
         var ms = new MemoryStream();
@@ -99,7 +98,6 @@ public class DocxTemplateTests
         Assert.Equal("Giữ nguyên: {{TruongLa}}", paras[1]);
         Assert.Equal("Số: HĐ-01", header);
 
-        // Run đậm chứa đầu trường giữ định dạng đậm cho giá trị; run " — lương " vẫn thường.
         using var doc = WordprocessingDocument.Open(new MemoryStream(bytes), false);
         var runs = doc.MainDocumentPart!.Document!.Body!.Elements<Paragraph>().First().Elements<Run>().ToList();
         Assert.Equal("Nguyễn Văn An", runs[1].InnerText);

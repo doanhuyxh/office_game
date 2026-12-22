@@ -47,11 +47,9 @@ export const TOKEN_STATUS: Record<SocialTokenStatus, { label: string; tone: Stat
 export const DEVICE_STATUS_OPTIONS = (Object.keys(DEVICE_STATUS) as DeviceStatus[]).map((v) => ({ value: v, label: DEVICE_STATUS[v].label }));
 export const BILLING_OPTIONS = (Object.keys(BILLING) as BillingCycle[]).map((v) => ({ value: v, label: BILLING[v] }));
 
-/** Danh sách chọn nhân viên đang làm (cho SearchSelectField). */
 export const employeeOptions = (list: IEmployee[] | undefined): SearchOption[] =>
   (list ?? []).filter((e) => e.status !== 'Resigned').map((e) => ({ value: e.id, label: `${e.fullName} (${e.code})`, hint: e.departmentName ?? undefined }));
 
-/** Số còn lại → "2 ngày" / "hôm nay" / "quá hạn" cho hạn bảo hành, gia hạn. */
 export function daysLeft(date: string, today: string) {
   const d = Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
   if (d < 0) return 'quá hạn';
@@ -67,12 +65,10 @@ export const ATTACHMENT_KIND: Record<AttachmentKind, { label: string; accept: st
 
 export const HANDOVER_KIND: Record<HandoverKind, string> = { Assign: 'Bàn giao', Return: 'Thu hồi' };
 
-/** Trạng thái xác nhận biên bản của nhân viên. */
 export function handoverState(h: IHandover): { label: string; tone: StatusTone } {
   if (h.confirmedAt) return { label: 'Đã xác nhận', tone: 'success' };
   if (!h.requiresConfirmation) return { label: 'Không cần xác nhận', tone: 'muted' };
   return { label: 'Chờ xác nhận', tone: 'warning' };
 }
 
-/** 1 234 567 → "1,2 MB". */
 export const fileSize = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);

@@ -10,7 +10,6 @@ public interface IEmailSender
     Task SendAsync(string toEmail, string toName, string subject, string htmlBody, CancellationToken ct = default);
 }
 
-/// <summary>Gửi qua SMTP theo cấu hình đang có hiệu lực (<see cref="RuntimeConfig.Smtp"/>: DB, chưa có thì .env) — đọc lại mỗi lần gửi.</summary>
 public sealed class SmtpEmailSender(RuntimeConfig config) : IEmailSender
 {
     public static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(15);
@@ -24,13 +23,12 @@ public sealed class SmtpEmailSender(RuntimeConfig config) : IEmailSender
         msg.Subject = subject;
         msg.Body = new BodyBuilder { HtmlBody = htmlBody }.ToMessageBody();
 
-        // Giới hạn tổng thời gian: SMTP sai cấu hình có thể treo kết nối > 1 phút → người dùng chờ vô ích.
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(SendTimeout);
         using var client = new SmtpClient
         {
             Timeout = (int)SendTimeout.TotalMilliseconds,
-            CheckCertificateRevocation = _cfg.CheckCertificateRevocation, // mặc định true — xem SmtpSettings
+            CheckCertificateRevocation = _cfg.CheckCertificateRevocation,
         };
         var security = _cfg.UseSsl ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTlsWhenAvailable;
         await client.ConnectAsync(_cfg.Host, _cfg.Port, security, timeout.Token);

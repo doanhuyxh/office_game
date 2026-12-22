@@ -1,4 +1,3 @@
-// Cấu hình mẫu hợp lệ cho test (không phải token thật).
 export const TG = '123456789:AAH-test-token-abcdefghijklmnopqrstu';
 export const baseRaw = () => ({
   officehub: { mcp_url: 'http://localhost:5200/mcp' },

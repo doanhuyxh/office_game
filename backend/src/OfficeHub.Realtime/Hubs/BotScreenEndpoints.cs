@@ -12,11 +12,6 @@ using OfficeHub.Realtime.Simulation;
 
 namespace OfficeHub.Realtime.Hubs;
 
-/// <summary>
-/// Bot chiếu lên TV phòng họp (2026-11-11): ảnh chụp màn hình cập nhật liên tục, trang Markdown (present_markdown, 2026-11-12) hoặc tài liệu trong kho. Chỉ khi bot đang NGỒI / ĐỨNG trong một
-/// phòng có tường (đã go_to tới nơi); chỉ người đang ở trong phòng nhận <c>ScreenChanged</c> (như chiếu tài liệu của người).
-/// Ảnh chỉ nằm trong RAM (khung mới nhất), phục vụ ở <c>/rt/screens/{phòng}/{mã ngẫu nhiên}</c>.
-/// </summary>
 public static class BotScreenEndpoints
 {
     public static void MapBotScreens(this IEndpointRouteBuilder app)
@@ -26,10 +21,6 @@ public static class BotScreenEndpoints
         app.MapGet(RoomScreens.DocPathPrefix + "/{roomId}/{token}", DocAsync);
     }
 
-    /// <summary>
-    /// Tài liệu người chiếu trên TV phòng (TEST-30): chỉ người đăng nhập đang đứng trong phòng → chuyển hướng tới link S3 hiện hành (≤ 30 phút,
-    /// tự làm mới). Chưa đăng nhập → 401; ngoài phòng / mã sai / đã tắt → 404.
-    /// </summary>
     private static async Task<IResult> DocAsync(string roomId, string token, HttpResponse res, ClaimsPrincipal user, RoomScreens screens,
         Presence presence, OfficeMap map, CancellationToken ct)
     {
@@ -41,10 +32,6 @@ public static class BotScreenEndpoints
         return Results.Redirect(url);
     }
 
-    /// <summary>
-    /// Ảnh khung mới nhất. Chỉ người đã đăng nhập (cookie) ĐANG ĐỨNG trong phòng đó (TEST-18: trước đây ai có link cũng xem được, kể cả đã rời
-    /// phòng / người ngoài). Chưa đăng nhập → 401; không ở trong phòng / mã sai / đã tắt → 404. Không cache (mỗi khung một <c>?v=</c>).
-    /// </summary>
     private static IResult FrameAsync(string roomId, string token, HttpResponse res, System.Security.Claims.ClaimsPrincipal user, BotScreens bots,
         Presence presence, OfficeMap map)
     {
@@ -75,7 +62,7 @@ public static class BotScreenEndpoints
             || map.Rooms.FirstOrDefault(r => r.Id == roomId && r.Walls) is not { } room)
             return Problem("Bot phải đang ở trong một phòng có tường (go_to phòng họp và đợi tới nơi) mới chiếu được", 409);
         var now = clock.GetUtcNow();
-        bots.Record(a, now); // dòng trạng thái + giữ online
+        bots.Record(a, now);
         var audience = presence.All.Where(o => map.WallRoomOf(o)?.Id == room.Id).Select(o => o.ConnectionId).ToList();
         var current = shows.Get(room.Id);
 
@@ -93,11 +80,10 @@ public static class BotScreenEndpoints
         ScreenDto screen;
         if (body.Mode == "frame")
         {
-            // Kiểm ảnh trước (lỗi rõ ràng cho agent), rồi mới tới tần suất
             if (BotScreens.DecodeImage(body.Image, out var err) is not { } bytes) return Problem(err!, 400);
             var type = BotScreens.DetectImage(bytes)!;
             BotPresentation p;
-            lock (shows) // kiểm tần suất + ghi LastAt nguyên tử: 2 lệnh song song không cùng lọt (TEST-18)
+            lock (shows)
             {
                 current = shows.Get(room.Id);
                 if (current?.UserId == uid && current.Frame is not null && now - current.LastAt < BotScreens.MinInterval)
@@ -147,10 +133,6 @@ public static class BotScreenEndpoints
 
     private static string Cut(string s, int max) => s.Length <= max ? s : s[..max] + "…";
 
-    /// <summary>
-    /// Gọi từ <see cref="BotSweeper"/>: tắt màn hình bot khi bot rời phòng / offline / 10 phút không cập nhật, hoặc khi màn hình đã bị người khác
-    /// thay / tắt (chỉ dọn lượt chiếu của bot, không đụng màn hình người khác).
-    /// </summary>
     internal static async Task SweepAsync(BotScreens shows, BotPresence bots, RoomScreens screens, Presence presence, OfficeMap map,
         IHubContext<OfficeRoomHub, IOfficeClient> hub, DateTimeOffset now)
     {

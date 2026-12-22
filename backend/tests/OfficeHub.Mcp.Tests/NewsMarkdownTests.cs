@@ -2,7 +2,6 @@ using OfficeHub.Mcp.Tools;
 
 namespace OfficeHub.Mcp.Tests;
 
-/// <summary>create_news_post: Markdown tối giản → HTML trong danh sách thẻ Bảng tin cho phép (Api còn lọc lại bằng HtmlCleaner).</summary>
 public class NewsMarkdownTests
 {
     [Fact]

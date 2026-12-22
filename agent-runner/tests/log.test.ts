@@ -1,4 +1,3 @@
-// Định dạng dòng log (json / pretty).
 import { describe, expect, test } from 'bun:test';
 import { ConfigError, parseConfig } from '../src/config';
 import { formatLine } from '../src/log';
@@ -27,7 +26,7 @@ describe('định dạng log', () => {
     expect(done).not.toContain('pr=');
     expect(formatLine('warn', 'bỏ job', { job: 4, reason: 'x' }, 'pretty', false, t)).toContain('⚠ bỏ job');
     expect(formatLine('error', 'job lỗi', {}, 'pretty', false, t)).toContain('✘ job lỗi');
-    expect(formatLine('info', 'x', {}, 'pretty', true, t)).toContain('\x1b['); // có màu khi bật
+    expect(formatLine('info', 'x', {}, 'pretty', true, t)).toContain('\x1b[');
     expect(formatLine('info', 'x', {}, 'pretty', false, t)).not.toContain('\x1b[');
   });
   test('config: runner.log_format', () => {

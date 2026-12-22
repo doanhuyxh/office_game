@@ -31,7 +31,6 @@ public sealed class NotificationDbContext(DbContextOptions<NotificationDbContext
             e.Property(x => x.EmailStatus).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.EmailError).HasMaxLength(1000);
             e.HasIndex(x => new { x.UserId, x.CreatedAt });
-            // Worker chỉ quét hàng đợi email đang chờ.
             e.HasIndex(x => x.EmailNextAttemptAt).HasFilter("\"EmailStatus\" = 'Pending'");
         });
         b.Entity<Domain.NotificationPreference>(e =>

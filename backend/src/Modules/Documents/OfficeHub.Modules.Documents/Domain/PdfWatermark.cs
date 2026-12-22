@@ -5,13 +5,8 @@ using PdfSharp.Pdf.IO;
 
 namespace OfficeHub.Modules.Documents.Domain;
 
-/// <summary>
-/// Đóng dấu PDF tài liệu Hạn chế / Mật (TEST-54): mỗi trang một dòng chéo mờ giữa trang + một dòng nhỏ ở chân trang, nội dung
-/// <see cref="DocumentRules.WatermarkText"/> (mã nhân viên + giờ VN). Không che nội dung; bản gốc trên S3 giữ nguyên.
-/// </summary>
 public static class PdfWatermark
 {
-    /// <exception cref="InvalidDataException">PDF hỏng / có mật khẩu.</exception>
     public static byte[] Stamp(byte[] pdf, string text)
     {
         PdfFonts.Ensure();

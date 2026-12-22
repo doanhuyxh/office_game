@@ -36,7 +36,6 @@ public sealed class DesignTimeFactory : IDesignTimeDbContextFactory<SettingsDbCo
             .Options);
 }
 
-/// <summary>Chạy migration rồi xoá cache <see cref="RuntimeConfig"/> (lần đọc trước có thể đã gặp bảng chưa tồn tại).</summary>
 internal sealed class SettingsMigrator(IServiceProvider sp, IConfiguration config, RuntimeConfig runtime) : IHostedService
 {
     public async Task StartAsync(CancellationToken ct)

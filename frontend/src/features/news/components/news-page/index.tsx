@@ -13,11 +13,6 @@ import { AuthorAvatar } from '../author-avatar';
 import { ComposerDialog } from '../composer-dialog';
 import { PostCard } from '../post-card';
 
-/**
- * Bảng tin công ty (kiểu Facebook): ô "Bạn đang nghĩ gì?", bài ghim, cuộn vô hạn. Tab "Bài của tôi" lọc bài mình đăng.
- * Luôn canh giữa vùng nội dung. Có bài ghim và vùng ≥ 96rem: cột bài viết ~42rem + cột phải bài ghim (dính khi cuộn), cả khối canh giữa;
- * không có bài ghim hoặc hẹp hơn → một cột max-w-2xl giữa trang.
- */
 export function NewsPage() {
   const [tab, setTab] = useTabParam('all', ['all', 'mine']);
   const { data: me } = useMe();
@@ -25,7 +20,6 @@ export function NewsPage() {
   const markSeen = useMarkSeen();
   const [composing, setComposing] = useState(false);
   const sentinel = useRef<HTMLDivElement>(null);
-  // Bài mới của người khác trong lúc đang xem trang (hỏi lại mỗi 20 giây) → nút "N bài mới" thay vì phải tải lại trang
   const fresh = useNewsUnseenLive(tab === 'all' && feed.isSuccess);
   const showFresh = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -36,8 +30,7 @@ export function NewsPage() {
   const items = feed.data?.pages.flatMap((p) => p.items) ?? [];
   const empty = !feed.isLoading && pinned.length === 0 && items.length === 0;
 
-  // Vào trang = đã xem các bài hiện có (xoá badge ở menu)
-  useEffect(() => { if (feed.isSuccess && tab === 'all') markSeen.mutate(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [feed.isSuccess, tab]);
+  useEffect(() => { if (feed.isSuccess && tab === 'all') markSeen.mutate(); }, [feed.isSuccess, tab]);
 
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = feed;
   useEffect(() => {
@@ -51,7 +44,6 @@ export function NewsPage() {
   return (
     <div className={cn(
       'mx-auto grid w-full max-w-2xl grid-cols-1 gap-4',
-      // Có bài ghim + vùng ≥ 96rem: khối 2 cột (42rem + 30rem + khe 1.5rem = 73.5rem) vẫn canh giữa
       pinned.length > 0 && '@min-[96rem]/content:max-w-294 @min-[96rem]/content:grid-cols-[minmax(0,42rem)_minmax(0,30rem)] @min-[96rem]/content:items-start @min-[96rem]/content:gap-x-6',
     )}>
       <PageHeader title="Bảng tin" />

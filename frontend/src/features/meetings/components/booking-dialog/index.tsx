@@ -16,7 +16,6 @@ import { useCreateBooking, useMeetingRooms } from '../../hooks/useMeetings';
 
 export interface BookingDraft { roomId?: string; date: string; start?: string; end?: string }
 
-/** Đặt phòng: giờ nhập theo giờ VN, gửi lên kèm múi giờ (+07:00). Trùng giờ → back-end trả 409 kèm lịch đang chiếm. */
 export function BookingDialog({ draft, onClose }: { draft: BookingDraft | null; onClose: () => void }) {
   const rooms = useMeetingRooms();
   const me = useMe();
@@ -40,7 +39,6 @@ export function BookingDialog({ draft, onClose }: { draft: BookingDraft | null; 
     setEnd(draft.end ?? '10:00');
     setTitle(''); setNote(''); setSearch(''); setInvited(new Set());
     create.reset();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft]);
 
   const people = useMemo(() => {

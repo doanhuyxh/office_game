@@ -5,17 +5,11 @@ using OfficeHub.BuildingBlocks.Office;
 
 namespace OfficeHub.Realtime.Hubs;
 
-/// <summary>
-/// Đường nội bộ <c>/rt/internal/*</c> (Mcp → Realtime, khoá <c>Chat__McpToRealtimeKey</c> / <c>Chat__InternalKey</c>): kiểm khoá và đặt giới hạn kích thước body NGAY ở middleware
-/// — minimal API đọc + giải mã toàn bộ body JSON trước khi vào handler, nên kiểm khoá trong handler để kẻ không có khoá vẫn bắt server đọc
-/// body tuỳ ý (TEST-18). nginx cũng chặn đường này từ ngoài (frontend/nginx.conf).
-/// </summary>
+// ASP.NET minimal API đọc + giải mã toàn bộ body JSON trước khi vào handler → kiểm khoá và giới hạn body ngay ở middleware
 public static class InternalRouteGuard
 {
     public const string Prefix = "/rt/internal";
-    /// <summary>Ảnh màn hình bot ≤ 2 MB → base64 ≈ 2,7 MB + JSON.</summary>
     public const long ScreenMaxBody = 4 * 1024 * 1024;
-    /// <summary>Luồng hoạt động bot: ≤ 50 sự kiện, mỗi sự kiện có thể có diff 16 000 + output / text 4 000 ký tự (TEST-92).</summary>
     public const long ActivityFeedMaxBody = 2 * 1024 * 1024;
     public const long DefaultMaxBody = 64 * 1024;
 

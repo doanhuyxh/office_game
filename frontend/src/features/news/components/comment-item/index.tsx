@@ -14,7 +14,6 @@ import { CommentInput } from '../comment-input';
 import { ReactionButton, ReactionSummaryLine } from '../reaction-bar';
 import { ReasonDialog } from '../reason-dialog';
 
-/** Chữ bình luận: `@[Tên](id)` → tên được tô màu. */
 export function CommentText({ text }: { text: string }) {
   const parts: React.ReactNode[] = [];
   let last = 0;
@@ -27,7 +26,6 @@ export function CommentText({ text }: { text: string }) {
   return <p className="text-sm wrap-break-word whitespace-pre-wrap">{parts.map((p, i) => <Fragment key={i}>{p}</Fragment>)}</p>;
 }
 
-/** Một bình luận: bong bóng chữ / ảnh, cảm xúc, trả lời, sửa / xoá / ẩn. `onReply` = null → không cho trả lời (bài tắt bình luận). */
 export function CommentItem({ postId, comment, onReply, highlight }: { postId: string; comment: IComment; onReply: (() => void) | null; highlight?: boolean }) {
   const [editing, setEditing] = useState(false);
   const [hiding, setHiding] = useState(false);

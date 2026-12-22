@@ -2,7 +2,6 @@ using OfficeHub.Modules.Chat.Domain;
 
 namespace OfficeHub.Modules.Chat.Tests;
 
-/// <summary>TEST-54: sửa tin (24 giờ), cảm xúc emoji tự do, tạo nhóm, mẫu tìm kiếm.</summary>
 public class ChatEditReactGroupTests
 {
     private static readonly DateTimeOffset Sent = new(2026, 11, 12, 3, 0, 0, TimeSpan.Zero);
@@ -42,7 +41,7 @@ public class ChatEditReactGroupTests
         Assert.Contains(ChatRules.ValidateGroup(" ", 2), e => e.Field == "title");
         Assert.Contains(ChatRules.ValidateGroup(new string('x', ChatRules.MaxGroupTitleLength + 1), 2), e => e.Field == "title");
         Assert.Contains(ChatRules.ValidateGroup("A", 0), e => e.Field == "userIds");
-        Assert.Contains(ChatRules.ValidateGroup("A", ChatRules.MaxGroupMembers), e => e.Field == "userIds"); // + người tạo = vượt
+        Assert.Contains(ChatRules.ValidateGroup("A", ChatRules.MaxGroupMembers), e => e.Field == "userIds");
         Assert.Empty(ChatRules.ValidateGroup("A", ChatRules.MaxGroupMembers - 1));
     }
 

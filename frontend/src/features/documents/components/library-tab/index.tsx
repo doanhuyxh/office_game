@@ -23,7 +23,6 @@ import { UploadPanel, useUploadQueue } from '../upload-queue';
 
 const spaceLabel = (s: ISpace) => (s.kind === 'Company' ? 'Kho chung công ty' : `${SPACE_KIND[s.kind]} · ${s.name}${s.closed ? ' (đã đóng)' : ''}`);
 
-/** Kho tài liệu: chọn kho → cây thư mục → tài liệu trong thư mục (hoặc tìm cả kho / mọi kho), tải file / cả thư mục, kéo thả. */
 export function LibraryTab({ initialSpace, onOpen }: { initialSpace: ISpaceRef | null; onOpen: (id: string) => void }) {
   const spaces = useSpaces();
   const [space, setSpace] = useState<ISpaceRef | null>(initialSpace);
@@ -39,7 +38,6 @@ export function LibraryTab({ initialSpace, onOpen }: { initialSpace: ISpaceRef |
   const uploads = useUploadQueue();
   const debounced = useDebounce(search, 300);
 
-  // Kho mặc định: kho trong URL nếu còn quyền, không thì phòng ban của mình (kho phòng ban đầu tiên), không thì kho công ty
   useEffect(() => {
     if (!spaces.data?.length) return;
     if (space && findSpace(spaces.data, space)) return;

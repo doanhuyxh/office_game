@@ -1,7 +1,6 @@
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { PLATFORM_UNSUPPORTED, type SocialPlatformInfo } from '@/config/social-platforms';
 
-/** Sub-tab của nền tảng chưa hỗ trợ (Zalo OA, TikTok) ở Tài sản → MXH: chỉ hiển thị, không nút / API. */
 export function UnsupportedPlatformPanel({ platform: p }: { platform: SocialPlatformInfo }) {
   return (
     <section className="grid content-start gap-1.5 rounded-xl border bg-card p-4" data-testid={`social-platform-${p.key}`}>

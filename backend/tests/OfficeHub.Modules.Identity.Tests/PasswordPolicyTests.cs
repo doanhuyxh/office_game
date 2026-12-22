@@ -5,7 +5,6 @@ using OfficeHub.Modules.Identity.Infrastructure;
 
 namespace OfficeHub.Modules.Identity.Tests;
 
-/// <summary>TEST-260: chính sách mật khẩu / khoá theo cấu hình Bảo mật.</summary>
 public class PasswordPolicyTests
 {
     [Fact]
@@ -26,7 +25,7 @@ public class PasswordPolicyTests
         Assert.Equal(TimeSpan.FromMinutes(90), o.Lockout.DefaultLockoutTimeSpan);
         Assert.Equal("custom", o.Tokens.PasswordResetTokenProvider);
         Assert.Same(b.ClaimsIdentity, o.ClaimsIdentity);
-        Assert.Equal(6, b.Password.RequiredLength); // bản gốc (singleton) không bị sửa
+        Assert.Equal(6, b.Password.RequiredLength);
     }
 
     [Theory]

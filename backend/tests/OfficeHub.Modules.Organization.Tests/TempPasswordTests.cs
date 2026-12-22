@@ -3,7 +3,6 @@ using OfficeHub.Modules.Organization.Features.Employees;
 
 namespace OfficeHub.Modules.Organization.Tests;
 
-/// <summary>TEST-260: mật khẩu tạm HR cấp luôn đạt chính sách mật khẩu đang áp dụng.</summary>
 public class TempPasswordTests
 {
     [Fact]

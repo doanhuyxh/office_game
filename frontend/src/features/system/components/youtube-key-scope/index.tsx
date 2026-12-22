@@ -13,10 +13,6 @@ const VERDICT = {
   info: { icon: Info, cls: 'border-info/40 bg-info/10 text-info' },
 } as const;
 
-/**
- * Khối "Quyền hạn của khoá" dưới kết quả nút Kiểm tra YouTube (TEST-299). Chỉ hiển thị kết quả BE trả (đã phân loại + nhận xét ở back-end);
- * trạng thái luôn có chữ (không chỉ dựa vào màu). Kết quả không lưu: lưu khoá mới / Dùng lại .env → khung cha xoá kết quả kiểm tra.
- */
 export function YouTubeKeyScope({ scope }: { scope: IYouTubeKeyScope }) {
   const v = VERDICT[scope.verdict] ?? VERDICT.info;
   const Icon = v.icon;

@@ -13,39 +13,26 @@ import { jobDir } from './paths';
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 
-/** Một phiên (khoá job) đã / sẽ được dọn, hoặc bị giữ lại vì chưa an toàn. */
 export interface CleanupItem {
   agent: string;
-  /** Khoá job (`task_sessions.task_id`). */
   key: string;
-  /** Vì sao dọn: việc đã Xong / lâu không chạy / phiên chat, họp đã xong. */
   reason: string;
-  /** Thư mục chạy runner sẽ xoá (worktree / thư mục dưới `data_dir/work`); không có = chỉ xoá transcript (repo dùng chung, mode in_place). */
   cwd?: string;
-  /** Dự án nhiều repo (TEST-271): `cwd` là thư mục cha, đây là các worktree con (tên repo) sẽ gỡ. */
   repos?: string[];
-  /** File / thư mục transcript của CLI sẽ xoá (chỉ cái đang có). */
   transcripts: string[];
   bytes: number;
-  /** Có giá trị = KHÔNG dọn, lý do (còn thay đổi chưa commit, commit chưa push, transcript chưa gửi, lỗi git…). */
   kept?: string;
 }
 
 export interface CleanupReport {
   items: CleanupItem[];
-  /** Thư mục log `jobs/{id}` đã / sẽ xoá. */
   logDirs: number;
   logBytes: number;
-  /** Tổng dung lượng thu lại (không tính phiên bị giữ). */
   bytes: number;
 }
 
 type Workspace = 'worktree' | 'work' | 'shared';
 
-/**
- * Phiên đến hạn dọn chưa (TEST-247), chưa xét an toàn: trả lý do, `undefined` = chưa. `done` = kết quả `get_task` (chỉ cần với việc chưa
- * quá `staleDays`; chưa hỏi → undefined).
- */
 export function cleanupDue(c: CleanupCandidate, nowMs: number, cfg: CleanupConfig, done?: boolean): string | undefined {
   const ageMs = nowMs - Date.parse(c.updated_at);
   if (!(ageMs >= cfg.afterDoneHours * HOUR_MS)) return undefined;
@@ -54,7 +41,6 @@ export function cleanupDue(c: CleanupCandidate, nowMs: number, cfg: CleanupConfi
   return done ? 'việc đã Xong' : undefined;
 }
 
-/** Dung lượng một file / cây thư mục (không đi theo symlink). Lỗi đọc → bỏ qua phần đó. */
 export function diskUsage(path: string): number {
   let st: ReturnType<typeof lstatSync>;
   try {
@@ -66,24 +52,16 @@ export function diskUsage(path: string): number {
   let total = 0;
   try {
     for (const name of readdirSync(path)) total += diskUsage(join(path, name));
-  } catch {
-    /* không đọc được thư mục */
-  }
+  } catch {}
   return total;
 }
 
-/** "1.2 GB" / "340 MB" / "12 KB". */
 export function formatBytes(n: number): string {
   if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(1)} GB`;
   if (n >= 1024 ** 2) return `${Math.round(n / 1024 ** 2)} MB`;
   return `${Math.round(n / 1024)} KB`;
 }
 
-/**
- * Dọn dữ liệu việc đã xong khỏi máy (TEST-247): worktree + nhánh local, transcript CLI, thư mục chạy dưới `data_dir/work`, log job cũ.
- * Không mất gì: nhánh có trên origin (máy làm tiếp thì lấy lại — TEST-142), transcript có trên cloud (TEST-144), bộ nhớ của việc là bình
- * luận Bàn giao trên OfficeHub. Còn thay đổi chưa commit / commit chưa push / transcript chưa gửi → giữ lại, lượt sau xét tiếp.
- */
 export class Cleaner {
   constructor(
     private readonly config: RunnerConfig,
@@ -93,11 +71,6 @@ export class Cleaner {
     private readonly now: () => number = Date.now,
   ) {}
 
-  /**
-   * Dọn NGAY một việc vừa sang Xong (tin `task_closed`, TEST-247) — không chờ `after_done_hours`: phiên làm việc (khoá = id việc) và phiên
-   * theo dõi (`<mã NV>:<id việc>`) của agent `s`. Hỏi lại `get_task` trước (tin trong nhóm không phải lớp bảo vệ): việc chưa xong / không hỏi được
-   * → không xoá (lượt dọn theo nhịp xét sau). `waiting` = khoá còn job đang chờ / chạy → runner dọn lại khi job đó xong.
-   */
   async closeTask(
     s: AgentState,
     taskId: string,
@@ -131,7 +104,7 @@ export class Cleaner {
     for (const c of this.store.cleanupCandidates(before)) {
       if (c.active || (o.agent && c.agent !== o.agent)) continue;
       const s = this.agents.get(c.agent);
-      if (!s) continue; // agent không còn trong cấu hình: không biết HOME / CLI → không đụng
+      if (!s) continue;
       let reason = cleanupDue(c, nowMs, cfg);
       if (!reason) {
         const taskId = taskIdOf({ kind: (c.job_kind ?? 'task') as JobKind, key: c.key });
@@ -141,7 +114,7 @@ export class Cleaner {
           const detail = await s.hub.getTask(taskId);
           reason = cleanupDue(c, nowMs, cfg, detail?.task?.done === true);
         } catch {
-          continue; // không hỏi được (mạng, việc đã xoá…) → lượt sau; quá staleDays thì dọn không cần hỏi
+          continue;
         }
         if (!reason) continue;
       }
@@ -172,10 +145,7 @@ export class Cleaner {
 
     const kind = this.workspaceOf(c.worktree);
     const cwdExists = kind !== 'shared' && existsSync(c.worktree);
-    // Worktree việc (không phải FOLLOW-: phiên theo dõi chỉ đọc, không push) → không còn gì chưa có trên origin mới xoá
     const follow = basename(c.worktree).startsWith('FOLLOW-');
-    // Dự án nhiều repo (TEST-271): thư mục việc chứa worktree con của từng repo — xét / gỡ từng cái; một repo còn thứ chưa có trên origin
-    // (nhánh chưa push, thay đổi chưa commit) → giữ CẢ việc.
     const children = kind === 'worktree' && cwdExists ? childWorktrees(c.worktree) : [];
     if (children.length) item.repos = children;
     if (kind === 'worktree' && cwdExists && !follow) {
@@ -189,7 +159,6 @@ export class Cleaner {
       }
     }
 
-    // Đường dẫn transcript tính TRƯỚC khi xoá thư mục chạy (cần đường dẫn thật của cwd)
     const adapter = adapters[s.cfg.executor.kind];
     const home = agentHome(s.cfg);
     const sessions = [
@@ -204,11 +173,9 @@ export class Cleaner {
     item.bytes = [...item.transcripts, ...(item.cwd ? [item.cwd] : [])].reduce((n, p) => n + diskUsage(p), 0);
     if (dryRun) return item;
 
-    // Job mới của khoá này vừa được nhận trong lúc hỏi OfficeHub → để lượt sau
     if (this.store.hasActiveJob(c.key)) return keep('vừa có job mới');
     try {
       if (item.cwd && kind === 'worktree') {
-        // Nhánh local của việc xoá luôn (có trên origin); worktree theo dõi detached → không có nhánh
         const branch = follow ? undefined : c.branch || undefined;
         if (children.length) {
           for (const sub of children) await removeWorktree(this.git, join(item.cwd, sub), branch);
@@ -224,7 +191,6 @@ export class Cleaner {
     return item;
   }
 
-  /** Thư mục log `jobs/{id}` của job đã kết thúc quá `logsKeepDays` ngày. */
   private cleanLogs(nowMs: number, o: { dryRun?: boolean; agent?: string }, report: CleanupReport) {
     const before = new Date(nowMs - this.config.cleanup.logsKeepDays * DAY_MS).toISOString();
     for (const id of this.store.jobsFinishedBefore(before)) {

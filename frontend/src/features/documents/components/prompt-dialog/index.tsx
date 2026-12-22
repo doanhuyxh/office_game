@@ -8,7 +8,6 @@ import { Textarea } from '@/components/common/textarea';
 export interface PromptSpec {
   title: string;
   description?: string;
-  /** none = chỉ xác nhận; text = ô nhập nhiều dòng (bắt buộc nếu required); date = chọn ngày (trống = không giới hạn); line = ô một dòng */
   input?: 'none' | 'text' | 'date' | 'line';
   label?: string;
   initial?: string;
@@ -18,7 +17,6 @@ export interface PromptSpec {
   onConfirm: (value: string) => Promise<unknown> | void;
 }
 
-/** Hộp xác nhận / nhập một giá trị (lý do huỷ, hạn mới, tên thư mục…). Lỗi từ onConfirm hiện ngay trong hộp. */
 export function PromptDialog({ spec, onClose }: { spec: PromptSpec | null; onClose: () => void }) {
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);

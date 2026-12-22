@@ -7,9 +7,9 @@ public class FinancePermissionTests
     [Theory]
     [InlineData(0, FinancePermission.None)]
     [InlineData(1, FinancePermission.View)]
-    [InlineData(2, FinancePermission.View | FinancePermission.Record)]    // ghi sổ ⇒ xem
-    [InlineData(4, FinancePermission.View | FinancePermission.Approve)]   // duyệt ⇒ xem
-    [InlineData(8, FinancePermission.View | FinancePermission.Admin)]     // quản trị ⇒ xem
+    [InlineData(2, FinancePermission.View | FinancePermission.Record)]
+    [InlineData(4, FinancePermission.View | FinancePermission.Approve)]
+    [InlineData(8, FinancePermission.View | FinancePermission.Admin)]
     [InlineData(15, FinancePermission.View | FinancePermission.Record | FinancePermission.Approve | FinancePermission.Admin)]
     public void Higher_permissions_imply_view(int bits, FinancePermission expected) =>
         Assert.Equal(expected, FinancePermissions.Normalize(bits));
@@ -17,7 +17,7 @@ public class FinancePermissionTests
     [Theory]
     [InlineData(0, true)]
     [InlineData(15, true)]
-    [InlineData(16, false)]  // bit lạ
+    [InlineData(16, false)]
     [InlineData(-1, false)]
     public void Only_defined_bits_are_valid(int bits, bool valid) => Assert.Equal(valid, FinancePermissions.IsValid(bits));
 

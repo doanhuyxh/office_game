@@ -3,7 +3,6 @@ import { ChevronDown, ChevronRight, Folder, FolderOpen, HardDrive } from 'lucide
 import { cn } from '@/utils/cn';
 import type { IFolder } from '../../types/document.types';
 
-/** Cây thư mục của một kho; null = gốc kho. Mở sẵn nhánh chứa thư mục đang chọn. */
 export function FolderTree({ folders, selected, onSelect, rootLabel }: {
   folders: IFolder[];
   selected: string | null;

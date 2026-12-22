@@ -1,7 +1,6 @@
 import { cn } from '@/utils/cn';
 import type { IProjectProgress } from '../../types/project.types';
 
-/** Thanh việc xong (cột hoàn thành) / tổng việc + % hoàn thành; vạch đen = % thời gian đã trôi. Trạng thái là cột tự do của từng dự án nên chỉ chia xong / chưa xong. */
 export function ProgressBar({ p, className }: { p: IProjectProgress; className?: string }) {
   const total = p.total;
   const title = `Xong ${p.done} · Chưa xong ${p.total - p.done}` + (p.timeElapsedPercent != null ? ` — đã qua ${p.timeElapsedPercent}% thời gian` : '');

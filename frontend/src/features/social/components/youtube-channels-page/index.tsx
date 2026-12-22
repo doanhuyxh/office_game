@@ -16,10 +16,8 @@ import { formatDate, formatDateTime, formatTime, todayVn, toVnDate } from '@/uti
 const YOUTUBE = socialPlatform('youtube');
 const LATEST = { page: 1, pageSize: 4, search: '', sort: 'newest' as const };
 
-/** "14:20 hôm nay" / "16/12/2026 09:05". */
 const syncedLabel = (at: string) => (toVnDate(at) === todayVn() ? `${formatTime(at)} hôm nay` : formatDateTime(at));
 
-/** Ảnh video 16:9 + thời lượng; thiếu / lỗi ảnh → khối `bg-muted` có icon. */
 function VideoThumb({ v }: { v: IYouTubeVideo }) {
   const [broken, setBroken] = useState(false);
   return (
@@ -36,7 +34,6 @@ function VideoThumb({ v }: { v: IYouTubeVideo }) {
   );
 }
 
-/** Một ô số liệu: số viết gọn (rê chuột ra số đầy đủ) + mức tăng 7 ngày (TEST-301; chưa đủ lịch sử → không hiện). */
 function Stat({ label, value, growth }: { label: string; value: number | null; growth: number | null }) {
   const g = ytGrowth(growth, true);
   return (
@@ -51,14 +48,12 @@ function Stat({ label, value, growth }: { label: string; value: number | null; g
   );
 }
 
-/** Ảnh bìa kênh (TEST-301) — dải ngang cắt giữa ảnh; không có / lỗi tải → không hiện gì. */
 function Banner({ url }: { url: string | null }) {
   const [broken, setBroken] = useState(false);
   if (!url || broken) return null;
   return <img src={url} alt="" referrerPolicy="no-referrer" loading="lazy" className="h-24 w-full object-cover sm:h-32" onError={() => setBroken(true)} />;
 }
 
-/** 4 video mới nhất của kênh — bấm mở sheet video ở trang chi tiết kênh (`?video=`). */
 function LatestVideos({ channel }: { channel: IYouTubeChannel }) {
   const { data, isLoading } = useYouTubeVideos(channel.id, LATEST);
   const items = data?.items ?? [];
@@ -82,7 +77,6 @@ function LatestVideos({ channel }: { channel: IYouTubeChannel }) {
   );
 }
 
-/** Thẻ một kênh: ảnh bìa (TEST-301) · đầu thẻ (ảnh, tên, handle, trạng thái, giờ cập nhật) · 3 chỉ số viết gọn · video mới nhất · người giữ. */
 function ChannelCard({ c, noKey }: { c: IYouTubeChannel; noKey: boolean }) {
   const broken = !noKey && c.status === 'Active' && !!c.syncError;
   const detail = { to: PATHS.assetsYoutubeChannel, params: { channelId: c.id } } as const;
@@ -143,10 +137,6 @@ function ChannelCard({ c, noKey }: { c: IYouTubeChannel; noKey: boolean }) {
   );
 }
 
-/**
- * Trang YouTube (`/social/youtube`, TEST-300) — mỗi kênh một thẻ. HR: mọi kênh; nhân viên: kênh mình đang giữ (back-end lọc).
- * Chỉ xem: thêm / sửa / bàn giao kênh ở Tài sản → MXH → YouTube; đồng bộ, toàn bộ video ở trang chi tiết kênh.
- */
 export function YouTubeChannelsPage() {
   const isHr = !!useMe().data?.roles.some((r) => r === 'admin' || r === 'hr');
   const { data, isLoading } = useYouTubeChannels();

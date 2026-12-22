@@ -2,7 +2,6 @@ using OfficeHub.Modules.Meetings.Domain;
 
 namespace OfficeHub.Modules.Meetings.Tests;
 
-/// <summary>Chia lượt nói trong họp agent (TEST-75).</summary>
 public class AgentMeetingTurnRulesTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 13, 2, 0, 0, TimeSpan.Zero);
@@ -60,7 +59,7 @@ public class AgentMeetingTurnRulesTests
     public void New_mentions_go_before_older_queue()
     {
         var m = Meeting();
-        AgentMeetingTurnRules.Spoke(m, Chair, [B, C], Now);     // B nói, C chờ
+        AgentMeetingTurnRules.Spoke(m, Chair, [B, C], Now);
         Assert.Equal(D, AgentMeetingTurnRules.Spoke(m, B, [D], Now).Next);
         Assert.Equal([C], m.QueuedSpeakerIds);
     }
@@ -125,7 +124,7 @@ public class AgentMeetingTurnRulesTests
     public void Chair_passing_with_queue_gives_turn_to_queue()
     {
         var m = Meeting();
-        AgentMeetingTurnRules.HumanSpoke(m, [Chair, B], Now); // người thật nhắc chủ trì rồi B
+        AgentMeetingTurnRules.HumanSpoke(m, [Chair, B], Now);
         Assert.Equal(B, AgentMeetingTurnRules.Passed(m, Chair, Now).Next);
     }
 
@@ -142,22 +141,22 @@ public class AgentMeetingTurnRulesTests
     public void Assign_rules()
     {
         var m = Meeting();
-        Assert.NotNull(AgentMeetingTurnRules.CanAssign(m, B, C));         // không phải chủ trì
-        Assert.NotNull(AgentMeetingTurnRules.CanAssign(m, Chair, Chair)); // tự chỉ định
+        Assert.NotNull(AgentMeetingTurnRules.CanAssign(m, B, C));
+        Assert.NotNull(AgentMeetingTurnRules.CanAssign(m, Chair, Chair));
         Assert.NotNull(AgentMeetingTurnRules.CanAssign(m, Chair, Outsider));
         AgentMeetingTurnRules.Spoke(m, Chair, [B], Now);
-        Assert.NotNull(AgentMeetingTurnRules.CanAssign(m, Chair, C));     // chủ trì không giữ lượt
+        Assert.NotNull(AgentMeetingTurnRules.CanAssign(m, Chair, C));
     }
 
     [Fact]
     public void Human_mention_gives_turn_immediately_without_counting()
     {
         var m = Meeting();
-        AgentMeetingTurnRules.Spoke(m, Chair, [B, C], Now); // B đang giữ, C chờ
+        AgentMeetingTurnRules.Spoke(m, Chair, [B, C], Now);
         var r = AgentMeetingTurnRules.HumanSpoke(m, [D, Outsider], Now.AddMinutes(1));
         Assert.Equal(D, r.Next);
         Assert.Equal(1, m.TurnsUsed);
-        Assert.Equal([B, C], m.QueuedSpeakerIds); // B bị ngắt lượt → xếp lại trước hàng cũ
+        Assert.Equal([B, C], m.QueuedSpeakerIds);
         Assert.Equal(Now.AddMinutes(1), m.TurnStartedAt);
     }
 

@@ -23,10 +23,8 @@ import { currentMonth, hm, OVERTIME_KIND, OVERTIME_STATUS } from '../../utils/la
 import { todayVn } from '@/utils/date';
 
 const today = todayVn;
-/** 150 → "2,5 giờ" */
 const hours = (min: number) => `${formatNumber(min / 60)} giờ`;
 
-/** Đăng ký trước hoặc khai bù (≤ 7 ngày) một khoảng tăng ca. Server xem trước số giờ, loại ngày và cảnh báo vượt giới hạn. */
 function OvertimeDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const create = useCreateOvertime();
   const [f, setF] = useState<ICreateOvertime>({ workDate: today(), startTime: '18:00', endTime: '20:00', reason: '' });
@@ -34,13 +32,10 @@ function OvertimeDialog({ open, onClose }: { open: boolean; onClose: () => void 
     if (!open) return;
     create.reset();
     setF({ workDate: today(), startTime: '18:00', endTime: '20:00', reason: '' });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  // Debounce một chuỗi (không phải object) để effect của useDebounce không chạy lại ở mỗi lần render.
   const [workDate, startTime, endTime] = useDebounce(`${f.workDate}|${f.startTime}|${f.endTime}`, 300).split('|');
   const preview = useOvertimePreview({ workDate, startTime, endTime }, open);
-  // Lỗi khi gửi ưu tiên hơn lỗi xem trước (cùng field).
   const errors = { ...fieldErrors(preview.error), ...fieldErrors(create.error) };
   const p = preview.data;
 
@@ -109,7 +104,6 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** Tab "Tăng ca": tổng giờ đã duyệt theo loại ngày trong tháng + danh sách đơn của tôi (huỷ được khi đang chờ). */
 export function OvertimeTab() {
   const [month, setMonth] = useState(currentMonth());
   const [open, setOpen] = useState(false);

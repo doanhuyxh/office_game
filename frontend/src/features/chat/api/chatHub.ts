@@ -6,19 +6,15 @@ import type { ChatLinkState, IChatMessage, IConversationUpdate } from '../types/
 export interface ChatHandlers {
   message(m: IChatMessage): void;
   deleted(conversationId: string, messageId: string): void;
-  /** Tin bị sửa / đổi cảm xúc. */
   updated(m: IChatMessage): void;
-  /** Nhóm đổi tên / ảnh / chủ nhóm (TEST-286). */
   conversationUpdated(c: IConversationUpdate): void;
-  /** Lịch sử hội thoại bị xoá với mọi thành viên (TEST-287): bỏ tin `seq ≤ clearedSeq` khỏi cache. */
   conversationCleared(conversationId: string, clearedSeq: number): void;
   kicked(reason: string): void;
   state(s: ChatLinkState): void;
-  /** Kết nối lại thành công sau khi mất → bù tin bị lỡ. */
   reconnected(): void;
 }
 
-// MessagePack của SignalR gửi object dạng map với key PascalCase → chuẩn hoá về camelCase (giống office/api/officeHub.ts).
+// MessagePack của SignalR gửi object dạng map với key PascalCase → chuẩn hoá về camelCase.
 const camel = <T,>(o: unknown): T => {
   if (Array.isArray(o)) return o.map(camel) as T;
   if (o && typeof o === 'object' && !(o instanceof Date)) {
@@ -27,7 +23,7 @@ const camel = <T,>(o: unknown): T => {
   return o as T;
 };
 
-/** SignalR bọc lỗi hub thành "…HubException: <nội dung>" → lấy nội dung tiếng Việt do server ném; lỗi khác (đứt kết nối…) → câu chung. */
+/* SignalR bọc lỗi hub thành "…HubException: <nội dung>" → tách lấy nội dung server ném. */
 export function hubErrorMessage(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
   const i = raw.indexOf('HubException:');
@@ -47,7 +43,6 @@ const normalizeConversation = (c: IConversationUpdate): IConversationUpdate =>
 
 const RETRY_MS =[2000, 5000, 10000, 30000];
 
-/** Kết nối hub chat (/rt/hub/chat). Nhiều kết nối/tài khoản được phép (nhiều tab, nhiều thiết bị). */
 export class ChatConnection {
   private readonly conn: HubConnection;
   private stopped = false;
@@ -79,7 +74,7 @@ export class ChatConnection {
     this.conn.onclose(() => {
       if (!this.stopped && !this.kickedOut) {
         h.state('offline');
-        void this.start(); // hết lượt tự kết nối lại → thử lại từ đầu
+        void this.start();
       }
     });
   }
@@ -88,7 +83,6 @@ export class ChatConnection {
     return this.conn.state === HubConnectionState.Connected;
   }
 
-  /** Kết nối; lần đầu thất bại (Realtime chưa lên…) → thử lại dần cho tới khi được hoặc bị stop(). */
   async start() {
     this.h.state('connecting');
     for (let attempt = 0; !this.stopped && !this.kickedOut; attempt++) {
@@ -106,7 +100,6 @@ export class ChatConnection {
     }
   }
 
-  /** Trả tin đã lưu (đúng như người nhận thấy). Lỗi nghiệp vụ → Error có thông điệp tiếng Việt (xem hubErrorMessage). */
   async send(conversationId: string, text: string | null, uploadIds: string[], clientId: string): Promise<IChatMessage> {
     try {
       const m = await this.conn.invoke('Send', conversationId, text, uploadIds.length ? uploadIds : null, clientId);
@@ -132,7 +125,6 @@ export class ChatConnection {
     }
   }
 
-  /** Đổi tên / ảnh nhóm (TEST-286) — thành viên nhận tin hệ thống + `ConversationUpdated`. */
   async updateGroup(conversationId: string, title: string | null, avatarUploadId: string | null, removeAvatar: boolean): Promise<IConversationUpdate> {
     try {
       return normalizeConversation(camel(await this.conn.invoke('UpdateGroup', conversationId, title, avatarUploadId, removeAvatar)));
@@ -141,7 +133,6 @@ export class ChatConnection {
     }
   }
 
-  /** Rời nhóm; chủ nhóm truyền người nhận quyền (null = server chọn người vào sớm nhất). */
   async leaveGroup(conversationId: string, newOwnerId: string | null) {
     try {
       await this.conn.invoke('LeaveGroup', conversationId, newOwnerId);
@@ -150,7 +141,6 @@ export class ChatConnection {
     }
   }
 
-  /** Xoá lịch sử với mọi thành viên (TEST-287; server kiểm quyền). Trả mốc mới; null = không có gì để xoá. Mọi tab nhận `ConversationCleared`. */
   async clearConversation(conversationId: string): Promise<number | null> {
     try {
       const seq: number | bigint | null = await this.conn.invoke('ClearConversation', conversationId);

@@ -21,7 +21,6 @@ const MAX_NOTE = 3000;
 
 interface ISent { name: string; size: number; at: string }
 
-/** Khung trang công khai: logo + nút sáng / tối, ngoài layout đăng nhập, mobile-first. */
 function Shell({ children }: { children: ReactNode }) {
   const { theme, setTheme } = useTheme();
   const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -41,12 +40,6 @@ function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * Trang công khai `/u/$token` (TEST-175): gửi tệp vào bình luận việc từ thiết bị khác, KHÔNG cần đăng nhập.
- * Chỉ hiện mã việc + hạn còn lại (đếm ngược). Chọn / kéo-thả tệp (kiểm sớm như ô bình luận — `fileProblem`, ≤ 5 tệp / lần) + ghi chú → Gửi:
- * xin vé bằng token → PUT thẳng S3 → đăng một bình luận (đứng tên người tạo link, nhãn "Qua link tải lên"). Gửi nhiều đợt = nhiều bình luận.
- * Hết hạn / thu hồi (API 410) hoặc đếm ngược về 0 → báo "Link đã hết hạn hoặc bị thu hồi". Có QR của chính link để mở tiếp trên máy khác.
- */
 export function UploadLinkPage() {
   const { token } = route.useParams();
   const info = useQuery({ queryKey: uploadLinkKeys.info(token), queryFn: () => uploadLinkApi.info(token), retry: false });
@@ -207,7 +200,6 @@ export function UploadLinkPage() {
               <QrCode /> {showQr ? 'Ẩn mã QR' : 'Mở link này trên thiết bị khác (mã QR)'}
             </Button>
             {showQr && (
-              // Màu cứng có chủ đích (TEST-318): nền trắng cố định cho mã QR — máy quét cần tương phản, kể cả chế độ tối.
               <div className="rounded-lg bg-white p-3" data-testid="upload-link-self-qr">
                 <QRCodeSVG value={window.location.href} size={176} marginSize={0} title="Mã QR của link này" />
               </div>

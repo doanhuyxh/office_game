@@ -5,25 +5,18 @@ using System.Text.Json.Serialization;
 
 namespace OfficeHub.Modules.Sales.Domain;
 
-/// <summary>
-/// Kết nối webhook nhận khách hàng từ hệ thống ngoài (Zapier, Make, form website, CRM khác…). Mỗi kết nối có URL riêng
-/// (<c>POST /api/sales/public/webhooks/{id}</c>) + khoá bí mật (DB giữ hash, chỉ hiện một lần), giá trị nguồn mặc định và người phụ trách khách mới.
-/// </summary>
 public sealed class InboundWebhook
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
     public required string Name { get; set; }
-    /// <summary>Người phụ trách khách mới tạo qua webhook (nhận thông báo).</summary>
     public Guid OwnerEmployeeId { get; set; }
     public Guid CreatedByEmployeeId { get; set; }
     public string CreatedByName { get; set; } = "";
-    /// <summary>Giá trị nguồn mặc định khi dữ liệu gửi lên bỏ trống.</summary>
     public AcquisitionChannel Channel { get; set; }
     public string? Platform { get; set; }
     public string? Source { get; set; }
     public string? Campaign { get; set; }
     public required string SecretHash { get; set; }
-    /// <summary>4 ký tự cuối của khoá — để nhận ra khoá đang dùng.</summary>
     public required string SecretHint { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; }
@@ -36,23 +29,15 @@ public sealed class InboundWebhook
 [JsonConverter(typeof(JsonStringEnumConverter<InboundCallStatus>))]
 public enum InboundCallStatus
 {
-    /// <summary>Tạo khách mới.</summary>
     Created = 0,
-    /// <summary>SĐT / email đã có → ghi lượt quay lại cho khách có sẵn.</summary>
     Duplicate = 1,
-    /// <summary>Gửi lại cùng <c>externalId</c> → bỏ qua, không tạo lần hai.</summary>
     Replayed = 2,
-    /// <summary>Dữ liệu sai (JSON, thiếu tên / liên lạc, quá dài…).</summary>
     Invalid = 3,
-    /// <summary>Thiếu / sai khoá.</summary>
     Unauthorized = 4,
-    /// <summary>Webhook đang tạm dừng.</summary>
     Paused = 5,
-    /// <summary>Lỗi cấu hình (người phụ trách đã nghỉ…).</summary>
     Failed = 6,
 }
 
-/// <summary>Nhật ký một lần gọi webhook (giữ <see cref="InboundWebhookRules.LogRetention"/>).</summary>
 public sealed class InboundWebhookCall
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
@@ -64,11 +49,9 @@ public sealed class InboundWebhookCall
     public string? ExternalId { get; set; }
     public string? Ip { get; set; }
     public string? Message { get; set; }
-    /// <summary>Body nhận được (cắt <see cref="InboundWebhookRules.MaxPayloadLog"/> ký tự) — để người cài đặt soát ánh xạ trường.</summary>
     public string? Payload { get; set; }
 }
 
-/// <summary>Dữ liệu một khách gửi tới webhook (JSON camelCase). Trường lạ ở cấp gốc → <see cref="Fields"/> → ghi vào ghi chú khách.</summary>
 public sealed record InboundLead
 {
     public string? ExternalId { get; init; }
@@ -98,7 +81,6 @@ public static class InboundWebhookRules
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    /// <summary><c>whk_</c> + 43 ký tự base64url (32 byte ngẫu nhiên).</summary>
     public static string NewSecret() =>
         SecretPrefix + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
@@ -109,11 +91,9 @@ public static class InboundWebhookRules
     public static bool LooksLikeSecret(string? s) =>
         s is { Length: 47 } && s.StartsWith(SecretPrefix, StringComparison.Ordinal) && s[4..].All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
-    /// <summary>So khoá gửi lên với hash đã lưu, thời gian cố định.</summary>
     public static bool Matches(string? secret, string hash) =>
         LooksLikeSecret(secret) && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Hash(secret!)), Encoding.ASCII.GetBytes(hash));
 
-    /// <summary>Đọc JSON; lỗi → null + thông điệp tiếng Việt.</summary>
     public static (InboundLead? Lead, string? Error) Parse(string body)
     {
         if (string.IsNullOrWhiteSpace(body)) return (null, "Body rỗng — gửi JSON dạng { \"name\": …, \"phone\": … }");
@@ -124,7 +104,6 @@ public static class InboundWebhookRules
         catch (JsonException ex) { return (null, $"JSON không hợp lệ: {ex.Message}"); }
     }
 
-    /// <summary>Ô nguồn bỏ trống lấy giá trị mặc định của webhook (kênh, nền tảng, nguồn, chiến dịch).</summary>
     public static AttributionInput WithDefaults(AttributionInput? i, InboundWebhook w)
     {
         i ??= new AttributionInput();
@@ -137,11 +116,9 @@ public static class InboundWebhookRules
         };
     }
 
-    /// <summary>Tên khách: <c>name</c>; trống thì lấy email / SĐT để vẫn nhận được khách.</summary>
     public static string? NameOf(InboundLead l) =>
         new[] { l.Name, l.Email, l.Phone }.Select(s => s?.Trim()).FirstOrDefault(s => !string.IsNullOrEmpty(s));
 
-    /// <summary>Ghi chú = <c>note</c> + các trường lạ dạng "khoá: giá trị" (chỉ giá trị đơn, tối đa <see cref="MaxExtraFields"/>), cắt <see cref="NoteMax"/> ký tự.</summary>
     public static string? BuildNote(InboundLead l)
     {
         var lines = new List<string>();

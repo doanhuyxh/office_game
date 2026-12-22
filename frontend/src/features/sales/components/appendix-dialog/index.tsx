@@ -15,10 +15,6 @@ import type { IAppendixRequest, IContractDetail } from '../../types/sales.types'
 
 const vatOf = (before: number, rate: number) => before + Math.round((before * rate) / 100);
 
-/**
- * Lập phụ lục: tăng / giảm giá trị trước thuế (VAT theo thuế suất hợp đồng), đợt thu mới khi tăng, gắn yêu cầu thay đổi (CR) đã được khách đồng ý.
- * Giảm giá trị: không kèm đợt mới; phải huỷ bớt đợt trước nếu đã lên lịch vượt giá trị mới (back-end kiểm tra).
- */
 export function AppendixDialog({ d, open, onClose }: { d: IContractDetail; open: boolean; onClose: () => void }) {
   const k = d.contract;
   const [f, setF] = useState<IAppendixRequest>({ code: '', title: '', signedOn: todayVn(), valueBeforeTaxDelta: 0, installments: [] });
@@ -30,7 +26,6 @@ export function AppendixDialog({ d, open, onClose }: { d: IContractDetail; open:
     const cr = d.pendingChangeRequests[0];
     setF({ code: `PL${String(d.appendices.length + 1).padStart(2, '0')}`, title: cr ? `Thay đổi ${cr.code}: ${cr.title}` : '', signedOn: todayVn(), valueBeforeTaxDelta: 0,
       installments: [], changeRequestId: cr?.id ?? null, note: '' });
-    /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [open]);
   const errors = fieldErrors(save.error);
   const delta = decrease ? -f.valueBeforeTaxDelta : f.valueBeforeTaxDelta;

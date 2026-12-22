@@ -17,7 +17,6 @@ const via = (t: ICustomerTouch) => {
   return [CHANNEL[a.channel] ?? a.channel, a.platform && (PLATFORM[a.platform] ?? a.platform), a.source, a.campaign].filter(Boolean).join(' · ');
 };
 
-/** Lượt khách đến (TEST-322): nguồn lần đầu + mỗi lần quay lại; lượt cùng kênh / nguồn / chiến dịch trong 24 giờ gộp làm một (×n). */
 export function CustomerTouches({ d }: { d: ICustomerDetail }) {
   const [open, setOpen] = useState(false);
   const [attr, setAttr] = useState<IAttributionInput>({});

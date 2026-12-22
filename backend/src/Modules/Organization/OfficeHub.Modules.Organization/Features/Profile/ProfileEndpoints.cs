@@ -30,15 +30,8 @@ public sealed record MyProfileDto(Guid EmployeeId, string Code, string FullName,
     ProfileRequestDto? Pending, ProfileRequestDto? LastDecided);
 public sealed record SubmitRequestBody(SensitiveChange Change, string? Note);
 public sealed record RejectBody(string Reason);
-/// <summary>HR sửa thẳng (không qua duyệt): thay toàn bộ liên hệ + thông tin nhạy cảm (null = xoá).</summary>
 public sealed record HrUpdateBody(ContactDto Contact, SensitiveDto Sensitive);
 
-/// <summary>
-/// Thông tin cá nhân (chủ dự án chốt 2026-11-06). Prefix /api/org/profile CỐ Ý nằm ngoài allowlist token AI (AccessTokenAuth):
-/// CCCD / tài khoản ngân hàng không bao giờ ra MCP.
-/// - Nhân viên: xem hồ sơ của mình, tự sửa liên hệ + ảnh (hiệu lực ngay), gửi yêu cầu đổi ngày sinh / CCCD / ngân hàng (HR duyệt).
-/// - HR: duyệt / từ chối yêu cầu, xem + sửa thẳng thông tin cá nhân của nhân viên. Email chỉ HR đổi (form hồ sơ nhân viên).
-/// </summary>
 internal static class ProfileEndpoints
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -61,8 +54,6 @@ internal static class ProfileEndpoints
         hr.MapGet("/employees/{id:guid}", HrGetAsync);
         hr.MapPut("/employees/{id:guid}", HrUpdateAsync);
     }
-
-    // ---------------- Hỗ trợ ----------------
 
     internal static string? AvatarUrl(Employee e) => AvatarUrl(e.Id, e.AvatarKey);
 
@@ -106,7 +97,6 @@ internal static class ProfileEndpoints
         e.EmergencyContactPhone = PersonalProfile.NormalizePhone(c.EmergencyContactPhone);
     }
 
-    /// <summary>Áp yêu cầu đã duyệt: null = giữ nguyên; chuỗi rỗng = xoá.</summary>
     private static void ApplySensitive(Employee e, SensitiveChange c, IFieldEncryptor enc)
     {
         if (c.ClearDateOfBirth) e.DateOfBirth = null; else if (c.DateOfBirth is { } d) e.DateOfBirth = d;
@@ -142,10 +132,7 @@ internal static class ProfileEndpoints
     private static ProfileRequestDto ToDto(ProfileChangeRequest r, Employee e, IFieldEncryptor enc) =>
         new(r.Id, e.Id, e.Code, e.FullName, r.Status.ToString(), r.CreatedAt, r.DecidedAt, r.DecidedByName, r.RejectReason, r.Note,
             r.Status == ProfileRequestStatus.Pending ? Diff(e, Read(r, enc), enc)
-                // đã xử lý: hồ sơ có thể đã đổi tiếp → chỉ liệt kê giá trị yêu cầu
                 : Diff(new Employee { Code = e.Code, FullName = e.FullName }, Read(r, enc), enc).Select(d => d with { Old = null }).ToList());
-
-    // ---------------- Nhân viên ----------------
 
     private static async Task<Results<Ok<MyProfileDto>, ProblemHttpResult>> MeAsync(ClaimsPrincipal user, OrgDbContext db, IFieldEncryptor enc, CancellationToken ct)
     {
@@ -187,7 +174,6 @@ internal static class ProfileEndpoints
             return new Validation().Add("file", "Ảnh phải là JPG, PNG hoặc WebP").Problem();
         if (file.Length is 0 or > PersonalProfile.AvatarMaxBytes)
             return new Validation().Add("file", "Ảnh tối đa 2 MB").Problem();
-        // TEST-13: chữ ký đầu file phải đúng loại ảnh khai báo (không tin Content-Type trình duyệt gửi)
         await using (var head = file.OpenReadStream())
             if (!FileTypes.StreamMatches(head, ext)) return new Validation().Add("file", "Ảnh phải là JPG, PNG hoặc WebP").Problem();
         var old = e.AvatarKey;
@@ -195,7 +181,7 @@ internal static class ProfileEndpoints
         await using (var s = file.OpenReadStream()) await storage.UploadAsync(key, s, file.ContentType, ct);
         e.AvatarKey = key;
         await db.SaveChangesAsync(ct);
-        if (old is not null) try { await storage.DeleteAsync(old, ct); } catch (Exception x) when (x is not OperationCanceledException) { /* best effort */ }
+        if (old is not null) try { await storage.DeleteAsync(old, ct); } catch (Exception x) when (x is not OperationCanceledException) { }
         return TypedResults.Ok(AvatarUrl(e)!);
     }
 
@@ -207,13 +193,11 @@ internal static class ProfileEndpoints
         {
             e.AvatarKey = null;
             await db.SaveChangesAsync(ct);
-            try { await storage.DeleteAsync(old, ct); } catch (Exception x) when (x is not OperationCanceledException) { /* best effort */ }
+            try { await storage.DeleteAsync(old, ct); } catch (Exception x) when (x is not OperationCanceledException) { }
         }
         return TypedResults.NoContent();
     }
 
-    /// <summary>Ảnh đại diện (ai đăng nhập cũng xem) → chuyển hướng tới link S3 tạm (15 phút). ?v= đổi khi đổi ảnh để thẻ img tải lại.
-    /// Lưu ý: pipeline xác thực đặt Cache-Control no-store cho response API nên mỗi lần hiển thị gọi lại endpoint này (rẻ: 1 truy vấn + ký link).</summary>
     private static async Task<Results<RedirectHttpResult, NotFound>> AvatarAsync(Guid employeeId, OrgDbContext db, IFileStorage storage, CancellationToken ct)
     {
         var key = await db.Employees.Where(e => e.Id == employeeId).Select(e => e.AvatarKey).FirstOrDefaultAsync(ct);
@@ -263,8 +247,6 @@ internal static class ProfileEndpoints
         return TypedResults.NoContent();
     }
 
-    // ---------------- HR ----------------
-
     private static async Task<Ok<List<ProfileRequestDto>>> ListRequestsAsync(string? status, OrgDbContext db, IFieldEncryptor enc, CancellationToken ct)
     {
         var q = db.ProfileRequests.AsNoTracking();
@@ -283,7 +265,7 @@ internal static class ProfileEndpoints
         if (r.Status != ProfileRequestStatus.Pending) return Problems.Conflict("Yêu cầu đã được xử lý");
         var e = await db.Employees.FirstAsync(x => x.Id == r.EmployeeId, ct);
         if (IsSelfByNonAdmin(user, e)) return SelfForbidden();
-        var dto = ToDto(r, e, enc); // diff trước khi áp
+        var dto = ToDto(r, e, enc);
         ApplySensitive(e, Read(r, enc), enc);
         r.Status = ProfileRequestStatus.Approved;
         r.DecidedAt = clock.GetUtcNow();
@@ -328,7 +310,6 @@ internal static class ProfileEndpoints
         if (e is null) return TypedResults.NotFound();
         if (IsSelfByNonAdmin(user, e)) return SelfForbidden();
         var s = body.Sensitive;
-        // Thay toàn bộ: null → chuỗi rỗng (= xoá) cho đúng ngữ nghĩa SensitiveChange
         var change = PersonalProfile.Normalize(new SensitiveChange(s.DateOfBirth, s.DateOfBirth is null, s.IdNumber ?? "", s.IdIssuedOn, s.IdIssuedPlace ?? "",
             s.BankName ?? "", s.BankAccount ?? "", s.BankAccountHolder ?? ""));
         var v = ValidateContact(body.Contact);
@@ -341,10 +322,6 @@ internal static class ProfileEndpoints
         return TypedResults.Ok(await ToMyProfileAsync(e, db, enc, ct));
     }
 
-    /// <summary>
-    /// Tách nhiệm vụ (TEST-10): HR không tự duyệt / sửa thẳng CCCD, số tài khoản ngân hàng của chính mình (đổi STK nhận lương không ai kiểm).
-    /// Nhờ HR khác hoặc admin. Admin giữ nguyên theo thiết kế.
-    /// </summary>
     private static bool IsSelfByNonAdmin(ClaimsPrincipal user, Employee e) =>
         e.UserId is { } uid && uid == user.GetUserId() && !user.IsInRole(Roles.Admin);
 

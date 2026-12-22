@@ -12,30 +12,12 @@ using OfficeHub.Modules.Projects.Infrastructure;
 
 namespace OfficeHub.Modules.Projects.Features;
 
-/// <param name="IsDone">Cột hoàn thành — việc ở đây tính là xong.</param>
-/// <param name="ApproverOnly">Cần người duyệt — chỉ quản lý dự án / HR chuyển việc vào hoặc kéo lùi ra.</param>
-/// <param name="WakeFollowers">"Đánh thức bot theo dõi" (TEST-178): việc vào đây → bot theo dõi việc được đánh thức.</param>
-/// <param name="WakeBotIds">TEST-184: bot (Id nhân viên) được đánh thức; rỗng = mọi bot theo dõi việc, có giá trị = chỉ các bot này và phải đang theo dõi việc.</param>
-/// <param name="HasGuide">TEST-186: cột có hướng dẫn đang hiệu lực (bật đánh thức + có nội dung).</param>
-/// <param name="Guide">TEST-186: nội dung hướng dẫn đã lưu (cho web; còn giữ cả khi tắt đánh thức). MCP get_project / get_task bỏ trường này.</param>
-/// <param name="UnblocksDependents">TEST-199: "Việc sau được bắt đầu từ cột này".</param>
 public sealed record TaskColumnDto(Guid Id, string Name, int Position, string Color, bool IsDone, bool ApproverOnly, int TaskCount, bool WakeFollowers = false,
     IReadOnlyList<Guid>? WakeBotIds = null, bool HasGuide = false, string? Guide = null, bool UnblocksDependents = false);
-/// <param name="WakeFollowers">null (bỏ trống) = giữ nguyên khi sửa, false khi thêm.</param>
-/// <param name="WakeBotIds">TEST-184: null (bỏ trống) = giữ nguyên khi sửa, rỗng = mọi bot theo dõi; mỗi Id phải là bot thành viên dự án (sai → 400).
-/// Tắt <paramref name="WakeFollowers"/> → danh sách bị xoá.</param>
-/// <param name="Guide">TEST-186: hướng dẫn cho bot ở cột (Markdown ≤ 10.000 ký tự). null (bỏ trống) = giữ nguyên khi sửa, "" = xoá;
-/// có nội dung thì cột phải bật <paramref name="WakeFollowers"/> (400 <c>guide</c>).</param>
-/// <param name="UnblocksDependents">TEST-199: "Việc sau được bắt đầu từ cột này". null (bỏ trống) = giữ nguyên khi sửa, false khi thêm.</param>
 public sealed record UpsertTaskColumn(string Name, string? Color = null, bool IsDone = false, bool ApproverOnly = false, bool? WakeFollowers = null,
     List<Guid>? WakeBotIds = null, string? Guide = null, bool? UnblocksDependents = null);
 public sealed record ReorderTaskColumns(List<Guid> Ids);
 
-/// <summary>
-/// Cột trạng thái công việc (chủ dự án chốt 2026-11-11): người giữ chức vụ có cờ "Quản lý trạng thái công việc" thêm / sửa / sắp xếp / xoá
-/// ở mọi dự án họ xem được (vai trò admin / hr không thay thế). Dự án đã đóng → chỉ đọc. Token AI chỉ đọc (GET) — kể cả hướng dẫn cột
-/// (TEST-186: bot không tự sửa hướng dẫn mình làm theo).
-/// </summary>
 internal static class TaskColumnEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -71,7 +53,6 @@ internal static class TaskColumnEndpoints
         return TypedResults.Ok(await ListForAsync(db, id, ct));
     }
 
-    /// <summary>Quyền + dự án còn chạy. Trả lỗi hoặc null.</summary>
     private static async Task<IResult?> GuardAsync(Guid projectId, ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access, CancellationToken ct)
     {
         var v = await access.ViewerAsync(user, ct);
@@ -90,7 +71,6 @@ internal static class TaskColumnEndpoints
         return v;
     }
 
-    /// <summary>Id nhân viên các thành viên dự án là tài khoản bot (kiểm tra <see cref="UpsertTaskColumn.WakeBotIds"/>, TEST-184).</summary>
     private static async Task<HashSet<Guid>> MemberBotIdsAsync(Guid projectId, ProjectsDbContext db, ProjectAccess access, IAccountService accounts, CancellationToken ct)
     {
         var members = await db.Members.AsNoTracking().Where(m => m.ProjectId == projectId).Select(m => m.EmployeeId).ToListAsync(ct);
@@ -101,7 +81,6 @@ internal static class TaskColumnEndpoints
         return users.Where(x => accs.TryGetValue(x.User, out var a) && a.IsBot).Select(x => x.Emp).ToHashSet();
     }
 
-    /// <summary>Danh sách bot hợp lệ của cột (null khi giữ nguyên) — thêm lỗi <c>wakeBotIds</c> vào <paramref name="val"/> nếu sai.</summary>
     private static async Task<List<Guid>?> BotIdsAsync(List<Guid>? requested, bool wake, Guid projectId, Validation val, ProjectsDbContext db, ProjectAccess access,
         IAccountService accounts, CancellationToken ct)
     {
@@ -152,7 +131,6 @@ internal static class TaskColumnEndpoints
         if (val.Failed) return val.Problem();
         if (r.IsDone != c.IsDone)
         {
-            // Bật / tắt "hoàn thành" → việc trong cột thành xong / mở lại (đếm tiến độ, quá hạn, nhắc hạn theo CompletedAt).
             var now = clock.Now;
             foreach (var t in await db.Tasks.Where(t => t.ColumnId == cid).ToListAsync(ct)) t.CompletedAt = r.IsDone ? t.CompletedAt ?? now : null;
         }
@@ -163,7 +141,7 @@ internal static class TaskColumnEndpoints
         c.WakeFollowers = wake;
         if (botIds is not null) c.WakeBotIds = botIds;
         if (r.UnblocksDependents is { } unblocks) c.UnblocksDependents = unblocks;
-        if (r.Guide is not null) c.Guide = TaskColumnRules.CleanGuide(r.Guide); // "" → xoá; tắt đánh thức thì nội dung giữ nguyên (không dùng)
+        if (r.Guide is not null) c.Guide = TaskColumnRules.CleanGuide(r.Guide);
         await db.SaveChangesAsync(ct);
         return TypedResults.NoContent();
     }
@@ -179,7 +157,6 @@ internal static class TaskColumnEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Xoá cột; việc còn trong cột chuyển sang <paramref name="moveTo"/> (ghi lịch sử từng việc).</summary>
     private static async Task<IResult> DeleteAsync(Guid cid, Guid? moveTo, ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access, ProjectClock clock,
         CancellationToken ct)
     {
@@ -188,7 +165,7 @@ internal static class TaskColumnEndpoints
         if (await GuardAsync(c.ProjectId, user, db, access, ct) is { } err) return err;
         var v = await access.ViewerAsync(user, ct);
         var cols = await LoadAsync(db, c.ProjectId, ct);
-        await using var tx = await db.Database.BeginTransactionAsync(ct); // chuyển việc + xoá cột: cùng thành công hoặc cùng huỷ
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         var tasks = await db.Tasks.Where(t => t.ColumnId == cid).OrderBy(t => t.Rank).ToListAsync(ct);
         if (TaskColumnRules.DeleteError(Infos(cols).First(x => x.Id == cid), Infos(cols), tasks.Count > 0, moveTo) is { } delErr) return Problems.Conflict(delErr);
         if (tasks.Count > 0)
@@ -207,7 +184,7 @@ internal static class TaskColumnEndpoints
                 t.Rank = ++rank;
                 t.CompletedAt = target.IsDone ? t.CompletedAt ?? now : null;
             }
-            await db.SaveChangesAsync(ct); // chuyển việc trước khi xoá cột (FK Restrict)
+            await db.SaveChangesAsync(ct);
         }
         db.Columns.Remove(c);
         var pos = 0;

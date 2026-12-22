@@ -9,26 +9,12 @@ import { cn } from '@/utils/cn';
 import type { IMember } from '../../types/project.types';
 import { MAX_COMMENT_FILES, formatBytes, isImageFile } from '../../utils/attachments';
 
-/**
- * Nút đính kèm / tải từ thiết bị khác (TEST-196): `outline` (viền + nền nhẹ như ô nhập) để nhìn là biết bấm được ngay khi nghỉ —
- * icon màu chữ chính (không `muted-foreground`), rê chuột / nhấn đổi nền + viền đậm, focus bàn phím có vòng `ring` (sẵn trong `Button`).
- * Vô hiệu (đang gửi / đủ số tệp): viền đứt, bỏ nền + bóng, mờ, con trỏ cấm (`pointer-events-auto` để thấy con trỏ + tooltip;
- * trình duyệt vẫn không phát click cho nút `disabled`).
- */
 const ATTACH_BUTTON = cn(
   'shrink-0 border-input text-foreground hover:border-ring/70 active:scale-95 active:bg-accent dark:hover:border-ring dark:active:bg-input/60',
   'disabled:pointer-events-auto disabled:cursor-not-allowed disabled:border-dashed disabled:bg-transparent disabled:opacity-45 disabled:shadow-none',
   'disabled:hover:border-input disabled:hover:bg-transparent disabled:active:scale-100 dark:disabled:bg-transparent dark:disabled:hover:bg-transparent',
 );
 
-/**
- * Ô bình luận việc (TEST-62): gõ @ → gợi ý thành viên dự án (có cả tài khoản bot), ↑↓ Enter / Tab chọn, Esc đóng.
- * Lọc ở FE (thành viên ít) theo cùng quy tắc tìm người với server (TEST-71): không dấu, gõ họ tên có dấu cách, mọi từ phải khớp, xếp hạng.
- * Chọn → chèn "@<mã NV>" — đúng cú pháp back-end đọc (`AgentTeamRules.MentionedCodes`) và bot dùng qua MCP comment_task.
- * Đính kèm ảnh / tệp: nút kẹp giấy, dán ảnh (Ctrl+V), kéo-thả vào ô; xem trước + bỏ (×) trước khi gửi; tối đa 5 tệp. Tải lên khi bấm gửi
- * (chỗ gọi lo tải + đăng — `pending` bao cả hai). Chỉ có tệp, không chữ vẫn gửi được.
- * Nút điện thoại cạnh kẹp giấy (`onUploadLink`, TEST-175): mở hộp tạo link tải tệp từ thiết bị khác.
- */
 export function TaskCommentInput({ members, value, onChange, onSubmit, pending, files, onAddFiles, onRemoveFile, onUploadLink }: {
   members: IMember[]; value: string; onChange: (text: string) => void; onSubmit: () => void; pending: boolean;
   files: File[]; onAddFiles: (list: File[]) => void; onRemoveFile: (index: number) => void; onUploadLink?: () => void;
@@ -43,7 +29,6 @@ export function TaskCommentInput({ members, value, onChange, onSubmit, pending, 
   const found: IMentionOption[] = query === null ? [] : rankPeople(members.filter((m) => m.isActive && m.code), query,
     (m) => ({ name: m.fullName, code: m.code!, extra: m.jobTitle ?? '' }))
     .map((m) => ({ key: m.code!, name: m.fullName, hint: mentionHint(m.code, m.jobTitle), avatarUrl: m.avatarUrl ?? null, isBot: m.isBot }));
-  // Gõ họ tên có dấu cách mà không còn ai khớp → đóng gợi ý
   const live = query !== null && query.includes(' ') && found.length === 0 ? null : query;
   const options = live === null ? [] : found;
   const nav = useMentionNav(options, pick, () => setQuery(null));

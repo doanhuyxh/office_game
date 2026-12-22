@@ -18,11 +18,6 @@ const TITLE: Record<BulkEditKind, string> = {
   move: 'Chuyển trạng thái', assign: 'Giao cho người khác', due: 'Đổi hạn', follow: 'Thêm người theo dõi', unfollow: 'Bỏ người theo dõi',
 };
 
-/**
- * Hộp thoại thao tác hàng loạt (trừ xoá — `TaskBulkDeleteDialog`): chuyển trạng thái / giao người / đổi hạn / thêm – bỏ người theo dõi cho các việc đang chọn.
- * Xem trước ở FE (cùng `moveBlockReason` với kanban) cho biết việc nào sẽ bị bỏ qua; back-end vẫn kiểm từng việc, thành công từng phần —
- * kết quả trả về cho `onResult` (hộp liệt kê việc bị bỏ qua nằm ở `TaskBulkBar`).
- */
 export function TaskBulkDialog({ projectId, kind, tasks, columns, members, sequential, canApprove, onClose, onResult }: {
   projectId: string; kind: BulkEditKind | null; tasks: ITask[]; columns: ITaskColumn[]; members: IMember[]; sequential: boolean; canApprove: boolean;
   onClose: () => void; onResult: (r: IBulkTasksResult, kind: BulkEditKind) => void;

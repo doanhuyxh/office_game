@@ -10,11 +10,11 @@ public class ChangeRequestRulesTests
 
     [Theory]
     [InlineData(ChangeRequestStatus.Draft, ChangeRequestStatus.Sent, true)]
-    [InlineData(ChangeRequestStatus.Draft, ChangeRequestStatus.Approved, true)]   // khách đồng ý miệng
-    [InlineData(ChangeRequestStatus.Sent, ChangeRequestStatus.Draft, true)]       // sửa lại rồi gửi
+    [InlineData(ChangeRequestStatus.Draft, ChangeRequestStatus.Approved, true)]
+    [InlineData(ChangeRequestStatus.Sent, ChangeRequestStatus.Draft, true)]
     [InlineData(ChangeRequestStatus.Sent, ChangeRequestStatus.Rejected, true)]
     [InlineData(ChangeRequestStatus.Sent, ChangeRequestStatus.Cancelled, true)]
-    [InlineData(ChangeRequestStatus.Approved, ChangeRequestStatus.Cancelled, false)] // đã cộng ngân sách / có thể đã có phụ lục
+    [InlineData(ChangeRequestStatus.Approved, ChangeRequestStatus.Cancelled, false)]
     [InlineData(ChangeRequestStatus.Rejected, ChangeRequestStatus.Sent, false)]
     [InlineData(ChangeRequestStatus.Cancelled, ChangeRequestStatus.Draft, false)]
     [InlineData(ChangeRequestStatus.Draft, ChangeRequestStatus.Draft, false)]

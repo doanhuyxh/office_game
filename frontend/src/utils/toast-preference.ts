@@ -1,10 +1,5 @@
 import { useSyncExternalStore } from 'react';
 
-/**
- * Tuỳ chọn cá nhân: vị trí thông báo (toast) — TEST-332.
- * Lưu localStorage (áp ngay, đồng bộ giữa các tab) + đồng bộ theo tài khoản qua features/appearance `ThemeAccountSync`
- * (`display.toastPosition` của `/api/me/preferences`). Giá trị lạ → mặc định `top-right`.
- */
 export const TOAST_POSITIONS = ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'] as const;
 export type ToastPosition = (typeof TOAST_POSITIONS)[number];
 export const DEFAULT_TOAST_POSITION: ToastPosition = 'top-right';
@@ -29,7 +24,6 @@ export function setToastPosition(position: ToastPosition) {
   try {
     localStorage.setItem(KEY, position);
   } catch {
-    /* chế độ riêng tư / bị chặn: bỏ qua */
   }
   subscribers.forEach((cb) => cb());
 }
@@ -39,7 +33,7 @@ function subscribe(cb: () => void) {
   const onStorage = (e: StorageEvent) => {
     if (e.key === KEY) cb();
   };
-  window.addEventListener('storage', onStorage); // đồng bộ giữa các tab
+  window.addEventListener('storage', onStorage);
   return () => {
     subscribers.delete(cb);
     window.removeEventListener('storage', onStorage);

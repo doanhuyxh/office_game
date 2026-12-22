@@ -1,6 +1,5 @@
 import type { IDepartment, IPosition } from '../types/employee.types';
 
-/** Phòng ban theo thứ tự cây (cha trước, con sau, cùng cấp theo sortOrder rồi tên) kèm độ sâu. */
 export function departmentTree(departments: IDepartment[]): { dept: IDepartment; depth: number }[] {
   const ids = new Set(departments.map((d) => d.id));
   const children = new Map<string | null, IDepartment[]>();
@@ -12,7 +11,7 @@ export function departmentTree(departments: IDepartment[]): { dept: IDepartment;
   const seen = new Set<string>();
   const walk = (parent: string | null, depth: number) => {
     for (const d of (children.get(parent) ?? []).sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'vi'))) {
-      if (seen.has(d.id)) continue; // phòng dữ liệu vòng lặp
+      if (seen.has(d.id)) continue;
       seen.add(d.id);
       out.push({ dept: d, depth });
       walk(d.id, depth + 1);
@@ -22,17 +21,15 @@ export function departmentTree(departments: IDepartment[]): { dept: IDepartment;
   return out;
 }
 
-/** Lựa chọn phòng ban cho Select: thụt lề theo cấp. */
 export const departmentOptions = (departments: IDepartment[], exclude?: (d: IDepartment) => boolean) =>
   departmentTree(departments).filter(({ dept }) => !exclude?.(dept))
     .map(({ dept, depth }) => ({ value: dept.id, label: `${'   '.repeat(depth)}${depth ? '└ ' : ''}${dept.name}` }));
 
-/** Tên các phòng cấp trên của một phòng, từ gốc xuống cha trực tiếp (vd ["Khối Kỹ thuật", "Công nghệ"]); phòng gốc → []. */
 export function departmentAncestors(departments: Pick<IDepartment, 'id' | 'name' | 'parentId'>[], id: string): string[] {
   const byId = new Map(departments.map((d) => [d.id, d]));
   const parentOf = (d?: { parentId?: string | null }) => (d?.parentId ? byId.get(d.parentId) : undefined);
   const out: string[] = [];
-  const seen = new Set<string>([id]); // phòng dữ liệu vòng lặp
+  const seen = new Set<string>([id]);
   for (let p = parentOf(byId.get(id)); p && !seen.has(p.id); p = parentOf(p)) {
     seen.add(p.id);
     out.unshift(p.name);
@@ -40,7 +37,6 @@ export function departmentAncestors(departments: Pick<IDepartment, 'id' | 'name'
   return out;
 }
 
-/** Id phòng ban con cháu (để không chọn làm phòng ban cha). */
 export function descendantIds(departments: IDepartment[], id: string): Set<string> {
   const out = new Set<string>();
   const stack = [id];
@@ -51,10 +47,6 @@ export function descendantIds(departments: IDepartment[], id: string): Set<strin
   return out;
 }
 
-/**
- * Quản lý trực tiếp gợi ý = trưởng phòng ban của nhân viên; nếu chính họ là trưởng phòng (hoặc phòng chưa có trưởng)
- * thì lấy trưởng phòng ban cấp cha gần nhất.
- */
 export function suggestedManager(departments: IDepartment[], departmentId: string | null | undefined, selfId?: string): string | null {
   const byId = new Map(departments.map((d) => [d.id, d]));
   const seen = new Set<string>();
@@ -67,13 +59,8 @@ export function suggestedManager(departments: IDepartment[], departmentId: strin
   return null;
 }
 
-/** "Cấp 3 · Trưởng phòng"; thiếu cấp (dữ liệu cũ / Api chưa cập nhật) → chỉ tên. */
 export const positionLabel = (p: IPosition) => (Number.isFinite(p.level) && p.level > 0 ? `Cấp ${p.level} · ${p.name}` : p.name);
 
-/**
- * Cây phòng ban cho bảng thu gọn: con trực tiếp (cùng quy tắc với `departmentTree` — cha không tồn tại = gốc),
- * tổng nhân viên cả khối (phòng + mọi phòng con cháu) và danh sách cấp trên của mỗi phòng.
- */
 export function departmentRollup(departments: IDepartment[]) {
   const ids = new Set(departments.map((d) => d.id));
   const byId = new Map(departments.map((d) => [d.id, d]));
@@ -87,7 +74,7 @@ export function departmentRollup(departments: IDepartment[]) {
     if (cached !== undefined) return cached;
     path.add(id);
     let n = byId.get(id)?.employeeCount ?? 0;
-    for (const c of children.get(id) ?? []) if (!path.has(c)) n += sum(c, path); // phòng dữ liệu vòng lặp
+    for (const c of children.get(id) ?? []) if (!path.has(c)) n += sum(c, path);
     path.delete(id);
     total.set(id, n);
     return n;

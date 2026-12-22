@@ -7,11 +7,6 @@ const changedPaths = (item: any, cwd: string): string[] =>
 const mcpTitle = (item: any) =>
   item?.server === 'officehub' ? `OfficeHub ${str(item.tool)}` : `Dùng ${str(item?.server)}.${str(item?.tool)}`;
 
-/**
- * Sự kiện `--json` của Codex → sự kiện xem trực tiếp. `item.started` mở sự kiện, `item.completed` cùng `item.id` cập nhật kết quả.
- * Lệnh → `command` (+ phần cuối output, ẩn khi đụng file / biến bí mật); `file_change` → `file_edit` (chỉ đường dẫn — Codex không gửi diff);
- * `mcp_tool_call` → `tool` (chỉ tên); `reasoning` → `thinking`; `agent_message` → `say`.
- */
 export function codexEvents(cwd: string): (line: string) => ActivityEvent[] {
   let seq = 0;
   return (line) => {
@@ -57,7 +52,6 @@ export function codexEvents(cwd: string): (line: string) => ActivityEvent[] {
   };
 }
 
-/** Dòng log tiến độ ngắn cho một dòng `--json` (rỗng nếu không có gì đáng ghi). */
 export function codexActivity(line: string, cwd: string): string[] {
   const m = jsonLine(line);
   const item = m?.item;

@@ -6,12 +6,10 @@ import type {
 } from '../types/youtube.types';
 import { base as assetsBase, json } from './asset.api';
 
-/** Kênh YouTube (TEST-297) — `/api/assets/social/youtube/channels`. Danh sách / sửa / bàn giao: HR; chi tiết / đồng bộ / video: HR + người giữ. */
 const base = `${assetsBase}/social/youtube/channels`;
 
 export interface IYouTubeVideoQuery extends IPageQuery { search: string; sort: YouTubeVideoSort }
 
-/** Key nằm dưới `['assets']` → `useAssetMutation` làm mới luôn. */
 export const youtubeKeys = {
   channels: ['assets', 'youtube-channels'] as const,
   channel: (id: string) => ['assets', 'youtube-channel', id] as const,
@@ -25,7 +23,6 @@ export const youtubeApi = {
   channel: (id: string) => http<IYouTubeChannelDetail>(`${base}/${id}`),
   save: (id: string | undefined, body: IYouTubeChannelRequest) =>
     id ? http<IYouTubeChannelDetail>(`${base}/${id}`, json('PUT', body)) : httpPost<IYouTubeChannelDetail>(base, body),
-  /** 409 khi chưa có khoá YouTube, kênh ngừng dùng, đang đồng bộ hoặc vừa đồng bộ < 1 phút. */
   sync: (id: string) => httpPost<IYouTubeChannelDetail>(`${base}/${id}/sync`),
   assign: (id: string, employeeId: string, note: string | null) => httpPost<IYouTubeChannelDetail>(`${base}/${id}/assign`, { employeeId, note }),
   return: (id: string) => httpPost<IYouTubeChannelDetail>(`${base}/${id}/return`, { note: null }),
@@ -36,6 +33,5 @@ export const youtubeApi = {
     return http<IPaged<IYouTubeVideo>>(`${base}/${id}/videos?${pageQs(q)}&${s}`);
   },
   video: (id: string, videoId: string) => http<IYouTubeVideoDetail>(`${base}/${id}/videos/${encodeURIComponent(videoId)}`),
-  /** Biểu đồ tăng trưởng (TEST-301): số liệu theo ngày, `days` ngày gần nhất (BE giới hạn 730). */
   stats: (id: string, days: number) => http<IYouTubeChannelStat[]>(`${base}/${id}/stats?days=${days}`),
 };

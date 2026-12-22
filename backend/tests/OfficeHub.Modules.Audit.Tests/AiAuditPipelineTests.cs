@@ -9,7 +9,6 @@ using OfficeHub.Modules.Audit.Infrastructure;
 
 namespace OfficeHub.Modules.Audit.Tests;
 
-/// <summary>Chạy middleware thật: endpoint đọc hết body (như minimal API bind JSON) rồi nhật ký vẫn đọc lại được.</summary>
 public class AiAuditPipelineTests
 {
     private static readonly AccessTokenCaller Caller = new(Guid.NewGuid(), Guid.NewGuid(), "Claude", false);
@@ -22,7 +21,6 @@ public class AiAuditPipelineTests
         var app = new ApplicationBuilder(new ServiceCollection().BuildServiceProvider());
         filter.Configure(a => a.Run(async ctx =>
         {
-            // Endpoint tiêu thụ body (giống bind JSON) rồi mới đánh dấu người gọi như AccessTokenHandler.
             using var reader = new StreamReader(ctx.Request.Body, leaveOpen: true);
             _ = await reader.ReadToEndAsync();
             if (tokenCaller) ctx.Items[AccessTokenAuth.CallerItemKey] = Caller;

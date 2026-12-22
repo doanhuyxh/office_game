@@ -11,7 +11,6 @@ import { LeaveRequestDialog } from '../leave-request-dialog';
 import { BalancesTable, MyLeavesTable, TeamCalendar } from '../leave-tables';
 import { useTabParam } from '@/hooks/useTabParam';
 
-/** Nghỉ phép: của tôi (mọi người) · lịch nghỉ (quản lý / HR) · quỹ phép (HR). */
 export function LeavePage() {
   const { data: me } = useMe();
   const isManager = hasRole(me, 'admin', 'hr', 'manager');

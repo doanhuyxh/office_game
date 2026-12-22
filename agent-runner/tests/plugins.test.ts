@@ -1,4 +1,3 @@
-// Plugin skill / subagent của dự án theo job (TEST-288): lấy `.claude/{skills,agents,commands}` ở origin/<base> của từng repo.
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,7 +20,6 @@ const run = async (cmd: string[], cwd: string) => {
   if (r.code !== 0) throw new Error(`${cmd.join(' ')}: ${r.err}`);
 };
 
-/** Origin bare có các file `files` trên main + bản clone của agent; trả đường dẫn bản clone. */
 async function makeRepo(name: string, files: Record<string, string>) {
   const origin = join(root, `${name}.git`),
     seed = join(root, `seed-${name}`),
@@ -94,7 +92,7 @@ describe('plugin skill dự án (TEST-288)', () => {
     mkdirSync(join(repo, '.claude/agents'), { recursive: true });
     writeFileSync(join(repo, '.claude/agents/bot-moi.md'), '---\nname: bot-moi\n---\n');
     await run(['git', 'add', '.'], repo);
-    await run(['git', 'commit', '-m', 'bot sửa skill'], repo); // commit local, chưa có trên origin
+    await run(['git', 'commit', '-m', 'bot sửa skill'], repo);
     const built = await buildProjectPlugins(git, place([{ name: 'edited', path: repo }]), join(root, 'job2'));
     const p = built.plugins[0]!;
     expect(p.agents).toEqual(['wiki-docs']);

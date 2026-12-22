@@ -1,12 +1,6 @@
 import { useCallback } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 
-/**
- * Tab đang chọn của trang lưu trên URL (`?tab=departments`) → reload / quay lại / gửi link vẫn đúng tab.
- * Tab mặc định không ghi lên URL. `allowed` (tab người xem được thấy theo vai trò…): tab trên URL không nằm trong đó → dùng mặc định.
- * Đổi tab = thay URL (replace, không thêm lịch sử), giữ nguyên các tham số khác (?asset=…).
- * `opts.param`: tên tham số khác `tab` (sub-tab, vd `?tab=social&platform=facebook`); `opts.reset`: tham số xoá khi đổi tab (sub-tab của tab cũ).
- */
 export function useTabParam(defaultTab: string, allowed?: readonly string[], opts?: { param?: string; reset?: readonly string[] }) {
   const param = opts?.param ?? 'tab';
   const reset = opts?.reset;

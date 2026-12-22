@@ -8,7 +8,6 @@ public class ApprovalRulesTests
     private static readonly Guid Requester = Guid.NewGuid(), Manager = Guid.NewGuid(), Delegate = Guid.NewGuid(), Other = Guid.NewGuid();
     private static readonly HashSet<Guid> None = [];
 
-    /// <summary>Đơn [Manager, Hr]; managerStepDone = bước quản lý đã duyệt → đang ở bước HR.</summary>
     private static ApprovalRequest Request(bool managerStepDone = false, RequestStatus status = RequestStatus.Pending) => new()
     {
         Type = ApprovalTypes.Leave, Title = "t", Summary = "s", RequesterEmployeeId = Requester, Status = status,
@@ -28,28 +27,24 @@ public class ApprovalRulesTests
         Assert.Equal(DecisionRight.Approver, ApprovalRules.Right(r, Ctx(Manager)));
         Assert.Equal(DecisionRight.Delegate, ApprovalRules.Right(r, Ctx(Delegate, delegatedBy: Manager)));
         Assert.Equal(DecisionRight.Admin, ApprovalRules.Right(r, Ctx(null, hr: true, admin: true)));
-        Assert.Equal(DecisionRight.None, ApprovalRules.Right(r, Ctx(Delegate)));             // hết hạn / bị thu hồi = không còn trong DelegatedBy
-        Assert.Equal(DecisionRight.None, ApprovalRules.Right(r, Ctx(Other, hr: true)));      // HR không duyệt thay bước quản lý
+        Assert.Equal(DecisionRight.None, ApprovalRules.Right(r, Ctx(Delegate)));
+        Assert.Equal(DecisionRight.None, ApprovalRules.Right(r, Ctx(Other, hr: true)));
     }
 
     [Fact]
     public void Same_person_cannot_decide_two_steps_of_one_request()
     {
-        // TEST-10: người quản lý kiêm HR (hoặc người duyệt thay có vai trò HR) đã duyệt bước quản lý → không duyệt tiếp bước HR.
         var managerUser = Guid.NewGuid();
         var r = Request(managerStepDone: true);
         r.Steps[0].DecidedByUserId = managerUser;
         Assert.Equal(DecisionRight.None, ApprovalRules.Right(r, new DeciderContext(Manager, true, false, None, UserId: managerUser)));
-        // HR khác vẫn duyệt được
         Assert.Equal(DecisionRight.Hr, ApprovalRules.Right(r, new DeciderContext(Other, true, false, None, UserId: Guid.NewGuid())));
-        // Admin giữ nguyên theo thiết kế
         Assert.Equal(DecisionRight.Hr, ApprovalRules.Right(r, new DeciderContext(Manager, true, true, None, UserId: managerUser)));
     }
 
     [Fact]
     public void Delegation_is_not_transitive()
     {
-        // Manager → Delegate, Delegate → Other: Other chỉ có DelegatedBy = {Delegate}, không phải {Manager}.
         Assert.False(ApprovalRules.CanDecide(Request(), Ctx(Other, delegatedBy: Delegate)));
     }
 
@@ -73,9 +68,8 @@ public class ApprovalRulesTests
             Steps = [new() { Order = 0, Kind = ApprovalStepKind.Finance, Status = StepStatus.Pending }],
         };
         Assert.Equal(DecisionRight.Finance, ApprovalRules.Right(r, new DeciderContext(Other, false, false, None, IsFinanceApprover: true)));
-        Assert.Equal(DecisionRight.None, ApprovalRules.Right(r, Ctx(Other, hr: true, admin: true)));   // HR / admin không tự duyệt tiền
+        Assert.Equal(DecisionRight.None, ApprovalRules.Right(r, Ctx(Other, hr: true, admin: true)));
         Assert.Equal(DecisionRight.None, ApprovalRules.Right(r, new DeciderContext(Manager, false, false, None)));
-        // Kế toán trưởng vừa có Ghi sổ vừa có Duyệt chi vẫn không tự duyệt khoản chi của chính mình.
         Assert.Equal(DecisionRight.None, ApprovalRules.Right(r, new DeciderContext(Requester, false, false, None, IsFinanceApprover: true)));
     }
 
@@ -130,19 +124,19 @@ public class DelegationRulesTests
     {
         Assert.Contains(Validate(3, 2), e => e.Message.Contains("từ ngày bắt đầu"));
         Assert.Contains(Validate(-5, -1), e => e.Message.Contains("đã qua"));
-        Assert.Empty(Validate(-5, 0));                       // còn hiệu lực hôm nay
-        Assert.Empty(Validate(0, 89));                       // đúng 90 ngày tính cả hai đầu
+        Assert.Empty(Validate(-5, 0));
+        Assert.Empty(Validate(0, 89));
         Assert.Contains(Validate(0, 90), e => e.Message.Contains("90 ngày"));
     }
 
     [Fact]
     public void Overlap_with_current_or_upcoming_delegation_rejected()
     {
-        Assert.Contains(Validate(5, 10, existing: Existing(0, 5)), e => e.Field == "fromDate");      // chạm ngày cuối
-        Assert.Contains(Validate(0, 30, existing: Existing(10, 12)), e => e.Field == "fromDate");     // bao trọn
-        Assert.Empty(Validate(6, 10, existing: Existing(0, 5)));                                      // nối tiếp
-        Assert.Empty(Validate(0, 10, existing: Existing(0, 5, revoked: true)));                       // đã thu hồi
-        Assert.Empty(Validate(-3, 2, existing: Existing(-10, -1)));                                   // đã hết hạn
+        Assert.Contains(Validate(5, 10, existing: Existing(0, 5)), e => e.Field == "fromDate");
+        Assert.Contains(Validate(0, 30, existing: Existing(10, 12)), e => e.Field == "fromDate");
+        Assert.Empty(Validate(6, 10, existing: Existing(0, 5)));
+        Assert.Empty(Validate(0, 10, existing: Existing(0, 5, revoked: true)));
+        Assert.Empty(Validate(-3, 2, existing: Existing(-10, -1)));
     }
 
     [Theory]

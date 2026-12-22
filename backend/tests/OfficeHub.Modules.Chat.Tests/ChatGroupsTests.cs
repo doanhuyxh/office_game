@@ -6,10 +6,7 @@ using SkiaSharp;
 
 namespace OfficeHub.Modules.Chat.Tests;
 
-/// <summary>
-/// TEST-286: đổi ảnh / tên nhóm (mọi thành viên), chủ nhóm và chuyển quyền khi rời. DB = EF InMemory (transaction + <c>FOR UPDATE</c>
-/// chỉ chạy trên Postgres — e2e DB tạm kiểm hai người rời đồng thời); S3 = bộ nhớ.
-/// </summary>
+// EF InMemory không chạy transaction + FOR UPDATE (chỉ Postgres) → phần đó kiểm ở e2e
 public class ChatGroupsTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 10, 3, 0, 0, TimeSpan.Zero);
@@ -51,7 +48,6 @@ public class ChatGroupsTests
         public Task<long?> CopyAsync(string sourceKey, string destinationKey, string fileName, CancellationToken ct = default) => throw new NotSupportedException();
     }
 
-    /// <summary>Mỗi lần hỏi giờ tiến 1 giây — tin hệ thống của các lần thao tác nối tiếp có thứ tự rõ.</summary>
     private sealed class Clock : TimeProvider
     {
         private int _ticks;
@@ -61,7 +57,6 @@ public class ChatGroupsTests
     private static ChatDbContext NewDb() =>
         new(new DbContextOptionsBuilder<ChatDbContext>().UseInMemoryDatabase($"chat-groups-{Guid.NewGuid()}").Options);
 
-    /// <summary>Nhóm: Alice tạo + là chủ; thành viên vào theo thứ tự tham số (mỗi người sau 1 phút).</summary>
     private static Conversation Group(ChatDbContext db, Guid? owner, params Guid[] members)
     {
         var c = new Conversation { Type = ConversationType.Group, Title = "Dự án A", CreatedBy = Alice, OwnerId = owner, CreatedAt = T0 };
@@ -97,8 +92,6 @@ public class ChatGroupsTests
 
     private static List<string?> SystemTexts(ChatDbContext db, Conversation c) =>
         db.Messages.Where(m => m.ConversationId == c.Id && m.SenderId == Guid.Empty).OrderBy(m => m.CreatedAt).Select(m => m.Text).ToList();
-
-    // ---------------- Đổi tên / ảnh ----------------
 
     [Fact]
     public async Task Any_member_renames_group_with_system_message_and_same_title_is_a_noop()
@@ -168,7 +161,7 @@ public class ChatGroupsTests
     {
         using var db = NewDb();
         var c = Group(db, Alice, Alice, Bob);
-        Assert.False(await ChatStore.CanAccessAsync(db, c, Carol, default)); // endpoint trả 404
+        Assert.False(await ChatStore.CanAccessAsync(db, c, Carol, default));
         Assert.True(await ChatStore.CanAccessAsync(db, c, Bob, default));
     }
 
@@ -188,7 +181,7 @@ public class ChatGroupsTests
         Assert.EndsWith(".jpg", key1);
         using (var img = SKBitmap.Decode(files.Objects[key1]))
             Assert.Equal((256, 256), (img.Width, img.Height));
-        Assert.Contains(t1.FileKey, files.Deleted); // file gốc của vé bị xoá
+        Assert.Contains(t1.FileKey, files.Deleted);
         Assert.False(db.UploadTickets.Any());
         Assert.Equal(["Bob đã đổi ảnh nhóm"], ok.SystemMessages.Select(m => m.Text));
         Assert.NotNull(c.AvatarUpdatedAt);
@@ -197,7 +190,7 @@ public class ChatGroupsTests
         (ok, err) = await groups.UpdateAsync(c, Alice, "Alice", "Tên mới", t2.Id, false, default);
         Assert.Null(err);
         Assert.NotEqual(key1, c.AvatarFileKey);
-        Assert.Contains(key1, files.Deleted); // ảnh cũ bị xoá
+        Assert.Contains(key1, files.Deleted);
         Assert.Equal(["Alice đã đổi ảnh nhóm", "Alice đã đổi tên nhóm thành \"Tên mới\""], ok!.SystemMessages.Select(m => m.Text));
     }
 
@@ -263,8 +256,6 @@ public class ChatGroupsTests
         Assert.Equal((400, "avatarUploadId"), (err!.Status, err.Field));
     }
 
-    // ---------------- Chủ nhóm + rời nhóm ----------------
-
     [Fact]
     public async Task Regular_member_leaves_without_owner_change_or_message()
     {
@@ -292,7 +283,7 @@ public class ChatGroupsTests
     public async Task Owner_leaving_without_choice_hands_over_to_earliest_member()
     {
         using var db = NewDb();
-        var c = Group(db, Alice, Alice, Carol, Bob); // Carol vào trước Bob
+        var c = Group(db, Alice, Alice, Carol, Bob);
         var (ok, _) = await new ChatGroups(db, new MemoryFiles(), new Clock()).LeaveAsync(c, Alice, "Alice", null, Name, default);
         Assert.Equal(Carol, ok!.Conversation.OwnerId);
     }
@@ -306,7 +297,6 @@ public class ChatGroupsTests
         Assert.Equal((400, "newOwnerId"), (err!.Status, err.Field));
         Assert.Equal(Alice, c.OwnerId);
         Assert.Contains(db.RoomMembers, m => m.UserId == Alice);
-        // tự chọn chính mình (đang rời) cũng không hợp lệ
         (_, err) = await new ChatGroups(db, new MemoryFiles(), new Clock()).LeaveAsync(c, Alice, "Alice", Alice, Name, default);
         Assert.Equal(400, err!.Status);
     }
@@ -333,7 +323,7 @@ public class ChatGroupsTests
         await groups.LeaveAsync(c, Bob, "Bob", null, Name, default);
         Assert.Equal(Carol, c.OwnerId);
         var (ok, err) = await groups.LeaveAsync(c, Bob, "Bob", null, Name, default);
-        Assert.Null(ok); // đã rời → endpoint 404
+        Assert.Null(ok);
         Assert.Null(err);
         Assert.Equal(["Alice đã rời nhóm · Bob là chủ nhóm mới", "Bob đã rời nhóm · Carol là chủ nhóm mới"], SystemTexts(db, c));
     }
@@ -342,9 +332,9 @@ public class ChatGroupsTests
     public void Initial_owner_rule_matches_migration_backfill()
     {
         (Guid, DateTimeOffset)[] members = [(Carol, T0.AddMinutes(2)), (Bob, T0.AddMinutes(1)), (Alice, T0)];
-        Assert.Equal(Alice, ChatGroupRules.InitialOwner(Alice, members)); // người tạo còn trong nhóm
-        Assert.Equal(Bob, ChatGroupRules.InitialOwner(Dave, members[..2])); // người tạo đã rời → vào sớm nhất
-        Assert.Equal(Bob, ChatGroupRules.InitialOwner(null, [(Carol, T0), (Bob, T0)])); // cùng lúc → UserId nhỏ hơn
+        Assert.Equal(Alice, ChatGroupRules.InitialOwner(Alice, members));
+        Assert.Equal(Bob, ChatGroupRules.InitialOwner(Dave, members[..2]));
+        Assert.Equal(Bob, ChatGroupRules.InitialOwner(null, [(Carol, T0), (Bob, T0)]));
         Assert.Null(ChatGroupRules.InitialOwner(Alice, []));
     }
 }

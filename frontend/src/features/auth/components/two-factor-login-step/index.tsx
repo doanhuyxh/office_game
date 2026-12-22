@@ -5,7 +5,6 @@ import { ApiError } from '@/services/api-client';
 import type { IMe } from '../../types/auth.types';
 import { useLoginTwoFactor } from '../../hooks/useTwoFactor';
 
-/** Bước 2 đăng nhập: mã 6 số từ ứng dụng xác thực, hoặc mã dự phòng. Hết hạn cookie tạm (5 phút) → quay lại bước mật khẩu. */
 export function TwoFactorLoginStep({ onSuccess, onBack }: { onSuccess: (me: IMe) => void; onBack: (notice?: string) => void }) {
   const verify = useLoginTwoFactor();
   const [recovery, setRecovery] = useState(false);

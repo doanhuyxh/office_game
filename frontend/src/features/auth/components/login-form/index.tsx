@@ -17,7 +17,6 @@ export function LoginForm() {
   const navigate = useNavigate();
   const login = useLogin();
   const [form, setForm] = useState({ login: '', password: '' });
-  // Tài khoản đã bật 2FA: /login trả 403 "2fa_required" + cookie tạm → hỏi mã ở bước 2.
   const [step, setStep] = useState<'password' | 'code'>('password');
   const [notice, setNotice] = useState('');
 

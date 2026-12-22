@@ -1,14 +1,3 @@
-/**
- * Vẽ sơ đồ mặt bằng (SVG) từ bản đồ v2 + kiểm tra dữ liệu. Không cần cài gói.
- *
- *   bun design/tools/render-plan.ts      # shared/office-map.json → design/floor-plan.svg + shared/office-map.grid.txt
- *   bun design/tools/render-plan.ts <map.json> <out.svg> [grid.txt]   # vẽ bản nháp khác (không ghi grid nếu bỏ tham số 3)
- *
- * Kiểm tra: phòng / đồ vật trong sàn, cửa nằm trong cạnh tường và căn theo lưới, chỗ ngồi không bị đồ vật chắn, nằm đúng khu,
- * id không trùng, cửa không bị chặn, điểm xuất hiện đứng được, mọi phòng / chỗ ngồi / máy chấm công đi tới được.
- * Lưới va chạm dùng CHUNG code với engine (frontend/.../engine/navGrid.ts) và được ghi ra shared/office-map.grid.txt —
- * test server (tests/OfficeHub.Realtime.Tests) so sánh lưới C# với file này. Sửa bản đồ → chạy lại script này. Lỗi → exit 1.
- */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { NavGrid } from '../../frontend/src/features/office/engine/navGrid';
@@ -30,7 +19,6 @@ const gridPath = argIn && !argGrid ? null : argGrid ? resolve(argGrid) : join(ro
 const map: MapV2 = JSON.parse(readFileSync(inPath, 'utf8'));
 const nav = new NavGrid(map as unknown as OfficeMapV2);
 
-// ---------- kiểm tra ----------
 const errors: string[] = [];
 const inside = (r: Rect, x: number, z: number, pad = 0) => x >= r.x0 - pad && x <= r.x1 + pad && z >= r.z0 - pad && z <= r.z1 + pad;
 const footprint = (o: Obj): Rect => {
@@ -97,10 +85,9 @@ for (const r of map.rooms) {
 }
 if (gridPath) writeFileSync(gridPath, nav.toText());
 
-// ---------- vẽ ----------
-const S = 40; // px / m
-const M = 56; // lề trái / phải
-const MT = 84; // lề trên (tiêu đề)
+const S = 40;
+const M = 56;
+const MT = 84;
 const W = Math.max((map.floor.x1 - map.floor.x0) * S + M * 2, 1080);
 const H = (map.floor.z1 - map.floor.z0) * S + MT + M + 130;
 const X = (x: number) => +(M + (x - map.floor.x0) * S).toFixed(1);
@@ -116,7 +103,6 @@ out.push(`<rect width="${W}" height="${H}" fill="#ffffff"/>`);
 out.push(`<text x="${M}" y="30" font-size="18" font-weight="700" fill="#0f172a">${esc(map.name)}</text>`);
 out.push(`<text x="${M}" y="48" font-size="12" fill="#64748b">${map.floor.x1 - map.floor.x0} × ${map.floor.z1 - map.floor.z0} m · lưới ${map.grid} m · ${map.seats.length} chỗ ngồi · bắc ở trên</text>`);
 
-// sàn + lưới
 out.push(`<rect x="${X(map.floor.x0)}" y="${Z(map.floor.z0)}" width="${(map.floor.x1 - map.floor.x0) * S}" height="${(map.floor.z1 - map.floor.z0) * S}" fill="#f8fafc"/>`);
 for (const r of map.rooms) out.push(`<rect x="${X(r.x0)}" y="${Z(r.z0)}" width="${(r.x1 - r.x0) * S}" height="${(r.z1 - r.z0) * S}" fill="${FILL[r.kind] ?? '#fff'}"/>`);
 for (let x = map.floor.x0; x <= map.floor.x1 + 1e-9; x += map.grid)
@@ -126,17 +112,14 @@ for (let z = map.floor.z0; z <= map.floor.z1 + 1e-9; z += map.grid)
 for (let x = map.floor.x0; x <= map.floor.x1; x += 2) out.push(`<text x="${X(x)}" y="${Z(map.floor.z0) - 6}" font-size="9" fill="#94a3b8" text-anchor="middle">${x}</text>`);
 for (let z = map.floor.z0; z <= map.floor.z1; z += 2) out.push(`<text x="${X(map.floor.x0) - 8}" y="${Z(z) + 3}" font-size="9" fill="#94a3b8" text-anchor="end">${z}</text>`);
 
-// ô bị chặn (lưới va chạm)
 for (let j = 0; j < nav.rows; j++) for (let i = 0; i < nav.cols; i++)
   if (!nav.freeCell(i, j)) out.push(`<rect x="${X(map.floor.x0 + i * map.grid)}" y="${Z(map.floor.z0 + j * map.grid)}" width="${map.grid * S}" height="${map.grid * S}" fill="#ef4444" fill-opacity="0.07"/>`);
 
-// khu phòng ban trong khu mở
 for (const a of map.areas) {
   out.push(`<rect x="${X(a.x0)}" y="${Z(a.z0)}" width="${(a.x1 - a.x0) * S}" height="${(a.z1 - a.z0) * S}" fill="${DEPT[a.dept]}" fill-opacity="0.06" stroke="${DEPT[a.dept]}" stroke-dasharray="5 4" rx="6"/>`);
   out.push(`<text x="${X(a.x0) + 6}" y="${Z(a.z1) - 6}" font-size="11" font-weight="600" fill="${DEPT[a.dept]}">${esc(a.name)}</text>`);
 }
 
-// tường: vẽ từng cạnh, chừa khoảng cửa
 const wallSegs = (r: Rect, doors: Door[]) => {
   const segs: [number, number, number, number][] = [];
   for (const side of ['n', 's', 'w', 'e'] as const) {
@@ -175,7 +158,6 @@ for (const d of map.outerDoors) {
   out.push(`<text x="${X(x)}" y="${Z(z) + 22}" font-size="11" font-weight="600" fill="#16a34a" text-anchor="middle">▲ ${esc(d.name ?? 'Cửa')}</text>`);
 }
 
-// đồ vật
 for (const o of map.objects) {
   const f = footprint(o);
   const special = o.action ? '#16a34a' : o.interact ? '#a855f7' : null;
@@ -184,7 +166,6 @@ for (const o of map.objects) {
   if (o.action) out.push(`<text x="${X(o.x)}" y="${Z(o.z) - 12}" font-size="10" font-weight="700" fill="#16a34a" text-anchor="middle">Máy chấm công</text>`);
 }
 
-// chỗ ngồi
 const arrow: Record<Seat['facing'], [number, number]> = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
 for (const s of map.seats) {
   const [dx, dz] = arrow[s.facing];
@@ -193,7 +174,6 @@ for (const s of map.seats) {
   out.push(`<text x="${X(s.x)}" y="${Z(s.z) + 3}" font-size="7" font-weight="700" fill="#fff" text-anchor="middle">${s.id.split('-')[1]}</text>`);
 }
 
-// tên phòng
 for (const r of map.rooms) {
   const cx = (r.x0 + r.x1) / 2;
   const label = r.kind === 'open' ? null : `${r.name}${r.capacity ? ` · ${r.capacity} người` : ''}`;
@@ -203,10 +183,8 @@ for (const r of map.rooms) {
 }
 for (const r of map.rooms.filter((r) => r.kind === 'open')) out.push(`<text x="${X((r.x0 + r.x1) / 2)}" y="${Z(r.z0) + 16}" font-size="12" font-weight="700" fill="#0f172a" text-anchor="middle">${esc(r.name)}</text>`);
 
-// điểm xuất hiện
 out.push(`<circle cx="${X(map.spawn.x)}" cy="${Z(map.spawn.z)}" r="6" fill="none" stroke="#16a34a" stroke-width="2"/><text x="${X(map.spawn.x) + 10}" y="${Z(map.spawn.z) + 4}" font-size="10" fill="#16a34a">vào đây</text>`);
 
-// chú thích
 let ly = Z(map.floor.z1) + 46;
 const legend = (x: number, svg: string, label: string) => out.push(`<g transform="translate(${x},${ly})">${svg}<text x="22" y="4" font-size="11" fill="#334155">${esc(label)}</text></g>`);
 legend(M, `<line x1="0" y1="0" x2="16" y2="0" stroke="#334155" stroke-width="6"/>`, 'Tường');

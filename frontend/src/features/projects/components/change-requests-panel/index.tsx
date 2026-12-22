@@ -19,10 +19,6 @@ import { CR_STATUS } from '../../utils/labels';
 const onErr = (err: unknown) => !Object.keys(fieldErrors(err)).length && toast.error(errorMessage(err));
 const editable = (s: ChangeRequestStatus) => s === 'Draft' || s === 'Sent';
 
-/**
- * Yêu cầu thay đổi (CR): quản lý dự án ghi phát sinh + ngày công ước tính (không nhập tiền). Khách đồng ý → cộng vào ngân sách ngày công;
- * có tính tiền → người phụ trách hợp đồng + kế toán được báo để lập phụ lục (module Kinh doanh).
- */
 export function ChangeRequestsPanel({ d }: { d: IProjectDetail }) {
   const p = d.project;
   const { data = [], isLoading, error } = useChangeRequests(p.id);
@@ -82,7 +78,6 @@ function CrDialog({ projectId, cr, hasContracts, onClose }: { projectId: string;
     if (!open) return;
     save.reset();
     setF(cr ? { title: cr.title, description: cr.description ?? '', estimateManDays: cr.estimateManDays, billable: cr.billable } : { title: '', description: '', estimateManDays: null, billable: hasContracts });
-    /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [open, cr?.id]);
   const errors = fieldErrors(save.error);
   return (
@@ -117,7 +112,7 @@ function DecideDialog({ value, onClose }: { value: { cr: IChangeRequest; status:
   const [date, setDate] = useState(todayVn());
   const [note, setNote] = useState('');
   const run = useProjectMutation((a: { id: string; status: ChangeRequestStatus }) => projectApi.moveChangeRequest(a.id, a.status, date, note));
-  useEffect(() => { if (value) { run.reset(); setDate(todayVn()); setNote(''); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [value?.cr.id, value?.status]);
+  useEffect(() => { if (value) { run.reset(); setDate(todayVn()); setNote(''); } }, [value?.cr.id, value?.status]);
   const approve = value?.status === 'Approved';
   const errors = fieldErrors(run.error);
   return (

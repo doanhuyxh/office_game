@@ -15,10 +15,6 @@ import type { IWikiPage } from '../../types/wiki.types';
 
 const PAGE_SIZE = 20;
 
-/**
- * Lịch sử phiên bản một trang sổ tay (TEST-217): danh sách mới nhất trước (ai, lúc nào, BOT, ghi chú, độ dài), bấm một bản → xem nội dung.
- * Người quản lý (`page.canManage`) có "Khôi phục bản này" (hộp xác nhận) → server tạo phiên bản mới từ bản cũ.
- */
 export function WikiHistorySheet({ projectId, page, open, onClose }: { projectId: string; page: IWikiPage; open: boolean; onClose: () => void }) {
   const [p, setP] = useState(1);
   const [viewing, setViewing] = useState<number | null>(null);

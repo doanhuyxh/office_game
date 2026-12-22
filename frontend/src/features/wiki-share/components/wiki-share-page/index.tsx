@@ -19,7 +19,6 @@ import { buildShareTree, formatRemaining, type IShareNode } from '../../utils/re
 
 const route = getRouteApi('/s/$token');
 
-/** Thẻ `<meta name="robots" content="noindex">` khi đang ở trang công khai (server cũng gửi `X-Robots-Tag`). */
 function useNoIndex() {
   useEffect(() => {
     const m = document.createElement('meta');
@@ -36,7 +35,6 @@ function useIsDark() {
   return { dark, toggle: () => setTheme(dark ? 'light' : 'dark') };
 }
 
-/** Thanh đầu trang công khai: logo + tên dự án + "Hết hạn sau …" + nút sáng / tối. */
 function TopBar({ projectName, remaining, onMenu }: { projectName?: string; remaining?: number; onMenu?: () => void }) {
   const { dark, toggle } = useIsDark();
   const brand = useBranding();
@@ -86,7 +84,6 @@ function Gone({ notFound }: { notFound: boolean }) {
   );
 }
 
-/** Ô nhập mật khẩu (link có mật khẩu, chưa mở khoá). Sai → báo dưới ô; sai quá nhiều (429) → báo chờ. */
 function PasswordGate({ token, info, onUnlocked }: { token: string; info: IPublicWikiShare; onUnlocked: () => void }) {
   const [pw, setPw] = useState('');
   const unlock = useMutation({ mutationFn: (p: string) => wikiShareApi.unlock(token, p) });
@@ -134,7 +131,6 @@ function TreeList({ nodes, current, onSelect }: { nodes: IShareNode[]; current: 
   );
 }
 
-/** Watermark mờ "Bản xem trước cho <người nhận>" phủ cả trang (không chặn chuột, không chọn được chữ). */
 function Watermark({ recipient }: { recipient: string | null }) {
   const text = recipient ? `Bản xem trước cho ${recipient}` : 'Bản xem trước';
   return (
@@ -147,13 +143,6 @@ function Watermark({ recipient }: { recipient: string | null }) {
   );
 }
 
-/**
- * Trang công khai `/s/$token` (TEST-229, API TEST-228): khách xem trang sổ tay được chia sẻ, KHÔNG cần đăng nhập. Luôn là bản mới nhất.
- * Link có mật khẩu → ô nhập trước (sai báo lỗi, 429 báo chờ). Từ 2 trang trở lên → mục lục cây bên trái (điện thoại: ngăn kéo), chọn trang bằng `?page=`;
- * phạm vi toàn bộ sổ tay mà sổ tay trống → "Chưa có trang nào" (TEST-230).
- * Markdown dùng chung bộ hiển thị với sổ tay; link tới trang trong bản chia sẻ mở ngay tại đây, link tới trang ngoài hiện chữ thường + "không thuộc bản xem trước".
- * Watermark "Bản xem trước cho …"; 404 → "Link không tồn tại"; 410 hoặc đếm ngược về 0 → "Link đã hết hạn hoặc bị thu hồi". Thêm `<meta robots noindex>`.
- */
 export function WikiSharePage() {
   useNoIndex();
   const { token } = route.useParams();
@@ -164,7 +153,6 @@ export function WikiSharePage() {
   const [drawer, setDrawer] = useState(false);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
 
-  // Mỗi lần gọi info server ghi nhật ký mở → không tự gọi lại (staleTime vô hạn), chỉ gọi lại sau khi mở khoá.
   const info = useQuery({ queryKey: wikiShareKeys.info(token), queryFn: () => wikiShareApi.info(token), retry: false, staleTime: Infinity, gcTime: Infinity });
   const data = info.data;
   const pageIds = useMemo(() => new Set(data?.pages.map((p) => p.id)), [data]);
@@ -193,7 +181,6 @@ export function WikiSharePage() {
   }, [data, prefix, select]);
   const keepUrl = useCallback((u: string) => !!data && u === data.notSharedHref, [data]);
 
-  // Cookie mở khoá hết hạn giữa chừng (trang trả 401) → hỏi lại mật khẩu.
   useEffect(() => {
     if (page.data?.locked && data && !data.locked) qc.setQueryData(wikiShareKeys.info(token), { ...data, locked: true, pages: [], rootPageId: null });
   }, [page.data, data, qc, token]);
@@ -210,7 +197,6 @@ export function WikiSharePage() {
   if (remaining <= 0 || status(page.error) === 410) return <Gone notFound={false} />;
   if (data.locked) return <PasswordGate token={token} info={data} onUnlocked={() => void qc.invalidateQueries({ queryKey: ['wiki-share', token] })} />;
 
-  // Phạm vi "toàn bộ sổ tay" mà sổ tay chưa có trang (TEST-230) — link vẫn hiệu lực, trang tạo sau sẽ tự hiện.
   if (data.pages.length === 0) return (
     <Centered projectName={data.projectName}>
       <Card data-testid="wiki-share-empty">

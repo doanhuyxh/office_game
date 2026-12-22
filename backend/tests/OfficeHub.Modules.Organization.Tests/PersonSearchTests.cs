@@ -2,7 +2,6 @@ using OfficeHub.BuildingBlocks.Text;
 
 namespace OfficeHub.Modules.Organization.Tests;
 
-/// <summary>Tìm người cho gợi ý @nhắc (TEST-71): bỏ dấu, tách từ, mọi từ phải khớp, xếp hạng.</summary>
 public class PersonSearchTests
 {
     private sealed record P(string Name, string Code, string? Dept = null, string? Title = null);
@@ -53,7 +52,6 @@ public class PersonSearchTests
     [Fact]
     public void Given_name_prefix_beats_other_word_prefix_and_substring()
     {
-        // "huy": tên gọi Huy (Đoàn Quang Huy, Nguyễn Văn Huy) → tên gọi Huyền → đầu từ khác (Huỳnh, Trần Huy Hoàng)
         var r = Find("huy");
         Assert.Equal(["Đoàn Quang Huy", "Lê Thanh Huyền", "Nguyễn Văn Huy"], r.Take(3).OrderBy(x => x).ToList());
         Assert.Equal(["Huỳnh Thị Mai", "Trần Huy Hoàng"], r.Skip(3).OrderBy(x => x).ToList());

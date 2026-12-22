@@ -13,25 +13,14 @@ using OfficeHub.Modules.Identity.Infrastructure;
 
 namespace OfficeHub.Modules.Identity.Features.Auth;
 
-/// <param name="Required">Vai trò admin / hr → bắt buộc, không tự tắt được.</param>
-/// <param name="RecoveryCodesLeft">Số mã dự phòng chưa dùng (0 khi chưa bật).</param>
 public sealed record TwoFactorStatusDto(bool Enabled, bool Required, int RecoveryCodesLeft);
-/// <param name="SharedKey">Khoá base32 nhóm 4 ký tự (nhập tay vào ứng dụng).</param>
-/// <param name="AuthenticatorUri"><c>otpauth://totp/…</c> → FE vẽ mã QR.</param>
 public sealed record TwoFactorSetupDto(string SharedKey, string AuthenticatorUri);
-/// <summary><c>reset = true</c> → tạo khoá mới (bỏ khoá đang chờ xác nhận).</summary>
 public sealed record TwoFactorSetupRequest(bool Reset = false);
 public sealed record TwoFactorCodeRequest(string Code);
 public sealed record TwoFactorDisableRequest(string CurrentPassword, string Code);
-/// <summary>Mã dự phòng chỉ trả về MỘT lần.</summary>
 public sealed record RecoveryCodesDto(string[] RecoveryCodes);
 public sealed record LoginTwoFactorRequest(string Code, bool IsRecoveryCode = false, bool RememberMe = true);
 
-/// <summary>
-/// Xác thực 2 lớp bằng ứng dụng TOTP (Google Authenticator, Microsoft Authenticator…) dùng sẵn
-/// AuthenticatorTokenProvider + mã dự phòng của ASP.NET Identity. Khoá / mã dự phòng lưu ở identity.user_tokens.
-/// Admin / HR bắt buộc (xem <see cref="TwoFactorPolicy"/>).
-/// </summary>
 internal static class TwoFactorEndpoints
 {
     private const string InvalidCode = "Mã xác thực không đúng hoặc đã hết hạn";
@@ -45,7 +34,6 @@ internal static class TwoFactorEndpoints
         g.MapPost("/disable", DisableAsync).RequireRateLimiting(RateLimits.Auth);
         g.MapPost("/recovery-codes", RegenerateCodesAsync).RequireRateLimiting(RateLimits.Auth);
 
-        // Bước 2 của đăng nhập: cookie tạm (Identity.TwoFactorUserId) do bước mật khẩu cấp.
         api.MapPost("/auth/login/2fa", LoginAsync).WithTags("Auth").AllowAnonymous().RequireRateLimiting(RateLimits.Auth);
     }
 
@@ -57,7 +45,6 @@ internal static class TwoFactorEndpoints
             user.TwoFactorEnabled ? await users.CountRecoveryCodesAsync(user) : 0));
     }
 
-    /// <summary>Lấy (hoặc tạo) khoá chờ xác nhận. Đã bật 2FA → 409 (tắt rồi bật lại để đổi điện thoại).</summary>
     private static async Task<Results<Ok<TwoFactorSetupDto>, UnauthorizedHttpResult, ProblemHttpResult>> SetupAsync(
         TwoFactorSetupRequest? req, ClaimsPrincipal principal, UserManager<AppUser> users, SignInManager<AppUser> signIn, IOptions<AppSettings> app)
     {
@@ -68,7 +55,7 @@ internal static class TwoFactorEndpoints
         var key = await users.GetAuthenticatorKeyAsync(user);
         if (string.IsNullOrEmpty(key) || req?.Reset == true)
         {
-            await users.ResetAuthenticatorKeyAsync(user); // đổi security stamp → cấp lại cookie cho phiên hiện tại
+            await users.ResetAuthenticatorKeyAsync(user);
             await signIn.RefreshSignInAsync(user);
             key = await users.GetAuthenticatorKeyAsync(user);
         }
@@ -90,13 +77,12 @@ internal static class TwoFactorEndpoints
             case CodeCheck.Invalid: return CodeError();
         }
 
-        await users.SetTwoFactorEnabledAsync(user, true); // đổi security stamp: phiên khác của chính người này phải đăng nhập lại
+        await users.SetTwoFactorEnabledAsync(user, true);
         var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, TwoFactorRules.RecoveryCodeCount);
-        await signIn.RefreshSignInAsync(user); // cookie mới không còn claim must_setup_2fa
+        await signIn.RefreshSignInAsync(user);
         return TypedResults.Ok(new RecoveryCodesDto([.. codes ?? []]));
     }
 
-    /// <summary>Tự tắt: cần mật khẩu + mã hiện tại. Tài khoản bắt buộc 2FA (admin / HR, hoặc theo cấu hình Bảo mật) không được tắt.</summary>
     private static async Task<Results<NoContent, ValidationProblem, UnauthorizedHttpResult, ProblemHttpResult>> DisableAsync(
         TwoFactorDisableRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, SignInManager<AppUser> signIn, RuntimeConfig runtime)
     {
@@ -108,7 +94,7 @@ internal static class TwoFactorEndpoints
         if (await users.IsLockedOutAsync(user)) return LockedOut(users);
         if (!await users.CheckPasswordAsync(user, req.CurrentPassword ?? ""))
         {
-            await users.AccessFailedAsync(user); // sai mật khẩu tính vào khoá tài khoản
+            await users.AccessFailedAsync(user);
             return new Validation().Add("currentPassword", "Mật khẩu hiện tại không đúng").Problem();
         }
         switch (await CheckCodeAsync(users, user, req.Code))
@@ -133,14 +119,10 @@ internal static class TwoFactorEndpoints
             case CodeCheck.Locked: return LockedOut(users);
             case CodeCheck.Invalid: return CodeError();
         }
-        var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, TwoFactorRules.RecoveryCodeCount); // mã cũ hết hiệu lực
+        var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, TwoFactorRules.RecoveryCodeCount);
         return TypedResults.Ok(new RecoveryCodesDto([.. codes ?? []]));
     }
 
-    /// <summary>
-    /// Bước 2 đăng nhập. Mã sai (TOTP hoặc dự phòng) cộng vào số lần sai → khoá theo cấu hình Bảo mật → Mật khẩu (mặc định 5 lần / 15 phút).
-    /// Hết hạn cookie tạm (5 phút) → 401 <c>2fa_expired</c>, FE quay về bước mật khẩu.
-    /// </summary>
     private static async Task<Results<Ok<MeResponse>, ProblemHttpResult>> LoginAsync(
         LoginTwoFactorRequest req, UserManager<AppUser> users, SignInManager<AppUser> signIn, OfficeIdentityDbContext db, TimeProvider clock,
         RuntimeConfig runtime)
@@ -177,9 +159,6 @@ internal static class TwoFactorEndpoints
         if (result.IsLockedOut) return LockedOut(users);
         if (!result.Succeeded) return TypedResults.Problem(InvalidCode, statusCode: StatusCodes.Status401Unauthorized, title: "2fa_invalid");
 
-        // Mỗi lúc chỉ 1 thiết bị — xem AuthEndpoints.LoginAsync. Đặt sau khi xác thực 2FA xong (không đổi stamp ở bước mật khẩu,
-        // tránh đá thiết bị khác khi người này còn chưa hoàn tất nhập mã).
-        // Đăng nhập lại (không RefreshSignInAsync — lý do ở AuthEndpoints.LoginAsync); giữ claim amr=mfa như Identity cấp khi qua 2FA.
         await users.UpdateSecurityStampAsync(user);
         await signIn.SignInWithClaimsAsync(user, req.RememberMe, [new Claim("amr", "mfa")]);
 
@@ -197,10 +176,6 @@ internal static class TwoFactorEndpoints
 
     private enum CodeCheck { Ok, Invalid, Locked }
 
-    /// <summary>
-    /// Kiểm mã TOTP ở bật / tắt 2FA / tạo lại mã dự phòng (TEST-305): đang khoá → <see cref="CodeCheck.Locked"/> (423, kể cả mã đúng);
-    /// mã sai cộng số lần sai như bước 2 đăng nhập → đủ ngưỡng thì khoá (chống dò mã bằng cookie bị lộ, rate limit theo IP không đủ).
-    /// </summary>
     private static async Task<CodeCheck> CheckCodeAsync(UserManager<AppUser> users, AppUser user, string? raw)
     {
         if (await users.IsLockedOutAsync(user)) return CodeCheck.Locked;

@@ -3,7 +3,6 @@ using OfficeHub.Modules.Sales.Infrastructure;
 
 namespace OfficeHub.Modules.Sales.Tests;
 
-/// <summary>TEST-278: huỷ nghiệm thu mốc — chặn khi đợt đã có tiền thu, chỉ trả lại hạn cũ khi kế toán chưa sửa hạn sau nghiệm thu.</summary>
 public class MilestoneUnacceptTests
 {
     private static readonly DateOnly Accepted = new(2026, 12, 8);

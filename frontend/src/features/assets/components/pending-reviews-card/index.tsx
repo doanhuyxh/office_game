@@ -7,7 +7,6 @@ import { assetApi } from '../../api/asset.api';
 import { useAssetMutation, usePendingReviews } from '../../hooks/useAssets';
 import { DECISION } from '../../utils/labels';
 
-/** "Việc cần rà soát": các ghế dịch vụ của cấp dưới đang chờ MÌNH chọn Giữ / Thu hồi (đợt rà soát đang mở). Không có việc → ẩn. */
 export function PendingReviewsCard() {
   const { data = [] } = usePendingReviews();
   const decide = useAssetMutation((a: { id: string; decision: 'Keep' | 'Revoke' }) => assetApi.decide(a.id, a.decision, null));

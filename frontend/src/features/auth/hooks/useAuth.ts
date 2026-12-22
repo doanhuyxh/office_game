@@ -2,7 +2,6 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/r
 import { authApi, authKeys } from '../api/auth.api';
 import type { IChangePasswordRequest, ILoginRequest, IResetPasswordRequest } from '../types/auth.types';
 
-/** Dùng được cả trong component (useMe) lẫn route guard (queryClient.fetchQuery(meQuery)). */
 export const meQuery = queryOptions({ queryKey: authKeys.me, queryFn: authApi.me, staleTime: 60_000 });
 
 export const useMe = () => useQuery(meQuery);
@@ -27,5 +26,4 @@ export const useForgotPassword = () => useMutation({ mutationFn: (email: string)
 
 export const useResetPassword = () => useMutation({ mutationFn: (body: IResetPasswordRequest) => authApi.resetPassword(body) });
 
-/** Quy tắc mật khẩu hiện hành (admin đổi ở Hệ thống → Cấu hình → Bảo mật) — nhãn + minLength của ô mật khẩu mới. */
 export const usePasswordPolicy = () => useQuery({ queryKey: authKeys.passwordPolicy, queryFn: authApi.passwordPolicy, staleTime: 5 * 60_000 });

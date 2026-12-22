@@ -1,4 +1,3 @@
-/** Khớp DTO module Sales (back-end). Tiền: VND số nguyên. Ngày: yyyy-MM-dd (giờ VN). */
 export type CustomerKind = 'Company' | 'Individual';
 export type ActivityKind = 'Call' | 'Meeting' | 'Email' | 'Message' | 'Note';
 export type OpportunityStage = 'Lead' | 'Contacted' | 'Quoted' | 'Negotiating' | 'Won' | 'Lost';
@@ -6,15 +5,12 @@ export type BillingKind = 'Milestone' | 'Monthly' | 'OneTime';
 export type ContractStatus = 'Active' | 'Completed' | 'Cancelled';
 export type InstallmentState = 'Upcoming' | 'DueSoon' | 'Overdue' | 'Partial' | 'Paid' | 'Cancelled';
 
-/** Kênh khách đến (TEST-321) — khớp enum `AcquisitionChannel` ở BE. */
 export type AcquisitionChannel = 'Organic' | 'PaidAds' | 'Social' | 'Referral' | 'Event' | 'Outbound' | 'Other';
-/** Nguồn khách lần đầu — bản ghi JSON (`CustomerAttribution` ở BE); trường trống không có trong JSON. */
 export interface ICustomerAttribution {
   v: number; channel: AcquisitionChannel; platform?: string; source?: string; medium?: string; campaign?: string; campaignId?: string; adGroup?: string; ad?: string;
   term?: string; content?: string; landingUrl?: string; referrerUrl?: string; referredBy?: string;
   clickIds?: { gclid?: string; fbclid?: string; ttclid?: string }; capturedAt: string; capturedBy: string; extra?: Record<string, string>;
 }
-/** Dữ liệu nguồn khách gửi lên (BE chuẩn hoá + tách UTM từ `landingUrl`). */
 export interface IAttributionInput {
   channel?: AcquisitionChannel | null; platform?: string | null; source?: string | null; medium?: string | null; campaign?: string | null; campaignId?: string | null;
   adGroup?: string | null; ad?: string | null; term?: string | null; content?: string | null; landingUrl?: string | null; referrerUrl?: string | null;
@@ -25,16 +21,13 @@ export interface ICustomer {
   id: string; code: string; name: string; kind: CustomerKind; taxCode: string | null; phone: string | null; email: string | null; source: string | null;
   ownerEmployeeId: string; ownerName: string; isActive: boolean; createdAt: string; openOpportunities: number; activeContracts: number;
   attribution: ICustomerAttribution | null;
-  /** Đã "vẫn tạo khách mới" dù trùng SĐT / email (TEST-322). */
   possibleDuplicate: boolean;
 }
-/** Lượt khách đến (nguồn lần đầu + mỗi lần quay lại); lượt cùng kênh / nguồn / chiến dịch trong 24 giờ gộp (count). */
 export interface ICustomerTouch {
   id: string; at: string; lastAt: string; count: number; attribution: ICustomerAttribution | null; createdByName: string; note: string | null;
 }
 export interface ITouchRequest { attribution: IAttributionInput; note?: string | null }
 export interface ITouchResult { id: string; merged: boolean }
-/** Khách trùng mà người tạo được xem (409 duplicate_customer). */
 export interface IDuplicateCustomer { id: string; code: string; name: string }
 export interface IContact { id: string; name: string; title: string | null; phone: string | null; email: string | null; isPrimary: boolean }
 export interface IActivity {
@@ -52,9 +45,7 @@ export interface IContract {
 export interface ICustomerDetail {
   customer: ICustomer; address: string | null; note: string | null; contacts: IContact[]; activities: IActivity[]; opportunities: IOpportunity[]; contracts: IContract[]; canEdit: boolean;
   touches: ICustomerTouch[]; duplicateReason: string | null;
-  /** Khách đã gộp vào khách này (TEST-324) — chỉ đọc. */
   mergedInto: IDuplicateCustomer | null;
-  /** Được gộp khách này vào khách khác (Quản trị tài chính, khách chưa gộp). */
   canMerge: boolean;
 }
 export interface IMergeRequest { targetId: string; reason?: string | null }
@@ -66,7 +57,6 @@ export interface IInstallment {
   id: string; order: number; title: string; dueOn: string; amount: number; collected: number; remaining: number; state: InstallmentState; agingBucket: string | null;
   cancelReason: string | null; collections: ICollection[]; appendixId: string | null;
 }
-/** Yêu cầu thay đổi (CR) của dự án — không có tiền. */
 export interface IChangeRequestRef { id: string; projectId: string; code: string; title: string; status: string; billable: boolean; estimateManDays: number | null }
 export interface IAppendix {
   id: string; code: string; title: string; signedOn: string; valueBeforeTaxDelta: number; totalDelta: number; changeRequestId: string | null; changeRequestCode: string | null;
@@ -75,7 +65,6 @@ export interface IAppendix {
 export interface IAppendixRequest {
   code: string; title: string; signedOn: string; valueBeforeTaxDelta: number; installments: IInstallmentInput[]; changeRequestId?: string | null; note?: string | null;
 }
-/** valueBeforeTax / contract.totalValue = hiện tại (đã gồm phụ lục); original* = gốc. */
 export interface IContractDetail {
   contract: IContract; valueBeforeTax: number; vatRate: number; note: string | null; opportunityId: string | null; installments: IInstallment[]; canEdit: boolean; canCollect: boolean;
   originalValueBeforeTax: number; originalTotalValue: number; appendices: IAppendix[]; pendingChangeRequests: IChangeRequestRef[];
@@ -89,9 +78,7 @@ export interface IReceivables { outstanding: number; overdue: number; dueSoon: n
 export interface ICustomerRequest {
   name: string; kind: CustomerKind; taxCode?: string | null; address?: string | null; phone?: string | null; email?: string | null; source?: string | null; note?: string | null;
   ownerEmployeeId?: string | null; isActive?: boolean;
-  /** Không gửi (undefined) khi sửa = giữ nguyên nguồn cũ. */
   attribution?: IAttributionInput;
-  /** Chỉ khi tạo: vẫn tạo dù trùng SĐT / email — bắt buộc lý do. */
   forceCreate?: boolean; forceReason?: string | null;
 }
 export interface IContactRequest { name: string; title?: string | null; phone?: string | null; email?: string | null; isPrimary?: boolean }
@@ -109,10 +96,8 @@ export interface IContractUpdate { title: string; status: ContractStatus; endOn?
 export interface ICollectRequest { amount: number; date: string; accountId: string; categoryId?: string | null; invoiceNumber?: string | null }
 
 export type QuoteStatus = 'Draft' | 'PendingApproval' | 'Ready' | 'Sent' | 'Accepted' | 'Rejected' | 'Superseded' | 'Cancelled';
-/** `group`: nhóm hạng mục (BE xếp các dòng cùng nhóm liền nhau, Excel thành mục A, B…); `detail`: mô tả chi tiết. */
 export interface IQuoteLineInput { description: string; unit: string | null; quantity: number; unitPrice: number; group: string | null; detail: string | null }
 export interface IQuoteLine extends IQuoteLineInput { id: string; order: number; amount: number }
-/** Link tài liệu báo giá (Google Docs / Sheets…); `kind` do BE nhận theo tên miền. */
 export type QuoteLinkKind = 'doc' | 'sheet' | 'slide' | 'other';
 export interface IQuoteLinkInput { url: string; title: string | null }
 export interface IQuoteLink extends IQuoteLinkInput { kind: QuoteLinkKind }
@@ -129,20 +114,17 @@ export interface IQuoteDetail {
 export interface IQuoteRequest {
   customerId: string; title: string; validUntil: string; vatRate: number; lines: IQuoteLineInput[]; discountPercent: number; issuedOn?: string | null;
   opportunityId?: string | null; businessLineId?: string | null; terms?: string | null; note?: string | null;
-  /** Không có hạng mục (báo giá soạn ở link) → bắt buộc `links` + `subtotal` (Cộng nhập tay); có hạng mục thì BE bỏ qua `subtotal`. */
   links?: IQuoteLinkInput[]; subtotal?: number | null;
 }
 export interface ISalesSettings {
   quoteDiscountLimitPercent: number; quoteTemplateName: string | null; canEditLimit: boolean; canEditTemplate: boolean; updatedAt: string | null; updatedByName: string | null;
 }
 
-/** Webhook nhận khách hàng từ hệ thống ngoài — khớp `InboundWebhookDto` (`GET /api/sales/webhooks`). */
 export interface IInboundWebhook {
   id: string; name: string; ownerEmployeeId: string; ownerName: string; createdByName: string; channel: AcquisitionChannel;
   platform: string | null; source: string | null; campaign: string | null; secretHint: string; isActive: boolean; createdAt: string;
   lastCalledAt: string | null; createdCount: number; duplicateCount: number; failedCount: number; canEdit: boolean;
 }
-/** Khoá chỉ trả MỘT lần (tạo / cấp lại). */
 export interface IInboundWebhookSecret { webhook: IInboundWebhook; secret: string }
 export interface IInboundWebhookRequest {
   name: string; channel: AcquisitionChannel | null; ownerEmployeeId?: string | null; platform?: string | null; source?: string | null; campaign?: string | null; isActive: boolean;

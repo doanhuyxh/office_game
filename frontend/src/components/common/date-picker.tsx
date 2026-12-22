@@ -4,12 +4,6 @@ import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { todayVn } from '@/utils/date';
 
-/**
- * Bộ chọn ngày / tháng tiếng Việt thay cho lịch của trình duyệt (`<input type="date|month">` hiện theo ngôn ngữ trình duyệt — thường tiếng Anh).
- * `Input` (components/common/input.tsx) tự dùng bộ này khi `type="date"` / `type="month"`, nên chỗ gọi giữ nguyên:
- * value = "yyyy-MM-dd" / "yyyy-MM" (rỗng = chưa chọn), onChange nhận object có `target.value` như sự kiện input.
- * Ngày: tuần bắt đầu Thứ 2, bấm tiêu đề → chọn tháng → chọn năm (nhảy nhanh cho ngày sinh). Hỗ trợ min / max / required / disabled.
- */
 type Kind = 'date' | 'month';
 type View = 'days' | 'months' | 'years';
 
@@ -19,7 +13,6 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const ymd = (y: number, m: number, d: number) => `${y}-${pad(m)}-${pad(d)}`;
 const ym = (y: number, m: number) => `${y}-${pad(m)}`;
 
-/** "2026-11-07" → "07/11/2026"; "2026-11" → "Tháng 11/2026". */
 export function formatPickerValue(kind: Kind, v: string) {
   if (!v) return '';
   const [y, m, d] = v.split('-');
@@ -67,7 +60,6 @@ export function PickerInput({ kind, id, value = '', onChange, min, max, required
     } else setYear(year + dir * (view === 'months' ? 1 : 12));
   };
 
-  // Lưới ngày: bắt đầu từ Thứ 2 của tuần chứa ngày 1
   const days = React.useMemo(() => {
     const first = new Date(Date.UTC(year, month - 1, 1));
     const offset = (first.getUTCDay() + 6) % 7;
@@ -82,7 +74,6 @@ export function PickerInput({ kind, id, value = '', onChange, min, max, required
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <div className={cn('relative w-full', className)}>
-        {/* Ô ẩn để `required` của form vẫn chặn gửi khi chưa chọn */}
         <input tabIndex={-1} aria-hidden name={name} required={required} value={value} onChange={() => {}}
           className="pointer-events-none absolute inset-0 size-full opacity-0" />
         <PopoverPrimitive.Trigger asChild disabled={disabled}>

@@ -14,7 +14,7 @@ public class OAuthRulesTests
     public void Accepts_valid_redirects(string uri) => Assert.True(OAuthRules.IsValidRedirectUri(uri));
 
     [Theory]
-    [InlineData("http://evil.example.com/cb")]          // http chỉ cho loopback
+    [InlineData("http://evil.example.com/cb")]
     [InlineData("javascript:alert(1)")]
     [InlineData("data:text/html,hi")]
     [InlineData("file:///etc/passwd")]
@@ -31,15 +31,15 @@ public class OAuthRulesTests
         Assert.True(OAuthRules.RedirectMatches(reg, "https://claude.ai/api/mcp/auth_callback"));
         Assert.False(OAuthRules.RedirectMatches(reg, "https://claude.ai/api/mcp/auth_callback/x"));
         Assert.False(OAuthRules.RedirectMatches(reg, "https://claude.ai.evil.com/api/mcp/auth_callback"));
-        Assert.True(OAuthRules.RedirectMatches(reg, "http://127.0.0.1:59999/callback"));   // RFC 8252: cổng ngẫu nhiên
+        Assert.True(OAuthRules.RedirectMatches(reg, "http://127.0.0.1:59999/callback"));
         Assert.False(OAuthRules.RedirectMatches(reg, "http://127.0.0.1:59999/other"));
-        Assert.False(OAuthRules.RedirectMatches(reg, "http://localhost:59999/callback"));  // khác host
+        Assert.False(OAuthRules.RedirectMatches(reg, "http://localhost:59999/callback"));
     }
 
     [Fact]
     public void Pkce_s256_roundtrip()
     {
-        var verifier = OAuthRules.Base64Url(RandomNumberGenerator.GetBytes(32)); // 43 ký tự
+        var verifier = OAuthRules.Base64Url(RandomNumberGenerator.GetBytes(32));
         var challenge = OAuthRules.Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
         Assert.True(OAuthRules.IsValidChallenge(challenge));
         Assert.True(OAuthRules.VerifyPkce(verifier, challenge));

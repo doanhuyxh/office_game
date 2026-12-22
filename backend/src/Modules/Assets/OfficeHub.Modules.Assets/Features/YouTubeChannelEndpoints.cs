@@ -13,11 +13,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Assets.Features;
 
-/// <summary>
-/// Kênh YouTube (TEST-297) — <c>/api/assets/social/youtube</c>. Danh sách: HR → mọi kênh, người khác → kênh mình đang giữ (TEST-300). HR: thêm / sửa, bàn giao / thu hồi, ngừng dùng. HR + người đang giữ:
-/// chi tiết kênh, đồng bộ, danh sách / chi tiết video (người khác → 404). Chỉ đọc dữ liệu công khai bằng API key; không mở cho token AI.
-/// Bản ghi là <see cref="SocialAccount"/> có <c>Platform = YouTube</c>, <c>ExternalId</c> = ID kênh <c>UC…</c>.
-/// </summary>
 internal static class YouTubeChannelEndpoints
 {
     private const string What = "kênh YouTube";
@@ -31,7 +26,6 @@ internal static class YouTubeChannelEndpoints
         hr.MapPost("/{id:guid}/assign", AssignAsync);
         hr.MapPost("/{id:guid}/return", ReturnAsync);
         hr.MapPost("/{id:guid}/status", StatusAsync);
-        // HR + người giữ: kiểm tra trong handler (danh sách lọc theo người giữ; chi tiết của người khác → 404)
         yt.MapGet("", ListAsync);
         yt.MapGet("/{id:guid}", GetAsync);
         yt.MapPost("/{id:guid}/sync", SyncAsync);
@@ -44,7 +38,6 @@ internal static class YouTubeChannelEndpoints
 
     private static IQueryable<SocialAccount> Channels(AssetsDbContext db) => db.SocialAccounts.Where(a => a.Platform == SocialPlatform.YouTube);
 
-    /// <summary>Kênh người xem được mở: HR → mọi kênh; người khác → kênh mình đang giữ. Không thấy → null (404, không lộ kênh có tồn tại).</summary>
     private static async Task<(SocialAccount Account, Viewer Me)?> FindAsync(Guid id, ClaimsPrincipal user, AssetsDbContext db, AssetAccess access,
         CancellationToken ct)
     {
@@ -65,10 +58,6 @@ internal static class YouTubeChannelEndpoints
             YouTubeRules.Growth(c?.ViewCount, baseline?.ViewCount), YouTubeRules.Growth(c?.VideoCount, baseline?.VideoCount));
     }
 
-    /// <summary>
-    /// Mốc so sánh mức tăng 7 ngày của từng kênh (TEST-301): đọc lịch sử 21 ngày gần nhất tính từ ngày có dữ liệu cuối của kênh, chọn mốc bằng
-    /// <see cref="YouTubeRules.GrowthBaselineDate"/>. Kênh chưa đủ lịch sử → không có trong kết quả.
-    /// </summary>
     private static async Task<Dictionary<Guid, SocialYouTubeChannelStat>> BaselinesAsync(AssetsDbContext db, List<Guid> ids, CancellationToken ct)
     {
         if (ids.Count == 0) return [];
@@ -86,7 +75,6 @@ internal static class YouTubeChannelEndpoints
     private static async Task<Dictionary<Guid, DepartmentRef>> DeptsAsync(IEmployeeDirectory dir, CancellationToken ct) =>
         (await dir.ListDepartmentsAsync(ct)).ToDictionary(d => d.Id);
 
-    /// <summary>HR → mọi kênh; người khác (menu Mạng xã hội → YouTube, TEST-300) → kênh mình đang giữ, không giữ kênh nào → rỗng.</summary>
     private static async Task<Ok<YouTubeChannelListDto>> ListAsync(ClaimsPrincipal user, AssetsDbContext db, AssetAccess access, IEmployeeDirectory dir,
         IYouTubeApi api, CancellationToken ct)
     {
@@ -129,7 +117,6 @@ internal static class YouTubeChannelEndpoints
         AssetAccess access, IEmployeeDirectory dir, IYouTubeApi api, CancellationToken ct) =>
         await FindAsync(id, user, db, access, ct) is { } f ? TypedResults.Ok(await DetailAsync(f.Account, f.Me, db, access, dir, api, ct)) : Problems.NotFound(What);
 
-    /// <summary>Kiểm tra form + tìm ID kênh (gọi YouTube nếu nhập handle / link). <c>ChannelId</c> null khi có lỗi.</summary>
     private static async Task<(Validation V, string? ChannelId)> ValidateAsync(YouTubeChannelRequest r, SocialAccount? current, AssetsDbContext db,
         IEmployeeDirectory dir, YouTubeService yt, CancellationToken ct)
     {
@@ -141,7 +128,6 @@ internal static class YouTubeChannelEndpoints
         if (v.Has("channel")) return (v, null);
         var input = r.Channel!.Trim();
         string? channelId;
-        // Sửa mà giữ nguyên kênh (ID / handle đang lưu) → không gọi YouTube
         if (current is not null && (input == current.ExternalId
             || (await db.YouTubeChannels.AsNoTracking().Where(c => c.AccountId == current.Id).Select(c => c.Handle).FirstOrDefaultAsync(ct)) is { } h
                && string.Equals(input, h, StringComparison.OrdinalIgnoreCase)))
@@ -174,7 +160,6 @@ internal static class YouTubeChannelEndpoints
         return TypedResults.Ok(await DetailAsync(a, await access.ViewerAsync(user, ct), db, access, dir, api, ct));
     }
 
-    /// <summary>Sửa kênh. Đổi sang kênh khác → xoá số liệu + video của kênh cũ rồi đồng bộ lại.</summary>
     private static async Task<Results<Ok<YouTubeChannelDetailDto>, ValidationProblem, ProblemHttpResult>> UpdateAsync(Guid id, YouTubeChannelRequest req,
         ClaimsPrincipal user, AssetsDbContext db, AssetAccess access, IEmployeeDirectory dir, YouTubeService yt, IYouTubeApi api, AssetClock clock,
         CancellationToken ct)
@@ -196,7 +181,6 @@ internal static class YouTubeChannelEndpoints
         return TypedResults.Ok(await DetailAsync(a, await access.ViewerAsync(user, ct), db, access, dir, api, ct));
     }
 
-    /// <summary>Đồng bộ ngay (HR + người giữ). Chặn khi chưa có khoá, kênh ngừng dùng, đang đồng bộ, hoặc vừa thử trong 1 phút.</summary>
     private static async Task<Results<Ok<YouTubeChannelDetailDto>, ProblemHttpResult>> SyncAsync(Guid id, ClaimsPrincipal user, AssetsDbContext db,
         AssetAccess access, IEmployeeDirectory dir, YouTubeService yt, IYouTubeApi api, AssetClock clock, CancellationToken ct)
     {
@@ -210,7 +194,6 @@ internal static class YouTubeChannelEndpoints
         return TypedResults.Ok(await DetailAsync(f.Account, f.Me, db, access, dir, api, ct));
     }
 
-    /// <summary>Video của kênh (phân trang ở back-end): tìm theo tiêu đề, sắp xếp <c>newest</c> (mặc định) / <c>views</c>.</summary>
     private static async Task<Results<Ok<PagedResult<YouTubeVideoDto>>, ValidationProblem, ProblemHttpResult>> VideosAsync(Guid id, int? page,
         int? pageSize, string? search, string? sort, ClaimsPrincipal user, AssetsDbContext db, AssetAccess access, CancellationToken ct)
     {
@@ -229,10 +212,6 @@ internal static class YouTubeChannelEndpoints
         return TypedResults.Ok(rows.Map(ToDto));
     }
 
-    /// <summary>
-    /// Biểu đồ tăng trưởng (TEST-301, HR + người giữ): số liệu theo ngày của <c>days</c> ngày gần nhất (mặc định 90, tối đa 730), tính từ ngày có
-    /// dữ liệu cuối của kênh; sắp tăng dần theo ngày. Ngày không đồng bộ được thì không có dòng (FE nối điểm liền kề).
-    /// </summary>
     private static async Task<Results<Ok<List<YouTubeChannelStatDto>>, ProblemHttpResult>> StatsAsync(Guid id, int? days, ClaimsPrincipal user,
         AssetsDbContext db, AssetAccess access, CancellationToken ct)
     {
@@ -257,8 +236,6 @@ internal static class YouTubeChannelEndpoints
         var title = await db.YouTubeChannels.AsNoTracking().Where(c => c.AccountId == f.Account.Id).Select(c => c.Title).FirstOrDefaultAsync(ct);
         return TypedResults.Ok(new YouTubeVideoDetailDto(ToDto(v), v.Description, v.Tags, YouTubeRules.VideoUrl(v.VideoId), v.SyncedAt, title));
     }
-
-    // ---------------- Bàn giao / thu hồi / ngừng dùng (theo quy tắc của BM: SocialRules) ----------------
 
     private static async Task<Results<Ok<YouTubeChannelDetailDto>, ValidationProblem, ProblemHttpResult>> AssignAsync(Guid id, AssignRequest req,
         ClaimsPrincipal user, AssetsDbContext db, AssetAccess access, AssetOps ops, IEmployeeDirectory dir, IYouTubeApi api, AssetClock clock,
@@ -305,7 +282,6 @@ internal static class YouTubeChannelEndpoints
         return TypedResults.Ok(await DetailAsync(a, me, db, access, dir, api, ct));
     }
 
-    /// <summary>Ngừng dùng (phải thu hồi trước) ↔ dùng lại. Kênh ngừng dùng không được job đồng bộ.</summary>
     private static async Task<Results<Ok<YouTubeChannelDetailDto>, ProblemHttpResult>> StatusAsync(Guid id, SocialStatusRequest req, ClaimsPrincipal user,
         AssetsDbContext db, AssetAccess access, IEmployeeDirectory dir, IYouTubeApi api, AssetClock clock, CancellationToken ct)
     {

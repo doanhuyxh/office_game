@@ -21,7 +21,6 @@ export const useInboundWebhookCalls = (id: string | null) =>
   useQuery({ queryKey: salesKeys.webhookCalls(id ?? ''), queryFn: () => salesApi.webhookCalls(id!), enabled: !!id });
 export const useUpcoming = () => useQuery({ queryKey: salesKeys.upcoming, queryFn: salesApi.upcoming });
 
-/** Mọi ghi dữ liệu kinh doanh → làm mới ['sales'] + ['finance'] (ghi nhận thu sinh dòng sổ, đổi số dư quỹ). */
 export function useSalesMutation<A, R>(fn: (a: A) => Promise<R>) {
   const qc = useQueryClient();
   return useMutation({

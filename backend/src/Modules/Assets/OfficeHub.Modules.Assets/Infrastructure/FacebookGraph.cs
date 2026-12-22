@@ -5,22 +5,14 @@ using OfficeHub.Modules.Assets.Domain;
 
 namespace OfficeHub.Modules.Assets.Infrastructure;
 
-/// <summary>
-/// Cấu hình Graph API (tuỳ chọn, có mặc định — không cần thêm vào .env). <c>Facebook__GraphUrl</c> / <c>Facebook__VideoUrl</c> chỉ đổi khi test
-/// (script e2e trỏ sang máy chủ giả).
-/// </summary>
 public sealed class FacebookSettings
 {
     public const string Section = "Facebook";
     public string GraphUrl { get; set; } = "https://graph.facebook.com";
     public string VideoUrl { get; set; } = "https://graph-video.facebook.com";
     public string ApiVersion { get; set; } = "v23.0";
-    /// <summary>Chỉ dùng khi test: rút chu kỳ job kiểm tra token (mặc định 5 giờ, lần đầu 3 phút sau khởi động), vd <c>00:00:06</c>.</summary>
     public TimeSpan? TokenCheckInterval { get; set; }
-    /// <summary>Chỉ dùng khi test: rút chu kỳ job dọn ảnh / video không dùng (mặc định 1 ngày, lần đầu 5 phút sau khởi động) — TEST-209.</summary>
     public TimeSpan? MediaCleanupInterval { get; set; }
-    /// <summary>Chỉ dùng khi test: timeout lệnh Graph thường (mặc định <see cref="SocialRules.GraphTimeout"/>) / lệnh đăng video
-    /// (mặc định <see cref="SocialRules.VideoPublishTimeout"/>) — TEST-209.</summary>
     public TimeSpan? HttpTimeout { get; set; }
     public TimeSpan? VideoTimeout { get; set; }
 }
@@ -38,54 +30,34 @@ internal sealed record FbPublished(string Id, string? Permalink);
 internal sealed record FbMediaRef(SocialMediaKind Kind, string Url);
 internal sealed record FbPagePost(string Id, string? Message, DateTimeOffset CreatedTime, string? Permalink, string? PictureUrl, string? StatusType,
     int Reactions, int Comments, int Shares, bool? IsHidden = null);
-/// <summary>Bình luận / trả lời trên Facebook (TEST-212). <c>FromId</c> / <c>FromName</c> null khi Facebook không trả <c>from</c>.</summary>
 internal sealed record FbComment(string Id, string? Message, string? FromId, string? FromName, string? FromPictureUrl, DateTimeOffset CreatedTime,
     int LikeCount, int CommentCount, string? AttachmentType, string? AttachmentImageUrl, string? AttachmentUrl);
-/// <summary>Một trang bình luận + cursor <c>after</c> của trang kế (null = hết).</summary>
 internal sealed record FbCommentPage(List<FbComment> Items, string? After);
 
-/// <summary>Các lời gọi Graph API cần cho đăng bài lên Fanpage.</summary>
 internal interface IFacebookGraph
 {
-    /// <summary>Kiểm tra token (System User): trả id + tên.</summary>
     Task<FbMe> MeAsync(string token, CancellationToken ct);
 
-    /// <summary>Các trang System User được giao trong BM (kèm page token).</summary>
     Task<List<FbPage>> PagesAsync(string token, CancellationToken ct);
 
-    /// <summary>Quyền của token (<c>GET /me/permissions</c>): tên + trạng thái granted / declined / expired.</summary>
     Task<List<SocialTokenPermission>> PermissionsAsync(string token, CancellationToken ct);
 
-    /// <summary>
-    /// Bài đã đăng của trang, mới nhất trước (<c>/{page}/published_posts</c>, page token) — tối đa <paramref name="limit"/> bài, kèm số cảm xúc /
-    /// bình luận / chia sẻ (chỉ số đếm).
-    /// </summary>
     Task<List<FbPagePost>> PagePostsAsync(string pageId, string pageToken, int limit, CancellationToken ct);
 
-    /// <summary>Ẩn / hiện lại bài của trang trên dòng thời gian (<c>POST /{post-id}</c> với <c>is_hidden</c>, page token) — TEST-211.</summary>
     Task SetPostHiddenAsync(string postId, string pageToken, bool hidden, CancellationToken ct);
 
-    /// <summary>Xoá vĩnh viễn bài của trang (<c>DELETE /{post-id}</c>, page token) — TEST-211.</summary>
     Task DeletePostAsync(string postId, string pageToken, CancellationToken ct);
 
-    /// <summary>
-    /// Bình luận của một bài (<paramref name="topLevel"/> = true: cấp 1, mới nhất trước) hoặc trả lời của một bình luận (cũ nhất trước) —
-    /// <c>GET /{id}/comments</c>, page token, <paramref name="limit"/> mỗi lần, cursor <paramref name="after"/> — TEST-212.
-    /// </summary>
     Task<FbCommentPage> CommentsAsync(string objectId, string pageToken, bool topLevel, string? after, int limit, CancellationToken ct);
 
-    /// <summary>Trả lời một bình luận dưới tên Trang (<c>POST /{comment-id}/comments</c> với <c>message</c>) → id trả lời mới — TEST-212.</summary>
     Task<string> ReplyCommentAsync(string commentId, string pageToken, string message, CancellationToken ct);
 
-    /// <summary>Đăng bài: chỉ chữ / link → /feed; 1 ảnh → /photos; nhiều ảnh → tải ẩn từng ảnh rồi /feed + attached_media; 1 video → /videos.</summary>
     Task<FbPublished> PublishAsync(string pageId, string pageToken, string message, string? link, IReadOnlyList<FbMediaRef> media, CancellationToken ct);
 }
 
-/// <summary>Gọi Graph API bằng HttpClient. Token đi qua header Authorization (không nằm trong URL → không lọt vào log HTTP).</summary>
 internal sealed class FacebookGraph(IHttpClientFactory factory, IOptions<FacebookSettings> options) : IFacebookGraph
 {
     public const string HttpClientName = "facebook-graph";
-    /// <summary>Client riêng cho lệnh đăng video (timeout dài — Facebook tải tệp từ S3 rồi mới trả kết quả, TEST-209).</summary>
     public const string VideoHttpClientName = "facebook-graph-video";
     private readonly FacebookSettings _s = options.Value;
 
@@ -101,7 +73,7 @@ internal sealed class FacebookGraph(IHttpClientFactory factory, IOptions<Faceboo
     {
         var pages = new List<FbPage>();
         string? after = null;
-        for (var i = 0; i < 20; i++) // tối đa 2 000 trang
+        for (var i = 0; i < 20; i++)
         {
             var path = "me/accounts?fields=id,name,category,link,picture%7Burl%7D,access_token&limit=100" + (after is null ? "" : $"&after={Uri.EscapeDataString(after)}");
             var doc = await SendAsync(HttpMethod.Get, Url(path), token, null, ct);
@@ -124,7 +96,6 @@ internal sealed class FacebookGraph(IHttpClientFactory factory, IOptions<Faceboo
         string? after = null;
         for (var i = 0; i < 10; i++)
         {
-            // Phân trang bằng cursor after (link "next" chứa token → không theo)
             var path = "me/permissions?limit=100" + (after is null ? "" : $"&after={Uri.EscapeDataString(after)}");
             var doc = await SendAsync(HttpMethod.Get, Url(path), token, null, ct);
             if (doc.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array)
@@ -146,7 +117,6 @@ internal sealed class FacebookGraph(IHttpClientFactory factory, IOptions<Faceboo
         string? after = null;
         while (posts.Count < limit)
         {
-            // Phân trang bằng cursor after tới khi đủ (link "next" chứa token → không theo)
             var path = $"{Uri.EscapeDataString(pageId)}/published_posts?fields={Uri.EscapeDataString(PostFields)}&limit={Math.Min(100, limit - posts.Count)}"
                        + (after is null ? "" : $"&after={Uri.EscapeDataString(after)}");
             var doc = await SendAsync(HttpMethod.Get, Url(path), pageToken, null, ct);
@@ -170,7 +140,6 @@ internal sealed class FacebookGraph(IHttpClientFactory factory, IOptions<Faceboo
         return posts;
     }
 
-    /// <summary><c>{"reactions":{"summary":{"total_count":N}}}</c> → N (thiếu → 0).</summary>
     private static int Total(JsonElement post, string edge) =>
         post.TryGetProperty(edge, out var e) && e.ValueKind == JsonValueKind.Object && e.TryGetProperty("summary", out var s) && s.ValueKind == JsonValueKind.Object
             ? Int(s, "total_count") ?? 0 : 0;
@@ -214,7 +183,6 @@ internal sealed class FacebookGraph(IHttpClientFactory factory, IOptions<Faceboo
     public async Task<string> ReplyCommentAsync(string commentId, string pageToken, string message, CancellationToken ct) =>
         Str(await PostAsync(Url($"{Uri.EscapeDataString(commentId)}/comments"), pageToken, [new("message", message)], ct), "id") ?? throw Unexpected();
 
-    /// <summary>Graph trả <c>{"success":false}</c> (hiếm) → lỗi đọc được.</summary>
     private static void EnsureSuccess(JsonElement doc)
     {
         if (doc.ValueKind == JsonValueKind.Object && doc.TryGetProperty("success", out var ok) && ok.ValueKind == JsonValueKind.False)
@@ -253,7 +221,6 @@ internal sealed class FacebookGraph(IHttpClientFactory factory, IOptions<Faceboo
             id = Str(await PostAsync(Url($"{pageId}/feed"), pageToken, fields, ct), "id") ?? throw Unexpected();
         }
 
-        // Link bài: không lấy được không sao (bài đã đăng)
         string? permalink = null;
         try { permalink = Str(await SendAsync(HttpMethod.Get, Url($"{id}?fields=permalink_url"), pageToken, null, ct), "permalink_url"); }
         catch (GraphException) { }

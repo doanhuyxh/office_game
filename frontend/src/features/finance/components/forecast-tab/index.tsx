@@ -12,18 +12,12 @@ import { ForecastSettingsDialog } from '../forecast-settings-dialog';
 import { ForecastTable } from '../forecast-table';
 import { RecurringItemsDialog } from '../recurring-items-dialog';
 
-/** "Thận trọng: âm tiền từ tuần 5 (từ 15/12/2026)". */
 function negativeText(label: string, data: IForecast, week: number | null) {
   if (week == null) return null;
   const w = data.weeks.find((x) => x.week === week);
   return `${label}: âm tiền từ tuần ${week}${w ? ` (${fmtDate(w.from)} – ${fmtDate(w.to)})` : ''}`;
 }
 
-/**
- * Dự báo dòng tiền 13 tuần (`?tab=forecast`, quyền Xem tài chính): cảnh báo tuần âm, biểu đồ hai đường số dư, bảng 13 tuần (bấm ô → khoản chi tiết),
- * ghi chú giả định. Nút "Cấu hình dự báo" / "Khoản định kỳ" nằm trên hàng tab (chỉ Quản trị tài chính) — trang cha giữ trạng thái mở.
- * Mọi số do API tính (`/api/finance/forecast`); lưu cấu hình / khoản định kỳ → làm mới ['finance'] → dự báo tự cập nhật.
- */
 export function ForecastTab({ dialog, onDialogClose }: { dialog: 'settings' | 'recurring' | null; onDialogClose: () => void }) {
   const q = useForecast();
   const d = q.data;

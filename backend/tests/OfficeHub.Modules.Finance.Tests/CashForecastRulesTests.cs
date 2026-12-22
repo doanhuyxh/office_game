@@ -6,8 +6,8 @@ namespace OfficeHub.Modules.Finance.Tests;
 
 public class CashForecastRulesTests
 {
-    private static readonly DateOnly Monday = new(2026, 11, 23);   // Thứ Hai
-    private static readonly DateOnly Sunday = new(2026, 11, 22);   // Chủ nhật
+    private static readonly DateOnly Monday = new(2026, 11, 23);
+    private static readonly DateOnly Sunday = new(2026, 11, 22);
 
     private static ForecastInput Input(DateOnly today, long opening = 0, int payDay = 10, int delay = 30, long payroll = 0,
         OpenInstallment[]? inst = null, OpenOpportunity[]? opps = null, ServiceRenewal[]? services = null, ForecastExpense[]? expenses = null,
@@ -24,8 +24,6 @@ public class CashForecastRulesTests
 
     private static RecurringItem Rec(CategoryKind kind, int day, long amount, bool active = true) =>
         new() { Name = $"{kind} {day}", Kind = kind, DayOfMonth = day, Amount = amount, IsActive = active };
-
-    // ---------------- Tuần ----------------
 
     [Fact]
     public void Monday_first_week_is_seven_days_and_window_ends_on_sunday_of_week_13()
@@ -49,14 +47,12 @@ public class CashForecastRulesTests
     }
 
     [Theory]
-    [InlineData("2026-11-29", 1)]   // Chủ nhật cuối tuần 1
+    [InlineData("2026-11-29", 1)]
     [InlineData("2026-11-30", 2)]
     [InlineData("2026-12-06", 2)]
     [InlineData("2026-12-07", 3)]
-    [InlineData("2027-02-21", 13)]  // ngày cuối cửa sổ
+    [InlineData("2027-02-21", 13)]
     public void Week_of_date(string date, int week) => Assert.Equal(week, CashForecastRules.WeekOf(DateOnly.Parse(date), Monday));
-
-    // ---------------- Đợt thu ----------------
 
     [Fact]
     public void Installment_due_on_week_end_stays_in_that_week_and_outside_window_is_dropped()
@@ -73,7 +69,7 @@ public class CashForecastRulesTests
     {
         var f = CashForecastRules.Build(Input(Monday, opening: 1000,
             inst: [Inst(new(2026, 12, 1), 100), Inst(new(2026, 10, 1), 50)],
-            opps: [Opp(new(2026, 11, 1), 30)]));  // tiền về 01/12 → tuần 2
+            opps: [Opp(new(2026, 11, 1), 30)]));
         var overdue = Assert.Single(f.Items, i => i.Line == ForecastLine.Overdue);
         Assert.Equal((1, true, 50L), (overdue.Week, overdue.Late, overdue.Amount));
         Assert.Equal(50, f.Weeks[0].Overdue);
@@ -86,19 +82,17 @@ public class CashForecastRulesTests
         Assert.Equal(1180, f.Weeks[^1].ClosingExpected);
     }
 
-    // ---------------- Cơ hội ----------------
-
     [Fact]
     public void Opportunity_uses_close_date_plus_delay_and_falls_outside_window()
     {
         var f = CashForecastRules.Build(Input(Monday, delay: 30, opps: [Opp(new(2027, 1, 30), 40), Opp(new(2026, 10, 1), 20), Opp(new(2026, 11, 1), 10)]));
-        Assert.DoesNotContain(f.Items, i => i.Amount == 40);                                    // 30/01 + 30 = 01/03 > 21/02
-        var late = Assert.Single(f.Items, i => i.Amount == 20);                                 // 31/10 đã qua → tuần 1
+        Assert.DoesNotContain(f.Items, i => i.Amount == 40);
+        var late = Assert.Single(f.Items, i => i.Amount == 20);
         Assert.Equal((1, true, new DateOnly(2026, 10, 31)), (late.Week, late.Late, late.Date!.Value));
         Assert.Equal(2, Assert.Single(f.Items, i => i.Amount == 10).Week);
 
         var shorter = CashForecastRules.Build(Input(Monday, delay: 0, opps: [Opp(new(2027, 1, 30), 40)]));
-        Assert.Equal(10, Assert.Single(shorter.Items).Week);                                    // đổi số ngày trễ → đổi tuần
+        Assert.Equal(10, Assert.Single(shorter.Items).Week);
     }
 
     [Fact]
@@ -110,8 +104,6 @@ public class CashForecastRulesTests
         Assert.Equal(50, f.UndatedWeighted);
         Assert.Single(f.Items);
     }
-
-    // ---------------- Lương ----------------
 
     [Fact]
     public void Payroll_falls_three_times_on_day_10()
@@ -126,7 +118,7 @@ public class CashForecastRulesTests
     [Fact]
     public void Payroll_falls_four_times_when_window_spans_four_paydays()
     {
-        var feb1 = new DateOnly(2027, 2, 1);   // Thứ Hai → cửa sổ tới 02/05
+        var feb1 = new DateOnly(2027, 2, 1);
         Assert.Equal([new(2027, 2, 2), new(2027, 3, 2), new(2027, 4, 2), new(2027, 5, 2)],
             CashForecastRules.PayDates(feb1, 2).Select(p => p.PayOn));
     }
@@ -143,13 +135,11 @@ public class CashForecastRulesTests
     public void Payday_equal_to_today_is_treated_as_paid()
     {
         var dates = CashForecastRules.PayDates(Monday, 23).Select(p => p.PayOn).ToList();
-        Assert.Equal([new(2026, 12, 23), new(2027, 1, 23)], dates);   // 23/11 = hôm nay không tính, 23/02 ngoài cửa sổ
+        Assert.Equal([new(2026, 12, 23), new(2027, 1, 23)], dates);
     }
 
     [Fact]
     public void Day_missing_in_month_uses_last_day() => Assert.Equal(new DateOnly(2027, 2, 28), CashForecastRules.DayIn(new(2027, 2, 1), 31));
-
-    // ---------------- Gia hạn dịch vụ ----------------
 
     [Fact]
     public void Monthly_service_repeats_and_yearly_once_inside_window()
@@ -170,8 +160,6 @@ public class CashForecastRulesTests
         Assert.Equal(600, f.Weeks[0].Renewals);
         Assert.Equal([new(2026, 12, 5), new(2027, 1, 5), new(2027, 2, 5)], f.Items.Where(i => !i.Late).Select(i => i.Date!.Value));
     }
-
-    // ---------------- Đề nghị chi + khoản định kỳ ----------------
 
     [Fact]
     public void Approved_expenses_by_needed_by_empty_or_past_go_to_week_1()
@@ -195,22 +183,20 @@ public class CashForecastRulesTests
         var f = CashForecastRules.Build(Input(Monday, recurring: [Rec(CategoryKind.Income, 25, 7), Rec(CategoryKind.Expense, 23, 5), Rec(CategoryKind.Expense, 1, 999, active: false)]));
         Assert.Equal([new(2026, 11, 25), new(2026, 12, 25), new(2027, 1, 25)],
             f.Items.Where(i => i.Line == ForecastLine.RecurringIncome).Select(i => i.Date!.Value));
-        Assert.Equal([new(2026, 12, 23), new(2027, 1, 23)],                    // 23/11 = hôm nay coi như đã chi
+        Assert.Equal([new(2026, 12, 23), new(2027, 1, 23)],
             f.Items.Where(i => i.Line == ForecastLine.RecurringExpense).Select(i => i.Date!.Value));
         Assert.DoesNotContain(f.Items, i => i.Amount == 999);
         Assert.Equal(7, f.Weeks[0].InConservative);
         Assert.Equal(21 - 10, f.Weeks[^1].ClosingConservative);
     }
 
-    // ---------------- Tuần âm đầu tiên ----------------
-
     [Fact]
     public void First_negative_week_per_path()
     {
         var f = CashForecastRules.Build(Input(Monday, opening: 100, payroll: 300, inst: [Inst(new(2026, 10, 1), 500)]));
-        Assert.Equal(3, f.FirstNegativeConservative);   // lương 10/12 (tuần 3): 100 − 300
-        Assert.Equal(12, f.FirstNegativeExpected);      // 100 + 500 − 3 × 300 → âm ở kỳ 10/02 (tuần 12)
-        Assert.Equal(0, f.Weeks[6].ClosingExpected);    // 0 chưa phải âm
+        Assert.Equal(3, f.FirstNegativeConservative);
+        Assert.Equal(12, f.FirstNegativeExpected);
+        Assert.Equal(0, f.Weeks[6].ClosingExpected);
 
         var fine = CashForecastRules.Build(Input(Monday, opening: 10_000, payroll: 300));
         Assert.Null(fine.FirstNegativeConservative);

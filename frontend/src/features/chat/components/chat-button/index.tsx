@@ -4,7 +4,6 @@ import { Button } from '@/components/common/button';
 import { PATHS } from '@/config/paths';
 import { useChatUnread } from '../../hooks/useChatData';
 
-/** Nút chat trên header (cạnh chuông thông báo): badge tổng tin chưa đọc, bấm → /chat. */
 export function ChatButton() {
   const unread = useChatUnread();
   return (

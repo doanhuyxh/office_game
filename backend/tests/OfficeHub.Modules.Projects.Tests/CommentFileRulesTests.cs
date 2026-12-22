@@ -2,17 +2,16 @@ using OfficeHub.Modules.Projects.Domain;
 
 namespace OfficeHub.Modules.Projects.Tests;
 
-/// <summary>Tệp đính kèm bình luận việc (TEST-153).</summary>
 public class CommentFileRulesTests
 {
     [Theory]
     [InlineData("anh.png", "image/png", 1024, true)]
     [InlineData("bao-cao.pdf", "application/pdf", 20L * 1024 * 1024, true)]
-    [InlineData("anh.png", "image/png", 11L * 1024 * 1024, false)]           // ảnh > 10 MB
-    [InlineData("du-lieu.zip", "application/zip", 26L * 1024 * 1024, false)] // tệp > 25 MB
+    [InlineData("anh.png", "image/png", 11L * 1024 * 1024, false)]
+    [InlineData("du-lieu.zip", "application/zip", 26L * 1024 * 1024, false)]
     [InlineData("virus.exe", "application/octet-stream", 100, false)]
     [InlineData("script.sh", "application/octet-stream", 100, false)]
-    [InlineData("la.xyz", "application/octet-stream", 100, false)]           // ngoài danh sách đuôi được phép
+    [InlineData("la.xyz", "application/octet-stream", 100, false)]
     [InlineData("", "application/octet-stream", 100, false)]
     [InlineData("rong.txt", "text/plain", 0, false)]
     public void ValidateUpload(string name, string type, long size, bool ok) =>
@@ -21,7 +20,7 @@ public class CommentFileRulesTests
     [Fact]
     public void Svg_is_not_an_inline_image()
     {
-        Assert.False(CommentFileRules.IsImage("application/octet-stream")); // .svg → octet-stream theo FileTypes, luôn tải về
+        Assert.False(CommentFileRules.IsImage("application/octet-stream"));
         Assert.True(CommentFileRules.IsImage("image/webp"));
         Assert.Equal(CommentFileRules.MaxFileSize, CommentFileRules.MaxSizeOf("application/pdf"));
     }

@@ -6,7 +6,6 @@ public class ProjectRecentRulesTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 8, 1, 0, 0, TimeSpan.Zero);
 
-    // Thứ tự cũ (Status, Name) do DB trả: A, B, C (Active) rồi D (Closed)
     private static readonly string[] OldOrder = ["A", "B", "C", "D"];
 
     private static List<string> Order(Dictionary<string, DateTimeOffset> worked) =>

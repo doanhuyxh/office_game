@@ -11,7 +11,6 @@ import { INSTALLMENT_STATE } from '../../utils/labels';
 
 const FILTERS: InstallmentState[] = ['Overdue', 'DueSoon', 'Partial', 'Upcoming'];
 
-/** Công nợ phải thu: đợt chưa thu đủ của hợp đồng đang hiệu lực, tổng theo tuổi nợ. */
 export function ReceivablesTab({ onOpenContract }: { onOpenContract: (id: string) => void }) {
   const [state, setState] = useState<InstallmentState | null>(null);
   const { data, isLoading } = useReceivables(state ?? undefined);

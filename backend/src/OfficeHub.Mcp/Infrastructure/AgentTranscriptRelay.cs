@@ -6,11 +6,6 @@ using OfficeHub.BuildingBlocks.Configuration;
 
 namespace OfficeHub.Mcp.Infrastructure;
 
-/// <summary>
-/// <c>/mcp/transcripts</c> (TEST-144): agent-runner ghi / đọc lại transcript phiên agent bằng token AI của bot → Mcp xác thực tài khoản bot,
-/// chuyển sang Api (<see cref="AgentTranscriptRoute.Path"/>, khoá <c>Chat__McpToApiKey</c> / <c>Chat__InternalKey</c>) kèm userId của token —
-/// bot chỉ đọc / ghi bản của chính mình. Mcp không lưu gì; Api kiểm tra lại toàn bộ.
-/// </summary>
 public sealed class AgentTranscriptRelay(IHttpClientFactory http, IOptions<ChatSettings> chat, BotPresenceReporter bots, ILogger<AgentTranscriptRelay> log)
 {
     public sealed record Outcome(int Status, AgentTranscriptDto? Body, string? Error);

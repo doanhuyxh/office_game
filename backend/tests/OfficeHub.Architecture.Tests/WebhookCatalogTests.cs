@@ -3,10 +3,6 @@ using OfficeHub.Api;
 
 namespace OfficeHub.Architecture.Tests;
 
-/// <summary>
-/// Luật 10 (AGENTS.md): màn hình "Webhook nhận dữ liệu" (<see cref="WebhookCatalog"/>, TEST-326) phải khớp code — mọi endpoint nhận dữ liệu
-/// không qua phiên đăng nhập (<c>AllowAnonymous</c>, đường <c>/internal</c>, <c>/rt/internal</c>, <c>/mcp/*</c>) được khai báo hoặc loại trừ có lý do.
-/// </summary>
 public partial class WebhookCatalogTests
 {
     private static readonly string Src = FindSrc();
@@ -57,7 +53,6 @@ public partial class WebhookCatalogTests
                 if (File.Exists(full)) texts.Add(File.ReadAllText(full));
                 else errors.Add($"{w.Id}: không thấy file {s}");
             }
-            // Đoạn cuối không phải tham số (vd "members", "bot-waiting", "upload-links") phải xuất hiện trong mã nguồn khai báo.
             var segment = w.Path.Split('/', StringSplitOptions.RemoveEmptyEntries).Last(p => !p.StartsWith('{'));
             if (texts.Count > 0 && !texts.Any(t => t.Contains(segment))) errors.Add($"{w.Id}: Sources không chứa \"{segment}\"");
         }
@@ -75,7 +70,6 @@ public partial class WebhookCatalogTests
             Assert.Contains(w.Host, new[] { "Api", "Realtime", "Mcp" });
             Assert.Contains(w.Method, new[] { "GET", "POST", "PUT", "PATCH", "DELETE" });
             Assert.StartsWith(w.Host switch { "Realtime" => "/rt/", "Mcp" => "/mcp/", _ => "/api/" }, w.Path);
-            // Chỉ tên biến .env (Section__Key), không bao giờ giá trị khoá.
             Assert.All(w.AuthSettings, s => Assert.Matches(@"^[A-Za-z]+__[A-Za-z]+$", s));
         }
     }
@@ -87,7 +81,6 @@ public partial class WebhookCatalogTests
         throw new DirectoryNotFoundException("Không tìm thấy backend/src (OfficeHub.slnx)");
     }
 
-    /// <summary><c>const string X = "/api/…/internal/…"</c>, <c>"/rt/internal/…"</c> hoặc <c>"/mcp/…"</c>.</summary>
     [GeneratedRegex("""const\s+string\s+\w+\s*=\s*"(?<p>/(?:api|rt)/(?:[^"]*/)?internal/[^"]+|/mcp/[^"]+)"\s*;""")]
     private static partial Regex RouteConst();
 }

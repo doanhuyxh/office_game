@@ -6,10 +6,6 @@ using OfficeHub.Realtime.Chat;
 
 namespace OfficeHub.Realtime.Hubs;
 
-/// <summary>
-/// Hub tin nhắn cho toàn bộ web (không cần đang ở văn phòng 3D). Một tài khoản có thể có nhiều kết nối (tab / thiết bị).
-/// Realtime không lưu gì: Send / Edit / React / Delete gọi Api bằng cookie của chính kết nối rồi phát lại theo người nhận Api trả về.
-/// </summary>
 [Authorize]
 public sealed class ChatHub(ChatConnections connections, SessionValidator sessions, ChatApi api, ChatFanout fanout, ILogger<ChatHub> log) : Hub<IChatClient>
 {
@@ -43,10 +39,6 @@ public sealed class ChatHub(ChatConnections connections, SessionValidator sessio
         return Task.CompletedTask;
     }
 
-    /// <summary>
-    /// Gửi tin. <paramref name="conversationId"/> = Guid hội thoại, "office" hoặc "room:&lt;id phòng&gt;". <paramref name="uploadIds"/> = id vé tải lên
-    /// (Api xác nhận file đã nằm trên S3). Trả về tin đã lưu cho người gửi; tin cũng được phát tới mọi kết nối của người nhận (kể cả người gửi → client lọc trùng theo id / clientId).
-    /// </summary>
     public async Task<ChatMessageDto> Send(string conversationId, string? text, string[]? uploadIds, string? clientId)
     {
         var uploads = new List<Guid>();
@@ -56,7 +48,6 @@ public sealed class ChatHub(ChatConnections connections, SessionValidator sessio
         return await fanout.PublishMessageAsync(result);
     }
 
-    /// <summary>Thu hồi tin của chính mình (xoá mềm) → mọi người nhận <c>MessageDeleted</c>.</summary>
     public async Task Delete(string messageId)
     {
         if (!Guid.TryParse(messageId, out var id)) throw new HubException("Tin nhắn không hợp lệ");
@@ -64,7 +55,6 @@ public sealed class ChatHub(ChatConnections connections, SessionValidator sessio
         await fanout.PublishDeletedAsync(result, UserId);
     }
 
-    /// <summary>Sửa nội dung tin của mình (trong 24 giờ) → mọi người nhận <c>MessageUpdated</c>.</summary>
     public async Task<ChatMessageDto> Edit(string messageId, string? text)
     {
         if (!Guid.TryParse(messageId, out var id)) throw new HubException("Tin nhắn không hợp lệ");
@@ -72,7 +62,6 @@ public sealed class ChatHub(ChatConnections connections, SessionValidator sessio
         return await fanout.PublishUpdatedAsync(result, UserId);
     }
 
-    /// <summary>Thả / gỡ cảm xúc (emoji tự do) → mọi người nhận <c>MessageUpdated</c>.</summary>
     public async Task<ChatMessageDto> React(string messageId, string emoji)
     {
         if (!Guid.TryParse(messageId, out var id)) throw new HubException("Tin nhắn không hợp lệ");
@@ -80,10 +69,6 @@ public sealed class ChatHub(ChatConnections connections, SessionValidator sessio
         return await fanout.PublishUpdatedAsync(result, UserId);
     }
 
-    /// <summary>
-    /// Đổi tên / ảnh nhóm (TEST-286, mọi thành viên): <paramref name="avatarUploadId"/> = vé tải lên đã PUT xong; <paramref name="removeAvatar"/> = gỡ ảnh.
-    /// Thành viên nhận tin hệ thống + <c>ConversationUpdated</c>; trả hội thoại sau khi đổi.
-    /// </summary>
     public async Task<ChatConversationDto> UpdateGroup(string conversationId, string? title, string? avatarUploadId, bool? removeAvatar)
     {
         Guid? upload = null;
@@ -93,7 +78,6 @@ public sealed class ChatHub(ChatConnections connections, SessionValidator sessio
         return await fanout.PublishGroupChangeAsync(result, UserId);
     }
 
-    /// <summary>Rời nhóm; chủ nhóm rời → chuyển quyền cho <paramref name="newOwnerId"/> (trống = người vào sớm nhất). Thành viên còn lại nhận <c>ConversationUpdated</c>.</summary>
     public async Task LeaveGroup(string conversationId, string? newOwnerId)
     {
         Guid? owner = null;
@@ -103,10 +87,6 @@ public sealed class ChatHub(ChatConnections connections, SessionValidator sessio
         await fanout.PublishGroupChangeAsync(result, null);
     }
 
-    /// <summary>
-    /// Xoá lịch sử hội thoại với mọi thành viên (TEST-287; Api kiểm quyền: 1-1 / chủ nhóm / HR). Thành viên nhận <c>ConversationCleared</c>
-    /// + tin hệ thống. Trả mốc mới; null = không có gì để xoá.
-    /// </summary>
     public async Task<long?> ClearConversation(string conversationId)
     {
         var result = await api.ClearHistoryAsync(Cookie(), conversationId, Context.ConnectionAborted);

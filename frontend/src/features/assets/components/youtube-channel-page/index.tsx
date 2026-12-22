@@ -24,11 +24,6 @@ import { YouTubeGrowthChart } from '../youtube-growth-chart';
 import { YouTubeVideoList } from '../youtube-video-list';
 import { YouTubeVideoSheet } from '../youtube-video-sheet';
 
-/**
- * Chi tiết kênh YouTube (`/assets/youtube/$channelId`, TEST-297): thông tin + số liệu kênh, giờ đồng bộ, lỗi đồng bộ, link YouTube, danh sách video
- * (tìm / sắp xếp / phân trang ở back-end), sheet chi tiết video nhớ trên URL `?video=`. HR thêm: sửa, bàn giao / thu hồi, ngừng dùng, lịch sử giữ.
- * Người giữ vào từ tab "Của tôi" (không có nút quản lý); người khác → 404 từ API.
- */
 export function YouTubeChannelPage() {
   const { channelId } = useParams({ strict: false }) as { channelId: string };
   const detail = useYouTubeChannel(channelId);
@@ -157,7 +152,6 @@ export function YouTubeChannelPage() {
   );
 }
 
-/** Mức tăng 7 ngày dưới một ô số liệu (TEST-301); chưa đủ lịch sử → không hiện. */
 function Growth({ n }: { n: number | null }) {
   const g = ytGrowth(n);
   if (!g) return null;

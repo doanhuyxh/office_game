@@ -40,8 +40,6 @@ public sealed class AttendanceTools
     public static async Task<string> ListShifts(OfficeHubApi api, CancellationToken ct) =>
         Out(await api.GetAsync("/api/attendance/shifts", ct));
 
-    // ---------------- Giải trình ----------------
-
     [McpServerTool(Name = "list_my_corrections", Title = "Giải trình của tôi", ReadOnly = true, OpenWorld = false)]
     [Description("Các đơn giải trình chấm công (quên chấm vào / ra) của tôi và trạng thái duyệt.")]
     public static async Task<string> ListMyCorrections(OfficeHubApi api,
@@ -60,8 +58,6 @@ public sealed class AttendanceTools
         CancellationToken ct = default) =>
         Out(await api.PostAsync("/api/attendance/corrections",
             new { workDate = Date(workDate, "Ngày"), type, time, workMode, reason }, ct));
-
-    // ---------------- Tăng ca ----------------
 
     [McpServerTool(Name = "list_my_overtime", Title = "Tăng ca của tôi", ReadOnly = true, OpenWorld = false)]
     [Description("Các đơn tăng ca của tôi (số phút, loại ngày & hệ số 150/200/300%, trạng thái duyệt).")]
@@ -89,8 +85,6 @@ public sealed class AttendanceTools
         CancellationToken ct = default) =>
         Out(await api.PostAsync("/api/attendance/overtime",
             new { workDate = Date(workDate, "Ngày"), startTime, endTime, reason }, ct));
-
-    // ---------------- Quản lý / HR ----------------
 
     [McpServerTool(Name = "get_team_attendance", Title = "Chấm công của nhóm", ReadOnly = true, OpenWorld = false)]
     [Description("(Quản lý / HR) Chấm công trong một ngày của các nhân viên tôi được xem (quản lý: cấp dưới; HR: tất cả).")]

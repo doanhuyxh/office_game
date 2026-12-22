@@ -11,15 +11,10 @@ using OfficeHub.Modules.Projects.Infrastructure;
 
 namespace OfficeHub.Modules.Projects.Features;
 
-/// <param name="IsDefault">Chưa ai chỉnh — đang dùng giá trị mặc định.</param>
 public sealed record AgentSettingsDto(int MaxBotTasksPerDay, int MaxBotStreak, bool IsDefault, DateTimeOffset? UpdatedAt, string? UpdatedByName,
     int DefaultTasksPerDay, int DefaultStreak, int TasksPerDayMin, int TasksPerDayMax, int StreakMin, int StreakMax);
 public sealed record UpdateAgentSettings(int MaxBotTasksPerDay, int MaxBotStreak);
 
-/// <summary>
-/// Giới hạn đội agent (TEST-36): số việc / ngày qua token AI và số lần bot liên tiếp trên một việc. Chỉ quản trị viên (trang Hệ thống → Cấu hình);
-/// token AI không gọi được (ngoài danh sách AccessTokenAuth) — bot không tự nới giới hạn. Áp dụng ngay cho request kế tiếp.
-/// </summary>
 internal static class AgentSettingsEndpoints
 {
     public static void Map(RouteGroupBuilder g)

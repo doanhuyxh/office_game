@@ -12,7 +12,6 @@ import { projectApi } from '../../api/project.api';
 import { useProjectMutation, useUploadLinks } from '../../hooks/useProjects';
 import type { IUploadLinkCreated } from '../../types/project.types';
 
-/** Hạn chọn khi tạo link (phút) — khớp `UploadLinkRules.AllowedMinutes` ở back-end. */
 const LIFETIMES = [
   { minutes: 15, label: '15 phút' },
   { minutes: 60, label: '1 giờ' },
@@ -21,21 +20,15 @@ const LIFETIMES = [
 
 const fmtTime = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-/** URL trang công khai của link (route `/u/$token`). */
 export const uploadLinkUrl = (token: string) => `${window.location.origin}/u/${token}`;
 
-/**
- * "Tải từ thiết bị khác" (TEST-175): tạo link tải tệp hạn 15 phút / 1 giờ / 24 giờ (mặc định 1 giờ) cho việc → URL + mã QR + sao chép + thu hồi.
- * Mở link trên điện thoại (không cần đăng nhập) → chọn / kéo-thả tệp → gửi thành bình luận đứng tên tôi, nhãn "Qua link tải lên".
- * Token chỉ có lúc vừa tạo (server giữ hash) — đóng hộp thoại thì link vẫn chạy, danh sách bên dưới chỉ còn hạn + số tệp + nút thu hồi.
- */
 export function UploadLinkDialog({ taskId, taskCode, open, onClose }: { taskId: string; taskCode: string; open: boolean; onClose: () => void }) {
   const [minutes, setMinutes] = useState(60);
   const [created, setCreated] = useState<IUploadLinkCreated | null>(null);
   const links = useUploadLinks(taskId, open).data ?? [];
   const create = useProjectMutation((m: number) => projectApi.createUploadLink(taskId, m));
   const revoke = useProjectMutation(projectApi.revokeUploadLink);
-  useEffect(() => { if (open) { setCreated(null); setMinutes(60); create.reset(); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open]);
+  useEffect(() => { if (open) { setCreated(null); setMinutes(60); create.reset(); } }, [open]);
 
   const url = created ? uploadLinkUrl(created.token) : '';
   const copy = () => navigator.clipboard.writeText(url).then(() => toast.success('Đã sao chép link'), () => toast.error('Không sao chép được — chọn và sao chép tay'));
@@ -74,7 +67,6 @@ export function UploadLinkDialog({ taskId, taskCode, open, onClose }: { taskId: 
             </div>
           ) : (
             <div className="grid justify-items-center gap-3" data-testid="upload-link-created">
-              {/* Màu cứng có chủ đích (TEST-318): nền trắng cố định cho mã QR — máy quét cần tương phản, kể cả chế độ tối. */}
               <div className="rounded-lg bg-white p-3" data-testid="upload-link-qr">
                 <QRCodeSVG value={url} size={192} marginSize={0} title={`Mã QR link tải lên ${taskCode}`} />
               </div>

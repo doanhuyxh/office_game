@@ -14,7 +14,6 @@ import { departmentOptions, positionLabel } from '../../utils/orgTree';
 type Field = 'department' | 'position' | 'manager';
 const EMPTY = { department: null, position: null, manager: null } as Record<Field, string | null>;
 
-/** Đổi phòng ban / chức vụ / quản lý cho nhiều nhân viên. Chỉ trường được tích mới đổi; để "— Không —" = bỏ trống trường đó. */
 export function BulkUpdateDialog({ ids, open, onOpenChange, onDone }: {
   ids: string[]; open: boolean; onOpenChange: (o: boolean) => void; onDone: () => void;
 }) {

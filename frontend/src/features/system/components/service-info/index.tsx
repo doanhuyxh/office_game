@@ -9,7 +9,6 @@ const HEALTH: Record<string, { tone: StatusTone; label: string }> = {
   Unhealthy: { tone: 'danger', label: 'Lỗi' },
 };
 
-/** Một dòng tình trạng dịch vụ (`/api/system/info` → `health`): tên, nhãn trạng thái, thời gian kiểm tra, lỗi nếu có. */
 export function HealthRow({ h }: { h: IHealthItem }) {
   const s = HEALTH[h.status] ?? { tone: 'muted' as const, label: h.status };
   return (
@@ -22,7 +21,6 @@ export function HealthRow({ h }: { h: IHealthItem }) {
   );
 }
 
-/** Dòng "nhãn — giá trị" của khung thông tin. */
 export function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[minmax(0,8.75rem)_minmax(0,1fr)] gap-2 border-b py-2 text-sm last:border-0">

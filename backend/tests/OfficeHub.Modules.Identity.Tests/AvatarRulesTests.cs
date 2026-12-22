@@ -10,7 +10,6 @@ public class AvatarRulesTests
     private static string? Normalize(string json, out Dictionary<string, string> errors) =>
         AvatarRules.Normalize(JsonDocument.Parse(json).RootElement, Catalog, out errors);
 
-    /// <summary>Phần đầu tiên của mỗi ô cho dáng người.</summary>
     private static string Look(string body, string extra = "")
     {
         var parts = string.Join(",", AvatarRules.Slots.Select(s => $"\"{s}\":\"{Catalog.Bodies[body][s].First()}\""));
@@ -48,7 +47,7 @@ public class AvatarRulesTests
         Assert.Equal(0, o.GetProperty("skin").GetInt32());
         Assert.Equal(3, o.GetProperty("topColor").GetInt32());
         Assert.Equal(JsonValueKind.Null, o.GetProperty("hair").ValueKind);
-        Assert.False(o.TryGetProperty("extra", out _)); // trường lạ bị bỏ
+        Assert.False(o.TryGetProperty("extra", out _));
     }
 
     [Theory]
@@ -66,7 +65,6 @@ public class AvatarRulesTests
         Assert.Null(Normalize(Look("male").Replace($"\"head\":\"{Catalog.Bodies["male"]["head"].First()}\"", "\"head\":\"khong-co\""), out var e1));
         Assert.Contains("head", e1.Keys);
 
-        // Phần chỉ có ở dáng nữ (váy) không ghép vào dáng nam được (khác bộ xương)
         var femaleOnly = Catalog.Bodies["female"]["bottom"].Except(Catalog.Bodies["male"]["bottom"]).First();
         Assert.Null(Normalize(Look("male").Replace($"\"bottom\":\"{Catalog.Bodies["male"]["bottom"].First()}\"", $"\"bottom\":\"{femaleOnly}\""), out var e2));
         Assert.Contains("bottom", e2.Keys);

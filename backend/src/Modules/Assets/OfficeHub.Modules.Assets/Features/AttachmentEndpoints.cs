@@ -12,10 +12,6 @@ using OfficeHub.Modules.Assets.Infrastructure;
 
 namespace OfficeHub.Modules.Assets.Features;
 
-/// <summary>
-/// Ảnh / hoá đơn / tệp khác của thiết bị (chỉ HR): xin link (presigned PUT, S3 <c>assets/devices/</c>) → trình duyệt tải thẳng →
-/// xác nhận (HEAD kiểm tra kích thước). Xoá = ẩn, file giữ lại. Thiết bị đã thanh lý / mất vẫn thêm được (lưu chứng từ thanh lý).
-/// </summary>
 internal static class AttachmentEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -53,9 +49,8 @@ internal static class AttachmentEndpoints
             v.Add("fileName", $"Tối đa {AssetRules.MaxAttachmentsPerDevice} tệp mỗi thiết bị");
         if (v.Failed) return v.Problem();
         var now = clock.Now;
-        // Dọn link bỏ dở (> 1 ngày chưa xác nhận) — chỉ xoá dòng, file mồ côi (nếu có) để lại.
         await db.Attachments.Where(a => !a.Ready && a.CreatedAt < now.AddDays(-1)).ExecuteDeleteAsync(ct);
-        var contentType = FileTypes.ContentTypeFor(name); // TEST-13: theo đuôi, không tin trình duyệt
+        var contentType = FileTypes.ContentTypeFor(name);
         var a = new DeviceAttachment
         {
             DeviceId = id, Kind = r.Kind, FileName = name, ContentType = contentType, Size = r.Size, CreatedAt = now,
@@ -68,14 +63,12 @@ internal static class AttachmentEndpoints
             now + AssetRules.UploadUrlTtl));
     }
 
-    /// <summary>Trình duyệt đã PUT xong → kiểm tra file có thật trên S3 và không vượt 20 MB. Chỉ người xin link (người khác: 404).</summary>
     private static async Task<Results<Ok<AttachmentDto>, NotFound, ValidationProblem, ProblemHttpResult>> ConfirmAsync(Guid id, ClaimsPrincipal user,
         AssetsDbContext db, IFileStorage files, CancellationToken ct)
     {
         var a = await db.Attachments.FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt == null, ct);
         if (a is null || a.CreatedByUserId != user.GetUserId()) return TypedResults.NotFound();
         if (a.Ready) return TypedResults.Ok(ToDto(a));
-        // TEST-13: chép key tạm → key chính rồi kiểm cỡ + chữ ký trên bản đã chép (link PUT còn hạn không thay được file đã xác nhận)
         var check = await files.PromoteUploadAsync(a.FileKey, a.FileName, ct);
         if (check.Error is { } bad)
         {
@@ -98,7 +91,6 @@ internal static class AttachmentEndpoints
         return TypedResults.Ok(ToDto(a));
     }
 
-    /// <summary>Presigned GET 10 phút; ảnh / PDF xem trong trình duyệt trừ khi <c>download=true</c>.</summary>
     private static async Task<Results<Ok<FileUrlDto>, NotFound>> UrlAsync(Guid id, bool? download, AssetsDbContext db, IFileStorage files, CancellationToken ct)
     {
         var a = await db.Attachments.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.Ready && x.DeletedAt == null, ct);

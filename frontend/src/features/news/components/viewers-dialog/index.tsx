@@ -4,7 +4,6 @@ import { Spinner } from '@/components/feedback/Spinner';
 import { formatDateTime } from '@/utils/date';
 import { useViewers } from '../../hooks/useNews';
 
-/** Ai đã xem bài (chỉ tác giả + HR — server trả 404 cho người khác). */
 export function ViewersDialog({ postId, open, onOpenChange }: { postId: string; open: boolean; onOpenChange: (o: boolean) => void }) {
   const q = useViewers(postId, open);
   return (

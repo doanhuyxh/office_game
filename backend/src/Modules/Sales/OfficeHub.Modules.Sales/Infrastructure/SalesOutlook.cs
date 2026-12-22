@@ -4,10 +4,6 @@ using OfficeHub.Modules.Sales.Domain;
 
 namespace OfficeHub.Modules.Sales.Infrastructure;
 
-/// <summary>
-/// Cài đặt <see cref="ISalesOutlook"/> — số toàn công ty cho Tổng quan giám đốc (TEST-220). Công nợ tính như <c>ContractEndpoints.ReceivablesAsync</c>
-/// (đã thu qua <see cref="CollectedCalculator"/>, trạng thái / tuổi nợ qua <see cref="SalesRules"/>), pipeline qua <see cref="SalesRules.Weighted"/>.
-/// </summary>
 internal sealed class SalesOutlook(SalesDbContext db, CollectedCalculator calc, SalesClock clock) : ISalesOutlook
 {
     public async Task<ReceivablesOutlook> ReceivablesAsync(CancellationToken ct = default)

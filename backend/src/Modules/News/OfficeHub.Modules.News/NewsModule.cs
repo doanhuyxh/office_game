@@ -11,10 +11,6 @@ using OfficeHub.Modules.News.Infrastructure;
 
 namespace OfficeHub.Modules.News;
 
-/// <summary>
-/// Bảng tin nội bộ kiểu mạng xã hội: ai cũng đăng bài (soạn thảo rich-text, ảnh / video / tệp ở S3 thư mục <c>feed/</c>), chọn phạm vi người xem
-/// (toàn công ty / phòng ban / danh sách riêng / chỉ mình), bình luận, cảm xúc, @nhắc; tác giả có thể chọn gửi email khi đăng.
-/// </summary>
 public sealed class NewsModule : IModule
 {
     public string Name => "news";

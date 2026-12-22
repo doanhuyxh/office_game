@@ -35,6 +35,7 @@ bun run dev                                   # http://localhost:5173, proxy /ap
 | --- | --- | --- |
 | Build BE (như CI) | `dotnet build -warnaserror` | `backend/` |
 | Test BE | `dotnet test` (mọi project `tests/*`: Architecture, từng module, Mcp, Realtime) | `backend/` |
+| Kiểm comment (luật 11) | `bun scripts/check-comments.ts` — báo comment không có URL ngoài / tên thư viện ngoài / chỉ thị công cụ (`--fix` xoá, `--kept` liệt kê comment còn giữ; thêm thư viện mới → thêm tên vào `EXTERNAL` trong script). Không quét `scripts/dev/`, `Migrations/`, file sinh tự động; CI job `comments` | gốc repo |
 | Typecheck FE | `bun run typecheck` (`tsc -b`) | `frontend/` |
 | Build FE | `bun run build` (`bun scripts/check-button-loading.ts && tsc -b && vite build` — kiểm tra nút thiếu `loading`, [frontend-buttons.md](frontend-buttons.md)) | `frontend/` |
 | Sinh type từ OpenAPI | `bun run api:generate` (Orval → `src/types/generated/`, thư mục **chưa tồn tại** tới khi chạy lần đầu; cần Api đang chạy) | `frontend/` |

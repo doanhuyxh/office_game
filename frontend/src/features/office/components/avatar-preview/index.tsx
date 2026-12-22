@@ -6,10 +6,6 @@ import { chair } from '../../engine/furniture';
 
 export type PreviewPose = 'idle' | 'walk' | 'sit';
 
-/**
- * Xem trước nhân vật (Three.js riêng, không phụ thuộc văn phòng): kéo để xoay, tư thế đứng / đi / ngồi (có ghế).
- * Dùng chung Avatar + model GLB với văn phòng → giống hệt lúc vào văn phòng.
- */
 export function AvatarPreview({ look, pose, waveKey, className }: { look: AvatarLook; pose: PreviewPose; waveKey: number; className?: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const ctx = useRef<{ avatar: Avatar; chair: THREE.Object3D } | null>(null);
@@ -56,7 +52,6 @@ export function AvatarPreview({ look, pose, waveKey, className }: { look: Avatar
     ro.observe(host);
     resize();
 
-    // Kéo để xoay; thả ra thì xoay chậm lại
     let drag: { x: number; rot: number } | null = null;
     let spin = 0.35;
     turn.rotation.y = 0.5;
@@ -96,8 +91,6 @@ export function AvatarPreview({ look, pose, waveKey, className }: { look: Avatar
       el.remove();
       ctx.current = null;
     };
-    // Dựng một lần; look / pose cập nhật qua effect riêng
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => { ctx.current?.avatar.setLook(look); }, [look]);
@@ -107,7 +100,6 @@ export function AvatarPreview({ look, pose, waveKey, className }: { look: Avatar
     const code: AnimCode = pose === 'walk' ? ANIM.walk : pose === 'sit' ? ANIM.sit : ANIM.idle;
     c.avatar.anim = code;
     c.chair.visible = pose === 'sit';
-    // Ghế ở sau lưng (lưng ghế -z, người ngồi nhìn +z — giống furniture.chair)
     c.avatar.root.position.set(0, 0, 0);
   }, [pose]);
   useEffect(() => { if (waveKey) ctx.current?.avatar.wave(); }, [waveKey]);

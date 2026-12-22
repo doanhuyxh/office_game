@@ -10,18 +10,12 @@ using OfficeHub.Modules.Reporting.Infrastructure;
 
 namespace OfficeHub.Modules.Reporting.Features;
 
-/// <summary>Trang tiền tăng ca: chỉ người có tăng ca; tổng tháng tính trên toàn bộ.</summary>
 public sealed record OvertimePayPage(IReadOnlyList<OvertimePayRow> Items, int Total, int Page, int PageSize, string Month, int TotalMinutes, decimal TotalAmount,
     int MissingSalaryRows)
     : PagedResult<OvertimePayRow>(Items, Total, Page, PageSize);
-/// <summary>Trang phép năm → tiền; <c>Due</c> = người đã nghỉ việc trong năm còn phép phải trả (toàn bộ, không theo trang).</summary>
 public sealed record LeavePayoutPage(IReadOnlyList<LeavePayoutRow> Items, int Total, int Page, int PageSize, IReadOnlyList<LeavePayoutRow> Due)
     : PagedResult<LeavePayoutRow>(Items, Total, Page, PageSize);
 
-/// <summary>
-/// Báo cáo + xuất Excel. Tiền (lương, tăng ca, phép) chỉ HR; bảng công Excel: HR (tất cả) / quản lý (bản thân + cấp dưới);
-/// tiền phép ước tính của chính mình: ai cũng xem. Không có trong danh sách route của token AI (AccessTokenAuth).
-/// </summary>
 internal static class ReportEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -63,7 +57,6 @@ internal static class ReportEndpoints
         return TypedResults.File(ExcelExport.OvertimePay(await svc.OvertimePayAsync(m, ct)), ExcelExport.ContentType, $"tien-tang-ca-{m:yyyy-MM}.xlsx");
     }
 
-    /// <summary>Có <c>page</c> → cắt trang danh sách nhân viên (theo mã) rồi chỉ tính cho trang; <c>Due</c> tính riêng cho người đã nghỉ.</summary>
     private static async Task<Results<Ok<IReadOnlyList<LeavePayoutRow>>, Ok<LeavePayoutPage>>> LeavePayoutAsync(int? page, int? pageSize, ReportService svc,
         CancellationToken ct)
     {
@@ -78,7 +71,6 @@ internal static class ReportEndpoints
     private static async Task<FileContentHttpResult> LeavePayoutExcelAsync(ReportService svc, CancellationToken ct) =>
         TypedResults.File(ExcelExport.Leave(await svc.LeavePayoutAsync(ct), svc.Today), ExcelExport.ContentType, $"phep-nam-{svc.Today:yyyy-MM-dd}.xlsx");
 
-    /// <summary>Tiền phép ước tính của chính tôi (nếu nghỉ việc hôm nay). Không có hồ sơ nhân viên → 404.</summary>
     private static async Task<Results<Ok<LeavePayoutRow>, NotFound, ProblemHttpResult>> MyLeavePayoutAsync(ClaimsPrincipal user,
         IEmployeeDirectory dir, ReportService svc, CancellationToken ct)
     {

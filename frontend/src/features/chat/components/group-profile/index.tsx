@@ -11,7 +11,6 @@ import { GroupAvatarDialog } from '../group-avatar-dialog';
 
 const MAX_TITLE = 100;
 
-/** Đầu ngăn cài đặt của nhóm (TEST-286): ảnh nhóm (bấm để đổi / gỡ) + tên nhóm sửa tại chỗ — mọi thành viên đều đổi được. */
 export function GroupProfile({ conversation }: { conversation: IConversation }) {
   const update = useUpdateGroup(conversation.id);
   const [avatarOpen, setAvatarOpen] = useState(false);

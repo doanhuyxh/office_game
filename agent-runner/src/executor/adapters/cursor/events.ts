@@ -3,16 +3,13 @@ import { jsonLine, str } from '../shared';
 
 /** Một `tool_call` của Cursor: `{ <tên>ToolCall: { args, result } }` — `result` chỉ có ở `subtype: completed`. */
 export interface CursorTool {
-  /** Tên bỏ hậu tố `ToolCall`: shell, edit, read, glob, grep, mcp, getMcpTools… */
   name: string;
   args: Record<string, unknown>;
-  /** Kết quả: `{ success }` | `{ error }` | `{ rejected }` | `{ permissionDenied }` | `{ writePermissionDenied }`; chưa xong → undefined. */
   result?: Record<string, any>;
   id: string;
   done: boolean;
 }
 
-/** Dòng `tool_call` → công cụ; dòng khác → undefined. */
 export function cursorTool(line: string): CursorTool | undefined {
   const m = jsonLine(line);
   if (m?.type !== 'tool_call' || !m.tool_call || typeof m.tool_call !== 'object') return undefined;
@@ -23,7 +20,6 @@ export function cursorTool(line: string): CursorTool | undefined {
     name: key.slice(0, -'ToolCall'.length),
     args: call.args && typeof call.args === 'object' ? call.args : {},
     result: call.result && typeof call.result === 'object' ? call.result : undefined,
-    // call_id có ký tự xuống dòng → chỉ giữ chữ / số / gạch làm id sự kiện
     id: `tool-${str(m.call_id)
       .replace(/[^A-Za-z0-9_-]/g, '')
       .slice(0, 56)}`,
@@ -31,11 +27,9 @@ export function cursorTool(line: string): CursorTool | undefined {
   };
 }
 
-/** Tool MCP bị từ chối vì không có người bấm duyệt (thiếu luật `Mcp(…)` / `--force`). */
 export const mcpRejected = (t: CursorTool) => t.name === 'mcp' && t.done && !!t.result && !t.result.success;
 
 const SEARCH_TOOLS = new Set(['glob', 'grep', 'semSearch', 'webSearch', 'ls']);
-/** Công cụ nội bộ không đáng hiện (đọc mô tả tool MCP trước khi gọi). */
 const SILENT_TOOLS = new Set(['getMcpTools']);
 
 const mcpTitle = (t: CursorTool) => {
@@ -44,11 +38,6 @@ const mcpTitle = (t: CursorTool) => {
   return server === 'officehub' ? `OfficeHub ${tool}` : `Dùng ${server}.${tool}`;
 };
 
-/**
- * Sự kiện `--output-format stream-json` của Cursor CLI → sự kiện xem trực tiếp. `tool_call started` mở sự kiện, `completed` cùng `call_id`
- * cập nhật kết quả. `shell` → `command` (+ output, ẩn khi lệnh đụng file / biến bí mật); `edit` / `read` → chỉ đường dẫn (không gửi nội
- * dung file hay diff); `mcp` → `tool` (chỉ tên, không tham số); `thinking` gom các `delta` → `thinking`; `assistant` → `say`.
- */
 export function cursorEvents(cwd: string): (line: string) => ActivityEvent[] {
   let seq = 0;
   let thinking = '';
@@ -100,7 +89,6 @@ export function cursorEvents(cwd: string): (line: string) => ActivityEvent[] {
   };
 }
 
-/** Lời agent trong một dòng `assistant` (ghép các khối chữ). */
 export function assistantText(m: any): string {
   const content = m?.message?.content;
   if (!Array.isArray(content)) return '';
@@ -110,7 +98,6 @@ export function assistantText(m: any): string {
     .trim();
 }
 
-/** Dòng log tiến độ ngắn cho một dòng stream-json (rỗng nếu không có gì đáng ghi) — ghi lúc công cụ BẮT ĐẦU, và lời agent. */
 export function cursorActivity(line: string, cwd: string): string[] {
   const m = jsonLine(line);
   if (m?.type === 'assistant') {

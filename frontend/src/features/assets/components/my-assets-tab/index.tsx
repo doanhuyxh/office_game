@@ -11,10 +11,6 @@ import { useMyAssets, useMyHandovers } from '../../hooks/useAssets';
 import { HandoverList } from '../handover-list';
 import { PendingReviewsCard } from '../pending-reviews-card';
 
-/**
- * Tab "Của tôi": biên bản chờ xác nhận, thiết bị + tài khoản dịch vụ + tài khoản MXH mình đang giữ (BM Facebook; kênh YouTube — bấm mở trang kênh, TEST-297),
- * các ghế cần mình rà soát (nếu có), biên bản đã có. Nút "Đăng bài" chỉ hiện khi đang giữ BM Facebook.
- */
 export function MyAssetsTab() {
   const { data, isLoading } = useMyAssets();
   const navigate = useNavigate();

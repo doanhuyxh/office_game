@@ -1,16 +1,11 @@
 import { Fragment, type ReactNode } from 'react';
 import { cn } from '@/utils/cn';
 
-/** **đậm** trong một dòng → <strong>. Không dùng innerHTML: nội dung do người dùng nhập, chỉ dựng phần tử React. */
 function inline(text: string): ReactNode[] {
   return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
     part.startsWith('**') && part.endsWith('**') && part.length > 4 ? <strong key={i}>{part.slice(2, -2)}</strong> : <Fragment key={i}>{part}</Fragment>);
 }
 
-/**
- * Hiển thị Markdown tối giản cho hướng dẫn phòng ban / chức vụ: tiêu đề `#`/`##`/`###`, gạch đầu dòng `-`/`*`/`1.`, **đậm**, đoạn văn.
- * Cố ý không hỗ trợ link / ảnh / HTML (an toàn, đủ cho tài liệu nội bộ).
- */
 export function GuideText({ text, className }: { text: string; className?: string }) {
   const blocks: ReactNode[] = [];
   let list: { ordered: boolean; items: string[] } | null = null;

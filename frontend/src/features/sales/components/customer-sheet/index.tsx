@@ -37,7 +37,6 @@ function Section({ title, action, children }: { title: string; action?: React.Re
   );
 }
 
-/** Chi tiết khách hàng: thông tin, người liên hệ, nhật ký chăm sóc, cơ hội, hợp đồng. */
 export function CustomerSheet({ id, onClose, onOpenContract, onOpenCustomer }: {
   id: string | null; onClose: () => void; onOpenContract: (id: string) => void; onOpenCustomer: (id: string) => void;
 }) {

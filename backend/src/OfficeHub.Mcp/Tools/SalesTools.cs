@@ -6,11 +6,6 @@ using static OfficeHub.Mcp.Tools.ToolHelpers;
 
 namespace OfficeHub.Mcp.Tools;
 
-/// <summary>
-/// Kinh doanh (CRM) — CHỈ ĐỌC (chủ dự án chốt 2026-11-13, TEST-77). Api tự lọc theo người xem: người phụ trách + quản lý của họ + quyền Xem tài chính;
-/// không thấy → 404 (Mcp không tự lọc). Tạo / sửa khách, cơ hội, báo giá, HĐ bán, ghi nhận thu, xuất Word, cài đặt chỉ làm trên web.
-/// Tiền là VND số nguyên.
-/// </summary>
 [McpServerToolType]
 public sealed class SalesTools
 {

@@ -5,10 +5,6 @@ import { useProjectAlerts } from '../../hooks/useFinance';
 import { BlockCard } from '../block-card';
 import { BlockState } from '../block-state';
 
-/**
- * Dự án đang chạy cần chú ý (lỗ / vượt / sắp vượt ngân sách ngày công). Tải riêng (`/api/projects/financials/alerts` tính nhân công chậm),
- * không chặn phần còn lại của tab. Bấm → tab Tài chính của dự án.
- */
 export function ProjectAlertsCard() {
   const q = useProjectAlerts();
   const rows = q.data ?? [];

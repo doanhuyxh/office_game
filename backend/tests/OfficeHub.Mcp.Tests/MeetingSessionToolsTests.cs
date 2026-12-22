@@ -4,7 +4,6 @@ using OfficeHub.Mcp.Tools;
 
 namespace OfficeHub.Mcp.Tests;
 
-/// <summary>Tool họp agent (TEST-82): chọn bot dự họp theo mã / tên, báo rõ ai đang giữ lượt.</summary>
 public sealed class MeetingSessionToolsTests
 {
     private static readonly List<JsonObject> Bots =

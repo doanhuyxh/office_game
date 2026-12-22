@@ -5,10 +5,6 @@ using OfficeHub.Modules.Meetings.Contracts;
 
 namespace OfficeHub.Modules.Chat.Infrastructure;
 
-/// <summary>
-/// Kênh phòng cho phiên họp agent (TEST-75) — Meetings gọi qua <see cref="IMeetingRoomChannel"/>. Tin hệ thống chỉ lưu DB (người gửi
-/// <see cref="ChatRules.SystemSenderName"/>, SenderId rỗng): người đang mở kênh thấy khi tải lại / đọc tiếp (MCP read_chat), chưa phát realtime.
-/// </summary>
 internal sealed class MeetingRoomChannel(ChatDbContext db, TimeProvider clock, ILogger<MeetingRoomChannel> log) : IMeetingRoomChannel
 {
     public Task<Guid?> ConversationIdAsync(string roomId, CancellationToken ct = default) =>
@@ -23,12 +19,11 @@ internal sealed class MeetingRoomChannel(ChatDbContext db, TimeProvider clock, I
         foreach (var u in userIds.Distinct().Except(have))
         {
             db.RoomMembers.Add(new RoomMember { ConversationId = conv.Id, UserId = u, JoinedAt = now });
-            // Như khi đi vào phòng (InternalEndpoints): xem được lịch sử, không bị "hàng loạt tin chưa đọc"
             if (!await db.ReadStates.AnyAsync(r => r.ConversationId == conv.Id && r.UserId == u, ct))
                 db.ReadStates.Add(new ReadState { ConversationId = conv.Id, UserId = u, LastReadSeq = conv.LastSeq, UpdatedAt = now });
         }
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateException) { db.ChangeTracker.Clear(); } // bot vừa đi vào phòng cùng lúc — bản còn lại đã ghi
+        catch (DbUpdateException) { db.ChangeTracker.Clear(); }
     }
 
     public async Task PostSystemAsync(string roomId, string text, CancellationToken ct = default)

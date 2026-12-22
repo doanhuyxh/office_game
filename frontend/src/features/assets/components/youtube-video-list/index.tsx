@@ -13,7 +13,6 @@ import { ytCount, ytDuration } from '../../utils/youtube';
 
 const SORTS = [{ value: 'newest', label: 'Mới nhất' }, { value: 'views', label: 'Xem nhiều nhất' }];
 
-/** Ảnh video + thời lượng ở góc (ảnh thiếu / lỗi → khối `bg-muted` có icon). */
 function Thumb({ url, duration }: { url: string | null; duration: number | null }) {
   const [broken, setBroken] = useState(false);
   return (
@@ -27,7 +26,6 @@ function Thumb({ url, duration }: { url: string | null; duration: number | null 
   );
 }
 
-/** Video của kênh (TEST-297): tìm theo tiêu đề, sắp xếp mới nhất / xem nhiều nhất, phân trang ở back-end. Bấm dòng → `onOpen(videoId)`. */
 export function YouTubeVideoList({ channelId, onOpen }: { channelId: string; onOpen: (videoId: string) => void }) {
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<YouTubeVideoSort>('newest');

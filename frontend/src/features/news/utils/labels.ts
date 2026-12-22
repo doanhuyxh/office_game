@@ -22,7 +22,6 @@ export const EMOJIS = ['😀', '😄', '😂', '🥰', '😍', '😎', '🤔', '
 
 export const formatSize = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
-/** Bình luận lưu @nhắc dạng `@[Tên](guid)`. */
 export const MENTION_TOKEN = /@\[([^\]\r\n]{1,100})\]\(([0-9a-fA-F-]{36})\)/g;
 export const mentionToken = (name: string, userId: string) => `@[${name}](${userId})`;
 
@@ -33,7 +32,6 @@ export const MAX_FILE = 25 * 1024 * 1024;
 export const MAX_MEDIA = 10;
 const BLOCKED = /\.(exe|msi|bat|cmd|com|scr|ps1|vbs|jar|apk|dll|sh|app|dmg|pkg|html?|svg)$/i;
 
-/** Kiểm tra nhanh phía client (BE kiểm tra lại): trả thông báo lỗi hoặc null. */
 export function checkFile(f: File, imageOnly = false): string | null {
   if (BLOCKED.test(f.name)) return `"${f.name}": không đăng file chạy chương trình hoặc trang web`;
   const image = /^image\/(jpeg|png|webp|gif)$/.test(f.type);
@@ -45,5 +43,4 @@ export function checkFile(f: File, imageOnly = false): string | null {
   return null;
 }
 
-/** Giới hạn ký tự chữ thuần của một bài (BE kiểm tra lại: NewsRules.MaxPlainLength). */
 export const MAX_POST_CHARS = 20000;

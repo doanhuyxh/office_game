@@ -16,7 +16,6 @@ public sealed class MeetingsDbContext(DbContextOptions<MeetingsDbContext> option
     public DbSet<AgentMeeting> AgentMeetings => Set<AgentMeeting>();
     public DbSet<AgentMeetingSettings> AgentMeetingSettings => Set<AgentMeetingSettings>();
 
-    /// <summary>Trần phiên họp agent đang áp dụng: (lượt, phút); chưa có dòng cài đặt → mặc định.</summary>
     public async Task<(int MaxTurns, int MaxMinutes)> AgentMeetingLimitsAsync(CancellationToken ct) =>
         await AgentMeetingSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Id == Domain.AgentMeetingSettings.SingletonId, ct) is { } row
             ? (row.MaxTurns, row.MaxMinutes) : (AgentMeetingRules.DefaultMaxTurns, AgentMeetingRules.DefaultMaxMinutes);
@@ -52,8 +51,7 @@ public sealed class MeetingsDbContext(DbContextOptions<MeetingsDbContext> option
             e.Property(x => x.EndReason).HasConversion<string>().HasMaxLength(20);
             e.Ignore(x => x.ExpiresAt);
             e.Ignore(x => x.TurnDeadline);
-            e.Property(x => x.QueuedSpeakerIds).HasDefaultValueSql("'{}'::uuid[]"); // hàng chờ lượt nói (TEST-75)
-            // Mỗi phòng tối đa một phiên đang họp — chốt chặn cuối sau khoá theo phòng khi mở.
+            e.Property(x => x.QueuedSpeakerIds).HasDefaultValueSql("'{}'::uuid[]");
             e.HasIndex(x => x.RoomId).IsUnique().HasFilter("\"Status\" = 'Active'").HasDatabaseName("ux_agent_sessions_room_active");
             e.HasIndex(x => new { x.Status, x.StartedAt }).HasDatabaseName("ix_agent_sessions_status_started");
             e.HasMany(x => x.Bots).WithOne().HasForeignKey(a => a.MeetingId).OnDelete(DeleteBehavior.Cascade);
@@ -94,7 +92,6 @@ internal sealed class MeetingsMigrator(IServiceProvider sp, IConfiguration confi
     public Task StopAsync(CancellationToken ct) => Task.CompletedTask;
 }
 
-/// <summary>Đọc phòng họp từ shared/office-map.json (Realtime__MapPath — compose đặt cho mọi container backend).</summary>
 public sealed class MeetingRooms
 {
     public IReadOnlyList<MeetingRoom> All { get; }

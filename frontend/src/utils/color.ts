@@ -1,7 +1,3 @@
-/**
- * Chuyển đổi màu hex ↔ OKLCH ↔ sRGB và độ tương phản WCAG — dùng để sinh bảng màu theme từ vài màu gốc (utils/theme-palette.ts).
- * Công thức OKLab của Björn Ottosson (cùng hệ số với scripts/legacy-color-fallback.ts).
- */
 
 export interface Oklch {
   l: number;
@@ -34,7 +30,6 @@ export function hexToOklch(hex: string): Oklch {
   return { l: L, c, h };
 }
 
-/** sRGB 0..1 tuyến tính chưa kẹp (có thể ngoài gam). */
 function oklchToLinear({ l, c, h }: Oklch): Rgb {
   const rad = (h * Math.PI) / 180;
   const a = c * Math.cos(rad);
@@ -51,14 +46,12 @@ function oklchToLinear({ l, c, h }: Oklch): Rgb {
 
 const inGamut = (lin: Rgb) => lin.every((x) => x >= -0.0005 && x <= 1.0005);
 
-/** Giảm độ bão hoà tới khi nằm trong gam sRGB → CSS, rgb dự phòng và tính tương phản cho cùng một màu. */
 export function fitGamut(color: Oklch): Oklch {
   const out = { ...color, l: Math.min(1, Math.max(0, color.l)) };
   for (let i = 0; i < 80 && !inGamut(oklchToLinear(out)); i++) out.c *= 0.95;
   return out;
 }
 
-/** Kênh sRGB 0..255. */
 export function oklchToRgb(color: Oklch): Rgb {
   return oklchToLinear(color).map((x) => Math.round(255 * fromLinear(Math.min(1, Math.max(0, x))))) as Rgb;
 }
@@ -77,7 +70,6 @@ function luminance(color: Oklch): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** Tỉ lệ tương phản WCAG 2 (1..21). */
 export function contrast(a: Oklch, b: Oklch): number {
   const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
   return (x + 0.05) / (y + 0.05);

@@ -12,13 +12,8 @@ import { errorMessage, fieldErrors } from '@/utils/errors';
 import { useCreateDelegation } from '../../hooks/useApprovals';
 import type { ICreateDelegation } from '../../types/approval.types';
 
-/** Số ngày tối đa của một lần uỷ quyền — khớp DelegationRules.MaxDays (BE kiểm tra lại). */
 export const DELEGATION_MAX_DAYS = 90;
 
-/**
- * Tạo uỷ quyền duyệt: người được uỷ quyền duyệt thay bước "Quản lý" trong khoảng ngày (tính cả hai đầu).
- * HR (`isHr`) chọn được người uỷ quyền là bất kỳ người quản lý nào; người khác chỉ uỷ quyền của chính mình.
- */
 export function DelegationDialog({ open, onClose, isHr, myEmployeeId, canDelegateSelf }: {
   open: boolean;
   onClose: () => void;
@@ -37,13 +32,11 @@ export function DelegationDialog({ open, onClose, isHr, myEmployeeId, canDelegat
     if (!open) return;
     create.reset();
     setF(empty());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   const set = <K extends keyof ICreateDelegation>(k: K, v: ICreateDelegation[K]) => setF((x) => ({ ...x, [k]: v }));
   const errors = fieldErrors(create.error);
 
   const label = (e: (typeof employees)[number]) => `${e.code} · ${e.fullName}`;
-  // Người uỷ quyền (HR chọn): chỉ người đang có cấp dưới.
   const managerIds = useMemo(() => new Set(employees.map((e) => e.managerId).filter(Boolean)), [employees]);
   const delegatorOptions = employees.filter((e) => managerIds.has(e.id)).map((e) => ({ value: e.id, label: label(e), hint: e.departmentName ?? undefined }));
   const delegator = isHr ? f.delegatorEmployeeId : myEmployeeId;

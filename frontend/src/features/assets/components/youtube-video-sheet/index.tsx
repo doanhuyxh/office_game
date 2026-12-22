@@ -8,10 +8,6 @@ import { errorMessage } from '@/utils/errors';
 import { useYouTubeVideo } from '../../hooks/useYouTube';
 import { ytCount, ytDuration, ytEmbedUrl } from '../../utils/youtube';
 
-/**
- * Chi tiết video (TEST-297) — sheet mở từ danh sách, nhớ trên URL `?video=`. Trình phát youtube-nocookie, số liệu, mô tả chữ thuần (không render
- * HTML / Markdown), thẻ, link YouTube + sao chép link.
- */
 export function YouTubeVideoSheet({ channelId, videoId, onClose }: { channelId: string; videoId: string | null; onClose: () => void }) {
   const { data, isLoading, error } = useYouTubeVideo(channelId, videoId);
   const v = data?.video;

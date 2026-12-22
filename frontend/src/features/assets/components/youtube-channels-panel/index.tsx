@@ -12,11 +12,6 @@ import { YouTubeChannelAvatar } from '../youtube-channel-avatar';
 import { YouTubeChannelFormDialog } from '../youtube-channel-form-dialog';
 import { YouTubeNoKeyAlert } from '../youtube-no-key-alert';
 
-/**
- * Sub-tab YouTube của Tài sản → MXH (HR — TEST-297; gọn lại TEST-300): kênh, người giữ (+ phòng ban), số liệu gộp một cột (viết gọn, rê chuột ra số
- * đầy đủ), giờ cập nhật (lỗi → chữ đỏ), trạng thái. Mô tả thu vào nút "i". Xem dạng thẻ: Mạng xã hội → YouTube (`/social/youtube`).
- * Bấm dòng → trang chi tiết kênh. Kênh đồng bộ lỗi → hộp cảnh báo đầu bảng + badge "Đồng bộ lỗi" (số liệu là của lần thành công gần nhất).
- */
 export function YouTubeChannelsPanel({ creating, onCreatedClose }: { creating: boolean; onCreatedClose: () => void }) {
   const { data, isLoading } = useYouTubeChannels();
   const navigate = useNavigate();

@@ -14,7 +14,6 @@ const S3_FIELDS: ISettingsField[] = [
   { key: 'forcePathStyle', label: 'Force path style', kind: 'bool', hint: 'Bật khi máy chủ S3-compatible yêu cầu (MinIO thường cần).' },
 ];
 
-/** Mục Hạ tầng → Lưu trữ (S3) của tab Cấu hình (TEST-41): form cấu hình + dung lượng đang dùng bên dưới (TEST-235, trước là tab riêng; chỉ quét khi mục đang mở). */
 export function S3SettingsSection() {
   return (
     <DbSettingsSection group="s3">

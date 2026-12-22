@@ -10,25 +10,12 @@ import { Label } from '@/components/common/label';
 import { Textarea } from '@/components/common/textarea';
 import { errorMessage } from '@/utils/errors';
 
-/**
- * Hộp xác nhận / nhập liệu dùng chung, thay `window.confirm` / `window.prompt` của trình duyệt (cấm dùng hai hàm đó).
- *   if (!(await confirmDialog({ title: 'Xoá X?', destructive: true }))) return;
- *   const reason = await promptDialog({ title: 'Lý do huỷ?' }); // null = bấm Huỷ
- * Có `onConfirm` (TEST-131): bấm đồng ý → chạy `onConfirm` (prompt nhận chuỗi đã trim), hộp GIỮ MỞ + nút đồng ý xoay
- * "Đang xử lý…", nút Huỷ / Esc bị chặn; xong → đóng và trả `true` / chuỗi; lỗi → toast `errorMessage(lỗi)`, hộp vẫn mở
- * để thử lại hoặc Huỷ (nên dùng `mutateAsync` và KHÔNG toast lỗi thêm ở chỗ gọi).
- *   await confirmDialog({ title: 'Xoá X?', destructive: true, onConfirm: () => remove.mutateAsync(id) });
- * `<ConfirmHost />` gắn một lần ở App.
- */
 export interface ConfirmOptions {
   title: string;
   description?: string;
-  /** Nhãn nút đồng ý (mặc định "Đồng ý"). */
   confirmText?: string;
   cancelText?: string;
-  /** Nút đồng ý màu đỏ (xoá / huỷ). */
   destructive?: boolean;
-  /** Việc chạy khi bấm đồng ý; trả Promise → hộp giữ mở + loading tới khi xong (lỗi → toast, hộp vẫn mở). */
   onConfirm?: (value: string) => unknown;
 }
 
@@ -36,9 +23,7 @@ export interface PromptOptions extends ConfirmOptions {
   label?: string;
   placeholder?: string;
   initial?: string;
-  /** Ô nhiều dòng. */
   multiline?: boolean;
-  /** Bắt buộc nhập mới bấm được đồng ý. */
   required?: boolean;
 }
 
@@ -51,7 +36,6 @@ const listeners = new Set<() => void>();
 const set = (r: Request | null) => { current = r; listeners.forEach((l) => l()); };
 const subscribe = (l: () => void) => { listeners.add(l); return () => listeners.delete(l); };
 
-/** Đóng hộp đang mở (nếu có) như bấm Huỷ rồi mở hộp mới. */
 function open(r: Request) {
   if (current) settle(current, false);
   set(r);
@@ -65,7 +49,6 @@ export function confirmDialog(opts: ConfirmOptions | string): Promise<boolean> {
   return new Promise((resolve) => open({ kind: 'confirm', opts: typeof opts === 'string' ? { title: opts } : opts, resolve }));
 }
 
-/** Trả về chuỗi đã trim, hoặc `null` nếu người dùng bấm Huỷ / đóng hộp. */
 export function promptDialog(opts: PromptOptions | string): Promise<string | null> {
   return new Promise((resolve) => open({ kind: 'prompt', opts: typeof opts === 'string' ? { title: opts } : opts, resolve }));
 }
@@ -120,7 +103,6 @@ export function ConfirmHost() {
           )}
           <AlertDialogFooter>
             <AlertDialogCancel type="button" disabled={pending}>{opts?.cancelText ?? 'Huỷ'}</AlertDialogCancel>
-            {/* Button thường thay AlertDialogAction (asChild không hiện vòng xoay; Action tự đóng hộp). */}
             <Button type="submit" variant={opts?.destructive ? 'destructive' : 'default'} disabled={disabled}
               loading={pending} loadingText="Đang xử lý…" data-testid="confirm-dialog-ok">
               {opts?.confirmText ?? 'Đồng ý'}

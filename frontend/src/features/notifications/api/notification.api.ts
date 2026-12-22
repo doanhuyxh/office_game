@@ -11,7 +11,6 @@ export const notificationKeys = {
 
 export const notificationApi = {
   list: (take = 20) => http<INotificationList>(`/api/notifications?take=${take}`),
-  /** Trang /notifications: unread = chỉ lấy thông báo chưa đọc. */
   page: (unread: boolean, q: IPageQuery) => http<INotificationPage>(`/api/notifications?${unread ? 'unread=true&' : ''}${pageQs(q)}`),
   read: (id: string) => httpPost<void>(`/api/notifications/${id}/read`),
   readAll: () => httpPost<void>('/api/notifications/read-all'),

@@ -2,7 +2,6 @@ import * as React from "react"
 import { cn } from "@/utils/cn"
 import { Switch as SwitchPrimitive } from "radix-ui"
 
-/** Công tắc bật / tắt (shadcn/ui new-york) — dùng cho lựa chọn có hiệu lực ngay ý nghĩa "bật tính năng", thay checkbox. */
 function Switch({
   className,
   ...props

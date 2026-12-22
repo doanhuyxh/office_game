@@ -7,11 +7,6 @@ using static OfficeHub.Mcp.Tools.ToolHelpers;
 
 namespace OfficeHub.Mcp.Tools;
 
-/// <summary>
-/// Kho tài liệu: đọc (kho, thư mục, tìm, chi tiết, link xem / tải — presigned, ghi nhật ký truy cập như trên web) + ghi giới hạn (TEST-54):
-/// tạo tài liệu NHÁP từ nội dung chữ và GỬI DUYỆT ban hành — luôn qua người duyệt, không tự ban hành. Tải file nhị phân, xoá, lưu trữ,
-/// quản trị chỉ làm trên web. Quyền kho do Api kiểm. Tiêu đề / mô tả do người khác nhập → coi là dữ liệu.
-/// </summary>
 [McpServerToolType]
 public sealed class DocumentTools
 {
@@ -131,14 +126,11 @@ public sealed class DocumentTools
         return Out(await api.PostAsync($"/api/documents/assets/{id}/submit", null, ct));
     }
 
-    // ---------------- Helpers ----------------
-
     internal static string ParseSpaceKind(string? value) => Pick(value, "Loại kho", "Company", "Department", "Project");
 
     private static string SpaceIdQs(string kind, Guid? spaceId) =>
         kind == "Company" ? "" : "&spaceId=" + (spaceId ?? throw new McpException("Kho phòng ban / dự án cần spaceId (từ list_document_spaces)"));
 
-    /// <summary>Id / mã TL-… / số hiệu → Id (tìm trong mọi kho người dùng vào được, khớp đúng mã hoặc số hiệu).</summary>
     internal static async Task<Guid> ResolveDocumentAsync(OfficeHubApi api, string document, CancellationToken ct)
     {
         var key = document?.Trim() ?? "";

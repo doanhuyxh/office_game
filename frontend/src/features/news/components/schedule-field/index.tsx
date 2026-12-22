@@ -4,7 +4,6 @@ import { Label } from '@/components/common/label';
 
 export interface IScheduleValue { on: boolean; date: string; time: string }
 
-/** Hẹn giờ đăng (giờ Việt Nam): bật → chọn ngày + giờ; server kiểm tra 1 phút – 60 ngày. */
 export function ScheduleField({ value, onChange, disabled, error }: { value: IScheduleValue; onChange: (v: IScheduleValue) => void; disabled?: boolean; error?: string }) {
   return (
     <div className="grid gap-2">

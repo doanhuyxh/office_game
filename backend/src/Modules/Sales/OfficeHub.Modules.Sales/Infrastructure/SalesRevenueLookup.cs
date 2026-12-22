@@ -3,7 +3,6 @@ using OfficeHub.Modules.Sales.Contracts;
 
 namespace OfficeHub.Modules.Sales.Infrastructure;
 
-/// <summary>Cài đặt <see cref="ISalesRevenueLookup"/> — số đã thu tính như màn Hợp đồng (<see cref="CollectedCalculator"/>).</summary>
 internal sealed class SalesRevenueLookup(SalesDbContext db, CollectedCalculator calc) : ISalesRevenueLookup
 {
     public async Task<IReadOnlyList<ContractRevenue>> ContractRevenueAsync(IReadOnlyCollection<Guid> contractIds, CancellationToken ct = default)

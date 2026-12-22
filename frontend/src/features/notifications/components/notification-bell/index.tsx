@@ -14,10 +14,6 @@ import type { INotification } from '../../types/notification.types';
 import { CATEGORY, FALLBACK, timeAgo } from '../../utils/labels';
 import { notificationRoute, routeHref, type IRoute } from '../../utils/target';
 
-/**
- * Chuông thông báo trên header: badge số chưa đọc, danh sách 20 thông báo mới nhất + "Xem tất cả" → /notifications. Bấm một thông báo → đánh dấu đã đọc + mở link.
- * `office` (HUD văn phòng ảo, TEST-109): mở link ở tab mới để văn phòng giữ kết nối + toast khi có thông báo mới; `triggerClassName` để HUD tự tô nút.
- */
 export function NotificationBell({ office = false, triggerClassName }: { office?: boolean; triggerClassName?: string } = {}) {
   const { data } = useNotifications();
   const markRead = useMarkRead();
@@ -27,8 +23,6 @@ export function NotificationBell({ office = false, triggerClassName }: { office?
   const navigate = useNavigate();
   const unread = data?.unreadCount ?? 0;
   const items = data?.items ?? [];
-  // Mobile: chuông không nằm sát mép phải (còn nút theme, avatar) → menu căn theo chuông bị lệch trái.
-  // Đo lúc mở, đẩy menu sang phải cho sát mép phải màn hình (cách 8px).
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [alignOffset, setAlignOffset] = useState(0);
   const onOpenChange = (o: boolean) => {

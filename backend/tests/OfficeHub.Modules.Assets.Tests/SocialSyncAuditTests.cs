@@ -10,10 +10,6 @@ using OfficeHub.Modules.Assets.Infrastructure;
 
 namespace OfficeHub.Modules.Assets.Tests;
 
-/// <summary>
-/// Đồng bộ BM lặp lại với cùng dữ liệu không ghi nhật ký "Sửa SocialAccount" (TEST-327): quyền jsonb so theo nội dung,
-/// mốc giờ đồng bộ [AuditIgnore], token trang không mã hoá lại.
-/// </summary>
 public class SocialSyncAuditTests
 {
     private sealed class Sink : IChangeAuditSink
@@ -22,7 +18,6 @@ public class SocialSyncAuditTests
         public void Enqueue(ChangeRecord record) => Records.Add(record);
     }
 
-    /// <summary>Mã hoá giả: mỗi lần mã hoá ra chuỗi khác (như AES-GCM có nonce ngẫu nhiên).</summary>
     private sealed class Enc : IFieldEncryptor
     {
         public int Encrypted { get; private set; }
@@ -61,7 +56,6 @@ public class SocialSyncAuditTests
         return (db, svc, graph, enc, sink);
     }
 
-    /// <summary>Giả lập Postgres jsonb: giá trị đọc lại có khoá sắp lại (status trước permission) + dấu cách.</summary>
     private static void NormalizeLikeJsonb(AssetsDbContext db, SocialAccount a)
     {
         var perms = SocialRules.ParsePermissions(a.TokenPermissions)!;
@@ -88,7 +82,7 @@ public class SocialSyncAuditTests
         Assert.Null(await svc.CheckAndSyncAsync(a, default));
         Assert.Null(await svc.CheckAndSyncAsync(a, default));
         Assert.Empty(sink.Records);
-        Assert.Equal(1, enc.Encrypted); // token trang không đổi → không mã hoá lại
+        Assert.Equal(1, enc.Encrypted);
         Assert.NotNull(a.TokenCheckedAt);
         Assert.NotNull(a.PagesSyncedAt);
 

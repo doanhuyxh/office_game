@@ -9,7 +9,6 @@ const SESSION_FIELDS: ISettingsField[] = [
     hint: 'Tính từ lúc đăng nhập, kể cả khi vẫn đang dùng. 0 = không giới hạn (mặc định).' },
 ];
 
-/** Mục Bảo mật → Phiên đăng nhập của tab Cấu hình (TEST-259). */
 export function SessionSettingsSection() {
   return (
     <DbSettingsSection group="session">

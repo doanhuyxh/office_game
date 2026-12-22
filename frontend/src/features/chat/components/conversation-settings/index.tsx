@@ -14,12 +14,6 @@ import { GroupMembers } from '../group-members';
 import { GroupProfile } from '../group-profile';
 import { TransferOwnerDialog } from '../transfer-owner-dialog';
 
-/**
- * Ngăn cài đặt / thông tin hội thoại (nút ⚙ ở đầu `MessagePane` — TEST-285). Khung đủ rộng (≥ 600 px, container `pane`) → cột bên phải;
- * hẹp (mobile, khung chat 3D thu nhỏ) → phủ cả khung, có nút quay lại. Nội dung theo loại: nhóm (ảnh + tên sửa được, thành viên, rời nhóm —
- * TEST-286), 1-1 (phòng ban người kia), kênh phòng / toàn văn phòng; mọi loại có kho Ảnh · Tệp · Link và "Xoá lịch sử trò chuyện" khi
- * server báo `canClear` (TEST-287).
- */
 export function ConversationSettings({ conversation, onClose, onLeft }: { conversation: IConversation; onClose: () => void; onLeft: () => void }) {
   useLibraryAutoRefresh(conversation.id);
   const peer = useChatPeer(conversation);
@@ -38,13 +32,11 @@ export function ConversationSettings({ conversation, onClose, onLeft }: { conver
 
   const left = () => { setTransferOpen(false); onClose(); onLeft(); toast.success('Đã rời nhóm'); };
 
-  // Người nhận quyền: thành viên còn lại theo thứ tự vào nhóm (server trả sẵn) — chọn sẵn người đầu = người vào sớm nhất
   const othersOf = (list: IGroupMember[] | undefined) => list?.filter((m) => m.userId !== me?.id) ?? [];
   const others = othersOf(members.data);
   const iAmOwner = !!me?.id && conversation.ownerId === me.id;
 
   const doLeave = async () => {
-    // Chủ nhóm bấm khi danh sách thành viên chưa tải xong → tải trước rồi mới quyết định hộp chọn người nhận / hỏi xác nhận
     const rest = iAmOwner ? othersOf(members.data ?? (await members.refetch()).data) : [];
     if (rest.length > 0) return setTransferOpen(true);
     const ok = await confirmDialog({
@@ -57,7 +49,6 @@ export function ConversationSettings({ conversation, onClose, onLeft }: { conver
     if (ok) left();
   };
 
-  // Xoá lịch sử (TEST-287): nút chỉ hiện khi server báo `canClear`; server vẫn kiểm quyền (403 / 404).
   const doClear = async () => {
     let cleared = false;
     const ok = await confirmDialog({
@@ -100,7 +91,6 @@ export function ConversationSettings({ conversation, onClose, onLeft }: { conver
           <ConversationLibrary conversationId={conversation.id} />
         </section>
 
-        {/* Khối thao tác: Xoá lịch sử (mọi loại, khi có quyền — TEST-287) trên Rời nhóm (chỉ nhóm). */}
         {(isGroup || canClear) && (
           <section className="grid gap-1 border-t pt-3" data-testid="chat-settings-actions">
             {canClear && (

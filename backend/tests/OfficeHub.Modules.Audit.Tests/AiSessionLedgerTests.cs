@@ -5,7 +5,6 @@ using OfficeHub.Modules.Audit.Infrastructure;
 
 namespace OfficeHub.Modules.Audit.Tests;
 
-/// <summary>Mức dùng AI theo phiên agent (TEST-134): kiểm tra lô, chuẩn hoá, gộp ngày / tháng / năm theo giờ VN, chi phí trống, quyền xem.</summary>
 public class AiSessionLedgerTests
 {
     private static readonly TimeZoneInfo Vn = TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh");
@@ -13,8 +12,6 @@ public class AiSessionLedgerTests
 
     private static AiUsageSession Session(string sourceId, decimal? cost = 0.5m, params AiUsageModel[] models) =>
         new(sourceId, "task", null, null, "TEST-1", "claude", "done", Now.AddMinutes(-10), Now, 5, cost, models);
-
-    // ---------- Validate ----------
 
     [Fact]
     public void Validate_accepts_minimal_session_and_null_costs()
@@ -46,8 +43,6 @@ public class AiSessionLedgerTests
         Assert.Null(AiUsageRoute.Validate([Session("a") with { FinishedAt = Now.AddHours(23) }], Now));
         Assert.Contains("tương lai", AiUsageRoute.Validate([Session("a") with { FinishedAt = Now.AddDays(1).AddMinutes(1) }], Now));
     }
-
-    // ---------- Normalize ----------
 
     [Fact]
     public void Normalize_without_models_adds_unknown_row_with_session_cost()
@@ -85,8 +80,6 @@ public class AiSessionLedgerTests
         Assert.Null(n.CostUsd);
     }
 
-    // ---------- Range / bucket ----------
-
     [Fact]
     public void ParseRange_defaults_by_group()
     {
@@ -104,15 +97,13 @@ public class AiSessionLedgerTests
     [Fact]
     public void Session_finishing_2330_utc_falls_on_next_vietnam_day()
     {
-        var at = new DateTimeOffset(2026, 11, 30, 23, 30, 0, TimeSpan.Zero); // 06:30 1/12 giờ VN
+        var at = new DateTimeOffset(2026, 11, 30, 23, 30, 0, TimeSpan.Zero);
         Assert.Equal("2026-12-01", AiSessionLedger.BucketOf(at, Vn, "day"));
         Assert.Equal("2026-12", AiSessionLedger.BucketOf(at, Vn, "month"));
-        var newYear = new DateTimeOffset(2026, 12, 31, 17, 0, 0, TimeSpan.Zero); // 00:00 1/1/2027 giờ VN
+        var newYear = new DateTimeOffset(2026, 12, 31, 17, 0, 0, TimeSpan.Zero);
         Assert.Equal("2027", AiSessionLedger.BucketOf(newYear, Vn, "year"));
         Assert.Equal("2026", AiSessionLedger.BucketOf(newYear.AddSeconds(-1), Vn, "year"));
     }
-
-    // ---------- Summarize ----------
 
     private static AiUsageRow Row(Guid id, DateTimeOffset at, decimal? sessionCost, string model, long input, decimal? modelCost) =>
         new(id, at, sessionCost, model, input, input / 2, 0, 0, modelCost);
@@ -121,12 +112,12 @@ public class AiSessionLedgerTests
     public void Summarize_groups_by_vietnam_day_and_model_with_missing_costs()
     {
         Guid a = Guid.NewGuid(), b = Guid.NewGuid(), c = Guid.NewGuid();
-        var d1 = new DateTimeOffset(2026, 11, 16, 23, 30, 0, TimeSpan.Zero); // 17/11 VN
-        var d0 = new DateTimeOffset(2026, 11, 16, 10, 0, 0, TimeSpan.Zero);  // 16/11 VN
+        var d1 = new DateTimeOffset(2026, 11, 16, 23, 30, 0, TimeSpan.Zero);
+        var d0 = new DateTimeOffset(2026, 11, 16, 10, 0, 0, TimeSpan.Zero);
         var rows = new[]
         {
-            Row(a, d1, 1.0m, "opus", 100, 0.8m), Row(a, d1, 1.0m, "haiku", 10, 0.2m), // một phiên hai model
-            Row(b, d1, null, "opus", 50, null),                                       // phiên không có chi phí
+            Row(a, d1, 1.0m, "opus", 100, 0.8m), Row(a, d1, 1.0m, "haiku", 10, 0.2m),
+            Row(b, d1, null, "opus", 50, null),
             Row(c, d0, 0.5m, "opus", 20, 0.5m),
         };
         var s = AiSessionLedger.Summarize(rows, "day", Vn);
@@ -139,7 +130,7 @@ public class AiSessionLedgerTests
         Assert.Equal(1, opus17.CostMissing);
 
         var day17 = s.Buckets.Single(x => x.Bucket == "2026-11-17");
-        Assert.Equal(2, day17.Sessions);          // phiên a đếm một lần dù hai model
+        Assert.Equal(2, day17.Sessions);
         Assert.Equal(1.0m, day17.CostUsd);
         Assert.Equal(1, day17.CostMissing);
         Assert.Equal(160, day17.InputTokens);
@@ -162,8 +153,6 @@ public class AiSessionLedgerTests
         Assert.Equal(0, s.Total.Sessions);
         Assert.Equal(0m, s.Total.CostUsd);
     }
-
-    // ---------- Quyền ----------
 
     [Fact]
     public void ResolveScope_self_by_default_others_only_for_admin_hr()
@@ -203,8 +192,6 @@ public class AiSessionLedgerTests
         Assert.Equal(ok, AiSessionLedger.TryStatus(input, out var v));
         Assert.Equal(value, v);
     }
-
-    // ---------- SQL ----------
 
     [Fact]
     public void Upsert_key_is_unique_per_user_and_source()

@@ -24,7 +24,6 @@ import type { ISystemLink, SettingsGroupKey } from '../../types/system.types';
 
 const LINK_ICON: Record<string, LucideIcon> = { docs: BookOpen, logs: ScrollText, mail: Mail };
 
-/** Ghi chú có đoạn `lệnh` → hiện dạng code. */
 function Note({ text }: { text: string }) {
   return <>{text.split('`').map((part, i) => (i % 2 ? <code key={i} className="rounded bg-muted px-1 py-0.5 text-xs">{part}</code> : part))}</>;
 }
@@ -60,7 +59,6 @@ function LinkCard({ link, onEmbed }: { link: ISystemLink; onEmbed: (l: ISystemLi
   );
 }
 
-/** Xem trang (tài liệu API, log…) ngay trong OfficeHub: hộp thoại gần toàn màn hình + iframe; luôn có "Mở tab mới" phòng khi trang không hiện. */
 function EmbedDialog({ link, onClose }: { link: ISystemLink | null; onClose: () => void }) {
   return (
     <Dialog open={!!link} onOpenChange={(o) => !o && onClose()}>
@@ -72,7 +70,6 @@ function EmbedDialog({ link, onClose }: { link: ISystemLink | null; onClose: () 
           )}
         </DialogHeader>
         <DialogDescription className="sr-only">Trang {link?.name} hiển thị trong OfficeHub</DialogDescription>
-        {/* Màu cứng có chủ đích (TEST-318): trang ngoài nhúng trong iframe tự quyết màu, nền trắng tránh nháy tối khi tải. */}
         {link?.url && <iframe src={link.url} title={link.name} className="min-h-0 w-full flex-1 rounded-md border bg-white" />}
         {link?.embeddable === null && (
           <p className="text-xs text-muted-foreground">Nếu khung trống / báo lỗi kết nối, trang đó không cho nhúng hoặc đang tắt — bấm "Mở tab mới".</p>
@@ -82,7 +79,6 @@ function EmbedDialog({ link, onClose }: { link: ISystemLink | null; onClose: () 
   );
 }
 
-/** Tab của trang Hệ thống — thêm trang báo cáo / xem hệ thống mới: thêm một mục ở đây + component của nó. */
 const TABS = [
   { id: 'overview', label: 'Tổng quan' },
   { id: 'ops', label: 'Vận hành' },
@@ -90,12 +86,9 @@ const TABS = [
   { id: 'config', label: 'Cấu hình' },
 ] as const;
 const TAB_IDS = TABS.map((t) => t.id);
-/** Đổi tab ngang → xoá mục con của tab Cấu hình (`?section=`). */
 const TAB_OPTS = { reset: ['section'] } as const;
-/** Tab cũ đã gộp vào Cấu hình (TEST-235) → mục tương ứng; link / bookmark cũ `?tab=smtp|storage` tự chuyển (replace). */
 const LEGACY_TABS: Record<string, string> = { smtp: 'smtp', storage: 's3' };
 
-/** Trang Hệ thống — chỉ quản trị viên (PAGE_ROLES + back-end AuthPolicies.Admin). Mỗi phần một tab, tab lưu trên URL (?tab=). */
 export function SystemPage() {
   const [tab, setTab] = useTabParam('overview', TAB_IDS, TAB_OPTS);
   const navigate = useNavigate();
@@ -106,7 +99,6 @@ export function SystemPage() {
   const qc = useQueryClient();
   const opsFetching = useIsFetching({ queryKey: systemKeys.ops }) > 0;
   const channelsFetching = useIsFetching({ queryKey: systemKeys.channels }) > 0;
-  /** Mở một mục của tab Cấu hình (`?tab=config&section=…`, replace — không thêm lịch sử). */
   const goConfig = useCallback((section: string) => {
     void navigate({
       to: '.',
@@ -115,9 +107,8 @@ export function SystemPage() {
     });
   }, [navigate]);
   useEffect(() => { if (legacy) goConfig(legacy); }, [legacy, goConfig]);
-  /** Từ tab Kênh thông báo sang đúng mục ở tab Cấu hình (vd `office_ips` → `office-ips`). */
   const openConfig = (group: SettingsGroupKey) => goConfig(sectionOfSettingsGroup(group));
-  if (legacy) return null; // đang chuyển link cũ sang Cấu hình
+  if (legacy) return null;
   const info = isLoading ? <Spinner /> : error || !data ? <p className="text-sm text-destructive">{errorMessage(error)}</p> : null;
   return (
     <div className="grid grid-cols-1 gap-6">

@@ -14,10 +14,8 @@ using OfficeHub.Mcp.Tools;
 
 namespace OfficeHub.Mcp.Tests;
 
-/// <summary>TEST-272: MCP Code Mode — search_tools + execute (sandbox Jint), ?codemode=1.</summary>
 public class CodeModeTests
 {
-    // ── Dựng tool thật như WithToolsFromAssembly (schema không chứa tham số DI) ──────────────────────────────────────────────────
 
     private static readonly IServiceProvider Services = BuildServices();
 
@@ -42,8 +40,6 @@ public class CodeModeTests
     private static string[] Listed(string? profile, bool codeMode) => Real
         .Where(t => ToolProfiles.Listed(profile, codeMode, t.ProtocolTool.Name, t.ProtocolTool.Annotations?.ReadOnlyHint == true))
         .Select(t => t.ProtocolTool.Name).Order().ToArray();
-
-    // ── tools/list ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
     public void Without_codemode_code_mode_tools_are_hidden()
@@ -73,7 +69,7 @@ public class CodeModeTests
     {
         var meeting = Listed(ToolProfiles.Meeting, codeMode: true);
         foreach (var n in ToolProfiles.MeetingWrites) Assert.Contains(n, meeting);
-        Assert.DoesNotContain("get_my_meeting", meeting); // tool đọc → qua execute
+        Assert.DoesNotContain("get_my_meeting", meeting);
         Assert.DoesNotContain("send_chat_message", meeting);
     }
 
@@ -97,14 +93,12 @@ public class CodeModeTests
     public void Execute_guard_reads_only_inside_profile()
     {
         Assert.True(ToolProfiles.CallableInExecute(ToolProfiles.Chat, "list_projects", readOnly: true));
-        Assert.False(ToolProfiles.CallableInExecute(ToolProfiles.Chat, "send_chat_message", readOnly: false)); // ghi
+        Assert.False(ToolProfiles.CallableInExecute(ToolProfiles.Chat, "send_chat_message", readOnly: false));
         Assert.False(ToolProfiles.CallableInExecute(null, "create_task", readOnly: false));
-        Assert.False(ToolProfiles.CallableInExecute(ToolProfiles.Task, "get_my_meeting", readOnly: true)); // đọc nhưng ngoài hồ sơ task
-        Assert.False(ToolProfiles.CallableInExecute(null, "view_attachment", readOnly: true)); // trả ảnh
-        Assert.False(ToolProfiles.CallableInExecute(null, ToolProfiles.Execute, readOnly: true)); // không gọi lồng
+        Assert.False(ToolProfiles.CallableInExecute(ToolProfiles.Task, "get_my_meeting", readOnly: true));
+        Assert.False(ToolProfiles.CallableInExecute(null, "view_attachment", readOnly: true));
+        Assert.False(ToolProfiles.CallableInExecute(null, ToolProfiles.Execute, readOnly: true));
     }
-
-    // ── search_tools ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
     public void Search_returns_signature_from_real_schema()
@@ -117,7 +111,6 @@ public class CodeModeTests
 
         var sig = CodeModeTools.Signature(ProtocolTool("list_projects"));
         Assert.Contains("officehub.list_projects(args: { mine?: boolean = false", sig);
-        // Tham số DI / hạ tầng không lộ ra chữ ký
         foreach (var bad in new[] { "api:", "server:", "http:", "context:", "ct:" }) Assert.DoesNotContain(bad, sig);
         Assert.DoesNotContain("api:", CodeModeTools.Signature(ProtocolTool(ToolProfiles.Execute)));
     }
@@ -135,7 +128,7 @@ public class CodeModeTests
     }
 
     [Theory]
-    [InlineData("dự án trễ", "list_projects")]          // từ ngắn "du" / "an" không khớp vào "dụng", "đang"; tiêu đề "Dự án" nằm trong từ khoá
+    [InlineData("dự án trễ", "list_projects")]
     [InlineData("bình luận của việc", "list_task_comments")]
     [InlineData("nghỉ phép còn lại", "get_leave_balance")]
     [InlineData("list_project_tasks", "list_project_tasks")]
@@ -144,10 +137,8 @@ public class CodeModeTests
         var tools = CodeModeTools.Callable(Real.Select(t => t.ProtocolTool), ToolProfiles.Chat);
         var top = CodeModeTools.Search(tools, query, 3).Split('\n').Where(l => l.StartsWith("officehub.")).ToList();
         Assert.Contains(top, l => l.StartsWith($"officehub.{expected}("));
-        if (query == "dự án trễ") Assert.StartsWith("officehub.list_projects(", top[0]); // ca thật ở phiên chat thử (TEST-273)
+        if (query == "dự án trễ") Assert.StartsWith("officehub.list_projects(", top[0]);
     }
-
-    // ── Sandbox ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
     private static readonly SandboxLimits Fast = SandboxLimits.Default with { Timeout = TimeSpan.FromSeconds(3) };
 
@@ -180,8 +171,8 @@ public class CodeModeTests
     }
 
     [Theory]
-    [InlineData("while (true) {}", "câu lệnh")]                                    // vòng lặp vô hạn → trần câu lệnh
-    [InlineData("const a = []; while (true) a.push('x'.repeat(100000));", "")]       // bộ nhớ / mảng
+    [InlineData("while (true) {}", "câu lệnh")]
+    [InlineData("const a = []; while (true) a.push('x'.repeat(100000));", "")]
     [InlineData("const f = n => f(n + 1); f(0);", "đệ quy")]
     [InlineData("return 'x'.repeat(30000);", "20 KB")]
     [InlineData("await new Promise(() => {});", "không bao giờ xong")]
@@ -194,8 +185,6 @@ public class CodeModeTests
             Assert.Equal("\"undefinedundefinedundefined\"", await Run(code));
             return;
         }
-        // Timeout rộng: chạy cả bộ test song song trên máy bận, Jint có thể chậm hơn 3 giây trước khi chạm trần đệ quy / câu lệnh
-        // → lỗi "quá giờ" thay vì lỗi cần kiểm.
         var ex = await Assert.ThrowsAsync<McpException>(() => Run(code, limits: Fast with { Timeout = TimeSpan.FromSeconds(15) }));
         Assert.Contains(expectedError, ex.Message);
     }
@@ -238,15 +227,13 @@ public class CodeModeTests
     public async Task Rejects_long_code() =>
         await Assert.ThrowsAsync<McpException>(() => Run(new string(' ', 20_001) + "return 1;"));
 
-    // ── Bộ gọi tool con: rào chắn + audit X-Mcp-Tool đúng tên kể cả khi song song ───────────────────────────────────────────────
-
     private sealed class Capture : HttpMessageHandler
     {
         public readonly ConcurrentBag<(string Path, string? Tool)> Requests = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            await Task.Delay(Random.Shared.Next(5, 40), ct); // xen kẽ các lời gọi song song
+            await Task.Delay(Random.Shared.Next(5, 40), ct);
             Requests.Add((request.RequestUri!.AbsolutePath, request.Headers.TryGetValues(AccessTokenAuth.ToolHeader, out var v) ? v.Single() : null));
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"ok":true}""") };
         }
@@ -286,20 +273,19 @@ public class CodeModeTests
 
         var invoke = CodeModeTools.Invoker(n => tools.GetValueOrDefault(n), ToolProfiles.Chat, services, async (tool, _, ct) =>
         {
-            await api.GetAsync("/api/" + tool.ProtocolTool.Name, ct); // tool con gọi Api như tool thật
+            await api.GetAsync("/api/" + tool.ProtocolTool.Name, ct);
             return new CallToolResult { Content = [new TextContentBlock { Text = """{"ok":true}""" }] };
         });
 
-        OfficeHubApi.CurrentTool.Value = ToolProfiles.Execute; // filter đặt cho lời gọi cha
+        OfficeHubApi.CurrentTool.Value = ToolProfiles.Execute;
         var code = "const r = await Promise.all([" + string.Join(", ", names.Select(n => $"officehub.{n}({{}})")) + "]); return r.length;";
         Assert.Equal("6", await CodeSandbox.RunAsync(code, invoke, Fast, CancellationToken.None));
-        Assert.Equal(ToolProfiles.Execute, OfficeHubApi.CurrentTool.Value); // tên của lời gọi cha không bị tool con ghi đè
+        Assert.Equal(ToolProfiles.Execute, OfficeHubApi.CurrentTool.Value);
 
         Assert.Equal(6, capture.Requests.Count);
         foreach (var (path, tool) in capture.Requests) Assert.Equal(path["/api/".Length..], tool);
         foreach (var n in names) Assert.Contains(logger.Lines, l => l.StartsWith($"MCP tool {n} xong"));
 
-        // Rào chắn: tool ghi / tool không tồn tại → lỗi cho script, không gọi Api
         var write = await Assert.ThrowsAsync<McpException>(() => invoke("create_task", "{}", CancellationToken.None));
         Assert.Contains("tool GHI", write.Message);
         await Assert.ThrowsAsync<McpException>(() => invoke("nope", "{}", CancellationToken.None));

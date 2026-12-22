@@ -6,13 +6,9 @@ import type { Finding } from '../doctor/finding';
 import type { Runner } from '../runner';
 import { currentKind, type Job, type KindCost, type Store } from '../store';
 
-/** Dữ liệu cho giao diện web (TEST-296): đổi từ Store / Runner sang dạng trang cần — không có token, không có đường dẫn file tạm. */
-
-/** Lệch giờ Việt Nam so với UTC (phút) — "hôm nay", ngày của biểu đồ chi phí. */
 export const VN_OFFSET_MIN = 420;
 const DAY_MS = 86_400_000;
 
-/** Nửa đêm hôm nay (giờ Việt Nam) lùi `days - 1` ngày, dạng ISO UTC. */
 export function vnDayStart(days = 1, now = Date.now()): string {
   const local = now + VN_OFFSET_MIN * 60_000;
   const midnight = local - (local % DAY_MS) - (days - 1) * DAY_MS;
@@ -61,10 +57,6 @@ export const jobView = (j: Job): JobView => ({
   notBefore: j.not_before,
 });
 
-/**
- * Trạng thái agent trên thẻ Tổng quan / cột Trực tiếp: chạy / rảnh / tắt (lỗi kiểm tra) / chưa chạy (runner tắt). Lệnh `ui` đọc chung runner.db
- * với dịch vụ đang chạy (nếu có) → job `running` trong DB vẫn hiện là đang chạy.
- */
 export type AgentStateKind = 'run' | 'idle' | 'off' | 'stopped';
 
 export interface AgentCard {
@@ -105,7 +97,6 @@ export function agentCards(runner: Runner, store: Store): AgentCard[] {
   });
 }
 
-/** "Hoạt động gần đây": job mới nhất → một dòng (bắt đầu / xong / lỗi / bỏ qua / chờ). */
 export function recentFeed(store: Store, limit = 10) {
   return store.listJobs({ limit }).jobs.map((j) => {
     const at = j.finished_at ?? j.started_at ?? j.created_at;
@@ -124,7 +115,6 @@ export function recentFeed(store: Store, limit = 10) {
   });
 }
 
-/** Đuôi `activity.log` của job (bản đọc được của thao tác agent); không có → []. */
 export function jobLog(config: RunnerConfig, id: number, maxLines = 500): string[] {
   const f = join(jobDir(config.dataDir, id), 'activity.log');
   if (!existsSync(f)) return [];
@@ -134,7 +124,6 @@ export function jobLog(config: RunnerConfig, id: number, maxLines = 500): string
 
 const sumCost = (rows: { cost: number | null }[]) => rows.reduce((a, r) => a + (r.cost ?? 0), 0);
 
-/** Bảng chi phí: hàng = agent / loại / model; tỉ lệ đọc cache như `report`. */
 const costRow = (name: string, r: KindCost) => ({
   name,
   cost: r.cost ?? 0,
@@ -153,7 +142,6 @@ export function costs(store: Store, days: number) {
   const read = kinds.reduce((a, r) => a + (r.cache_read ?? 0), 0);
   const withCache = kinds.reduce((a, r) => a + (r.input_with_cache ?? 0), 0);
   const out = kinds.reduce((a, r) => a + (r.output ?? 0), 0);
-  // gộp loại cũ review / deploy vào "theo dõi"
   const kindMap = new Map<string, KindCost>();
   for (const r of kinds) {
     const k = currentKind(r.kind as Job['kind']);
@@ -187,7 +175,6 @@ export function costs(store: Store, days: number) {
   };
 }
 
-/** Kết quả doctor theo agent → nhóm (chung / từng phạm vi). */
 export function groupFindings(findings: Finding[]) {
   const by = new Map<string, Finding[]>();
   for (const f of findings) {

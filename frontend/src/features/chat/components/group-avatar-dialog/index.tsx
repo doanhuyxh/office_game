@@ -11,10 +11,6 @@ import { ConversationIcon } from '../conversation-list';
 const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const AVATAR_MAX = 10 * 1024 * 1024;
 
-/**
- * Đổi / gỡ ảnh nhóm (TEST-286, mọi thành viên): chọn ảnh → xem trước khung tròn (server cắt vuông 256 px) → Lưu. Chỉ JPEG / PNG / WebP ≤ 10 MB
- * (server kiểm lại). Người khác thấy ảnh mới ngay qua hub `ConversationUpdated` + tin hệ thống trong nhóm.
- */
 export function GroupAvatarDialog({ conversation, open, onOpenChange }: {
   conversation: IConversation;
   open: boolean;

@@ -10,12 +10,7 @@ import { useAssetMutation } from '../../hooks/useAssets';
 import type { IHandover } from '../../types/asset.types';
 import { HANDOVER_KIND, handoverState } from '../../utils/labels';
 
-/**
- * Danh sách biên bản giao nhận: số, loại, thiết bị / nhân viên, trạng thái xác nhận, tải Word.
- * `canConfirm` (tab "Của tôi"): hiện nút "Xác nhận" cho biên bản đang chờ — back-end vẫn chỉ cho đúng người trong biên bản.
- */
 export function HandoverList({ items, show, canConfirm = false, empty = 'Chưa có biên bản.' }: {
-  /** Cột phụ: 'device' (đang ở chi tiết thiết bị) hiện nhân viên; 'employee' hiện thiết bị; 'both' hiện cả hai. */
   items: IHandover[]; show: 'device' | 'employee' | 'both'; canConfirm?: boolean; empty?: string;
 }) {
   const confirm = useAssetMutation(assetApi.confirmHandover);

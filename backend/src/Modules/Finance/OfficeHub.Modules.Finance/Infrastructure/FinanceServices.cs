@@ -21,10 +21,6 @@ internal sealed class FinanceClock(TimeProvider clock, IOptions<OfficeSettings> 
     public DateOnly ThisMonthStart => new(Today.Year, Today.Month, 1);
 }
 
-/// <summary>
-/// Chặn endpoint nếu chức vụ của người gọi thiếu quyền tài chính. Vai trò admin / hr KHÔNG thay thế quyền này
-/// (chủ dự án: chỉ giám đốc và kế toán xem tiền). Back-end là lớp bảo vệ duy nhất — menu FE chỉ để điều hướng.
-/// </summary>
 internal sealed class RequireFinanceFilter(FinancePermission required) : IEndpointFilter
 {
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext ctx, EndpointFilterDelegate next)
@@ -44,7 +40,6 @@ internal static class FinanceAuth
         b.AddEndpointFilter(new RequireFinanceFilter(required));
 }
 
-/// <summary>Nhận kết quả duyệt đề nghị chi. Idempotent: chỉ đổi khi đề nghị còn đúng trạng thái trước đó.</summary>
 internal sealed class ExpenseApprovalHandler(FinanceDbContext db, IFinanceAccess access, INotifier notifier, ILogger<ExpenseApprovalHandler> log) : IApprovalHandler
 {
     public string Type => ApprovalTypes.ExpenseRequest;

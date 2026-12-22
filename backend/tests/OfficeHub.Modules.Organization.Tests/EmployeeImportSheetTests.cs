@@ -22,15 +22,15 @@ public class EmployeeImportSheetTests
         {
             string[] h = ["ngay vao lam", "HỌ TÊN", "ma nv", "Phòng ban", "Trạng thái", "SĐT"];
             for (var i = 0; i < h.Length; i++) ws.Cell(1, i + 1).Value = h[i];
-            ws.Cell(2, 1).Value = new DateTime(2026, 12, 1);      // ô kiểu ngày
+            ws.Cell(2, 1).Value = new DateTime(2026, 12, 1);
             ws.Cell(2, 2).Value = "Nguyễn Văn An";
             ws.Cell(2, 3).Value = "nv100";
             ws.Cell(2, 4).Value = "Kỹ thuật";
             ws.Cell(2, 5).Value = "Chính thức";
             ws.Cell(2, 6).Value = "0901234567";
-            ws.Cell(3, 1).Value = "05/01/2027";                   // chữ dd/MM/yyyy
+            ws.Cell(3, 1).Value = "05/01/2027";
             ws.Cell(3, 2).Value = "Trần Thị Bình";
-            ws.Cell(5, 2).Style.Fill.BackgroundColor = XLColor.Yellow; // dòng chỉ có định dạng → bỏ qua
+            ws.Cell(5, 2).Style.Fill.BackgroundColor = XLColor.Yellow;
         });
         var rows = EmployeeImportSheet.Read(ms, out var err);
         Assert.Null(err);
@@ -87,10 +87,10 @@ public class EmployeeImportSheetTests
     {
         var map = new Dictionary<string, string>
         {
-            ["nv101"] = "nv102", ["nv102"] = "nv101",                       // A ↔ B
-            ["nv201"] = "nv202", ["nv202"] = "nv203", ["nv203"] = "nv201",  // chuỗi 3 người
-            ["nv301"] = "nv101",                                            // trỏ vào vòng nhưng không nằm trong vòng
-            ["nv401"] = "nv402",                                            // chuỗi bình thường
+            ["nv101"] = "nv102", ["nv102"] = "nv101",
+            ["nv201"] = "nv202", ["nv202"] = "nv203", ["nv203"] = "nv201",
+            ["nv301"] = "nv101",
+            ["nv401"] = "nv402",
         };
         var cycle = EmployeeImportSheet.CodesInManagerCycle(map);
         Assert.Equal(["nv101", "nv102", "nv201", "nv202", "nv203"], cycle.Order());

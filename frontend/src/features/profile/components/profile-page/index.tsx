@@ -28,8 +28,6 @@ function Info({ label, children }: { label: string; children: React.ReactNode })
   return <div className="grid gap-0.5"><span className="text-xs text-muted-foreground">{label}</span><span className="text-sm">{children || '—'}</span></div>;
 }
 
-// ---------------- Ảnh đại diện + thông tin công việc (chỉ xem) ----------------
-
 function Overview({ p }: { p: IMyProfile }) {
   const upload = useUploadAvatar();
   const remove = useDeleteAvatar();
@@ -66,8 +64,6 @@ function Overview({ p }: { p: IMyProfile }) {
   );
 }
 
-// ---------------- Liên hệ (tự sửa) ----------------
-
 const CONTACT_FIELDS: { key: keyof IContact; label: string; placeholder?: string; wide?: boolean; phone?: boolean }[] = [
   { key: 'phone', label: 'Số điện thoại', phone: true },
   { key: 'currentAddress', label: 'Địa chỉ hiện tại', wide: true },
@@ -97,9 +93,6 @@ export function ContactForm({ value, onSave, saving, error }: { value: IContact;
   );
 }
 
-// ---------------- Cần HR duyệt ----------------
-
-/** Ngày (yyyy-MM-dd) → dd/MM/yyyy; còn lại giữ nguyên. */
 const show = (field: string, v: string | null) => (v && (field === 'dateOfBirth' || field === 'idIssuedOn') ? formatDate(v) : v);
 
 export function RequestSummary({ r, onCancel, cancelling }: { r: IProfileRequest; onCancel?: () => void; cancelling?: boolean }) {
@@ -126,9 +119,8 @@ function RequestDialog({ open, onClose, current }: { open: boolean; onClose: () 
   const submit = useSubmitProfileRequest();
   const [f, setF] = useState<ISensitive>(current);
   const [note, setNote] = useState('');
-  useEffect(() => { if (open) { setF(current); setNote(''); submit.reset(); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open]);
+  useEffect(() => { if (open) { setF(current); setNote(''); submit.reset(); } }, [open]);
   const errors = fieldErrors(submit.error);
-  // Chỉ gửi trường đã đổi: '' = xoá (trừ ngày)
   const change: ISensitiveChange = {};
   (['idNumber', 'idIssuedPlace', 'bankName', 'bankAccount', 'bankAccountHolder'] as const).forEach((k) => { if ((f[k] ?? '') !== (current[k] ?? '')) change[k] = f[k] ?? ''; });
   if ((f.dateOfBirth ?? '') !== (current.dateOfBirth ?? '')) { if (f.dateOfBirth) change.dateOfBirth = f.dateOfBirth; else change.clearDateOfBirth = true; }
@@ -212,10 +204,8 @@ function SensitiveCard({ p }: { p: IMyProfile }) {
   );
 }
 
-// Editor nhân vật kéo theo Three.js + model → chỉ tải khi mở (dùng chung chunk của văn phòng 3D)
 const AvatarEditorDialog = lazy(() => import('@/features/office').then((m) => ({ default: m.AvatarEditorDialog })));
 
-/** Nhân vật trong văn phòng 3D (mọi tài khoản, kể cả chưa có hồ sơ nhân viên). */
 function OfficeCharacterCard() {
   const { data: me } = useMe();
   const [open, setOpen] = useState(false);
@@ -240,7 +230,6 @@ function OfficeCharacterCard() {
   );
 }
 
-/** Hồ sơ cá nhân của người đang đăng nhập (chủ dự án chốt 2026-11-06). */
 export function ProfilePage() {
   const { data: p, isLoading } = useMyProfile();
   const save = useSaveContact();

@@ -6,10 +6,6 @@ import { formatNumber } from '@/utils/number';
 import { useAiUsageSummary } from '../../hooks/useAiUsage';
 import { formatTokensShort, formatUsd, totalTokens } from '../../utils/aiUsage';
 
-/**
- * Hồ sơ → thẻ "AI tháng này" (TEST-136): mức dùng AI của chính tài khoản trong tháng hiện tại (giờ VN).
- * Chỉ hiện khi tài khoản có phiên trong tháng (thường là tài khoản bot chạy qua agent-runner).
- */
 export function AiMonthCard() {
   const month = currentMonthVn();
   const filter = useMemo(() => ({ group: 'month' as const, from: `${month}-01`, to: todayVn() }), [month]);

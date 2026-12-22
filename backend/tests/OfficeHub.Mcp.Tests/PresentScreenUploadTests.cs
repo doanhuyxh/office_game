@@ -8,7 +8,6 @@ using OfficeHub.Mcp.Tools;
 
 namespace OfficeHub.Mcp.Tests;
 
-/// <summary>present_screen lấy ảnh từ S3 qua uploadId thay vì base64 (TEST-154): create_upload target = screen + chọn nguồn ảnh.</summary>
 public class PresentScreenUploadTests
 {
     private sealed class FakeApi : HttpMessageHandler

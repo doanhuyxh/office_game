@@ -2,7 +2,6 @@ using OfficeHub.Modules.Assets.Domain;
 
 namespace OfficeHub.Modules.Assets.Tests;
 
-/// <summary>Khấu hao đường thẳng, tệp đính kèm thiết bị, biên bản giao nhận (AssetRules).</summary>
 public class DepreciationHandoverTests
 {
     private static DateOnly D(int y, int m, int d) => new(y, m, d);
@@ -11,12 +10,12 @@ public class DepreciationHandoverTests
     [InlineData("2026-01-15", "2026-01-15", 0)]
     [InlineData("2026-01-15", "2026-02-14", 0)]
     [InlineData("2026-01-15", "2026-02-15", 1)]
-    [InlineData("2026-01-31", "2026-02-28", 1)] // cuối tháng
+    [InlineData("2026-01-31", "2026-02-28", 1)]
     [InlineData("2024-01-31", "2024-02-29", 1)]
     [InlineData("2026-01-31", "2026-03-30", 1)]
     [InlineData("2026-01-31", "2026-03-31", 2)]
     [InlineData("2025-11-09", "2026-11-09", 12)]
-    [InlineData("2026-05-01", "2026-04-01", 0)] // ngày mua sau hôm nay
+    [InlineData("2026-05-01", "2026-04-01", 0)]
     public void FullMonthsBetween(string from, string to, int expected) =>
         Assert.Equal(expected, AssetRules.FullMonthsBetween(DateOnly.Parse(from), DateOnly.Parse(to)));
 
@@ -24,7 +23,7 @@ public class DepreciationHandoverTests
     public void Depreciate_StraightLineMonthly()
     {
         var r = AssetRules.Depreciate(36_000_000m, D(2026, 1, 10), 36, D(2026, 11, 9), DeviceStatus.InUse)!;
-        Assert.Equal(9, r.MonthsUsed); // 10/01 → 09/11: 9 tháng trọn
+        Assert.Equal(9, r.MonthsUsed);
         Assert.Equal(9_000_000m, r.Accumulated);
         Assert.Equal(27_000_000m, r.BookValue);
     }
@@ -33,7 +32,7 @@ public class DepreciationHandoverTests
     public void Depreciate_RoundsToDong_AndEndsAtZero()
     {
         var r = AssetRules.Depreciate(10_000_000m, D(2026, 1, 1), 36, D(2026, 2, 1), DeviceStatus.InStock)!;
-        Assert.Equal(277_778m, r.Accumulated); // 10 000 000 / 36 = 277 777,78
+        Assert.Equal(277_778m, r.Accumulated);
         var end = AssetRules.Depreciate(10_000_000m, D(2020, 1, 1), 36, D(2026, 2, 1), DeviceStatus.InStock)!;
         Assert.Equal(36, end.MonthsUsed);
         Assert.Equal(10_000_000m, end.Accumulated);
@@ -70,7 +69,7 @@ public class DepreciationHandoverTests
     public void EffectiveMonths_DeviceOverridesCategory()
     {
         Assert.Equal(24, AssetRules.EffectiveMonths(24, 36));
-        Assert.Equal(0, AssetRules.EffectiveMonths(0, 36)); // 0 = thiết bị không khấu hao
+        Assert.Equal(0, AssetRules.EffectiveMonths(0, 36));
         Assert.Equal(36, AssetRules.EffectiveMonths(null, 36));
         Assert.Null(AssetRules.EffectiveMonths(null, null));
     }
@@ -126,8 +125,8 @@ public class DepreciationHandoverTests
         var created = new DateTimeOffset(2026, 11, 1, 3, 0, 0, TimeSpan.Zero);
         Assert.False(AssetRules.HandoverReminderDue(true, null, null, created, created.AddDays(2.9)));
         Assert.True(AssetRules.HandoverReminderDue(true, null, null, created, created.AddDays(3)));
-        Assert.False(AssetRules.HandoverReminderDue(true, null, created.AddDays(3), created, created.AddDays(5))); // đã nhắc
-        Assert.False(AssetRules.HandoverReminderDue(true, created.AddDays(1), null, created, created.AddDays(5))); // đã xác nhận
-        Assert.False(AssetRules.HandoverReminderDue(false, null, null, created, created.AddDays(5))); // không cần xác nhận
+        Assert.False(AssetRules.HandoverReminderDue(true, null, created.AddDays(3), created, created.AddDays(5)));
+        Assert.False(AssetRules.HandoverReminderDue(true, created.AddDays(1), null, created, created.AddDays(5)));
+        Assert.False(AssetRules.HandoverReminderDue(false, null, null, created, created.AddDays(5)));
     }
 }

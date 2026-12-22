@@ -7,7 +7,6 @@ import { useInboundWebhookCalls } from '../../hooks/useSales';
 import type { IInboundWebhook } from '../../types/sales.types';
 import { CALL_STATUS } from '../../utils/webhook';
 
-/** Nhật ký 50 lần gọi gần nhất của một kết nối (BE giữ 30 ngày) — để soát ánh xạ trường khi cài đặt. */
 export function WebhookCallsSheet({ webhook, onClose, onOpenCustomer }: {
   webhook: IInboundWebhook | null; onClose: () => void; onOpenCustomer: (id: string) => void;
 }) {

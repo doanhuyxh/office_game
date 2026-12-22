@@ -16,7 +16,6 @@ const Stat = ({ label, value, hint }: { label: string; value: ReactNode; hint?: 
   </div>
 );
 
-/** Tab Tổng quan (HR): số liệu thiết bị / dịch vụ, bảo hành & gia hạn sắp tới, người nghỉ việc còn giữ tài sản. */
 export function OverviewTab() {
   const { data: o, isLoading } = useOverview();
   const unconfirmed = useHandovers(true, !!o?.unconfirmedHandovers).data ?? [];

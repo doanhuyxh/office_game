@@ -15,10 +15,6 @@ const asAuthorizeError = (err: unknown): IAuthorizeError | null =>
   err instanceof ApiError && typeof (err.problem as Partial<IAuthorizeError>).error === 'string'
     ? (err.problem as unknown as IAuthorizeError) : null;
 
-/**
- * Trang đồng ý OAuth (/oauth/authorize): ứng dụng AI (claude.ai, Cursor, Codex…) chuyển người dùng tới đây.
- * Back-end kiểm tra client / redirect_uri / PKCE; FE chỉ hiển thị và chuyển về địa chỉ back-end trả.
- */
 export function OAuthConsentPage() {
   const me = useMe();
   const params = useMemo<OAuthParams>(() => {

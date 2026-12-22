@@ -17,10 +17,9 @@ import type { ISchedule, IWeekDay } from '../../types/attendance.types';
 import { WEEKDAY_LONG, WEEKDAY_SHORT } from '../../utils/labels';
 import { todayVn } from '@/utils/date';
 
-const ORDER = [1, 2, 3, 4, 5, 6, 0]; // hiển thị T2 → CN
+const ORDER = [1, 2, 3, 4, 5, 6, 0];
 const todayStr = todayVn;
 
-/** Sửa lịch tuần: công ty (employeeId = null) hoặc riêng một nhân viên, hiệu lực từ một ngày. */
 function ScheduleDialog({ initial, onClose }: { initial: ISchedule | 'new-employee' | null; onClose: () => void }) {
   const { data: shifts = [] } = useShifts();
   const { data: employees = [] } = useEmployees();
@@ -40,7 +39,6 @@ function ScheduleDialog({ initial, onClose }: { initial: ISchedule | 'new-employ
     } else {
       setEmployeeId(initial.employeeId); setFrom(initial.effectiveFrom < todayStr() ? todayStr() : initial.effectiveFrom); setDays(initial.days);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial]);
 
   const submit = () => {

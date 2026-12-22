@@ -58,7 +58,7 @@ const PAYOUT_COLUMNS: ColumnDef[] = [
 function OvertimePayTab() {
   const [month, setMonth] = useState(currentMonthVn);
   const pg = usePageState('report-overtime', month);
-  const { data, isLoading } = useOvertimePayPage(month, pg.query); // chỉ người có tăng ca; tổng tháng tính trên toàn bộ
+  const { data, isLoading } = useOvertimePayPage(month, pg.query);
   const rows = data?.items ?? [];
   const cols = useColumns('report-overtime', OVERTIME_COLUMNS);
   const v = cols.show;
@@ -207,10 +207,6 @@ function LeavePayoutTab() {
   );
 }
 
-/**
- * Báo cáo: bảng công tháng, tiền tăng ca, phép năm (xem trên web + Excel), sử dụng trợ lý AI.
- * HR / admin: mọi tab. Quản lý: Bảng công + Trợ lý AI (bản thân + cấp dưới — back-end giới hạn).
- */
 export function ReportsPage() {
   const { data: me } = useMe();
   const isHr = hasRole(me, 'admin', 'hr');

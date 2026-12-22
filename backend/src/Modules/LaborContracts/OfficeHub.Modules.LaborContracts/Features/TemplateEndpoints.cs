@@ -19,11 +19,9 @@ using OfficeHub.BuildingBlocks.Documents;
 namespace OfficeHub.Modules.LaborContracts.Features;
 
 public sealed record TemplateFieldDto(string Name, string Description, string Example);
-/// <param name="UnknownFields">Trường có trong file nhưng hệ thống không hỗ trợ — sẽ giữ nguyên khi xuất.</param>
 public sealed record TemplateDto(Guid Id, string Name, string? ContractType, string FileName, long? FileSize, IReadOnlyList<string> Fields,
     IReadOnlyList<string> UnknownFields, DateTimeOffset CreatedAt, string? CreatedByName);
 
-/// <summary>Mẫu hợp đồng Word (HR): tải mẫu .docx có {{Truong}} lên, xuất hợp đồng đã điền để in / ký. Hợp đồng đã ký vẫn tải lên ở mục file của hợp đồng.</summary>
 internal static class TemplateEndpoints
 {
     public const string DocxType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -46,7 +44,6 @@ internal static class TemplateEndpoints
     private static async Task<Ok<List<TemplateDto>>> ListAsync(ContractsDbContext db, CancellationToken ct) =>
         TypedResults.Ok((await db.Templates.AsNoTracking().OrderBy(t => t.Name).ToListAsync(ct)).Select(ToDto).ToList());
 
-    /// <summary>multipart: file (.docx ≤ 5 MB), name, contractType (tuỳ chọn: Indefinite | Fixed | Probation).</summary>
     private static async Task<Results<Ok<TemplateDto>, ValidationProblem>> UploadAsync(IFormFile? file, [Microsoft.AspNetCore.Mvc.FromForm] string? name,
         [Microsoft.AspNetCore.Mvc.FromForm] string? contractType, ClaimsPrincipal user, ContractsDbContext db, IFileStorage storage, TimeProvider clock,
         CancellationToken ct)
@@ -103,11 +100,10 @@ internal static class TemplateEndpoints
         if (t is null) return TypedResults.NotFound();
         db.Templates.Remove(t);
         await db.SaveChangesAsync(ct);
-        if (t.File.Key is { } key) { try { await storage.DeleteAsync(key, ct); } catch { /* file mồ côi trên S3 không ảnh hưởng nghiệp vụ */ } }
+        if (t.File.Key is { } key) { try { await storage.DeleteAsync(key, ct); } catch { } }
         return TypedResults.NoContent();
     }
 
-    /// <summary>Xuất hợp đồng đã điền (.docx) — không lưu lại; HR in, ký rồi tải bản đã ký vào mục file của hợp đồng.</summary>
     private static async Task<Results<FileContentHttpResult, NotFound, ProblemHttpResult>> GenerateAsync(Guid id, Guid templateId, ContractsDbContext db,
         IEmployeeDirectory dir, IFieldEncryptor enc, IFileStorage storage, IOptions<OfficeSettings> office, TimeProvider clock, CancellationToken ct)
     {

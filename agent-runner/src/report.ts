@@ -1,23 +1,16 @@
 import type { KindCost } from './store';
 
-/** Nhãn loại job trong `report`. */
 export const KIND_LABEL: Record<string, string> = {
   task: 'việc',
   chat: 'chat',
   meeting: 'họp',
   follow: 'theo dõi',
-  // loại cũ (TEST-167 / 168) — còn trong lịch sử
   review: 'review',
   deploy: 'deploy',
 };
 
 const n = (x: number) => x.toLocaleString('en');
 
-/**
- * Mục "Theo loại" của `report` (TEST-139 — mốc đo trước / sau khi tối ưu token): mỗi loại job một dòng gồm số phiên, chi phí (tổng + trung bình
- * mỗi phiên có chi phí), token vào KHÔNG cache / ghi cache / đọc cache / ra, tỉ lệ đọc cache (= đọc cache / tổng token vào của các phiên có báo
- * cache). Phiên không báo cache (CLI tự khai báo, job trước TEST-135): token vào tính cả vào "không cache"; tỉ lệ "—" khi không phiên nào báo.
- */
 export function kindReportLines(rows: KindCost[]): string[] {
   return rows.map((r) => {
     const read = r.cache_read ?? 0,

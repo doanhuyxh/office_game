@@ -3,10 +3,6 @@ import { Label } from '@/components/common/label';
 import { Markdown } from '@/components/common/markdown';
 import { Textarea } from '@/components/common/textarea';
 
-/**
- * Ô Markdown có 2 chế độ Viết / Xem trước (nội dung việc, hướng dẫn làm việc của dự án). Chế độ do component cha giữ (`preview`)
- * để tự chọn khi mở hộp thoại; không sửa được (`editable=false`) → luôn xem. Nhấp đúp vùng xem → chuyển sang viết.
- */
 export function MarkdownEditor({ id, label, value, onChange, preview, onPreviewChange, editable = true, rows = 10, maxLength, placeholder, error,
   emptyText = 'Chưa có nội dung.', minHeightClass = '', fill = false }: {
   id: string;
@@ -21,9 +17,7 @@ export function MarkdownEditor({ id, label, value, onChange, preview, onPreviewC
   placeholder?: string;
   error?: string;
   emptyText?: string;
-  /** Chiều cao tối thiểu cho cả ô viết lẫn vùng xem (Textarea tự co theo nội dung nên `rows` không giữ chiều cao). */
   minHeightClass?: string;
-  /** Từ lg: ô viết / vùng xem cao lấp phần còn lại của cha (cha là flex dọc), nội dung dài thì cuộn bên trong. */
   fill?: boolean;
 }) {
   const grow = fill ? 'lg:flex-1 lg:overflow-y-auto' : '';

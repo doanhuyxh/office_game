@@ -1,9 +1,5 @@
 import { formatPhone, isStandardPhone, telHref, zaloHref } from '@/utils/phone';
 
-/**
- * Hiển thị số điện thoại đã lưu (TEST-320): `+84 912 345 678` bấm để gọi; số Việt Nam có thêm link Zalo (`zalo` = true);
- * số cũ chưa chuẩn hiện nguyên văn + nhãn "SĐT chưa chuẩn" (sửa bản ghi thì phải nhập lại cho đúng).
- */
 export function PhoneText({ value, zalo = false }: { value: string | null | undefined; zalo?: boolean }) {
   if (!value) return null;
   const tel = telHref(value);

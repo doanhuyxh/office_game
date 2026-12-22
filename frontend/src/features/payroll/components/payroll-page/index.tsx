@@ -33,8 +33,6 @@ import { useTabParam } from '@/hooks/useTabParam';
 const monthLabel = (m: string) => `${m.slice(5)}/${m.slice(0, 4)}`;
 const prevMonth = () => { const [y, m] = currentMonthVn().split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; };
 
-// ---------------- Kỳ lương ----------------
-
 const PERIOD_COLUMNS: ColumnDef[] = [
   { id: 'employee', label: 'Nhân viên', required: true }, { id: 'days', label: 'Công' }, { id: 'gross', label: 'Tổng thu nhập' },
   { id: 'insurance', label: 'BH (NLĐ)' }, { id: 'tax', label: 'Thuế TNCN' }, { id: 'net', label: 'Thực lĩnh' }, { id: 'cost', label: 'Chi phí DN' },
@@ -199,8 +197,6 @@ function PeriodsTab() {
   );
 }
 
-// ---------------- Hồ sơ thuế ----------------
-
 function ProfileRow({ p }: { p: IPayProfile }) {
   const save = useSaveProfile();
   const [dep, setDep] = useState(String(p.dependents));
@@ -247,8 +243,6 @@ function ProfilesTab() {
     </Card>
   );
 }
-
-// ---------------- Thông số ----------------
 
 const NUM_FIELDS: { key: keyof IPayrollRules; label: string; unit: string }[] = [
   { key: 'baseSalary', label: 'Lương cơ sở', unit: 'đ' }, { key: 'regionMinWage', label: 'Lương tối thiểu vùng', unit: 'đ' },
@@ -325,7 +319,6 @@ function SettingsTab() {
   );
 }
 
-/** Bảng lương (HR): kỳ lương, hồ sơ thuế, thông số luật. */
 export function PayrollPage() {
   const [tab, setTab] = useTabParam('periods', ['periods', 'profiles', 'settings']);
   return (

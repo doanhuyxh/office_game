@@ -16,24 +16,16 @@ using OfficeHub.Modules.Identity.Contracts;
 
 namespace OfficeHub.Modules.Audit.Features;
 
-/// <param name="UserId">Người đang xem; null = mọi người (<c>userId=all</c>, admin / HR).</param>
 public sealed record AiSessionUsageSummary(DateOnly From, DateOnly To, string Group, Guid? UserId,
     IReadOnlyList<AiUsageGroup> Groups, IReadOnlyList<AiUsageTotal> Buckets, AiUsageTotal Total);
 
 public sealed record AiSessionUsageModelDto(string Model, long? InputTokens, long? OutputTokens, long? CacheReadTokens, long? CacheWriteTokens, decimal? CostUsd);
 
-/// <param name="DurationSeconds">FinishedAt − StartedAt.</param>
 public sealed record AiSessionUsageDto(Guid Id, Guid UserId, string? UserName, string? FullName, string SourceId, string Kind, Guid? TaskId,
     Guid? ProjectId, string? TaskCode, string Executor, string Status, DateTimeOffset StartedAt, DateTimeOffset FinishedAt, int DurationSeconds,
     int? Turns, decimal? CostUsd, long InputTokens, long OutputTokens, long CacheReadTokens, long CacheWriteTokens,
     IReadOnlyList<AiSessionUsageModelDto> Models);
 
-/// <summary>
-/// Mức dùng AI theo phiên agent (TEST-134).
-/// - Ghi: <c>POST /api/audit/internal/ai-usage</c> — chỉ OfficeHub.Mcp gọi (khoá <c>Chat__McpToApiKey</c> / <c>Chat__InternalKey</c>, nginx chặn từ ngoài),
-///   sau khi Mcp xác thực token là tài khoản bot. Không ghi vào nhật ký AI.
-/// - Đọc: <c>/api/ai-usage/*</c> bằng cookie (token AI → 403). Không có userId = của mình; người khác / <c>all</c> → chỉ admin / HR.
-/// </summary>
 internal static class AiSessionUsageEndpoints
 {
     public static void MapInternal(RouteGroupBuilder g) => g.MapPost("/ai-usage", IngestAsync);
@@ -57,18 +49,14 @@ internal static class AiSessionUsageEndpoints
         return TypedResults.Ok(await AiSessionUsageStore.UpsertAsync(db, body.UserId, sessions, now, ct));
     }
 
-    /// <summary>Quyền + tham số chung của các route đọc.</summary>
     internal sealed record Query(DateOnly From, DateOnly To, string Group, Guid? UserId, TimeZoneInfo Tz, IQueryable<AiSessionUsage> Sessions);
 
-    /// <summary>Lỗi của <see cref="Build"/>: đúng một trong hai.</summary>
     internal sealed record Failure(ValidationProblem? Invalid, ProblemHttpResult? Denied)
     {
         public static Failure Forbid(string msg) => new(null, TypedResults.Problem(msg, statusCode: StatusCodes.Status403Forbidden));
         public static Failure Field(string field, string msg) => new(new Validation().Add(field, msg).Problem(), null);
     }
 
-    /// <param name="kind">Lọc loại phiên (task | chat | meeting | other); trống = mọi loại.</param>
-    /// <param name="status">Lọc trạng thái phiên (done | failed | skipped); trống = mọi trạng thái (TEST-195).</param>
     internal static (Query? Q, Failure? Error) Build(ClaimsPrincipal user, string? from, string? to, string? group, string? userId, string? kind,
         string? status, AuditDbContext db, IOptions<OfficeSettings> office, TimeProvider clock)
     {
@@ -93,7 +81,6 @@ internal static class AiSessionUsageEndpoints
         return (new Query(range.From, range.To, g, scope.UserId, tz, q), null);
     }
 
-    /// <summary>Dòng (phiên × model) của khoảng — chỉ các cột cần để gộp; gộp ngày / tháng / năm theo giờ VN ở <see cref="AiSessionLedger.Summarize"/>.</summary>
     internal static Task<List<AiUsageRow>> RowsAsync(Query q, AuditDbContext db, CancellationToken ct) =>
         (from s in q.Sessions
          join m in db.AiUsageModels.AsNoTracking() on s.Id equals m.SessionId
@@ -109,7 +96,6 @@ internal static class AiSessionUsageEndpoints
         return TypedResults.Ok(new AiSessionUsageSummary(q.From, q.To, q.Group, q.UserId, data.Groups, data.Buckets, data.Total));
     }
 
-    /// <summary>Danh sách phiên mới nhất trước; có <c>page</c> → <see cref="PagedResult{T}"/>, không có → 200 phiên gần nhất.</summary>
     private static async Task<Results<Ok<List<AiSessionUsageDto>>, Ok<PagedResult<AiSessionUsageDto>>, ValidationProblem, ProblemHttpResult>> SessionsAsync(string? from, string? to, string? userId, string? kind, string? status, int? page, int? pageSize, ClaimsPrincipal user,
         AuditDbContext db, IAccountService accounts, IOptions<OfficeSettings> office, TimeProvider clock, CancellationToken ct)
     {

@@ -8,7 +8,6 @@ const FCM_FIELDS: ISettingsField[] = [
   { key: 'projectId', label: 'Project ID', kind: 'text', placeholder: 'Để trống = lấy từ service account' },
 ];
 
-/** Mục Thông báo → Thông báo đẩy (FCM) của tab Cấu hình (TEST-41). */
 export function FcmSettingsSection() {
   return (
     <DbSettingsSection group="fcm">

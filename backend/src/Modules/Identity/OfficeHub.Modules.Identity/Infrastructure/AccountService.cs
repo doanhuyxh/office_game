@@ -39,7 +39,7 @@ internal sealed class AccountService(
         if (string.IsNullOrWhiteSpace(a.Email)) return AccountResult.Fail("Cần email để gửi lời mời");
         if (await ValidateNewAsync(a) is { } fail) return fail;
         var user = NewUser(a);
-        var r = await users.CreateAsync(user); // chưa có mật khẩu
+        var r = await users.CreateAsync(user);
         if (!r.Succeeded) return Fail(r);
         return await AssignRolesAsync(user, a.Roles);
     }
@@ -56,7 +56,6 @@ internal sealed class AccountService(
         }
         catch (Exception)
         {
-            // SendLinkAsync đã ghi log chi tiết
             return AccountResult.FailWithCode(AccountErrors.EmailFailed, "Gửi email thất bại, kiểm tra cấu hình SMTP");
         }
         return AccountResult.Ok(user.Id);
@@ -76,9 +75,9 @@ internal sealed class AccountService(
         user.MustChangePassword = true;
         await users.UpdateAsync(user);
         await users.SetLockoutEndDateAsync(user, null);
-        await users.ResetAccessFailedCountAsync(user); // TEST-306: như quên mật khẩu
-        await users.UpdateSecurityStampAsync(user); // đăng xuất mọi phiên cũ
-        await AiAccessRevoker.RevokeAllAsync(db, authCache, user.Id, clock.GetUtcNow(), ct); // + token AI / ứng dụng OAuth
+        await users.ResetAccessFailedCountAsync(user);
+        await users.UpdateSecurityStampAsync(user);
+        await AiAccessRevoker.RevokeAllAsync(db, authCache, user.Id, clock.GetUtcNow(), ct);
         return AccountResult.Ok(user.Id);
     }
 
@@ -93,8 +92,7 @@ internal sealed class AccountService(
         if (!remove.Succeeded) return Fail(remove);
         var add = await users.AddToRolesAsync(user, roles.Except(current));
         if (!add.Succeeded) return Fail(add);
-        await users.UpdateSecurityStampAsync(user); // cookie cũ hết hiệu lực → nhận vai trò mới khi đăng nhập lại
-        // user_roles là bảng nối của ASP.NET Identity (không gắn [Audited] được) → ghi lịch sử tay.
+        await users.UpdateSecurityStampAsync(user); // user_roles là bảng nối của ASP.NET Identity (không gắn [Audited] được) → ghi lịch sử tay
         var before = string.Join(", ", current.Order());
         var after = string.Join(", ", roles.Distinct().Order());
         if (before != after)
@@ -112,11 +110,11 @@ internal sealed class AccountService(
         if (user is null) return AccountResult.Fail("Không tìm thấy tài khoản");
         if (!user.TwoFactorEnabled && string.IsNullOrEmpty(await users.GetAuthenticatorKeyAsync(user)))
             return AccountResult.Fail("Tài khoản chưa bật xác thực 2 lớp");
-        await users.ClearTwoFactorAsync(user); // TwoFactorEnabled → false được ghi lịch sử (AppUser [Audited])
+        await users.ClearTwoFactorAsync(user);
         await users.SetLockoutEndDateAsync(user, null);
         await users.ResetAccessFailedCountAsync(user);
-        await users.UpdateSecurityStampAsync(user); // đăng xuất mọi phiên cũ
-        await AiAccessRevoker.RevokeAllAsync(db, authCache, user.Id, clock.GetUtcNow(), ct); // + token AI / ứng dụng OAuth
+        await users.UpdateSecurityStampAsync(user);
+        await AiAccessRevoker.RevokeAllAsync(db, authCache, user.Id, clock.GetUtcNow(), ct);
         return AccountResult.Ok(user.Id);
     }
 
@@ -127,8 +125,8 @@ internal sealed class AccountService(
         user.IsActive = active;
         await users.UpdateAsync(user);
         if (active) return;
-        await users.UpdateSecurityStampAsync(user); // vô hiệu cookie đang dùng
-        await AiAccessRevoker.RevokeAllAsync(db, authCache, user.Id, clock.GetUtcNow(), ct); // mở lại tài khoản không làm sống lại token cũ
+        await users.UpdateSecurityStampAsync(user);
+        await AiAccessRevoker.RevokeAllAsync(db, authCache, user.Id, clock.GetUtcNow(), ct);
     }
 
     public async Task<bool> SetBotAsync(Guid userId, bool isBot, CancellationToken ct = default)
@@ -153,7 +151,6 @@ internal sealed class AccountService(
         if (names.Count == 0) return 0;
         var ids = names.Keys.ToList();
         var changed = 0;
-        // Ghi qua EF (AppUser [Audited] → có trong lịch sử sửa). Không đổi security stamp: không đăng xuất ai.
         foreach (var u in await db.Users.Where(u => ids.Contains(u.Id)).ToListAsync(ct))
         {
             var name = names[u.Id].Trim();
@@ -188,10 +185,8 @@ internal sealed class AccountService(
         return [.. (await GetManyAsync(ids, ct)).Values];
     }
 
-    /// <summary>Gửi link đặt mật khẩu: dùng cho lời mời và quên mật khẩu (mời 72 giờ, quên mật khẩu 1 giờ — PasswordResetTokens).</summary>
     internal async Task SendLinkAsync(AppUser user, bool invite, CancellationToken ct)
     {
-        // Mời: provider Default 72 giờ, mục đích riêng; quên mật khẩu: provider 1 giờ (PasswordResetTokens).
         var token = invite
             ? await users.GenerateUserTokenAsync(user, TokenOptions.DefaultProvider, PasswordResetTokens.InvitePurpose)
             : await users.GeneratePasswordResetTokenAsync(user);

@@ -1,12 +1,7 @@
 namespace OfficeHub.Modules.Sales.Domain;
 
-/// <summary>Quy tắc kinh doanh / công nợ — hàm thuần (test: tests/OfficeHub.Modules.Sales.Tests).</summary>
 public static class SalesRules
 {
-    /// <summary>
-    /// Máy trạng thái hợp đồng bán (TEST-21): Đang hiệu lực → Hoàn thành / Huỷ; Hoàn thành → Đang hiệu lực (mở lại khi đóng nhầm);
-    /// Huỷ là trạng thái cuối — không mở lại (đợt thu / công nợ đã dừng theo hợp đồng huỷ). Giữ nguyên trạng thái luôn hợp lệ.
-    /// </summary>
     public static bool CanChangeStatus(ContractStatus from, ContractStatus to) => from == to || (from, to) switch
     {
         (ContractStatus.Active, ContractStatus.Completed or ContractStatus.Cancelled) => true,
@@ -15,7 +10,6 @@ public static class SalesRules
     };
 
     public const long MaxAmount = 10_000_000_000_000;
-    /// <summary>Đợt thu đến hạn trong ≤ 7 ngày = "sắp đến hạn" (cũng là mốc nhắc lần đầu).</summary>
     public const int DueSoonDays = 7;
     public static readonly int[] VatRates = [0, 5, 8, 10];
 
@@ -33,10 +27,8 @@ public static class SalesRules
 
     public static bool IsClosed(OpportunityStage s) => s is OpportunityStage.Won or OpportunityStage.Lost;
 
-    /// <summary>Giá trị có trọng số (giá trị × xác suất) — dùng dự báo pipeline. Đã đóng → 0.</summary>
     public static long Weighted(long value, int probability, OpportunityStage s) => IsClosed(s) ? 0 : value * Math.Clamp(probability, 0, 100) / 100;
 
-    /// <summary>Tổng sau thuế, làm tròn đồng.</summary>
     public static long Total(long beforeTax, int vatRate) => beforeTax + (long)Math.Round(beforeTax * vatRate / 100m, MidpointRounding.AwayFromZero);
 
     public static InstallmentState InstallmentStatus(bool cancelled, long amount, long collected, DateOnly dueOn, DateOnly today)
@@ -48,7 +40,6 @@ public static class SalesRules
         return dueOn.DayNumber - today.DayNumber <= DueSoonDays ? InstallmentState.DueSoon : InstallmentState.Upcoming;
     }
 
-    /// <summary>Nhóm tuổi nợ của đợt quá hạn: "1-30", "31-60", "61-90", ">90" (null nếu chưa quá hạn).</summary>
     public static string? AgingBucket(DateOnly dueOn, DateOnly today)
     {
         var days = today.DayNumber - dueOn.DayNumber;
@@ -57,10 +48,6 @@ public static class SalesRules
 
     public static readonly string[] AgingBuckets = ["1-30", "31-60", "61-90", ">90"];
 
-    /// <summary>
-    /// Tổng hợp công nợ toàn công ty (Tổng quan giám đốc, TEST-220) — cùng quy tắc với <c>GET /api/sales/receivables</c>:
-    /// mỗi đợt (chưa huỷ, của hợp đồng đang hiệu lực) theo <see cref="InstallmentStatus"/>; đợt đã thu đủ bỏ qua; tuổi nợ theo <see cref="AgingBucket"/>.
-    /// </summary>
     public static Contracts.ReceivablesOutlook SummarizeReceivables(IEnumerable<(long Amount, long Collected, DateOnly DueOn)> items, DateOnly today)
     {
         long outstanding = 0, overdue = 0, dueSoon = 0;
@@ -83,7 +70,6 @@ public static class SalesRules
 
     private static readonly OpportunityStage[] OpenStages = [OpportunityStage.Lead, OpportunityStage.Contacted, OpportunityStage.Quoted, OpportunityStage.Negotiating];
 
-    /// <summary>Pipeline toàn công ty: chỉ cơ hội đang mở (<see cref="IsClosed"/> = false), trọng số theo <see cref="Weighted"/>; đủ 4 giai đoạn mở.</summary>
     public static Contracts.PipelineOutlook SummarizePipeline(IEnumerable<(OpportunityStage Stage, long Value, int Probability)> opportunities)
     {
         var open = opportunities.Where(o => !IsClosed(o.Stage)).ToList();
@@ -95,7 +81,6 @@ public static class SalesRules
         return new(open.Count, byStage.Sum(x => x.Value), byStage.Sum(x => x.Weighted), byStage);
     }
 
-    /// <summary>Lịch thu hằng tháng: <paramref name="count"/> đợt, cùng ngày trong tháng (tháng ngắn → ngày cuối tháng).</summary>
     public static List<(string Title, DateOnly DueOn, long Amount)> MonthlySchedule(DateOnly firstDue, int count, long amountPerMonth)
     {
         var list = new List<(string, DateOnly, long)>();
@@ -108,10 +93,6 @@ public static class SalesRules
         return list;
     }
 
-    /// <summary>
-    /// Lỗi lịch thu: mỗi đợt có tên, số tiền &gt; 0, hạn ≥ ngày ký; theo mốc / một lần thì tổng các đợt = giá trị hợp đồng (sau thuế);
-    /// định kỳ tháng thì tổng không được vượt giá trị (giá trị có thể là cả năm). Một lần → đúng 1 đợt.
-    /// </summary>
     public static List<string> ValidateSchedule(BillingKind billing, long total, DateOnly signedOn, IReadOnlyList<(string Title, DateOnly DueOn, long Amount)> items)
     {
         var e = new List<string>();
@@ -133,10 +114,6 @@ public static class SalesRules
 
     public enum Reminder { None, DueSoon, DueToday, Overdue }
 
-    /// <summary>
-    /// Nhắc gì hôm nay cho một đợt chưa thu đủ: còn ≤ 7 ngày (một lần) → DueSoon; đúng hạn (một lần) → DueToday; quá hạn → mỗi thứ Hai một lần
-    /// (và lần đầu ngay khi phát hiện quá hạn).
-    /// </summary>
     public static Reminder ReminderFor(InstallmentState state, DateOnly dueOn, DateOnly today, bool remindedSoon, bool remindedDue, DateOnly? lastOverdueOn)
     {
         if (state is InstallmentState.Paid or InstallmentState.Cancelled) return Reminder.None;
@@ -146,10 +123,6 @@ public static class SalesRules
         return dueOn.DayNumber - today.DayNumber <= DueSoonDays && !remindedSoon ? Reminder.DueSoon : Reminder.None;
     }
 
-    /// <summary>
-    /// Kiểm tra phụ lục (hàm thuần). <paramref name="totalDelta"/> = <see cref="Total"/>(delta, VAT của hợp đồng).
-    /// Tăng: đợt thu mới (nếu có) cộng lại ≤ phần tăng. Giảm: không kèm đợt thu; giá trị mới ≥ tổng đợt đang lên lịch (huỷ / bớt đợt trước).
-    /// </summary>
     public static List<(string Field, string Message)> ValidateAppendix(long valueBeforeTaxDelta, long totalDelta, long currentBeforeTax, long currentTotal,
         long scheduled, DateOnly signedOn, DateOnly contractSignedOn, DateOnly today, IReadOnlyList<(string Title, DateOnly DueOn, long Amount)> items)
     {
@@ -175,13 +148,8 @@ public static class SalesRules
         }
         return e;
     }
-    /// <summary>
-    /// Huỷ nghiệm thu (TEST-278): hạn đợt thu sau khi huỷ. Chỉ trả lại <paramref name="restoreDueOn"/> khi hạn hiện tại vẫn đúng bằng ngày nghiệm thu
-    /// (lần nghiệm thu đã kéo về và chưa ai sửa) — kế toán đã sửa tay hạn khác thì giữ. null = không đổi hạn.
-    /// </summary>
     public static DateOnly? DueAfterUnaccept(DateOnly currentDue, DateOnly acceptedOn, DateOnly? restoreDueOn) =>
         restoreDueOn is { } d && currentDue == acceptedOn && d != currentDue ? d : null;
 
-    /// <summary>Đợt thu đã có tiền thu (một phần hoặc đủ) → không cho huỷ nghiệm thu mốc gắn nó (TEST-278).</summary>
     public static bool UnacceptBlocked(long collected) => collected > 0;
 }

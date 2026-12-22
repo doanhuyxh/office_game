@@ -11,7 +11,6 @@ import type { ProjectHealth } from '../../types/project.types';
 import { PROJECT_HEALTH } from '../../utils/labels';
 import { ProgressBar, ProgressLegend } from '../progress-bar';
 
-/** Tổng quan tiến độ mọi dự án đang chạy mà tôi xem được: ô tóm tắt theo tình trạng + bảng (trễ / rủi ro lên đầu). */
 export function ProjectsOverview() {
   const { data = [], isLoading, error } = useProjectList(false);
   const [filter, setFilter] = useState<ProjectHealth | null>(null);

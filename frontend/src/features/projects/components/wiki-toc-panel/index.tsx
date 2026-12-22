@@ -8,10 +8,8 @@ import type { WikiTocSide } from '../../types/wiki.types';
 import type { IMarkdownHeading } from '../../utils/headings';
 import { WorkGuideToc } from '../work-guide-toc';
 
-/** Kiểu dữ liệu `dataTransfer` khi kéo bảng mục lục (vùng thả ở khung sổ tay chỉ nhận loại này). */
 export const WIKI_TOC_DRAG_TYPE = 'application/x-officehub-wiki-toc';
 
-/** Tiêu đề đang đọc: tiêu đề cuối cùng đã cuộn qua mép trên (scroll-spy bằng IntersectionObserver, không gắn listener cuộn). */
 function useActiveHeading(ids: string[]) {
   const [active, setActive] = useState<string | undefined>(ids[0]);
   const key = ids.join('|');
@@ -32,11 +30,6 @@ function useActiveHeading(ids: string[]) {
   return active;
 }
 
-/**
- * Bảng mục lục của trang sổ tay: tay nắm ⠿ kéo thả sang cột trái / phải (HTML5 DnD — vùng thả ở `ProjectWiki`), menu ⋯ "Chuyển sang trái / phải"
- * và phím ← / → trên tay nắm (thay cho kéo thả bằng bàn phím / màn cảm ứng), nút thu gọn, tô sáng mục đang đọc. Vị trí + thu gọn lưu ở server
- * theo tài khoản + dự án (`useWikiPrefs`).
- */
 export function WikiTocPanel({ headings, prefix, side, collapsed, onSide, onCollapsed, onDragChange, className, testId = 'wiki-toc' }: {
   headings: IMarkdownHeading[]; prefix: string; side: WikiTocSide; collapsed: boolean;
   onSide: (s: WikiTocSide) => void; onCollapsed: (c: boolean) => void; onDragChange: (dragging: boolean) => void; className?: string; testId?: string;

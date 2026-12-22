@@ -16,7 +16,6 @@ import { FacebookTokenGuide } from '../facebook-token-guide';
 
 const empty = (): IFacebookAccountRequest => ({ name: '', externalId: null, loginHint: null, ownerDepartmentId: null, note: null, token: null });
 
-/** Thêm / sửa Business Manager. Token chỉ nhập khi thêm (đổi token: trong chi tiết BM). */
 export function FacebookAccountFormDialog({ open, onOpenChange, account, onCreated }: {
   open: boolean; onOpenChange: (o: boolean) => void; account?: IFacebookAccount | null; onCreated?: (id: string) => void;
 }) {
@@ -29,7 +28,6 @@ export function FacebookAccountFormDialog({ open, onOpenChange, account, onCreat
     setForm(account ? {
       name: account.name, externalId: account.externalId, loginHint: account.loginHint, ownerDepartmentId: account.ownerDepartmentId, note: account.note,
     } : empty());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, account?.id]);
   const set = <K extends keyof IFacebookAccountRequest>(k: K, v: IFacebookAccountRequest[K]) => setForm((f) => ({ ...f, [k]: v }));
   const errors = fieldErrors(save.error);

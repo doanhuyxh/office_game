@@ -19,21 +19,10 @@ using OfficeHub.Modules.Projects.Infrastructure;
 namespace OfficeHub.Modules.Projects.Features;
 
 public sealed record NewWikiSharePage(Guid PageId, bool IncludeChildren = false);
-/// <param name="Scope">"all" (toàn bộ sổ tay) | "pages" (trang được chọn — mặc định).</param>
-/// <param name="Pages">Bắt buộc khi scope = pages: 1–200 trang, không trùng, cùng dự án, chưa xoá.</param>
-/// <param name="PageId">Cách viết tắt cũ (TEST-228) cho MỘT trang khi không gửi <paramref name="Pages"/>.</param>
-/// <param name="Days">1 / 7 / 30 (bỏ trống và không có <paramref name="ExpiresOn"/> = 7).</param>
-/// <param name="ExpiresOn">Ngày tự chọn (giờ văn phòng) — link hết hiệu lực khi hết ngày đó; ≤ 90 ngày.</param>
-/// <param name="Password">Tuỳ chọn, 4–100 ký tự — lưu dạng băm.</param>
 public sealed record NewWikiShare(string? Scope = null, List<NewWikiSharePage>? Pages = null, Guid? PageId = null, bool IncludeChildren = false,
     int? Days = null, DateOnly? ExpiresOn = null, string? Label = null, string? RecipientName = null, string? Password = null);
-/// <param name="Token">Chỉ trả MỘT lần lúc tạo (DB giữ hash) — FE dựng URL công khai <c>/s/{token}</c>.</param>
 public sealed record WikiShareCreatedDto(Guid Id, string Token, DateTimeOffset ExpiresAt, WikiShareDto Share);
-/// <param name="Title">Tiêu đề trang; trang đã xoá → "(trang đã xoá)" + <paramref name="Deleted"/>.</param>
 public sealed record WikiSharePageDto(Guid Id, string Title, bool IncludeChildren, bool Deleted);
-/// <param name="Scope">"all" | "pages".</param>
-/// <param name="PageCount">Số trang được chọn (phạm vi pages; all = 0).</param>
-/// <param name="Status">"active" | "expired" | "revoked" | "gone" (mọi trang được chọn đã xoá / dự án đóng).</param>
 public sealed record WikiShareDto(Guid Id, string Scope, int PageCount, List<WikiSharePageDto> Pages, string? Label, string? RecipientName, bool HasPassword,
     DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt, string? RevokedByName, DateTimeOffset CreatedAt, string CreatedByName, int ViewCount,
     DateTimeOffset? LastViewedAt, string Status);
@@ -41,19 +30,12 @@ public sealed record WikiShareViewItem(DateTimeOffset At, string? Ip, string? Us
 public sealed record WikiShareViewList(List<WikiShareViewItem> Items, int Total, int Page, int PageSize);
 
 public sealed record PublicWikiShareNode(Guid Id, Guid? ParentId, string Title);
-/// <param name="RootPageId">Trang mở đầu tiên (trang đầu của cây); cây rỗng (phạm vi all, sổ tay trống) → null.</param>
-/// <param name="Locked">Cần mật khẩu mà chưa mở khoá → <paramref name="Pages"/> rỗng, <paramref name="RootPageId"/> null.</param>
 public sealed record PublicWikiShareDto(string ProjectName, Guid? RootPageId, List<PublicWikiShareNode> Pages, DateTimeOffset ExpiresAt, string? RecipientName,
     bool RequiresPassword, bool Locked, string NotSharedHref);
 public sealed record PublicWikiCrumb(Guid Id, string Title);
-/// <param name="Content">Markdown đã đổi link: trang trong bản chia sẻ → <c>/s/{token}?page={id}</c>, trang ngoài → <c>wiki-share:not-shared</c>.</param>
 public sealed record PublicWikiPageDto(Guid Id, Guid? ParentId, string Title, string? Summary, string Content, DateTimeOffset UpdatedAt, List<PublicWikiCrumb> Path);
 public sealed record WikiShareUnlock(string? Password);
 
-/// <summary>
-/// Đếm lần nhập sai mật khẩu link chia sẻ sổ tay (trong bộ nhớ, một tiến trình Api): theo (link, IP) và theo link, cửa sổ <see cref="WikiShareRules.FailureWindow"/>.
-/// Khởi động lại Api thì đếm lại từ đầu (chấp nhận được: rate-limit theo IP vẫn còn).
-/// </summary>
 internal sealed class WikiShareUnlockGuard(TimeProvider clock)
 {
     private readonly ConcurrentDictionary<string, List<DateTimeOffset>> _fails = new();
@@ -95,12 +77,6 @@ internal sealed class WikiShareUnlockGuard(TimeProvider clock)
     }
 }
 
-/// <summary>
-/// Chia sẻ công khai trang sổ tay có thời hạn (TEST-228). Quy tắc: <see cref="WikiShareRules"/>.
-/// Quản lý: <c>/api/projects/{id}/wiki/shares</c> — quản lý dự án + HR trên web (token AI ngoài allowlist + endpoint tự chặn). Người không xem được dự án → 404.
-/// Công khai: <c>/api/projects/public/wiki-shares/{token}</c> — AllowAnonymous, không dùng cookie đăng nhập, rate-limit theo IP,
-/// header <c>X-Robots-Tag: noindex</c> + <c>Cache-Control: no-store</c>.
-/// </summary>
 internal static class WikiShareEndpoints
 {
     public const string RateLimitPolicy = "projects-wiki-share";
@@ -140,8 +116,6 @@ internal static class WikiShareEndpoints
         g.MapGet("/{token}/pages/{pageId:guid}", PageAsync);
     }
 
-    // ---- Quản lý (web) ----
-
     private sealed record Ctx(ProjectViewer V, Project P, bool ByToken)
     {
         public WikiDenial? Manage() => WikiShareRules.ManageDenial(V.CanManage(P.Id), ByToken);
@@ -160,14 +134,12 @@ internal static class WikiShareEndpoints
     private static string StatusOf(WikiShareLink l, DateTimeOffset now, bool projectActive, bool hasContent) =>
         l.RevokedAt is not null ? "revoked" : l.ExpiresAt <= now ? "expired" : !projectActive || !hasContent ? "gone" : "active";
 
-    /// <summary>Trang chưa xoá của dự án (để dựng cây chia sẻ).</summary>
     private static Task<List<WikiShareNode>> NodesAsync(ProjectsDbContext db, Guid projectId, CancellationToken ct) =>
         db.WikiPages.AsNoTracking().Where(x => x.ProjectId == projectId && x.DeletedAt == null)
             .Select(x => new WikiShareNode(x.Id, x.ParentId, x.Position, x.Title)).ToListAsync(ct);
 
     private static List<WikiShareSelection> SelectionOf(IEnumerable<WikiSharePage> rows) => rows.Select(x => new WikiShareSelection(x.PageId, x.IncludeChildren)).ToList();
 
-    /// <param name="order">Id trang → thứ tự trong cây sổ tay (để liệt kê trang được chọn như trong sổ tay).</param>
     private static WikiShareDto ToDto(WikiShareLink l, List<WikiShareSelection> sel, int sharedCount, IReadOnlyDictionary<Guid, (int Order, string Title)> order,
         DateTimeOffset now, bool projectActive)
     {
@@ -200,7 +172,6 @@ internal static class WikiShareEndpoints
         var nodes = await NodesAsync(db, id, ct);
         var order = TreeOrder(nodes);
         if (selErr is { } se) val.Add(se.Field, se.Message);
-        // Trang phải thuộc dự án, chưa xoá và còn hiện trong sổ tay (không nằm dưới trang đã xoá).
         else if (selected.Any(x => !order.ContainsKey(x.PageId))) val.Add(r.Pages is { Count: > 0 } ? "pages" : "pageId", "Trang không tồn tại trong sổ tay dự án");
         var (expiresAt, expErr) = WikiShareRules.ExpiresAt(r.Days, r.ExpiresOn, now, clock.EndOfDay);
         if (expErr is not null) val.Add(r.ExpiresOn is not null ? "expiresOn" : "days", expErr);
@@ -223,7 +194,6 @@ internal static class WikiShareEndpoints
         return TypedResults.Ok(new WikiShareCreatedDto(link.Id, token, link.ExpiresAt, ToDto(link, selected, shared, order, now, true)));
     }
 
-    /// <summary>Mọi link của dự án (mới nhất trước); <paramref name="pageId"/> → chỉ link có chứa trang đó (kể cả qua "kèm con" / toàn bộ sổ tay). Không có token.</summary>
     private static async Task<Results<Ok<List<WikiShareDto>>, NotFound, ProblemHttpResult>> ListAsync(Guid id, Guid? pageId, ClaimsPrincipal user,
         ProjectsDbContext db, ProjectAccess access, ProjectClock clock, CancellationToken ct)
     {
@@ -247,7 +217,6 @@ internal static class WikiShareEndpoints
         return TypedResults.Ok(result);
     }
 
-    /// <summary>Thu hồi (204). Đã thu hồi → vẫn 204. Quản lý dự án / HR trên web (dự án đóng vẫn thu hồi được).</summary>
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> RevokeAsync(Guid id, Guid shareId, ClaimsPrincipal user,
         ProjectsDbContext db, ProjectAccess access, ProjectClock clock, CancellationToken ct)
     {
@@ -264,7 +233,6 @@ internal static class WikiShareEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Nhật ký mở link (mới nhất trước, phân trang): người tạo link, quản lý dự án, HR.</summary>
     private static async Task<Results<Ok<WikiShareViewList>, NotFound, ProblemHttpResult>> ViewsAsync(Guid id, Guid shareId, int? page, int? pageSize,
         ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access, CancellationToken ct)
     {
@@ -282,15 +250,10 @@ internal static class WikiShareEndpoints
         return TypedResults.Ok(new WikiShareViewList(items, total, n, size));
     }
 
-    // ---- Công khai ----
-
-    /// <param name="Pages">Cây chia sẻ theo thứ tự sổ tay; ParentId = tổ tiên gần nhất có trong bản chia sẻ (null = đứng ở gốc).</param>
-    /// <param name="Selected">Trang được chọn (phạm vi pages) — rỗng với phạm vi all.</param>
     private sealed record Resolved(WikiShareLink Link, Project Project, List<WikiShareNode> Pages, List<WikiShareSelection> Selected);
 
     private static ProblemHttpResult Gone() => TypedResults.Problem(WikiShareRules.GoneMessage, statusCode: StatusCodes.Status410Gone);
 
-    /// <summary>Token → link còn hiệu lực + các trang được chia sẻ. Sai dạng / không có → 404; hết hạn / thu hồi / mọi trang chọn đã xoá / dự án đóng → 410.</summary>
     private static async Task<(Resolved? Ok, IResult? Error)> ResolveAsync(string token, ProjectsDbContext db, ProjectClock clock, bool track, CancellationToken ct)
     {
         if (!UploadLinkRules.LooksLikeToken(token)) return (null, TypedResults.NotFound());
@@ -311,7 +274,6 @@ internal static class WikiShareEndpoints
 
     private static string CookieName(WikiShareLink l) => CookiePrefix + l.Id.ToString("N");
 
-    /// <summary>Đã mở khoá: cookie riêng của link, giải mã được (DataProtection, có hạn) và đúng Id link.</summary>
     private static bool Unlocked(HttpContext http, WikiShareLink l, IDataProtectionProvider dp)
     {
         if (l.PasswordHash is null) return true;
@@ -322,7 +284,6 @@ internal static class WikiShareEndpoints
 
     private static string? Ip(HttpContext http) => http.Connection.RemoteIpAddress?.ToString();
 
-    /// <summary>Thông tin link + cây trang. Cần mật khẩu mà chưa mở khoá → không trả cây. Mỗi lần mở (đã xem được nội dung) ghi nhật ký + có thể báo người tạo.</summary>
     private static async Task<IResult> InfoAsync(string token, HttpContext http, ProjectsDbContext db, ProjectClock clock, IDataProtectionProvider dp,
         INotifier notifier, CancellationToken ct)
     {
@@ -336,7 +297,6 @@ internal static class WikiShareEndpoints
             l.ExpiresAt, l.RecipientName, l.PasswordHash is not null, false, WikiShareRules.NotSharedHref));
     }
 
-    /// <summary>Ghi nhật ký mở + báo người tạo (lần đầu / thiết bị mới, ≤ 1 lần / giờ / link).</summary>
     private static async Task RecordViewAsync(Resolved ok, HttpContext http, ProjectsDbContext db, ProjectClock clock, INotifier notifier, CancellationToken ct)
     {
         var l = ok.Link;
@@ -359,14 +319,12 @@ internal static class WikiShareEndpoints
             $"Dự án {ok.Project.Code}{who} · IP {ip ?? "?"} · {ua ?? "trình duyệt không rõ"}", NotifyTarget(ok), SendEmail: false), ct);
     }
 
-    /// <summary>Trang được chọn đầu tiên theo thứ tự sổ tay (còn hiện trong bản chia sẻ); phạm vi all → null.</summary>
     private static WikiShareNode? FirstSelected(Resolved ok)
     {
         var ids = ok.Selected.Select(x => x.PageId).ToHashSet();
         return ok.Pages.FirstOrDefault(x => ids.Contains(x.Id));
     }
 
-    /// <summary>Tên phạm vi trong chuông: "toàn bộ sổ tay" / "\"Trang\"" / "\"Trang\" và N trang khác".</summary>
     private static string DescribeScope(Resolved ok)
     {
         if (ok.Link.Scope == WikiShareRules.ScopeAll) return "toàn bộ sổ tay";
@@ -374,11 +332,9 @@ internal static class WikiShareEndpoints
         return ok.Selected.Count > 1 ? $"\"{first}\" và {ok.Selected.Count - 1} trang khác" : $"\"{first}\"";
     }
 
-    /// <summary>Đối tượng chuông (TEST-237): link chia sẻ; phạm vi pages kèm trang được chọn đầu tiên (web mở trang đó, phạm vi all → tab Sổ tay).</summary>
     private static NotificationTarget NotifyTarget(Resolved ok) =>
         NotificationTarget.WikiShare(ok.Project.Id, ok.Link.Id, ok.Link.Scope != WikiShareRules.ScopeAll ? FirstSelected(ok)?.Id : null);
 
-    /// <summary>Mở khoá bằng mật khẩu → cookie riêng của link (HttpOnly, ≤ 24 giờ, không quá hạn link). Sai → 400; sai quá nhiều → 429.</summary>
     private static async Task<IResult> UnlockAsync(string token, WikiShareUnlock r, HttpContext http, ProjectsDbContext db, ProjectClock clock,
         IDataProtectionProvider dp, WikiShareUnlockGuard guard, CancellationToken ct)
     {
@@ -405,7 +361,6 @@ internal static class WikiShareEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Nội dung một trang trong bản chia sẻ (bản mới nhất). Trang ngoài bản chia sẻ → 404; cần mật khẩu mà chưa mở khoá → 401.</summary>
     private static async Task<IResult> PageAsync(string token, Guid pageId, HttpContext http, ProjectsDbContext db, ProjectClock clock,
         IDataProtectionProvider dp, CancellationToken ct)
     {
@@ -416,7 +371,6 @@ internal static class WikiShareEndpoints
         if (!byId.TryGetValue(pageId, out var node)) return TypedResults.NotFound();
         var p = await db.WikiPages.AsNoTracking().FirstOrDefaultAsync(x => x.Id == pageId && x.DeletedAt == null, ct);
         if (p is null) return TypedResults.NotFound();
-        // Đường dẫn theo cây chia sẻ (tổ tiên gần nhất có trong bản chia sẻ), không lộ trang ngoài phạm vi.
         var path = new List<PublicWikiCrumb>();
         for (var x = node.ParentId; x is { } pid && byId.TryGetValue(pid, out var n) && path.Count < WikiRules.MaxDepth; x = n.ParentId)
             path.Insert(0, new(n.Id, n.Title));

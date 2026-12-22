@@ -11,7 +11,6 @@ import { salesApi } from '../../api/sales.api';
 import { useSalesMutation } from '../../hooks/useSales';
 import type { ICollectRequest, IInstallment } from '../../types/sales.types';
 
-/** Kế toán (quyền Ghi sổ) ghi nhận tiền khách trả cho một đợt → sinh dòng THU trong sổ thu chi. Thu được nhiều lần đến khi đủ. */
 export function CollectDialog({ installment, contractCode, onClose }: { installment: IInstallment | null; contractCode: string; onClose: () => void }) {
   const accounts = (useAccounts(!!installment).data ?? []).filter((a) => a.isActive);
   const categories = (useCategories().data ?? []).filter((c) => c.isActive && c.kind === 'Income');
@@ -21,7 +20,6 @@ export function CollectDialog({ installment, contractCode, onClose }: { installm
     if (!installment) return;
     run.reset();
     setF({ amount: installment.remaining, date: todayVn(), accountId: '', categoryId: categories.find((c) => c.name.startsWith('Doanh thu'))?.id ?? null, invoiceNumber: '' });
-    /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [installment?.id]);
   const errors = fieldErrors(run.error);
   return (

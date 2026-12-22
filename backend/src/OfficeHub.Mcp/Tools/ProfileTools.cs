@@ -46,7 +46,6 @@ public sealed class ProfileTools
         return Out(new { ok = true });
     }
 
-    /// <summary>Ngoại hình nhân vật 3D (avatar) không có ích cho AI → bỏ khỏi thông tin tài khoản.</summary>
     private static JsonNode? WithoutAvatar(JsonNode? me)
     {
         var copy = me?.DeepClone();

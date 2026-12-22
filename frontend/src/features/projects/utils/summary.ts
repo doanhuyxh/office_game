@@ -1,7 +1,3 @@
-/**
- * Một dòng tóm tắt từ mô tả Markdown (đầu trang chi tiết dự án, TEST-138): dòng đầu có chữ, bỏ ký hiệu Markdown
- * (tiêu đề, trích dẫn, gạch đầu dòng, đậm / nghiêng, code, link → chữ của link), cắt ≤ `max` ký tự kèm "…". Rỗng → null.
- */
 export function markdownSummary(text: string | null | undefined, max = 120): string | null {
   if (!text) return null;
   for (const raw of text.split(/\r?\n/)) {

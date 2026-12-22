@@ -8,11 +8,9 @@ import { placeModel, type FurnitureModels } from './models';
 import { chairAngle, faceSeatAngle } from './sitSpots';
 import { P } from './palette';
 
-/** Tường thấp (cắt ngang) để camera chéo nhìn được vào phòng; vách kính cao hơn vì trong suốt. */
 const WALL_H = 1.1;
 const GLASS_H = 2.2;
 
-/** Chữ vẽ lên canvas → texture (tên phòng trên sàn, nhãn tên avatar). */
 export function textTexture(text: string, opts: { font?: string; color?: string; bg?: string; pad?: number; width?: number } = {}) {
   const font = opts.font ?? 'bold 44px Inter, system-ui, sans-serif';
   const c = document.createElement('canvas');
@@ -51,7 +49,6 @@ function mat(color: number, glow = false) {
   return m;
 }
 
-/** Gom các khối cùng vật liệu thành một mesh (ít draw call). */
 class Batch {
   private groups = new Map<string, { color: number; glow: boolean; geos: THREE.BufferGeometry[] }>();
   add(parts: Part[], x: number, z: number, rotY: number) {
@@ -96,23 +93,15 @@ function floorLabel(text: string, x: number, z: number, size: number, color: str
   return m;
 }
 
-/** Ghế không có hướng trong bản đồ → quay về phía bàn gần nhất. */
-
-/**
- * Dựng phần tĩnh của văn phòng (sàn, tường, đồ đạc, chữ). Trả về group để add vào scene.
- * `models` (tuỳ chọn): prefab có model GLB thì dùng model, còn lại khối dựng tay.
- */
 export function buildWorld(map: OfficeMapV2, models: FurnitureModels = new Map()): THREE.Group {
   const root = new THREE.Group();
   const f = map.floor;
 
-  // Nền ngoài + sàn từng khu
   const ground = floorPlane({ x0: f.x0 - 40, x1: f.x1 + 40, z0: f.z0 - 40, z1: f.z1 + 40 }, -0.02, P.ground);
   root.add(ground, floorPlane(f, -0.005, P.floor.open));
   for (const r of map.rooms) root.add(floorPlane(r, 0.002, P.floor[r.kind] ?? P.floor.open));
   for (const a of map.areas) root.add(floorPlane({ x0: a.x0 + 0.1, x1: a.x1 - 0.1, z0: a.z0 + 0.1, z1: a.z1 - 0.1 }, 0.006, P.dept[a.dept] ?? 0x94a3b8, 0.12));
 
-  // Tường: đặc (thấp) + kính (cao, trong suốt)
   const solid = new Batch(), glassFrames = new Batch();
   const glassGeos: THREE.BufferGeometry[] = [];
   const wallParts = (r: Rect, glass: boolean, doors: Parameters<typeof wallSegments>[1]) => {
@@ -139,11 +128,9 @@ export function buildWorld(map: OfficeMapV2, models: FurnitureModels = new Map()
     root.add(glass);
   }
 
-  // Đồ đạc + ghế ở chỗ ngồi
   const furniture = new Batch();
   for (const o of map.objects) {
     const model = models.get(o.prefab);
-    // màn hình dựng tay nhìn ra −z; bàn GLB (Kenney) có ngăn kéo ở +z → cả hai quay về ghế gần nhất. Bàn dựng tay đối xứng.
     const rot = o.prefab === 'chair' ? chairAngle(o, map.objects)
       : o.prefab === 'computerScreen' ? faceSeatAngle(o, map.seats, -1)
       : model && (o.prefab === 'desk' || o.prefab === 'deskLarge') ? faceSeatAngle(o, map.seats, 1)
@@ -158,7 +145,6 @@ export function buildWorld(map: OfficeMapV2, models: FurnitureModels = new Map()
   }
   furniture.build(root);
 
-  // Logo sảnh (mặt nam tấm vách)
   const logo = map.objects.find((o) => o.prefab === 'logoWall');
   if (logo) {
     const { tex, aspect } = textTexture('OfficeHub', { color: '#ffffff', font: 'bold 52px Inter, system-ui, sans-serif' });
@@ -167,7 +153,6 @@ export function buildWorld(map: OfficeMapV2, models: FurnitureModels = new Map()
     root.add(m);
   }
 
-  // Tên phòng / khu trên sàn
   for (const r of map.rooms) {
     if (r.kind === 'open') continue;
     const z = r.kind === 'booth' ? r.z0 + 0.45 : ['lounge', 'lobby', 'pantry'].includes(r.kind) ? r.z0 + 0.5 : r.z1 - 0.45;

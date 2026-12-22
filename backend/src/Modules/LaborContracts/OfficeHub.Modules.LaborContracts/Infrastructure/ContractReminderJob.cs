@@ -13,12 +13,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.LaborContracts.Infrastructure;
 
-/// <summary>
-/// Mỗi giờ: hợp đồng còn hiệu lực sắp hết hạn → thông báo (email + chuông) cho HR (không có HR → admin) và quản lý trực tiếp,
-/// mốc 30 ngày và 7 ngày (<see cref="ContractRules.DueReminder"/>). Cờ Reminded30At / Reminded7At chống nhắc lặp.
-/// Hợp đồng thử việc: nhắc riêng 7 / 3 ngày + quá hạn khi chưa có hợp đồng tiếp theo (<see cref="ContractRules.DueProbationReminder(LaborContract, IEnumerable{LaborContract}, DateOnly)"/>).
-/// Bỏ qua nhân viên đã nghỉ việc. Chỉ chạy trong host Api, giả định một instance.
-/// </summary>
 internal sealed class ContractReminderJob(IServiceScopeFactory scopes, IOptions<OfficeSettings> office, TimeProvider clock,
     ILogger<ContractReminderJob> log, JobMonitor monitor) : BackgroundService
 {
@@ -27,7 +21,7 @@ internal sealed class ContractReminderJob(IServiceScopeFactory scopes, IOptions<
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         var job = monitor.Register("contracts.reminders", "Hợp đồng: nhắc hết hạn / hết thử việc", Interval);
-        await Task.Delay(TimeSpan.FromSeconds(30), stop); // đợi migration / seed xong
+        await Task.Delay(TimeSpan.FromSeconds(30), stop);
         using var timer = new PeriodicTimer(Interval);
         do
         {
@@ -48,7 +42,6 @@ internal sealed class ContractReminderJob(IServiceScopeFactory scopes, IOptions<
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), tz).DateTime);
         var horizon = today.AddDays(ContractRules.RemindDays);
 
-        // Hợp đồng thử việc có nhắc riêng (RemindProbationAsync) — không nhắc chung 30 / 7 ngày.
         var candidates = await db.Contracts.Where(c => c.Type != ContractType.Probation && c.TerminatedOn == null && c.EndDate != null
                                                        && c.EndDate >= today && c.EndDate <= horizon
                                                        && (c.Reminded30At == null || c.Reminded7At == null)).ToListAsync(ct);
@@ -68,7 +61,7 @@ internal sealed class ContractReminderJob(IServiceScopeFactory scopes, IOptions<
                 $"{Who(emp)}\nHết hạn: {c.EndDate:dd/MM/yyyy}. Cần ký hợp đồng mới hoặc chấm dứt.",
                 NotificationTarget.LaborContract(c.Id)), ct);
             var now = clock.GetUtcNow();
-            c.Reminded30At ??= now; // nhắc 7 ngày thì không nhắc 30 ngày nữa
+            c.Reminded30At ??= now;
             if (kind == ReminderKind.Days7) c.Reminded7At = now;
             await db.SaveChangesAsync(ct);
             sent++;
@@ -78,10 +71,6 @@ internal sealed class ContractReminderJob(IServiceScopeFactory scopes, IOptions<
         return sent;
     }
 
-    /// <summary>
-    /// Thử việc sắp hết (7, 3 ngày) / đã hết (cảnh báo một lần) mà nhân viên chưa có hợp đồng tiếp theo → HR (không có → admin) + quản lý trực tiếp:
-    /// đánh giá kết quả, thông báo kết quả cho người lao động (BLLĐ 2019 Điều 27), đạt thì ký HĐLĐ. Cờ Reminded7At / Reminded3At / OverdueRemindedAt chống lặp.
-    /// </summary>
     private static Task<List<LaborContract>> ProbationCandidatesAsync(ContractsDbContext db, DateOnly today, CancellationToken ct)
     {
         var from = today.AddDays(-ContractRules.ProbationOverdueWindowDays);
@@ -118,7 +107,7 @@ internal sealed class ContractReminderJob(IServiceScopeFactory scopes, IOptions<
             await notifier.NotifyAsync(new NotificationRequest(recipients, NotificationCategories.ProbationEnding, title, body, NotificationTarget.LaborContract(c.Id)), ct);
 
             var now = clock.GetUtcNow();
-            c.Reminded7At ??= now; // mốc sau bao hàm mốc trước: không nhắc bù mốc đã qua
+            c.Reminded7At ??= now;
             if (kind is ProbationReminderKind.Days3 or ProbationReminderKind.Overdue) c.Reminded3At ??= now;
             if (kind == ProbationReminderKind.Overdue) c.OverdueRemindedAt = now;
             await db.SaveChangesAsync(ct);
@@ -134,7 +123,6 @@ internal sealed class ContractReminderJob(IServiceScopeFactory scopes, IOptions<
         return [.. hr.Select(a => a.Id)];
     }
 
-    /// <summary>HR + quản lý trực tiếp, bỏ chính nhân viên đó (HR / quản lý không nhận nhắc hợp đồng của chính mình).</summary>
     private static async Task<List<Guid>> RecipientsAsync(List<Guid> hr, EmployeeRef emp, IEmployeeDirectory dir, CancellationToken ct)
     {
         var recipients = hr.ToList();

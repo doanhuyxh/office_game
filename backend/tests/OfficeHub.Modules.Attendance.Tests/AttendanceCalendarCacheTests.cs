@@ -7,10 +7,6 @@ using OfficeHub.Modules.Attendance.Infrastructure;
 
 namespace OfficeHub.Modules.Attendance.Tests;
 
-/// <summary>
-/// Cache ca / lịch / ngày lễ (TEST-245): đọc lần 2 từ RAM; HR thêm ngày lễ / đổi lịch / sửa ca qua SaveChanges → lần gọi sau thấy ngay;
-/// bản sao trả ra không sửa được ảnh chụp. DB = EF InMemory; ExecuteDelete (xoá lịch / ngày lễ) kiểm bằng nhận diện câu SQL trên model Npgsql.
-/// </summary>
 public sealed class AttendanceCalendarCacheTests : IAsyncLifetime
 {
     private ServiceProvider _sp = null!;
@@ -35,7 +31,6 @@ public sealed class AttendanceCalendarCacheTests : IAsyncLifetime
         {
             var shift = new Shift { Name = "Hành chính", Type = ShiftType.Fixed, StartTime = new(8, 0), EndTime = new(17, 0) };
             db.Shifts.Add(shift);
-            // Lịch công ty: thứ 2 – thứ 6 làm ca hành chính.
             foreach (var d in new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday })
                 db.Schedules.Add(new ScheduleEntry { EffectiveFrom = new(2026, 1, 1), DayOfWeek = d, ShiftId = shift.Id });
             _shift = shift.Id;
@@ -84,7 +79,6 @@ public sealed class AttendanceCalendarCacheTests : IAsyncLifetime
     public async Task New_personal_schedule_and_shift_edit_are_visible_immediately()
     {
         Assert.Equal(5, (await WorkingDays()).Count);
-        // Lịch riêng: chỉ làm thứ 2.
         await Db(db => { db.Schedules.Add(new ScheduleEntry { EmployeeId = _emp, EffectiveFrom = new(2026, 11, 1), DayOfWeek = DayOfWeek.Monday, ShiftId = _shift }); return Task.CompletedTask; });
         Assert.Equal([Monday], await WorkingDays());
 

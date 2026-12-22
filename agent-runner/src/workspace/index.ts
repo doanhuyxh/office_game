@@ -9,7 +9,6 @@ export * from './git';
 export * from './plugins';
 export type { PreparedWorkspace, Published, WorkspaceContext, WorkspaceStrategy } from './strategy';
 
-/** Registry mode workspace → cách chuẩn bị nơi làm / đẩy sản phẩm. */
 export const workspaces: Record<WorkspaceMode, WorkspaceStrategy> = {
   worktree: worktreeWorkspace,
   in_place: inPlaceWorkspace,

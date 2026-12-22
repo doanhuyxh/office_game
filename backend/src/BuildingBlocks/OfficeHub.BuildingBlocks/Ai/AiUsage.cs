@@ -1,17 +1,8 @@
 namespace OfficeHub.BuildingBlocks.Ai;
 
-/// <summary>
-/// Mức dùng AI (chi phí / token) của từng phiên agent (TEST-134). Máy chủ MCP / Api không biết số token → bên chạy agent
-/// (agent-runner) gửi sau mỗi phiên:
-/// runner —(token AI của bot)→ <see cref="McpPath"/> trên host OfficeHub.Mcp (chỉ tài khoản bot) —(khoá nội bộ, kèm userId của token)→
-/// <see cref="Path"/> trên Api (module Audit, bảng <c>audit.ai_usage_sessions</c> / <c>audit.ai_usage_models</c>).
-/// Gửi lại cùng <see cref="AiUsageSession.SourceId"/> = cập nhật (không đếm hai lần). Chi phí / token có thể trống (nhà cung cấp không báo).
-/// </summary>
 public static class AiUsageRoute
 {
-    /// <summary>Cửa vào công khai trên host OfficeHub.Mcp, sau BearerGate (token AI của bot): body <see cref="AiUsageUpload"/>.</summary>
     public const string McpPath = "/mcp/usage";
-    /// <summary>Đường nội bộ Mcp → Api (nginx chặn từ ngoài): body <see cref="AiUsageBatch"/>, khoá <c>Chat__McpToApiKey</c> (trống = <c>Chat__InternalKey</c>).</summary>
     public const string Path = "/api/audit/internal/ai-usage";
     public const string KeyHeader = "X-Internal-Key";
 
@@ -22,12 +13,9 @@ public static class AiUsageRoute
     public const int MaxTaskCode = 50;
     public const int MaxExecutor = 30;
     public const int MaxModel = 100;
-    /// <summary>Chi phí một phiên / một model tối đa (cột numeric(12,6)).</summary>
     public const decimal MaxCostUsd = 999_999m;
-    /// <summary>Thời điểm phiên không được lệch quá bấy nhiêu vào tương lai (đồng hồ máy chạy agent lệch).</summary>
     public static readonly TimeSpan MaxFutureSkew = TimeSpan.FromDays(1);
 
-    /// <summary>Phiên không báo model nào → một dòng model tên này.</summary>
     public const string UnknownModel = "không rõ";
     public const string DefaultKind = "other";
     public const string DefaultExecutor = "other";
@@ -35,7 +23,6 @@ public static class AiUsageRoute
     public static readonly IReadOnlySet<string> Kinds = new HashSet<string>(StringComparer.Ordinal) { "task", "chat", "meeting", "other" };
     public static readonly IReadOnlySet<string> Statuses = new HashSet<string>(StringComparer.Ordinal) { "done", "failed", "skipped" };
 
-    /// <summary>Kiểm tra lô phiên; null = hợp lệ, khác = câu lỗi tiếng Việt (400). Dùng ở cả Mcp (báo sớm) và Api (quyết định).</summary>
     public static string? Validate(IReadOnlyList<AiUsageSession?>? sessions, DateTimeOffset now)
     {
         if (sessions is null || sessions.Count == 0) return "sessions phải có ít nhất 1 phiên";
@@ -81,21 +68,13 @@ public static class AiUsageRoute
     };
 }
 
-/// <summary>Body của <see cref="AiUsageRoute.McpPath"/> (runner → Mcp).</summary>
 public sealed record AiUsageUpload(IReadOnlyList<AiUsageSession?>? Sessions);
 
-/// <summary>Body của <see cref="AiUsageRoute.Path"/> (Mcp → Api): userId lấy từ token của bot, không do runner tự khai.</summary>
 public sealed record AiUsageBatch(Guid UserId, IReadOnlyList<AiUsageSession?>? Sessions);
 
-/// <param name="SourceId">Khoá phiên do runner đặt (vd <c>máy:NV018:jobId</c>) — duy nhất theo tài khoản bot.</param>
-/// <param name="Kind">task | chat | meeting | other (trống = other).</param>
-/// <param name="Executor">claude / custom… (trống = other).</param>
-/// <param name="Status">done | failed | skipped.</param>
-/// <param name="CostUsd">Tổng chi phí phiên (USD); trống = nhà cung cấp không báo.</param>
 public sealed record AiUsageSession(string? SourceId, string? Kind, Guid? TaskId, Guid? ProjectId, string? TaskCode, string? Executor,
     string? Status, DateTimeOffset? StartedAt, DateTimeOffset? FinishedAt, int? Turns, decimal? CostUsd, IReadOnlyList<AiUsageModel?>? Models);
 
 public sealed record AiUsageModel(string? Model, long? InputTokens, long? OutputTokens, long? CacheReadTokens, long? CacheWriteTokens, decimal? CostUsd);
 
-/// <summary>Kết quả ghi: số phiên nhận, trong đó tạo mới / cập nhật (gửi lại cùng SourceId).</summary>
 public sealed record AiUsageAccepted(int Accepted, int Created, int Updated);

@@ -33,9 +33,7 @@ import { CreateTokenDialog } from '../create-token-dialog';
 import { WebhookCard } from '../webhook-card';
 import { useTabParam } from '@/hooks/useTabParam';
 
-/** Tab "Mức dùng AI" (biểu đồ, bảng phiên) tải riêng khi mở — không làm nặng phần kết nối. */
 const AiUsageTab = lazy(() => import('../ai-usage-tab'));
-/** Tab "Transcript agent" (chỉ admin / HR, TEST-145) — tải riêng khi mở. */
 const AgentTranscriptTab = lazy(() => import('../agent-transcript-tab'));
 
 const CAN = [
@@ -52,7 +50,6 @@ const CANNOT = [
   'Thêm / sửa nhân viên, ca làm, ngày lễ, điều chỉnh quỹ phép',
 ];
 
-/** Thứ cần thu hồi: token cá nhân hoặc ứng dụng OAuth. */
 interface RevokeTarget { kind: 'token' | 'app'; id: string; name: string; owner?: string }
 
 function useRevoke() {
@@ -233,7 +230,7 @@ function MyTab({ onCreate, newToken }: { onCreate: () => void; newToken: string 
 function CompanyTab() {
   const pg = usePageState('ai-connections');
   const connections = useAiConnectionsPage(pg.query, true);
-  const [selected, setSelected] = useState<{ userId: string; fullName: string } | null>(null); // giữ tên dù đổi trang
+  const [selected, setSelected] = useState<{ userId: string; fullName: string } | null>(null);
   const revoke = useRevoke();
 
   return (
@@ -301,7 +298,6 @@ function CompanyTab() {
   );
 }
 
-/** Trang "Kết nối AI": đăng nhập OAuth / token cho trợ lý AI (Claude, Cursor, Codex, GitHub Copilot), ứng dụng đã kết nối, nhật ký; HR xem toàn công ty. */
 export function AiAccessPage() {
   const me = useMe();
   const isHr = hasRole(me.data, 'admin', 'hr');
@@ -310,7 +306,6 @@ export function AiAccessPage() {
   const createButton = <Button variant="outline" onClick={() => setCreating(true)}><Plus className="size-4" /> Tạo token</Button>;
 
   const [tab, setTab] = useTabParam('me', isHr ? ['me', 'usage', 'company', 'transcripts'] : ['me', 'usage']);
-  // "Làm mới": tải lại số liệu của tab đang mở, giữ nguyên bộ lọc / trang (nằm trên URL / state, không bị reset).
   const qc = useQueryClient();
   const reloadKey = tab === 'usage' ? aiUsageKeys.all : tab === 'transcripts' ? agentTranscriptKeys.all : accessTokenKeys.all;
   const reloading = useIsFetching({ queryKey: reloadKey }) > 0;

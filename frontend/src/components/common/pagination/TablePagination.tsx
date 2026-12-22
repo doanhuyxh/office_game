@@ -5,15 +5,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { cn } from '@/utils/cn';
 import { PAGE_SIZES, type PageState } from './usePageState';
 
-/**
- * Thanh phân trang đặt ngay dưới `<Table>` (trong cùng khung `rounded-xl border bg-card`): "1–20 / 93 nhân viên", chọn số dòng / trang,
- * nút đầu / trước / sau / cuối. `total` lấy từ trang API trả về (`data?.total`); chưa có dữ liệu hoặc 0 dòng → không hiện;
- * ≤ 10 dòng → chỉ hiện tổng số. Trang hiện tại vượt quá số trang (vd xoá dòng cuối) → tự lùi về trang cuối.
- *
- * `variant="compact"` (bảng trong cột / sheet / hộp thoại hẹp, TEST-133): luôn MỘT dòng — trái "21–40 / 129", phải `‹ 2 / 7 ›`;
- * không có ô "Mỗi trang" và nút đầu / cuối. Bản đầy đủ (mặc định) cũng tự gọn như vậy khi khung chứa < 420 px (container query
- * `@container` trên chính thanh), nên bảng nào lỡ đặt trong khung hẹp vẫn không xuống hàng.
- */
 export function TablePagination({ state, total, unit = 'dòng', className, variant = 'full' }: {
   state: PageState; total: number | undefined; unit?: string; className?: string; variant?: 'full' | 'compact';
 }) {
@@ -25,7 +16,6 @@ export function TablePagination({ state, total, unit = 'dòng', className, varia
   const to = Math.min(page * pageSize, total);
   const nav = total > PAGE_SIZES[0];
   const compact = variant === 'compact';
-  // Phần chỉ có ở bản đầy đủ khi khung đủ rộng; bản gọn ẩn hẳn.
   const wide = compact ? 'hidden' : 'hidden @min-[420px]:flex';
   const narrow = compact ? '' : '@min-[420px]:hidden';
   return (

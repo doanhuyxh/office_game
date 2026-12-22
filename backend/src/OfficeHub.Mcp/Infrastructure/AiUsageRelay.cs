@@ -7,14 +7,8 @@ using OfficeHub.BuildingBlocks.Http;
 
 namespace OfficeHub.Mcp.Infrastructure;
 
-/// <summary>
-/// <c>POST /mcp/usage</c> (TEST-134): agent-runner gửi chi phí / token của phiên agent bằng token AI của bot → Mcp xác thực tài khoản bot,
-/// chuyển lô sang Api (<see cref="AiUsageRoute.Path"/>, khoá <c>Chat__McpToApiKey</c> / <c>Chat__InternalKey</c>) kèm userId của token.
-/// Mcp không lưu gì; Api kiểm tra lại toàn bộ.
-/// </summary>
 public sealed class AiUsageRelay(IHttpClientFactory http, IOptions<ChatSettings> chat, BotPresenceReporter bots, ILogger<AiUsageRelay> log)
 {
-    /// <summary>Đọc body: thời điểm bắt buộc kèm múi giờ như Api (thiếu → 400, không đoán theo giờ máy chủ).</summary>
     public static readonly JsonSerializerOptions Json = new(OfficeHubApi.Json) { Converters = { new UtcInstantJsonConverter() } };
 
     public sealed record Outcome(int Status, AiUsageAccepted? Accepted, string? Error);

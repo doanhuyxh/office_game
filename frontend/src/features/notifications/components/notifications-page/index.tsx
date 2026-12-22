@@ -15,7 +15,6 @@ import { useTabParam } from '@/hooks/useTabParam';
 
 type Filter = 'all' | 'unread';
 
-/** Toàn bộ thông báo của tôi (chuông chỉ hiện 20 mới nhất): lọc Tất cả / Chưa đọc, phân trang ở BE. Bấm mục → đánh dấu đọc + mở link. */
 export function NotificationsPage() {
   const [tabParam, setFilter] = useTabParam('all', ['all', 'unread']);
   const filter = tabParam as Filter;

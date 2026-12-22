@@ -20,7 +20,6 @@ const empty = (): IServiceRequest => ({
   ownerDepartmentId: null, adminEmployeeId: null, note: null,
 });
 
-/** Thêm / sửa dịch vụ (Figma, Google Workspace…). Không lưu mật khẩu. */
 export function ServiceFormDialog({ open, onOpenChange, service }: { open: boolean; onOpenChange: (o: boolean) => void; service?: IService | null }) {
   const employees = useEmployees();
   const { data: departments = [] } = useDepartments();
@@ -37,7 +36,6 @@ export function ServiceFormDialog({ open, onOpenChange, service }: { open: boole
     } : empty());
     setCost(service?.cost ?? null);
     setLimit(service?.seatLimit != null ? String(service.seatLimit) : '');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, service?.id]);
   const set = <K extends keyof IServiceRequest>(k: K, v: IServiceRequest[K]) => setForm((f) => ({ ...f, [k]: v }));
   const text = (k: 'vendor' | 'plan' | 'url' | 'note') => (e: { target: { value: string } }) => set(k, e.target.value || null);

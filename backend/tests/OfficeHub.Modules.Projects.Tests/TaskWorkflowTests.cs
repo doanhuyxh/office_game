@@ -2,10 +2,6 @@ using OfficeHub.Modules.Projects.Domain;
 
 namespace OfficeHub.Modules.Projects.Tests;
 
-/// <summary>
-/// Quy trình chuyển việc giữa các cột tự do (chủ dự án chốt 2026-11-11): đi lần lượt (tiến 1 cột, lùi có lý do) + cột "Cần người duyệt" (chỉ quản lý).
-/// Cột mặc định: Cần làm (0) · Đang làm (1) · Chờ review (2) · Xong (3, hoàn thành + cần người duyệt).
-/// </summary>
 public class TaskWorkflowTests
 {
     private static readonly List<ColumnInfo> Cols =
@@ -32,7 +28,7 @@ public class TaskWorkflowTests
     {
         Assert.NotNull(Move(0, 3, sequential: false));
         Assert.Null(Move(0, 3, sequential: false, canApprove: true));
-        Assert.NotNull(Move(3, 1, sequential: false)); // mở lại việc đã xong: chỉ quản lý
+        Assert.NotNull(Move(3, 1, sequential: false));
     }
 
     [Theory]
@@ -61,7 +57,7 @@ public class TaskWorkflowTests
     {
         Assert.NotNull(Move(1, 0));
         Assert.Null(Move(1, 0, hasNote: true));
-        Assert.Null(Move(2, 0, hasNote: true)); // lùi nhiều bước được, miễn có lý do
+        Assert.Null(Move(2, 0, hasNote: true));
     }
 
     [Fact]
@@ -82,8 +78,8 @@ public class TaskWorkflowTests
     [Theory]
     [InlineData(0, true, false, false)]
     [InlineData(2, true, false, false)]
-    [InlineData(3, true, true, true)]   // đi lần lượt: không tạo thẳng ở cột cần duyệt / hoàn thành, kể cả quản lý
-    [InlineData(3, false, false, true)] // không đi lần lượt: cột cần duyệt vẫn chỉ quản lý
+    [InlineData(3, true, true, true)]
+    [InlineData(3, false, false, true)]
     [InlineData(3, false, true, false)]
     public void Create_column(int col, bool sequential, bool canApprove, bool error) =>
         Assert.Equal(error, TaskWorkflow.CreateError(Cols, C(col), sequential, canApprove) is not null);

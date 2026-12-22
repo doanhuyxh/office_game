@@ -15,14 +15,13 @@ import { groupDigits, parseMoney, todayVn } from '../../utils/labels';
 
 const empty = (): IExpenseRequest => ({ amount: 0, reason: '', payee: '', categoryId: null, businessLineId: null, neededBy: null, projectId: null });
 
-/** Gửi đề nghị chi (mọi nhân viên). Duyệt: quản lý trực tiếp → người có quyền Duyệt chi; kế toán chi sau khi duyệt. */
 export function ExpenseFormDialog({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated?: (id: string) => void }) {
   const [f, setF] = useState<IExpenseRequest>(empty);
   const categories = (useCategories().data ?? []).filter((c) => c.isActive && c.kind === 'Expense');
   const lines = (useLines().data ?? []).filter((l) => l.isActive);
   const projects = useFinanceProjects(open).data ?? [];
   const save = useFinanceMutation(financeApi.createExpense);
-  useEffect(() => { if (open) { save.reset(); setF(empty()); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open]);
+  useEffect(() => { if (open) { save.reset(); setF(empty()); } }, [open]);
   const errors = fieldErrors(save.error);
   const set = <K extends keyof IExpenseRequest>(k: K, v: IExpenseRequest[K]) => setF((x) => ({ ...x, [k]: v }));
   const submit = (e: React.FormEvent) => {

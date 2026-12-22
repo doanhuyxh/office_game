@@ -2,7 +2,6 @@ using OfficeHub.Modules.Projects.Domain;
 
 namespace OfficeHub.Modules.Projects.Tests;
 
-/// <summary>TEST-276: nghiệm thu mốc còn việc chưa xong → cảnh báo, xác nhận (force) thì cho qua và nối ghi chú.</summary>
 public class MilestoneRulesTests
 {
     [Theory]

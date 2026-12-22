@@ -7,14 +7,9 @@ using static OfficeHub.Mcp.Tools.ToolHelpers;
 
 namespace OfficeHub.Mcp.Tools;
 
-/// <summary>
-/// Sửa mô tả ngắn + hướng dẫn chi tiết (Markdown) của phòng ban / chức vụ — nội dung mọi nhân viên và trợ lý AI đọc được (get_department, get_position, get_my_role).
-/// Phòng ban: HR hoặc trưởng phòng đó; chức vụ: chỉ HR — Api (GuideEndpoints) kiểm tra, trả 403 nếu không đủ quyền. Lịch sử: Department / Position có [Audited].
-/// </summary>
 [McpServerToolType]
 public sealed class OrgGuideTools
 {
-    /// <summary>Khớp OrgGuide.DescriptionMax / GuideMax ở module Organization (Mcp không tham chiếu module — Api vẫn kiểm tra lại).</summary>
     internal const int DescriptionMax = 2_000, GuideMax = 40_000;
 
     private const string Confirm = "Chỉ truyền ô cần đổi — ô bỏ trống giữ nguyên; \"none\" = xoá trắng ô đó. " +
@@ -58,7 +53,6 @@ public sealed class OrgGuideTools
         return Out(new JsonObject { ["before"] = cur?.DeepClone(), ["after"] = saved?.DeepClone() });
     }
 
-    /// <summary>Ghép nội dung hiện tại với tham số: null = giữ nguyên, "none" = xoá, còn lại = thay. Quá dài → McpException (Api cũng chặn lại).</summary>
     internal static (string? Description, string? Guide) Merge(string? curDesc, string? curGuide, string? description, string? guide)
     {
         static string? Pick(string? cur, string? next) => next is null ? cur : next.Trim().ToLowerInvariant() is "none" or "không" ? null : next;
@@ -69,7 +63,6 @@ public sealed class OrgGuideTools
         return (d, g);
     }
 
-    /// <summary>Id / tên chức vụ → Id (khớp đúng, không phân biệt hoa thường).</summary>
     internal static Guid ResolvePosition(IReadOnlyList<JsonObject> all, string key)
     {
         var k = key?.Trim() ?? "";

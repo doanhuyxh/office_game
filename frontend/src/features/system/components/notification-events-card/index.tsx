@@ -21,10 +21,6 @@ function ChannelCell({ e, channel }: { e: INotificationEvent; channel: Notificat
   );
 }
 
-/**
- * Danh mục sự kiện thông báo theo nhóm (TEST-59): mỗi sự kiện — ai nhận, khi nào, đi qua kênh nào. Dữ liệu từ danh mục duy nhất ở back-end
- * (NotificationCatalog, có test đối chiếu với code) — FE chỉ hiển thị.
- */
 export function NotificationEventsCard({ active }: { active: boolean }) {
   const { data, isLoading, error } = useNotificationEvents(active);
   if (isLoading) return <Spinner />;
@@ -39,7 +35,6 @@ export function NotificationEventsCard({ active }: { active: boolean }) {
           "notification" cho mọi thông báo chuông, tới người đã cài webhook · Telegram: chỉ khi người làm là tài khoản bot có "Bot Telegram" và kênh đang bật.
         </p>
       </div>
-      {/* Khung tự cuộn (dọc + ngang) để header sticky bám trong khung; viền dưới header bằng shadow vì border-collapse làm border trôi theo nội dung. */}
       <div className="rounded-md border">
         <Table containerClassName="max-h-[calc(100vh-12rem)] overflow-auto rounded-md">
           <TableHeader className="sticky top-0 z-10 bg-background shadow-[inset_0_-1px_0_var(--color-border)] [&_tr]:border-b-0">

@@ -2,10 +2,6 @@ import * as React from "react"
 import { cn } from "@/utils/cn"
 import { PickerInput } from "@/components/common/date-picker"
 
-/**
- * Ô nhập (shadcn). `type="date"` / `type="month"` → bộ chọn tiếng Việt (date-picker.tsx) thay lịch của trình duyệt (hiện tiếng Anh);
- * value / onChange giữ dạng như input gốc (e.target.value = "yyyy-MM-dd" / "yyyy-MM").
- */
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   if (type === "date" || type === "month") {
     const { id, value, onChange, min, max, required, disabled, name } = props

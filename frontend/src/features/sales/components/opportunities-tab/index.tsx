@@ -8,7 +8,6 @@ import type { IOpportunity } from '../../types/sales.types';
 import { OPEN_STAGES, STAGE } from '../../utils/labels';
 import { OpportunityFormDialog } from '../opportunity-form-dialog';
 
-/** Pipeline: 4 cột giai đoạn đang mở (tổng giá trị + giá trị có trọng số), dưới là cơ hội đã đóng gần đây. */
 export function OpportunitiesTab({ creating, onCreatedClose }: { creating: boolean; onCreatedClose: () => void }) {
   const { data = [], isLoading } = useOpportunities();
   const [edit, setEdit] = useState<IOpportunity | null>(null);

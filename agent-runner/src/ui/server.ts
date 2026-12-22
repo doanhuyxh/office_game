@@ -27,15 +27,6 @@ import {
 import pageHtml from './page.html' with { type: 'text' };
 import { agentCards, costs, groupFindings, jobLog, jobView, recentFeed, vnDayStart } from './views';
 
-/**
- * Giao diện web cục bộ của runner (TEST-296): một trang HTML + API JSON, chỉ nghe 127.0.0.1.
- * - `live` (`start --ui`): runner đang chạy — thêm tạm dừng, dừng / huỷ job, chạy ngay, dòng sự kiện trực tiếp.
- * - `config` (lệnh `ui`): runner tắt — xem / sửa cấu hình, doctor, lịch sử job, chi phí, dọn dẹp.
- *
- * Bảo vệ (máy có thể có trình duyệt mở trang lạ): `Host` phải là 127.0.0.1 / localhost đúng cổng (chặn DNS rebinding); request ghi phải có
- * header `X-Runner-UI` (trang khác không gửi được header lạ mà không qua preflight CORS — server không trả CORS) và `Origin` (nếu có) đúng địa
- * chỉ này. Không API nào trả token.
- */
 const PAGE = pageHtml as unknown as string;
 
 export const DEFAULT_UI_PORT = 7420;
@@ -51,9 +42,7 @@ export interface UiContext {
 
 export interface UiOptions {
   port: number;
-  /** Áp dụng cấu hình mới: `live` → khởi động lại runner; `config` → đọc lại cấu hình (server tự làm, không cần hàm này). */
   apply?: (when: 'now' | 'idle') => void;
-  /** `config`: đọc lại cấu hình sau khi lưu. */
   reload?: () => UiContext;
 }
 
@@ -118,7 +107,6 @@ export class UiServer {
     this.server?.stop(true);
   }
 
-  /** Đổi sang ngữ cảnh mới (lệnh `ui` đọc lại cấu hình sau khi lưu). */
   use(ctx: UiContext) {
     this.ctx = ctx;
     this.loadedMtime = this.mtime();
@@ -131,8 +119,6 @@ export class UiServer {
       return 0;
     }
   }
-
-  // ---------------- định tuyến ----------------
 
   async handle(req: Request): Promise<Response> {
     const url = new URL(req.url);
@@ -204,8 +190,6 @@ export class UiServer {
     throw new HttpError(404, `Không có ${method} ${p}`);
   }
 
-  // ---------------- trạng thái ----------------
-
   private state() {
     const { runner, store, config } = this.ctx;
     const counts = store.jobCounts(vnDayStart());
@@ -255,8 +239,6 @@ export class UiServer {
     };
   }
 
-  // ---------------- thao tác job (chỉ khi runner chạy) ----------------
-
   private needLive() {
     if (!this.ctx.runner.startedAt) throw new HttpError(409, 'Runner đang tắt — mở bằng `start --ui` để thao tác job');
   }
@@ -301,7 +283,6 @@ export class UiServer {
     return { job: id };
   }
 
-  /** Hỏi lại OfficeHub việc đang giao cho mọi agent đang bật rồi xếp hàng việc cần làm — cùng luồng bắt bù lúc khởi động. */
   private async syncTasks() {
     this.needLive();
     if (this.syncing) throw new HttpError(409, 'Đang đồng bộ — chờ lượt trước xong');
@@ -329,8 +310,6 @@ export class UiServer {
     log('info', paused ? 'giao diện web: tạm dừng nhận job mới' : 'giao diện web: nhận job trở lại');
     return { paused };
   }
-
-  // ---------------- cấu hình ----------------
 
   private raw() {
     return readRaw(this.ctx.configPath);
@@ -362,7 +341,6 @@ export class UiServer {
     };
   }
 
-  /** Kiểm + ghi `agents.yaml`; lệnh `ui` đọc lại cấu hình ngay. */
   private save(raw: Record<string, any>) {
     const { problems } = validate(raw);
     if (problems.length) throw new HttpError(400, 'Cấu hình không hợp lệ', problems);
@@ -384,19 +362,16 @@ export class UiServer {
     return { ok: true, applying: when };
   }
 
-  /** "Kiểm tra" một agent theo bản nháp trên form (chưa lưu): đọc cấu hình nháp, chạy doctor riêng agent đó trên một runner tạm. */
   private async checkAgent(b: { original?: string; agent: AgentInput }) {
     const raw = upsertAgent(this.raw(), b.original || null, b.agent);
     const { problems, config } = validate(raw);
     const code = String(b.agent?.employeeCode ?? '').toUpperCase();
-    const own = problems.filter((x) => x.includes(`agents[`)); // lỗi khác của file vẫn hiện
+    const own = problems.filter((x) => x.includes(`agents[`));
     if (!config) return { problems: own.length ? own : problems, findings: [] };
     const temp = new Runner(config, this.ctx.store);
     const findings = await temp.checkAgents({ only: code, telegram: true, modelCheck: false });
     return { problems: [], findings };
   }
-
-  // ---------------- doctor ----------------
 
   private startDoctor(b: Record<string, any>) {
     if (this.doctorRun?.running) return this.doctorRun;
@@ -409,7 +384,6 @@ export class UiServer {
       run.error = `agents.yaml không hợp lệ: ${problems.join('; ')}`;
       return run;
     }
-    // runner tạm từ cấu hình đang lưu: không bật / tắt agent của runner đang chạy
     const temp = new Runner(config, this.ctx.store);
     const progress: DoctorProgress = {
       step: (text, agent) => {
@@ -439,8 +413,6 @@ export class UiServer {
     const r = this.doctorRun;
     return r ? { ...r, groups: groupFindings(r.findings) } : null;
   }
-
-  // ---------------- chi phí / dọn dẹp ----------------
 
   private days(v: string | null) {
     const n = Number(v);
@@ -475,8 +447,6 @@ export class UiServer {
     }
   }
 
-  // ---------------- trực tiếp (SSE) ----------------
-
   private stream(req: Request): Response {
     const enc = new TextEncoder();
     let off: (() => void) | undefined;
@@ -503,9 +473,7 @@ export class UiServer {
           clearInterval(ping);
           try {
             c.close();
-          } catch {
-            /* đã đóng */
-          }
+          } catch {}
         });
       },
       cancel: () => {

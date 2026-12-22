@@ -1,10 +1,5 @@
 namespace OfficeHub.BuildingBlocks.Auth;
 
-/// <summary>
-/// Địa chỉ OAuth 2.1 cho trợ lý AI (MCP Authorization spec). Issuer = gốc web (<c>App__BaseUrl</c>);
-/// OfficeHub.Mcp phục vụ hai tài liệu well-known, OfficeHub.Api (module Identity) xử lý đăng ký / cấp token,
-/// trang đồng ý là route FE <c>/oauth/authorize</c>.
-/// </summary>
 public static class OAuthMetadata
 {
     public const string Scope = "officehub";
@@ -15,7 +10,6 @@ public static class OAuthMetadata
     public static string Resource(string baseUrl) => Issuer(baseUrl) + "/mcp";
     public static string ResourceMetadataUrl(string baseUrl) => Issuer(baseUrl) + ProtectedResourcePath + "/mcp";
 
-    /// <summary>RFC 9728 — Protected Resource Metadata của /mcp.</summary>
     public static object ProtectedResource(string baseUrl) => new Dictionary<string, object>
     {
         ["resource"] = Resource(baseUrl),
@@ -25,7 +19,6 @@ public static class OAuthMetadata
         ["resource_name"] = "OfficeHub",
     };
 
-    /// <summary>RFC 8414 — Authorization Server Metadata.</summary>
     public static object AuthorizationServer(string baseUrl)
     {
         var b = Issuer(baseUrl);

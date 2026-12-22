@@ -4,15 +4,8 @@ using OfficeHub.Modules.Chat.Features;
 
 namespace OfficeHub.Modules.Chat.Infrastructure;
 
-/// <summary>
-/// Kho Ảnh / Tệp / Link của một hội thoại (ngăn cài đặt hội thoại — TEST-285). Phân trang theo TIN (con trỏ <c>Seq</c>, mới nhất trước):
-/// mỗi trang tối đa <see cref="ChatRules.LibraryMaxTake"/> tin có nội dung đúng loại, trả mọi tệp / link của các tin đó (không cắt đôi một tin
-/// giữa hai trang). Bỏ tin đã thu hồi và tin trước mốc xoá lịch sử (TEST-287). Không thêm cột: link tách từ chữ lúc đọc bằng <see cref="ChatRules.ExtractLinks"/>.
-/// </summary>
 public static class ChatLibrary
 {
-    /// <summary>Null = người dùng không xem được hội thoại (endpoint trả 404 như đọc tin).</summary>
-    /// <param name="urlOf">Link presigned của tệp (endpoint: <c>IFileStorage</c>; test: giả).</param>
     public static async Task<LibraryPageDto?> PageAsync(ChatDbContext db, Conversation conv, Guid me, LibraryKind kind, long? before, int? take,
         Func<MessageAttachment, Task<string>> urlOf, CancellationToken ct)
     {
@@ -23,7 +16,6 @@ public static class ChatLibrary
         if (before is > 0) q = q.Where(m => m.Seq < before);
         if (kind == LibraryKind.Links)
         {
-            // Lọc thô ở DB (lower(text) LIKE), tách URL thật ở server — tin chỉ có chữ "http" không ra link nào thì bỏ qua
             q = q.Where(m => m.Text != null && (m.Text.ToLower().Contains("http://") || m.Text.ToLower().Contains("https://")));
         }
         else

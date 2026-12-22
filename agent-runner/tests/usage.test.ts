@@ -1,5 +1,3 @@
-// TEST-135: gửi mức dùng AI (chi phí / token mỗi phiên) lên OfficeHub — dựng phiên theo hợp đồng AiUsageSession, đánh dấu đã gửi,
-// gửi lại / tách lô / ngừng theo mã lỗi, job cũ chỉ gửi bằng `usage push`. Máy chủ giả: Bun.serve upsert theo sourceId.
 import { Database } from 'bun:sqlite';
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -19,7 +17,6 @@ const P = '01a1cb11-4644-716a-bf4d-8ab17b2f159b',
   T = '01a1ced9-0a22-713a-b89d-cbd02c09c92d';
 const TOKEN = 'ohk_usage_test_token';
 
-/** Máy chủ giả: `mode` quyết định phản hồi; phiên có costUsd = 13.13 bị coi là sai (400 cho cả lô chứa nó). */
 let mode: 'ok' | '404' | '401' | '500' = 'ok';
 const requests: AiUsageSession[][] = [];
 const saved = new Map<string, AiUsageSession>();
@@ -57,7 +54,6 @@ beforeEach(() => {
   saved.clear();
 });
 
-/** Thêm một job đã chạy xong (như finishJob). */
 function doneJob(
   agent: string,
   f: JobResult & { kind?: JobKind; status?: 'done' | 'failed'; key?: string; code?: string } = {},
@@ -155,7 +151,6 @@ describe('dựng phiên', () => {
   });
 
   test('không biết → null, không phải 0; model cấu hình bỏ hậu tố; job cũ không có cache → token vào = tổng', () => {
-    // CLI tự khai báo không báo chi phí / token, chỉ có model cấu hình
     const custom = usageSession(doneJob('NV120', { model: 'my-model (cấu hình)', executor: 'custom' }), 'h', 'd');
     expect(custom.costUsd).toBeNull();
     expect(custom.turns).toBeNull();
@@ -169,9 +164,7 @@ describe('dựng phiên', () => {
         costUsd: null,
       },
     ]);
-    // Không rõ model → không gửi models (máy chủ ghi "không rõ")
     expect(usageSession(doneJob('NV120', { cost_usd: 0.1 }), 'h', 'd').models).toBeUndefined();
-    // model_usage của job trước TEST-135: inputTokens đã gộp cache, không có trường cache
     const legacy = usageSession(
       doneJob('NV120', { model_usage: JSON.stringify({ m: { costUsd: 0.2, inputTokens: 900, outputTokens: 10 } }) }),
       'h',
@@ -180,7 +173,6 @@ describe('dựng phiên', () => {
     expect(legacy.models).toEqual([
       { model: 'm', inputTokens: 900, outputTokens: 10, cacheReadTokens: null, cacheWriteTokens: null, costUsd: 0.2 },
     ]);
-    // executor của job cũ lấy từ cấu hình agent
     expect(usageSession({ ...doneJob('NV120'), executor: null }, 'h', 'd', 'claude').executor).toBe('claude');
     expect(splitInput(100, 30, null)).toEqual({ inputTokens: 70, cacheReadTokens: 30, cacheWriteTokens: null });
     expect(splitInput(null, null, null)).toEqual({ inputTokens: null, cacheReadTokens: null, cacheWriteTokens: null });
@@ -191,7 +183,7 @@ describe('dựng phiên', () => {
     expect(sourceHost('x'.repeat(80)).length).toBe(40);
     const other = new Store(join(root, 'other.db'));
     expect(store.dbId()).toMatch(/^[0-9a-f]{8}$/);
-    expect(store.dbId()).toBe(store.dbId()); // cố định
+    expect(store.dbId()).toBe(store.dbId());
     expect(other.dbId()).not.toBe(store.dbId());
     expect(usageUrl('http://h/mcp/')).toBe('http://h/mcp/usage');
   });
@@ -200,7 +192,7 @@ describe('dựng phiên', () => {
 describe('gửi', () => {
   test('gửi phiên chưa gửi, đánh dấu đã gửi; lần sau không gửi lại; lô ≤ 50', async () => {
     for (let i = 0; i < 120; i++) doneJob('NV120', { cost_usd: 0.01 });
-    doneJob('NV121'); // agent khác — bộ gửi riêng
+    doneJob('NV121');
     const r = reporter();
     expect(await r.flush()).toEqual({ sent: 120, rejected: 0, stopped: undefined });
     expect(requests.map((x) => x.length)).toEqual([50, 50, 20]);
@@ -216,7 +208,7 @@ describe('gửi', () => {
     for (let i = 0; i < 5; i++) doneJob('NV120');
     const r = reporter();
     const a = r.flush();
-    doneJob('NV120'); // phiên xong trong lúc đang gửi → lượt sau gửi nốt
+    doneJob('NV120');
     await Promise.all([a, r.flush(), r.flush()]);
     expect(requests.flat().length).toBe(6);
     expect(new Set(requests.flat().map((s) => s.sourceId)).size).toBe(6);
@@ -231,9 +223,9 @@ describe('gửi', () => {
     expect(store.getJob(bad.id)!.usage_error).toContain('400');
     expect(store.getJob(bad.id)!.usage_sent_at).toBeNull();
     requests.length = 0;
-    expect((await r.flush()).sent).toBe(0); // runner không gửi lại phiên bị từ chối
+    expect((await r.flush()).sent).toBe(0);
     expect(requests.length).toBe(0);
-    expect(await r.flush({ all: true })).toMatchObject({ sent: 0, rejected: 1 }); // usage push: thử lại (vẫn sai) — không lặp mãi
+    expect(await r.flush({ all: true })).toMatchObject({ sent: 0, rejected: 1 });
     expect(requests.length).toBe(1);
   });
 
@@ -281,7 +273,6 @@ describe('gửi', () => {
 
 describe('report theo loại (TEST-139)', () => {
   test('token vào không cache / ghi / đọc cache / ra, tỉ lệ đọc cache chỉ trên phiên có báo cache, chi phí trung bình trên phiên có chi phí', () => {
-    // việc: 1 phiên có cache (tổng 44200 = 1200 + 3000 + 40000), 1 phiên CLI không báo cache (tổng 1000), 1 phiên không có chi phí
     doneJob('NV120', {
       cost_usd: 0.8,
       input_tokens: 44200,
@@ -315,7 +306,6 @@ describe('report theo loại (TEST-139)', () => {
       'chat\t1 phiên\t$0.05 ($0.050 / phiên)\tvào 1,000 · ghi cache 0 · đọc cache 9,000 · ra 50\tđọc cache 90%',
       'việc\t3 phiên\t$1.00 ($0.500 / phiên)\tvào 2,200 · ghi cache 3,000 · đọc cache 40,000 · ra 5,400\tđọc cache 90%',
     ]);
-    // Không phiên nào báo cache / không có chi phí
     expect(
       kindReportLines([
         {
@@ -378,7 +368,7 @@ describe('runner.db cũ (trước TEST-135)', () => {
       null,
       null,
       null,
-    ); // không chạy CLI
+    );
     db.close();
     store = new Store(path);
     expect(
@@ -387,7 +377,7 @@ describe('runner.db cũ (trước TEST-135)', () => {
         .all()
         .map((r) => r.cli_ran),
     ).toEqual([2, 2, null]);
-    expect(store.pendingUsage('NV120')).toEqual([]); // runner tự gửi: bỏ qua job cũ
+    expect(store.pendingUsage('NV120')).toEqual([]);
     expect(store.pendingUsageAgents()).toEqual([{ agent: 'NV120', n: 2 }]);
     const since = new Date('2026-11-01T00:00:00+07:00').toISOString();
     expect(store.pendingUsage('NV120', { all: true, sinceIso: since }).map((j) => j.status)).toEqual(['failed']);
@@ -396,7 +386,6 @@ describe('runner.db cũ (trước TEST-135)', () => {
       ['done', 0.3, 'claude-opus-5-5'],
       ['failed', 1.2, null],
     ]);
-    // Mở lại DB đã nâng cấp: không đánh dấu lại
     store = new Store(path);
     expect(store.pendingUsageAgents()).toEqual([]);
   });

@@ -21,10 +21,6 @@ const plusDays = (d: string, n: number) => new Date(Date.parse(d) + n * 86400000
 const blankLine = (l: IQuoteLineInput) => !l.description.trim() && !l.unitPrice;
 const MAX_LINKS = 10;
 
-/**
- * Tạo / sửa báo giá nháp: link tài liệu (Google Docs / Sheets), hạng mục (SL × đơn giá), chiết khấu %, VAT. Có link thì được bỏ trống hạng mục
- * (dòng trống bị bỏ khi lưu) → nhập số tiền Cộng tay. Chiết khấu vượt ngưỡng → khi chốt phải qua duyệt.
- */
 export function QuoteFormDialog({ open, quote, customerId, onClose, onCreated }: {
   open: boolean; quote?: IQuoteDetail | null; customerId?: string; onClose: () => void; onCreated?: (id: string) => void;
 }) {
@@ -42,7 +38,6 @@ export function QuoteFormDialog({ open, quote, customerId, onClose, onCreated }:
       discountPercent: q.quote.discountPercent, opportunityId: q.quote.opportunityId, businessLineId: q.businessLineId, terms: q.terms ?? '', note: q.note ?? '',
       lines: q.lines.map((l) => ({ description: l.description, unit: l.unit ?? '', quantity: l.quantity, unitPrice: l.unitPrice, group: l.group ?? '', detail: l.detail ?? '' })),
       links: q.quote.links.map((l) => ({ url: l.url, title: l.title ?? '' })), subtotal: q.lines.length === 0 ? q.quote.subtotal : null } : blank());
-    /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [open, quote?.quote.id]);
   const errors = fieldErrors(save.error);
   const set = <K extends keyof IQuoteRequest>(k: K, v: IQuoteRequest[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -50,7 +45,6 @@ export function QuoteFormDialog({ open, quote, customerId, onClose, onCreated }:
   const links = f.links ?? [];
   const setLink = (i: number, patch: Partial<{ url: string; title: string | null }>) => set('links', links.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const hasLinks = links.some((l) => l.url.trim());
-  // Có link: dòng hạng mục trống bị bỏ khi lưu; không còn dòng nào → Cộng nhập tay.
   const lines = hasLinks ? f.lines.filter((l) => !blankLine(l)) : f.lines;
   const manual = hasLinks && lines.length === 0;
   const t = quoteTotals(lines, f.discountPercent || 0, f.vatRate, f.subtotal);

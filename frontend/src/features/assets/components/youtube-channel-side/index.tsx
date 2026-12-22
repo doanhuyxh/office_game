@@ -15,7 +15,6 @@ import { employeeOptions } from '../../utils/labels';
 
 const card = 'grid content-start gap-3 rounded-xl border bg-card p-4';
 
-/** Cột phải trang kênh YouTube (TEST-297): người giữ (HR: bàn giao / thu hồi), thông tin quản lý, lịch sử bàn giao (chỉ HR). */
 export function YouTubeChannelSide({ detail: d }: { detail: IYouTubeChannelDetail }) {
   const c = d.channel;
   const hr = d.canManage;

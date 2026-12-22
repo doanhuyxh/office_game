@@ -20,13 +20,11 @@ internal sealed class ProjectClock(TimeProvider clock, IOptions<OfficeSettings> 
     public DateTimeOffset Now => clock.GetUtcNow();
     public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), _tz).DateTime);
     public DateOnly DateOf(DateTimeOffset t) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(t, _tz).DateTime);
-    /// <summary>Hết ngày <paramref name="d"/> giờ văn phòng = 0 giờ ngày hôm sau, dạng UTC (hạn link chia sẻ sổ tay chọn theo ngày).</summary>
     public DateTimeOffset EndOfDay(DateOnly d)
     {
         var local = d.AddDays(1).ToDateTime(TimeOnly.MinValue);
         return new DateTimeOffset(local, _tz.GetUtcOffset(local)).ToUniversalTime();
     }
-    /// <summary>0 giờ hôm nay (giờ văn phòng) dạng UTC — đếm hạn mức theo ngày.</summary>
     public DateTimeOffset StartOfToday
     {
         get
@@ -37,49 +35,26 @@ internal sealed class ProjectClock(TimeProvider clock, IOptions<OfficeSettings> 
     }
 }
 
-/// <param name="IsHr">admin / hr: thấy + quản lý mọi dự án (như kho tài liệu dự án trước đây).</param>
-/// <param name="FinanceView">quyền Xem tài chính (chức vụ): thấy mọi dự án (chỉ đọc) — để theo dõi tiến độ / ngày công + lãi / lỗ.</param>
-/// <param name="FinanceAdmin">quyền Quản trị tài chính: thêm chi phí nhân công theo từng người, sửa % phân bổ tháng đã chốt.</param>
-/// <param name="ManageColumns">Chức vụ có cờ "Quản lý trạng thái công việc" (vai trò admin / hr không thay thế — chủ dự án chốt 2026-11-11).</param>
-/// <param name="DeptProjects">Dự án có phòng ban của người xem tham gia (đúng phòng, không tính phòng con — TEST-40): chỉ được XEM.</param>
-/// <param name="ByToken">Gọi qua token AI (MCP) — ở dự án đã đóng không ghi việc (<see cref="ClosedProjectRules"/>).</param>
 internal sealed record ProjectViewer(Guid UserId, string Name, bool IsHr, bool CanCreate, bool FinanceView, EmployeeRef? Employee,
     IReadOnlyDictionary<Guid, ProjectMemberRole> Roles, bool FinanceAdmin = false, bool ManageColumns = false, IReadOnlySet<Guid>? DeptProjects = null,
     bool ByToken = false)
 {
     private bool SeesAll => IsHr || FinanceView;
-    /// <summary>Thấy dự án đầy đủ (không phải chỉ nhờ phòng ban).</summary>
     private bool SeesFully(Guid projectId) => SeesAll || Roles.ContainsKey(projectId);
-    /// <summary>Thêm / sửa / sắp xếp / xoá cột trạng thái: theo chức vụ, ở dự án người đó thấy đầy đủ (người xem nhờ phòng ban chỉ đọc).</summary>
     public bool CanManageColumns(Guid projectId) => ManageColumns && SeesFully(projectId);
     public bool CanSee(Guid projectId) => SeesFully(projectId) || (DeptProjects?.Contains(projectId) ?? false);
-    /// <summary>Chỉ thấy nhờ phòng ban tham gia (không thành viên, không HR / Xem tài chính) → chỉ đọc.</summary>
     public bool ViaDepartment(Guid projectId) => !SeesFully(projectId) && (DeptProjects?.Contains(projectId) ?? false);
     public bool IsMember(Guid projectId) => Roles.ContainsKey(projectId);
     public bool CanManage(Guid projectId) => IsHr || (Roles.TryGetValue(projectId, out var r) && r == ProjectMemberRole.Manager);
-    /// <summary>Tạo / sửa việc, bình luận: thành viên hoặc người quản lý.</summary>
     public bool CanWork(Guid projectId) => IsMember(projectId) || CanManage(projectId);
-    /// <summary>Bình luận việc (kèm ảnh / tệp), xoá bình luận của mình: như <see cref="CanWork"/>, kể cả khi dự án đã đóng (TEST-213).</summary>
     public bool CanComment(Guid projectId) => CanWork(projectId);
-    /// <summary>
-    /// Tạo / sửa / chuyển / xoá việc, việc phải chờ, người theo dõi theo trạng thái dự án (TEST-213): đang chạy → <see cref="CanWork"/>;
-    /// đã đóng → chỉ quản lý dự án / HR trên web (<see cref="ClosedProjectRules.CanWriteTasks"/>).
-    /// </summary>
     public bool CanWorkOn(Guid projectId, bool active) => CanWork(projectId) && ClosedProjectRules.CanWriteTasks(active, CanManage(projectId), ByToken);
-    /// <summary>Lỗi 409 ghi việc ở dự án đã đóng (null = được) — gọi sau khi đã kiểm <see cref="CanWork"/> (403).</summary>
     public string? ClosedError(Guid projectId, bool active) => ClosedProjectRules.TaskWriteError(active, CanManage(projectId), ByToken);
-    /// <summary>Tab Ngày công: quản lý dự án / HR / quyền Xem tài chính.</summary>
     public bool CanSeeEffort(Guid projectId) => CanManage(projectId) || (FinanceView && CanSee(projectId));
-    /// <summary>Lãi / lỗ: quyền Xem tài chính.</summary>
     public bool CanSeeFinance(Guid projectId) => FinanceView && CanSee(projectId);
-    /// <summary>Kho tài liệu dự án — khớp DocumentAccess.CanRead (module Documents): HR / admin hoặc thành viên.</summary>
     public bool CanSeeDocuments(Guid projectId) => IsHr || IsMember(projectId);
 }
 
-/// <summary>
-/// Bảng quyền hạn trong dự án — sinh từ CHÍNH các hàm của <see cref="ProjectViewer"/> (tab Phụ lục, <c>myAccess</c> cho MCP get_project).
-/// Đổi quy tắc ở ProjectViewer → phụ lục tự đổi theo; test ProjectPermissionsTests khoá kỳ vọng từng vai trò.
-/// </summary>
 internal static class ProjectPermissions
 {
     public sealed record Capability(string Key, string Label, Func<ProjectViewer, Guid, bool> Allowed);
@@ -94,7 +69,6 @@ internal static class ProjectPermissions
         new("effort", "Xem ngày công", (v, id) => v.CanSeeEffort(id)),
         new("finance", "Xem lãi / lỗ dự án", (v, id) => v.CanSeeFinance(id)),
         new("documents", "Kho tài liệu dự án", (v, id) => v.CanSeeDocuments(id)),
-        // Sổ tay dự án (TEST-215, WikiRules): trang khoá / dự án đóng / token AI xét thêm ở WikiEndpoints
         new("wiki", "Đọc sổ tay dự án (mục lục, trang, lịch sử, tìm)", (v, id) => v.CanSee(id)),
         new("wikiEdit", "Tạo / sửa / nối thêm / di chuyển trang sổ tay (trang chưa khoá)", (v, id) => v.CanWork(id)),
         new("wikiManage", "Xoá / khoá / mở khoá trang sổ tay, khôi phục phiên bản (trên web)", (v, id) => v.CanManage(id)),
@@ -107,7 +81,6 @@ internal static class ProjectPermissions
             role is { } r ? new Dictionary<Guid, ProjectMemberRole> { [projectId] = r } : new Dictionary<Guid, ProjectMemberRole>(),
             ManageColumns: columns, DeptProjects: dept ? new HashSet<Guid> { projectId } : null);
 
-    /// <summary>Các vai trò mô tả ở tab Phụ lục.</summary>
     public static IReadOnlyList<Persona> Personas(Guid projectId) =>
     [
         new("manager", "Quản lý dự án", "Thành viên vai trò Quản lý", Synthetic(projectId, role: ProjectMemberRole.Manager)),
@@ -119,7 +92,6 @@ internal static class ProjectPermissions
     ];
 }
 
-/// <summary>Phân quyền module Projects — MỌI kiểm tra đi qua đây.</summary>
 internal sealed class ProjectAccess(ProjectsDbContext db, IEmployeeDirectory dir, IFinanceAccess finance)
 {
     private ProjectViewer? _viewer;
@@ -144,10 +116,6 @@ internal sealed class ProjectAccess(ProjectsDbContext db, IEmployeeDirectory dir
             user.IsAccessToken());
     }
 
-    /// <summary>
-    /// Người tạo link tải lên (TEST-175) đứng tên bình luận: nhân viên đang làm, còn là thành viên dự án <paramref name="projectId"/>; không → null (link hết hiệu lực).
-    /// Chỉ mang vai trò trong dự án đó (không HR / tài chính) — đủ cho <see cref="ProjectViewer.CanWork"/> + chuông.
-    /// </summary>
     public async Task<ProjectViewer?> MemberViewerAsync(Guid userId, Guid projectId, CancellationToken ct)
     {
         if (await dir.GetByUserIdAsync(userId, ct) is not { IsActive: true } emp) return null;
@@ -158,12 +126,10 @@ internal sealed class ProjectAccess(ProjectsDbContext db, IEmployeeDirectory dir
     public async Task<IReadOnlyDictionary<Guid, EmployeeRef>> EmployeesAsync(CancellationToken ct) =>
         _employees ??= (await dir.ListEmployedAsync(new DateOnly(2000, 1, 1), new DateOnly(2200, 1, 1), ct)).DistinctBy(e => e.Id).ToDictionary(e => e.Id);
 
-    /// <summary>Chỉ các nhân viên theo id (TEST-240, danh sách việc) — dùng bộ nhớ đệm nếu <see cref="EmployeesAsync"/> đã tải, không thì tra theo lô.</summary>
     public async Task<IReadOnlyDictionary<Guid, EmployeeRef>> EmployeesByIdAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
         _employees ?? (ids.Count == 0 ? new Dictionary<Guid, EmployeeRef>() : await dir.GetManyAsync(ids, ct));
 }
 
-/// <summary>Cài đặt <see cref="IProjectDirectory"/> cho module Documents (kho tài liệu dự án).</summary>
 internal sealed class ProjectDirectory(ProjectsDbContext db, ProjectClock clock) : IProjectDirectory
 {
     private static ProjectRef Ref(Project p) => new(p.Id, p.Code, p.Name, p.Status == ProjectStatus.Active,
@@ -198,7 +164,6 @@ internal sealed class ProjectDirectory(ProjectsDbContext db, ProjectClock clock)
     }
 }
 
-/// <summary>Mỗi giờ (sau 50 s): nhắc người được giao khi việc đến hạn hôm nay / đã quá hạn mà chưa xong — một lần mỗi việc (đổi hạn → nhắc lại).</summary>
 internal sealed class TaskReminderJob(IServiceScopeFactory scopes, ILogger<TaskReminderJob> log, JobMonitor monitor) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stop)

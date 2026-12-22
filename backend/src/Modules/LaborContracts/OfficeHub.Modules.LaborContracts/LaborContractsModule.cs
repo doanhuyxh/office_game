@@ -13,7 +13,6 @@ using OfficeHub.Modules.LaborContracts.Contracts;
 
 namespace OfficeHub.Modules.LaborContracts;
 
-/// <summary>Hợp đồng lao động: hợp đồng + phụ lục theo nhân viên, lương mã hoá, file scan trên S3, nhắc HR / quản lý khi sắp hết hạn.</summary>
 public sealed class LaborContractsModule : IModule
 {
     public string Name => "contracts";
@@ -22,7 +21,6 @@ public sealed class LaborContractsModule : IModule
     {
         services.AddModuleDbContext<ContractsDbContext>(config, ContractsDbContext.Schema);
         services.AddFieldEncryption(config);
-        // Cột mã hoá → job xoay khoá mã hoá lại (TEST-17)
         services.AddEncryptedColumns<ContractsDbContext, Domain.LaborContract>(nameof(Domain.LaborContract.SalaryEncrypted), nameof(Domain.LaborContract.AllowanceEncrypted));
         services.AddEncryptedColumns<ContractsDbContext, Domain.ContractAmendment>(nameof(Domain.ContractAmendment.SalaryEncrypted), nameof(Domain.ContractAmendment.AllowanceEncrypted));
         services.AddScoped<ISalaryLookup, SalaryLookup>();
@@ -33,7 +31,7 @@ public sealed class LaborContractsModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
         var g = api.MapGroup("/contracts").WithTags("LaborContracts").RequireAuthorization();
-        TemplateEndpoints.Map(g); // trước ContractEndpoints: /templates không bị hiểu nhầm là /{id}
+        TemplateEndpoints.Map(g);
         SignEndpoints.Map(g);
         ContractEndpoints.Map(g);
     }

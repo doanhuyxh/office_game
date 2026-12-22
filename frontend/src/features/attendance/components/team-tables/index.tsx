@@ -21,10 +21,9 @@ const REPORT_COLUMNS: ColumnDef[] = [
   { id: 'mode', label: 'VP / Từ xa / KH' },
 ];
 
-/** Tình trạng chấm công hôm nay của cả công ty (HR) / cấp dưới (quản lý). */
 export function BoardTable() {
   const pg = usePageState('attendance-board');
-  const { data, isLoading } = useBoardPage(pg.query); // BE sắp: đang làm → đã xong → thiếu giờ ra → chưa chấm → … rồi mã NV; đếm trên toàn bộ
+  const { data, isLoading } = useBoardPage(pg.query);
   const rows = data?.items ?? [];
   const count = (s: DayStatus) => data?.counts[s] ?? 0;
   const cols = useColumns('attendance-board', BOARD_COLUMNS);
@@ -66,7 +65,6 @@ export function BoardTable() {
   );
 }
 
-/** Tổng hợp tháng từng nhân viên; bấm một dòng để xem bảng công chi tiết. */
 export function ReportTable({ month }: { month: string }) {
   const pg = usePageState('attendance-report', month);
   const { data, isLoading } = useReportPage(month, pg.query);

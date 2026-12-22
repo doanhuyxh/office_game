@@ -1,10 +1,6 @@
 import { formatBytes } from '../core/cleanup';
 import type { Command } from './context';
 
-/**
- * `cleanup [--agent NV120] [--dry-run]` (TEST-247): dọn worktree / transcript / thư mục chạy của việc đã xong + log job cũ theo
- * `runner.cleanup` (chạy được cả khi `enabled: false`). `--dry-run` chỉ in những gì sẽ xoá.
- */
 export const cleanup: Command = async ({ runner, flags }) => {
   const r = await runner.cleanup({ dryRun: flags.dryRun, agent: flags.agent });
   const verb = flags.dryRun ? 'sẽ xoá' : 'đã xoá';

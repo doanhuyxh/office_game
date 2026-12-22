@@ -11,7 +11,6 @@ using OfficeHub.Modules.Approval.Infrastructure;
 
 namespace OfficeHub.Modules.Approval;
 
-/// <summary>Luồng phê duyệt dùng chung (nghỉ phép, giải trình chấm công…). Module sở hữu đơn đăng ký IApprovalHandler.</summary>
 public sealed class ApprovalModule : IModule
 {
     public string Name => "approval";

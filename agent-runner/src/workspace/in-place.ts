@@ -13,22 +13,14 @@ import {
 } from './git';
 import type { PreparedWorkspace, Published, WorkspaceContext, WorkspaceStrategy } from './strategy';
 
-/** Số commit liệt kê trong ghi chú kết quả. */
 const COMMITS_SHOWN = 5;
 
-/**
- * Mode in_place: agent làm ngay trong `repo`, commit vào nhánh đang checkout rồi runner push thẳng nhánh đó lên origin — KHÔNG PR, không hook.
- * Không push khi agent chạm `agent-runner/` hoặc tự đổi nhánh (người thật xem lại trên máy).
- * Dự án nhiều repo (TEST-270): CLI chạy ở thư mục cha chung của các repo; mọi repo phải sạch và cùng tên nhánh (runner chỉ kiểm tra, không tự
- * đổi nhánh / dọn); sau phiên repo nào có commit mới thì push repo đó, một repo lỗi không chặn repo khác.
- */
 export const inPlaceWorkspace: WorkspaceStrategy = {
   mode: 'in_place',
   noBuiltinTools: false,
   prepare: (c, job) => (multiRepo(c.place) ? prepareMulti(c, job) : prepareSingle(c, job)),
 };
 
-/** Cảnh báo main, gỡ hook cũ của runner (in_place không dùng hook), kiểm tra repo sạch / đúng nhánh — ghi HEAD lúc bắt đầu. */
 async function prepareRepo(c: WorkspaceContext, job: Job, repo: string, name?: string) {
   const { git, place } = c;
   const fields = { job: job.id, agent: job.agent, ...(name ? { repo: name } : {}) };
@@ -39,7 +31,6 @@ async function prepareRepo(c: WorkspaceContext, job: Job, repo: string, name?: s
   return prepareInPlace(git, repo, place.baseBranch, place.workspace.allowBaseBranch);
 }
 
-/** Kết quả đẩy một repo sau phiên: câu ghi chú (không có commit mới → `idle`) + nhãn lỗi ngắn. */
 async function pushRepo(git: Git, start: { path: string; head: string; branch: string }, idle: string) {
   const ch = await inPlaceChanges(git, start.path, start.head, start.branch);
   const blocked = ch.touchesProtected || ch.branchChanged;
@@ -103,11 +94,10 @@ async function prepareMulti(c: WorkspaceContext, job: Job): Promise<PreparedWork
     return { note: lines.join(' · '), failure };
   };
 
-  // Cùng thư mục cha đã kiểm ở cấu hình (`parseConfig`); thư mục cha không phải / không nằm trong repo — `doctor` kiểm.
   return {
     path: dirname(place.repos[0]!.path),
     branch,
-    repos: place.repos.map((r) => basename(r.path)), // CLI chạy ở thư mục cha → prompt liệt kê đúng thư mục con
+    repos: place.repos.map((r) => basename(r.path)),
     hasHistory: false,
     publish,
   };

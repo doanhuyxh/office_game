@@ -7,20 +7,9 @@ import { RESUME_MAX_GAP_MIN } from '../policy';
 import type { Store } from '../store';
 import { FailureLog, failureKey, HubEndpoint, hubUrl } from './endpoint';
 
-/**
- * Transcript phiên agent lên cloud (TEST-144, chủ dự án chốt 2026-11-17: lưu cả transcript, 90 ngày, máy chủ mã hoá như lương, admin + HR xem).
- * - Gửi: sau mỗi phiên CLI có transcript (adapter `claude`), ở nền, như mức dùng AI — đọc `<HOME>/.claude/projects/<cwd>/<session>.jsonl`, che bí mật
- *   từng chuỗi trong JSON ({@link redactTranscript} — giữ JSON hợp lệ để `--resume` đọc được), gzip, POST `<mcp_url>/transcripts`. Một bản / khoá job
- *   (gửi lại = thay). 401 / 403 → ngừng cho agent; 404 / 405 / lỗi khác → thử lại theo nhịp; 400 / quá lớn → bỏ (ghi lỗi).
- * - Khôi phục LƯỜI theo từng phiên ({@link TranscriptReporter.restore}): chỉ khi runner sắp `--resume` (lần trước ≤ 10 phút) mà transcript không còn ở
- *   máy (máy mới / HOME bị xoá) → GET bản của đúng khoá đó, ghi lại vào thư mục transcript của cwd. Không có lệnh khôi phục toàn bộ.
- */
-
-/** Giới hạn của máy chủ (`AgentTranscriptRoute`). */
 export const TRANSCRIPT_MAX_GZIP = 6 * 1024 * 1024;
 const MAX_SUMMARY = 4000;
 
-/** Che bí mật trong mọi chuỗi của một giá trị JSON (đệ quy) bằng {@link mask}; số / bool / null giữ nguyên. */
 function maskDeep(v: unknown): unknown {
   if (typeof v === 'string') return mask(v);
   if (Array.isArray(v)) return v.map(maskDeep);
@@ -28,10 +17,6 @@ function maskDeep(v: unknown): unknown {
   return v;
 }
 
-/**
- * Che bí mật transcript .jsonl: mỗi dòng JSON → che từng chuỗi rồi ghi lại (che thẳng trên dòng sẽ phá cú pháp JSON, vd `"token":"x"` → `"token":***`);
- * dòng không phải JSON → che cả dòng. Thà che nhầm còn hơn lộ.
- */
 export function redactTranscript(jsonl: string): string {
   return jsonl
     .split('\n')
@@ -46,26 +31,20 @@ export function redactTranscript(jsonl: string): string {
     .join('\n');
 }
 
-/** Đường dẫn file transcript của phiên `sessionId` chạy ở `cwd` — do adapter của CLI quyết định (`Adapter.transcriptFile`). */
 export type TranscriptLocator = (cwd: string, sessionId: string) => string;
 
-/** File transcript của phiên ở máy (thử cwd và đường dẫn thật của cwd); không có → undefined. */
 export function transcriptFile(locate: TranscriptLocator, cwd: string, sessionId: string): string | undefined {
   const dirs = [cwd];
   try {
     dirs.push(realpathSync(cwd));
-  } catch {
-    /* cwd đã bị xoá */
-  }
+  } catch {}
   return dirs.map((d) => locate(d, sessionId)).find((f) => existsSync(f));
 }
 
 export const sha256Hex = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 
-/** `http://host/mcp` → `http://host/mcp/transcripts`. */
 export const transcriptUrl = (mcpUrl: string) => hubUrl(mcpUrl, 'transcripts');
 
-/** Bản đã lưu trên cloud (GET) — khớp `AgentTranscriptDto`. */
 export interface CloudTranscript {
   key: string;
   kind: string;
@@ -82,7 +61,6 @@ export class TranscriptReporter {
   private readonly endpoint: HubEndpoint;
   private readonly failures: FailureLog;
 
-  /** `locate` = nơi CLI của agent ghi transcript (theo HOME của agent). */
   constructor(
     mcpUrl: string,
     token: string,
@@ -102,7 +80,6 @@ export class TranscriptReporter {
     return this.disabled;
   }
 
-  /** Gửi các phiên đang chờ. Gọi chồng nhau → chờ lượt đang gửi rồi gửi thêm một lượt. Trả số bản đã gửi. */
   flush(): Promise<number> {
     if (this.sending) {
       this.again = true;
@@ -142,7 +119,7 @@ export class TranscriptReporter {
       if (sha === row.transcript_sha) {
         this.store.doneTranscript(row.key, { sha });
         continue;
-      } // không đổi từ lần gửi trước
+      }
       if (gz.length > TRANSCRIPT_MAX_GZIP) {
         this.store.doneTranscript(row.key, {
           error: `transcript ${(gz.length / 1048576).toFixed(1)} MB sau nén > 6 MB — không gửi`,
@@ -172,7 +149,7 @@ export class TranscriptReporter {
         this.store.doneTranscript(row.key, { error: 'OfficeHub từ chối (400)' });
         continue;
       }
-      break; // retry / denied: thử lại ở nhịp sau (denied đã tắt bộ gửi)
+      break;
     }
     if (sent) log('info', 'đã gửi transcript lên cloud', { agent: this.agent, sessions: sent });
     return sent;
@@ -210,15 +187,10 @@ export class TranscriptReporter {
     return 'retry';
   }
 
-  /**
-   * Khôi phục LƯỜI một phiên (TEST-144): bản trên cloud của `key`, nếu còn trong ngưỡng nối phiên ({@link RESUME_MAX_GAP_MIN} phút từ lần gửi cuối)
-   * → ghi vào thư mục transcript của `cwd`, trả id phiên để `--resume`. Không có / quá ngưỡng / lỗi → undefined (runner mở phiên mới).
-   */
   async restore(key: string, cwd: string): Promise<string | undefined> {
     if (this.disabled) return undefined;
     const outcome = await this.endpoint.get({ key }, DOWNLOAD_TIMEOUT_MS);
     if (outcome.status !== 'ok') {
-      // 404 = chưa có bản; mã lỗi khác → phiên mới (không chặn job). Chỉ lỗi mạng mới đáng ghi log.
       if (outcome.status === 'error' && outcome.code === undefined) this.downloadFailed(key, outcome.detail);
       return undefined;
     }
@@ -248,6 +220,5 @@ export class TranscriptReporter {
   }
 }
 
-/** Hạn tải lên / tải về một transcript (tới 6 MB sau nén). */
 const UPLOAD_TIMEOUT_MS = 120_000;
 const DOWNLOAD_TIMEOUT_MS = 60_000;

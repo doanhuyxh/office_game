@@ -2,7 +2,6 @@ using OfficeHub.Modules.Projects.Domain;
 
 namespace OfficeHub.Modules.Projects.Tests;
 
-/// <summary>TEST-284: xem trước tệp nghiệm thu mốc — loại xem theo đuôi tệp, nội dung /content chỉ cho pdf / docx / html / chữ thuần ≤ 2 MB.</summary>
 public class MilestonePreviewRulesTests
 {
     [Theory]

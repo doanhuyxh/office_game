@@ -4,10 +4,6 @@ import { useFacebookPages } from '../../hooks/useFacebook';
 import type { IFacebookPost } from '../../types/facebook.types';
 import { FacebookPostComposer } from '../facebook-post-composer';
 
-/**
- * Sửa bài đã hẹn còn chờ đăng (TEST-208): khung soạn bài ở chế độ sửa, điền sẵn trang, nội dung, link, ảnh / video, giờ hẹn.
- * Back-end kiểm tra lại quyền + trạng thái (409 khi bài vừa được gửi đi).
- */
 export function FacebookPostEditDialog({ post, open, onOpenChange }: { post: IFacebookPost; open: boolean; onOpenChange: (v: boolean) => void }) {
   const pages = useFacebookPages(open);
   return (

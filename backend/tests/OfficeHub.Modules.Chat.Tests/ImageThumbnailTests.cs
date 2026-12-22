@@ -3,7 +3,6 @@ using SkiaSharp;
 
 namespace OfficeHub.Modules.Chat.Tests;
 
-/// <summary>Ảnh thu nhỏ cho trợ lý AI xem tệp chat (TEST-151, tool MCP view_attachment).</summary>
 public class ImageThumbnailTests
 {
     private static byte[] Encode(int w, int h, SKEncodedImageFormat format, SKColor fill)
@@ -24,7 +23,7 @@ public class ImageThumbnailTests
         Assert.NotNull(r);
         Assert.Equal((1280, 640), (r.Width, r.Height));
         Assert.Equal("image/jpeg", r.ContentType);
-        Assert.Equal([0xFF, 0xD8], r.Data[..2]); // SOI của JPEG
+        Assert.Equal([0xFF, 0xD8], r.Data[..2]);
         using var back = Decode(r.Data);
         Assert.Equal((1280, 640), (back.Width, back.Height));
         var px = back.GetPixel(10, 10);
@@ -50,7 +49,6 @@ public class ImageThumbnailTests
     [Fact]
     public void Exif_rotated_photo_is_turned_upright()
     {
-        // Ảnh điện thoại dựng đứng: điểm ảnh lưu 400 × 200 + EXIF Orientation = 6 (xoay 90° theo chiều kim đồng hồ khi hiển thị)
         var jpeg = WithExifOrientation(Encode(400, 200, SKEncodedImageFormat.Jpeg, SKColors.Green), 6);
         var r = ImageThumbnail.ToJpeg(new MemoryStream(jpeg));
         Assert.NotNull(r);
@@ -60,7 +58,6 @@ public class ImageThumbnailTests
     [Fact]
     public void Square_avatar_crops_center_of_wide_image()
     {
-        // Ảnh ngang 800 × 400: nửa trái đỏ, nửa phải xanh → ô vuông 256 lấy phần giữa, hai mép là đỏ / xanh
         using var bmp = new SKBitmap(new SKImageInfo(800, 400, SKColorType.Rgba8888, SKAlphaType.Premul));
         using (var canvas = new SKCanvas(bmp))
         {
@@ -82,7 +79,7 @@ public class ImageThumbnailTests
     public void Square_avatar_of_small_or_rotated_image()
     {
         var small = ImageThumbnail.ToSquareJpeg(new MemoryStream(Encode(100, 60, SKEncodedImageFormat.Png, SKColors.Red)), 256);
-        Assert.Equal((60, 60), (small!.Width, small.Height)); // không phóng to
+        Assert.Equal((60, 60), (small!.Width, small.Height));
         var rotated = ImageThumbnail.ToSquareJpeg(new MemoryStream(WithExifOrientation(Encode(400, 200, SKEncodedImageFormat.Jpeg, SKColors.Green), 6)), 128);
         Assert.Equal((128, 128), (rotated!.Width, rotated.Height));
         Assert.Null(ImageThumbnail.ToSquareJpeg(new MemoryStream("không phải ảnh"u8.ToArray()), 256));
@@ -99,20 +96,19 @@ public class ImageThumbnailTests
     [InlineData(3000, 1500, 1280, 1280, 640)]
     [InlineData(1500, 3000, 1280, 640, 1280)]
     [InlineData(1280, 10, 1280, 1280, 10)]
-    [InlineData(5000, 1, 1280, 1280, 1)] // tối thiểu 1px
+    [InlineData(5000, 1, 1280, 1280, 1)]
     [InlineData(800, 600, 1280, 800, 600)]
     public void Fit_keeps_aspect_ratio(int w, int h, int max, int ew, int eh) => Assert.Equal((ew, eh), ImageThumbnail.Fit(w, h, max));
 
-    /// <summary>Chèn đoạn APP1 Exif (TIFF big-endian, một thẻ Orientation) ngay sau SOI.</summary>
     private static byte[] WithExifOrientation(byte[] jpeg, ushort orientation)
     {
         byte[] tiff =
         [
-            (byte)'M', (byte)'M', 0x00, 0x2A, 0x00, 0x00, 0x00, 0x08, // header, IFD0 ở offset 8
-            0x00, 0x01,                                               // 1 thẻ
-            0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01,           // Orientation, SHORT, count 1
+            (byte)'M', (byte)'M', 0x00, 0x2A, 0x00, 0x00, 0x00, 0x08,
+            0x00, 0x01,
+            0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01,
             (byte)(orientation >> 8), (byte)orientation, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00,                                   // không có IFD kế
+            0x00, 0x00, 0x00, 0x00,
         ];
         var payload = "Exif\0\0"u8.ToArray().Concat(tiff).ToArray();
         var len = payload.Length + 2;

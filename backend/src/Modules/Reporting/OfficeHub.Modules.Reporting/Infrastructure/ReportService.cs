@@ -14,7 +14,6 @@ namespace OfficeHub.Modules.Reporting.Infrastructure;
 
 public sealed record EmployeeBrief(Guid Id, string Code, string FullName, string? DepartmentName, bool IsActive, DateOnly JoinedAt, DateOnly? LeftAt);
 
-/// <param name="Warning">Vd thiếu hợp đồng / chưa nhập lương → không quy ra tiền được.</param>
 public sealed record OvertimePayRow(EmployeeBrief Employee, string? ContractNumber, decimal? Salary, int StandardDays, decimal? HourlyWage,
     int WeekdayMinutes, int RestDayMinutes, int HolidayMinutes, int TotalMinutes,
     decimal? WeekdayAmount, decimal? RestDayAmount, decimal? HolidayAmount, decimal? TotalAmount, string? Warning);
@@ -22,18 +21,13 @@ public sealed record OvertimePayRow(EmployeeBrief Employee, string? ContractNumb
 public sealed record OvertimePayLine(Guid EmployeeId, DateOnly WorkDate, string StartTime, string EndTime, int Minutes, string Kind, int Percent,
     decimal? HourlyWage, decimal? Amount, string Reason);
 
-/// <param name="TotalAmount">Chỉ cộng người quy ra tiền được.</param>
-/// <param name="MissingSalaryRows">Số người có giờ tăng ca nhưng thiếu hợp đồng / lương — KHÔNG nằm trong <paramref name="TotalAmount"/> (TEST-316).</param>
 public sealed record OvertimePayReport(string Month, IReadOnlyList<OvertimePayRow> Rows, IReadOnlyList<OvertimePayLine> Lines, int TotalMinutes, decimal TotalAmount,
     int MissingSalaryRows);
 
-/// <param name="AsOf">Người đã nghỉ: ngày nghỉ việc; đang làm: hôm nay.</param>
-/// <param name="PayoutDue">true = đã nghỉ việc → số tiền phải trả; false = ước tính.</param>
 public sealed record LeavePayoutRow(EmployeeBrief Employee, int Year, int Entitlement, decimal Accrued, decimal Carried, decimal Adjusted,
     decimal Used, decimal Pending, decimal Available, DateOnly AsOf, decimal? Salary, int StandardDays, decimal? DailyWage, decimal? PayoutAmount,
     bool PayoutDue, string? Warning);
 
-/// <summary>Gom dữ liệu báo cáo từ các module khác (chỉ qua *.Contracts) + quy ra tiền theo <see cref="PayRules"/>.</summary>
 internal sealed class ReportService(IEmployeeDirectory dir, IAttendanceReports attendance, IWorkCalendar calendar, ILeaveBalances leave,
     ISalaryLookup salaries, IOptions<OfficeSettings> office, TimeProvider clock)
 {
@@ -41,16 +35,12 @@ internal sealed class ReportService(IEmployeeDirectory dir, IAttendanceReports a
     public TimeZoneInfo Tz => _tz;
     public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), _tz).DateTime);
 
-    /// <summary>Tháng sớm nhất được báo cáo.</summary>
     public static readonly DateOnly MinMonth = new(2000, 1, 1);
 
-    /// <summary>Số tháng tối đa sau tháng hiện tại được báo cáo.</summary>
     public const int MaxMonthsAhead = 12;
 
     public DateOnly? ParseMonth(string? month) => ParseMonth(month, Today);
 
-    /// <summary>"yyyy-MM" → ngày 1 của tháng; trống = tháng hiện tại (giờ VN); sai định dạng hoặc ngoài khoảng
-    /// <see cref="MinMonth"/> … tháng hiện tại + <see cref="MaxMonthsAhead"/> → null.</summary>
     public static DateOnly? ParseMonth(string? month, DateOnly today)
     {
         var current = new DateOnly(today.Year, today.Month, 1);
@@ -61,7 +51,6 @@ internal sealed class ReportService(IEmployeeDirectory dir, IAttendanceReports a
 
     public static EmployeeBrief Brief(EmployeeRef e) => new(e.Id, e.Code, e.FullName, e.DepartmentName, e.IsActive, e.JoinedAt, e.LeftAt);
 
-    /// <summary>HR: mọi người làm việc trong kỳ. Quản lý: bản thân + cấp dưới (trực tiếp, gián tiếp).</summary>
     public async Task<IReadOnlyList<EmployeeRef>> VisibleAsync(ClaimsPrincipal user, DateOnly from, DateOnly to, CancellationToken ct)
     {
         var all = await dir.ListEmployedAsync(from, to, ct);
@@ -74,8 +63,6 @@ internal sealed class ReportService(IEmployeeDirectory dir, IAttendanceReports a
     public Task<IReadOnlyDictionary<Guid, TimesheetMonth>> TimesheetAsync(IReadOnlyCollection<EmployeeRef> employees, DateOnly month, CancellationToken ct) =>
         attendance.MonthAsync(employees.Select(e => e.Id).ToList(), month, ct);
 
-    // ---------------- Tiền tăng ca ----------------
-
     public async Task<OvertimePayReport> OvertimePayAsync(DateOnly month, CancellationToken ct)
     {
         var from = month;
@@ -86,7 +73,6 @@ internal sealed class ReportService(IEmployeeDirectory dir, IAttendanceReports a
 
         var standard = new Dictionary<Guid, int>();
         foreach (var e in employees) standard[e.Id] = await calendar.StandardDaysAsync(e.Id, from, to, ct);
-        // Lương hiệu lực theo từng NGÀY tăng ca (đổi lương giữa tháng → mỗi dòng đúng mức lương của ngày đó).
         var salaryByDate = new Dictionary<DateOnly, IReadOnlyDictionary<Guid, SalaryInfo>>();
         foreach (var d in entries.Select(x => x.WorkDate).Distinct())
             salaryByDate[d] = await salaries.GetAsync(entries.Where(x => x.WorkDate == d).Select(x => x.EmployeeId).Distinct().ToList(), d, ct);
@@ -122,13 +108,9 @@ internal sealed class ReportService(IEmployeeDirectory dir, IAttendanceReports a
             OvertimeTotals.MissingSalaryRows(rows.Select(r => (r.TotalMinutes, r.TotalAmount))));
     }
 
-    // ---------------- Phép năm → tiền khi nghỉ việc ----------------
-
-    /// <summary>Người đang làm + người đã nghỉ trong năm nay.</summary>
     public async Task<IReadOnlyList<LeavePayoutRow>> LeavePayoutAsync(CancellationToken ct) =>
         await LeavePayoutForAsync(await LeavePayoutEmployeesAsync(ct), ct);
 
-    /// <summary>Người đang làm + người đã nghỉ trong năm nay, sắp theo mã NV (để cắt trang trước khi tính).</summary>
     public async Task<IReadOnlyList<EmployeeRef>> LeavePayoutEmployeesAsync(CancellationToken ct)
     {
         var today = Today;

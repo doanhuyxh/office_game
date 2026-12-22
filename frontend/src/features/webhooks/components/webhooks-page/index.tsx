@@ -80,10 +80,6 @@ function WebhookCard({ w }: { w: IWebhook }) {
   );
 }
 
-/**
- * Danh mục endpoint nhận dữ liệu từ bên ngoài (webhook, endpoint nội bộ giữa các host, link công khai) — chỉ quản trị viên (TEST-326).
- * Dữ liệu do BE trả (`GET /api/system/webhooks`, catalog tĩnh `WebhookCatalog`, test kiến trúc giữ khớp code). Không hiện giá trị khoá.
- */
 export function WebhooksPage() {
   const { data, isLoading, error } = useWebhookCatalog();
   const [q, setQ] = useState('');

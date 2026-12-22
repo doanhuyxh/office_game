@@ -20,25 +20,17 @@ namespace OfficeHub.Modules.Sales.Features;
 public sealed record InboundWebhookDto(Guid Id, string Name, Guid OwnerEmployeeId, string OwnerName, string CreatedByName, AcquisitionChannel Channel,
     string? Platform, string? Source, string? Campaign, string SecretHint, bool IsActive, DateTimeOffset CreatedAt, DateTimeOffset? LastCalledAt,
     int CreatedCount, int DuplicateCount, int FailedCount, bool CanEdit);
-/// <param name="Secret">Khoá bí mật — chỉ trả MỘT lần (tạo / cấp lại); DB giữ hash.</param>
 public sealed record InboundWebhookSecretDto(InboundWebhookDto Webhook, string Secret);
 public sealed record UpsertInboundWebhook(string Name, AcquisitionChannel? Channel = null, Guid? OwnerEmployeeId = null, string? Platform = null,
     string? Source = null, string? Campaign = null, bool IsActive = true);
 public sealed record InboundWebhookCallDto(Guid Id, DateTimeOffset At, InboundCallStatus Status, int HttpStatus, Guid? CustomerId, string? CustomerCode,
     string? ExternalId, string? Ip, string? Message, string? Payload);
-/// <summary>Phản hồi cho hệ thống gửi: <c>status</c> created | duplicate | replayed, <c>reference</c> = id dòng nhật ký.</summary>
 public sealed record InboundReceipt(string Status, Guid Reference);
 
-/// <summary>
-/// Webhook nhận khách hàng từ hệ thống ngoài. Quản lý (web, đăng nhập): nhân viên có hồ sơ tạo kết nối, người phụ trách khách mới = mình hoặc cấp dưới;
-/// thấy / sửa: người tạo + người thấy / sửa được khách của người phụ trách (<see cref="SalesViewer"/>). Nhận (công khai): <c>POST /api/sales/public/webhooks/{id}</c>
-/// + header <c>X-Webhook-Key</c>; dữ liệu đi đúng luồng tạo khách (kiểm hợp lệ, chống trùng SĐT / email → ghi lượt quay lại).
-/// </summary>
 internal static class InboundWebhookEndpoints
 {
     public const string RateLimitPolicy = "sales-inbound-webhook";
 
-    /// <summary>Theo IP + đường dẫn (mỗi webhook một hạn mức).</summary>
     public static void AddRateLimit(IServiceCollection services) =>
         services.Configure<RateLimiterOptions>(o => o.AddPolicy(RateLimitPolicy, ctx => RateLimitPartition.GetFixedWindowLimiter(
             $"{ctx.Connection.RemoteIpAddress}|{ctx.Request.Path}",
@@ -54,10 +46,7 @@ internal static class InboundWebhookEndpoints
         g.MapGet("/webhooks/{id:guid}/calls", CallsAsync);
     }
 
-    /// <summary>Nhóm công khai <c>/api/sales/public/webhooks</c>: AllowAnonymous, khoá trong header.</summary>
     public static void MapPublic(RouteGroupBuilder g) => g.MapPost("/{id:guid}", ReceiveAsync);
-
-    // ---------- Quản lý ----------
 
     private static bool CanSee(SalesViewer v, InboundWebhook w) => v.CanSee(w.OwnerEmployeeId) || w.CreatedByEmployeeId == v.Employee?.Id;
     private static bool CanEdit(SalesViewer v, InboundWebhook w) => v.CanEdit(w.OwnerEmployeeId) || w.CreatedByEmployeeId == v.Employee?.Id;
@@ -135,7 +124,6 @@ internal static class InboundWebhookEndpoints
         return TypedResults.Ok(await ToDtoAsync(w, v, access, ct));
     }
 
-    /// <summary>Xoá kết nối + nhật ký gọi; khách đã tạo giữ nguyên.</summary>
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteAsync(Guid id, ClaimsPrincipal user, SalesDbContext db, SalesAccess access,
         CancellationToken ct)
     {
@@ -148,7 +136,6 @@ internal static class InboundWebhookEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Cấp khoá mới — khoá cũ hết hiệu lực ngay.</summary>
     private static async Task<Results<Ok<InboundWebhookSecretDto>, NotFound, ProblemHttpResult>> RotateAsync(Guid id, ClaimsPrincipal user, SalesDbContext db,
         SalesAccess access, CancellationToken ct)
     {
@@ -163,7 +150,6 @@ internal static class InboundWebhookEndpoints
         return TypedResults.Ok(new InboundWebhookSecretDto(await ToDtoAsync(w, v, access, ct), secret));
     }
 
-    /// <summary>50 lần gọi gần nhất (giữ 30 ngày). Mã khách chỉ hiện khi người xem thấy được khách đó.</summary>
     private static async Task<Results<Ok<List<InboundWebhookCallDto>>, NotFound>> CallsAsync(Guid id, ClaimsPrincipal user, SalesDbContext db, SalesAccess access,
         CancellationToken ct)
     {
@@ -181,8 +167,6 @@ internal static class InboundWebhookEndpoints
                 c.ExternalId, c.Ip, c.Message, c.Payload);
         }).ToList());
     }
-
-    // ---------- Nhận dữ liệu (công khai) ----------
 
     private static async Task<IResult> ReceiveAsync(Guid id, HttpContext http, SalesDbContext db, IEmployeeDirectory dir, INotifier notifier, SalesClock clock,
         CancellationToken ct)
@@ -203,14 +187,12 @@ internal static class InboundWebhookEndpoints
             else if (status is not InboundCallStatus.Replayed) w.FailedCount++;
             db.InboundWebhookCalls.Add(call);
             await db.SaveChangesAsync(ct);
-            // Dọn nhật ký quá hạn của webhook này
             var cutoff = now - InboundWebhookRules.LogRetention;
             await db.InboundWebhookCalls.Where(c => c.WebhookId == w.Id && c.At < cutoff).ExecuteDeleteAsync(ct);
             return result;
         }
         IResult Problem(InboundCallStatus s, string detail) => TypedResults.Problem(detail, statusCode: InboundWebhookRules.HttpStatusOf(s));
 
-        // Sai khoá: không lưu body (có thể là người ngoài dò)
         if (!InboundWebhookRules.Matches(http.Request.Headers[InboundWebhookRules.Header].ToString(), w.SecretHash))
             return await Finish(InboundCallStatus.Unauthorized, $"Thiếu hoặc sai header {InboundWebhookRules.Header}",
                 Problem(InboundCallStatus.Unauthorized, $"Thiếu hoặc sai header {InboundWebhookRules.Header}"));
@@ -237,7 +219,6 @@ internal static class InboundWebhookEndpoints
         if (lead is null) return await Finish(InboundCallStatus.Invalid, parseError, Problem(InboundCallStatus.Invalid, parseError!));
         call.ExternalId = InboundWebhookRules.Truncate(lead.ExternalId?.Trim(), 200);
 
-        // Gửi lại cùng externalId (hệ thống ngoài thử lại) → không tạo lần hai
         if (call.ExternalId is { Length: > 0 } ext)
         {
             var prev = await db.InboundWebhookCalls.AsNoTracking()
@@ -255,7 +236,6 @@ internal static class InboundWebhookEndpoints
             return await Finish(InboundCallStatus.Failed, "Người phụ trách của webhook đã nghỉ việc — đổi người phụ trách trong OfficeHub",
                 Problem(InboundCallStatus.Failed, "Webhook chưa cấu hình xong người phụ trách — liên hệ người quản lý webhook"));
 
-        // Kiểm như form tạo khách
         var name = InboundWebhookRules.NameOf(lead);
         var r = new UpsertCustomer(name ?? "", lead.Kind ?? CustomerKind.Individual, lead.TaxCode, lead.Address, lead.Phone, lead.Email, null,
             InboundWebhookRules.BuildNote(lead));
@@ -273,7 +253,6 @@ internal static class InboundWebhookEndpoints
         var phone = CustomerEndpoints.Phone(lead.Phone);
         var email = CustomerEndpoints.Clean(lead.Email)?.ToLowerInvariant();
 
-        // Trùng SĐT / email → ghi lượt quay lại cho khách có sẵn + báo người phụ trách khách đó
         var dups = await CustomerTouchEndpoints.FindDuplicatesAsync(db, phone, email, ct);
         if (dups.Count > 0)
         {
@@ -301,7 +280,7 @@ internal static class InboundWebhookEndpoints
                 await notifier.NotifyAsync(new NotificationRequest([uid], NotificationCategories.CustomerInbound, $"Khách mới qua webhook: {c.Name}",
                     $"Kết nối \"{w.Name}\" vừa nhận khách mới, bạn là người phụ trách.", NotificationTarget.SalesCustomer(c.Id), SendEmail: false), ct);
             }
-            catch (Exception) { /* lỗi gửi thông báo không làm hỏng việc nhận khách */ }
+            catch (Exception) { }
         }
         return result;
     }

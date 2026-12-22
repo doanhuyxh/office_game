@@ -29,16 +29,11 @@ interface UsageSearch { usage?: string; from?: string; to?: string; kind?: strin
 const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
 const isDate = (v: string | undefined) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
 
-/** Ngày cuối tháng của "yyyy-MM". */
 const monthEnd = (ym: string) => {
   const [y, m] = ym.split('-').map(Number);
   return addDays(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`, -1);
 };
 
-/**
- * Bộ lọc lưu trên URL (`?tab=usage&usage=month&from=…&to=…&kind=task&status=failed&user=…`) → reload / gửi link giữ nguyên.
- * Không `from` / `to` = mặc định: Ngày 30 ngày (BE), Tháng 12 tháng (BE), Năm = tất cả (10 năm — trần của BE).
- */
 function useUsageFilter(canPickUser: boolean) {
   const search = useSearch({ strict: false }) as UsageSearch;
   const navigate = useNavigate();
@@ -95,7 +90,6 @@ function Totals({ data }: { data: IAiUsageSummary }) {
   );
 }
 
-/** Gộp (kỳ × model) thành từng model cho bảng "Theo model". */
 function byModel(groups: IAiUsageModelGroup[]) {
   const map = new Map<string, IAiUsageModelGroup>();
   for (const g of groups) {
@@ -164,7 +158,6 @@ function ModelTable({ data }: { data: IAiUsageSummary }) {
   );
 }
 
-/** Ô chọn người / bot (chỉ admin / HR — chỉ khi đó mới tải danh bạ). Giá trị = id tài khoản; "Tất cả" = all. */
 function UserPicker({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
   const employees = useEmployees();
   const options = useMemo<SearchOption[]>(() => [
@@ -190,10 +183,6 @@ function Empty() {
   );
 }
 
-/**
- * Kết nối AI → tab "Mức dùng AI" (TEST-136): token / chi phí theo phiên agent, gộp ngày / tháng / năm (giờ VN), theo model.
- * Mỗi người xem phần của mình; admin / HR có ô chọn người / bot (mặc định "Tất cả") — quyền thật ở back-end (TEST-134).
- */
 export function AiUsageTab({ canPickUser }: { canPickUser: boolean }) {
   const { filter, custom, set, rawFrom, rawTo } = useUsageFilter(canPickUser);
   const summary = useAiUsageSummary(filter);

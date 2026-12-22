@@ -3,13 +3,8 @@ import { USAGE_MAX_SESSIONS, usageSession } from '../hub/usage';
 import type { Store } from '../store';
 import type { Command } from './context';
 
-/** Số phiên đọc mỗi lượt khi chỉ xem trước. */
 const PREVIEW_PAGE = 500;
 
-/**
- * `usage push [--since yyyy-MM-dd] [--agent NV120] [--dry-run]`: gửi bù mức dùng AI các phiên chưa gửi lên OfficeHub — gồm phiên cũ trước khi
- * có tính năng và phiên từng bị từ chối; gửi lại không tạo trùng (máy chủ upsert theo `sourceId`). Có phiên bị từ chối / dừng giữa chừng → mã thoát 1.
- */
 export const usagePush: Command = async ({ store, runner, flags, args }) => {
   if (args[0] !== 'push') {
     console.error('Dùng: usage push [--since yyyy-MM-dd] [--agent NV120] [--dry-run]');
@@ -41,7 +36,6 @@ export const usagePush: Command = async ({ store, runner, flags, args }) => {
   return failed ? 1 : 0;
 };
 
-/** `--since` → mốc ISO (ngày theo giờ Việt Nam — OfficeHub gộp theo giờ văn phòng); không đặt → '' (mọi phiên); sai dạng → undefined. */
 function parseSince(since: string | undefined): string | undefined {
   if (since === undefined) return '';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(since)) return undefined;
@@ -49,7 +43,6 @@ function parseSince(since: string | undefined): string | undefined {
   return Number.isNaN(ms) ? undefined : new Date(ms).toISOString();
 }
 
-/** `--dry-run`: một dòng tóm tắt phần sẽ gửi của một agent (khoảng ngày, tổng chi phí), không gọi mạng. */
 function preview(store: Store, state: AgentState, count: number, sinceIso: string): string {
   const agent = state.cfg.employeeCode;
   let cost = 0;

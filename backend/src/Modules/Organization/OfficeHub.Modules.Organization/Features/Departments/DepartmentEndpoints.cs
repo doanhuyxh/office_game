@@ -70,7 +70,7 @@ internal static class DepartmentEndpoints
             return Problems.Conflict("Phòng ban còn phòng ban con, hãy chuyển hoặc xoá phòng ban con trước");
         if (await db.Employees.AnyAsync(e => e.DepartmentId == id && e.Status != EmployeeStatus.Resigned, ct))
             return Problems.Conflict("Phòng ban còn nhân viên, hãy chuyển nhân viên sang phòng ban khác trước");
-        d.DeletedAt = clock.GetUtcNow(); // xoá mềm
+        d.DeletedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(ct);
         return TypedResults.NoContent();
     }
@@ -88,7 +88,7 @@ internal static class DepartmentEndpoints
     private static async Task<Validation> ValidateAsync(UpsertDepartmentRequest r, Guid? selfId, OrgDbContext db, CancellationToken ct)
     {
         var v = new Validation().Required(r.Name, "name", "Tên phòng ban").MaxLength(r.Name, 150, "name", "Tên phòng ban")
-            .MaxLength(r.Code?.Trim(), Department.CodeMaxLength, "code", "Mã phòng ban") // TEST-311: quá cột varchar → 400 thay vì lỗi lưu
+            .MaxLength(r.Code?.Trim(), Department.CodeMaxLength, "code", "Mã phòng ban")
             .MaxLength(r.MapZone?.Trim(), Department.MapZoneMaxLength, "mapZone", "Khu vực trong văn phòng 3D");
         if (!string.IsNullOrWhiteSpace(r.Name) && await db.Departments.AnyAsync(x => x.Name == r.Name.Trim() && x.Id != selfId, ct))
             v.Add("name", "Tên phòng ban đã tồn tại");
@@ -103,7 +103,6 @@ internal static class DepartmentEndpoints
         return v;
     }
 
-    /// <summary>candidate có nằm trong cây con của root không (chống vòng lặp cha-con).</summary>
     private static async Task<bool> IsDescendantAsync(Guid candidate, Guid root, OrgDbContext db, CancellationToken ct)
     {
         var parents = await db.Departments.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.ParentId, ct);

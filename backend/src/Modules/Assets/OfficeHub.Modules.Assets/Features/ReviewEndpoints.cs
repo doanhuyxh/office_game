@@ -14,10 +14,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Assets.Features;
 
-/// <summary>
-/// Rà soát quyền truy cập định kỳ: HR chụp mọi ghế đang dùng → quản lý trực tiếp (không có → HR) chọn giữ / thu hồi → HR đóng đợt thì
-/// các ghế "thu hồi" mới bị thu hồi thật.
-/// </summary>
 internal static class ReviewEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -128,7 +124,6 @@ internal static class ReviewEndpoints
         var item = await db.ReviewItems.FirstOrDefaultAsync(i => i.Id == itemId, ct);
         var review = item is null ? null : await db.Reviews.AsNoTracking().FirstOrDefaultAsync(r => r.Id == item.ReviewId, ct);
         var me = await access.ViewerAsync(user, ct);
-        // Không phải người rà soát (và không phải HR) → 404, không lộ mục này tồn tại
         if (item is null || review is null || !(me.IsHr || (me.Employee is not null && item.ReviewerEmployeeId == me.Employee.Id)))
             return Problems.NotFound("mục rà soát");
         if (review.Status != ReviewStatus.Open) return Problems.Conflict("Đợt rà soát đã đóng");

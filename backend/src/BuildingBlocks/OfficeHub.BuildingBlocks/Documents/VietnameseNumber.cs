@@ -1,6 +1,5 @@
 namespace OfficeHub.BuildingBlocks.Documents;
 
-/// <summary>Đọc số tiền thành chữ tiếng Việt cho hợp đồng: 15.500.000 → "Mười lăm triệu năm trăm nghìn đồng".</summary>
 public static class VietnameseNumber
 {
     private static readonly string[] Digits = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"];
@@ -17,7 +16,6 @@ public static class VietnameseNumber
         for (var i = groups.Count - 1; i >= 0; i--)
         {
             if (groups[i] == 0) continue;
-            // Nhóm không phải nhóm cao nhất mà < 100 → đọc đủ "không trăm" (1.050.000 = một triệu không trăm năm mươi nghìn).
             var full = i < groups.Count - 1;
             parts.Add(ReadTriple(groups[i], full) + Units[i]);
         }

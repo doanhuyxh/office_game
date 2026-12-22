@@ -1,13 +1,7 @@
 import { chmodSync, copyFileSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { ConfigError, parseConfig, type RunnerConfig } from '../config';
 
-/**
- * Sửa `agents.yaml` từ giao diện web (TEST-296). Làm trên bản YAML THÔ (giữ nguyên các khoá giao diện không biết, vd `executor.args`,
- * `workspace.builtin_tools`), kiểm bằng {@link parseConfig} TRƯỚC khi ghi; ghi = sao lưu file cũ `agents.yaml.bak-<giờ>` rồi ghi đè (chmod 600).
- * Ghi lại bằng `Bun.YAML.stringify` nên mất chú thích của file — bản sao lưu còn đủ.
- *
- * Token (`token`, `telegram_token`) KHÔNG BAO GIỜ trả ra giao diện: chỉ báo đã có, gửi giá trị mới thì thay, bỏ trống thì giữ.
- */
+/* `Bun.YAML.stringify` không giữ chú thích của file YAML. */
 type Raw = Record<string, any>;
 
 export const readRaw = (path: string): Raw => (Bun.YAML.parse(readFileSync(path, 'utf8')) ?? {}) as Raw;
@@ -15,7 +9,6 @@ export const readRaw = (path: string): Raw => (Bun.YAML.parse(readFileSync(path,
 const obj = (v: unknown): Raw => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Raw) : {});
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : v === undefined || v === null ? '' : String(v).trim());
 
-/** Đặt khoá; giá trị rỗng / undefined → xoá khoá (dùng mặc định của runner). */
 function put(o: Raw, key: string, v: unknown) {
   if (v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)) delete o[key];
   else o[key] = v;
@@ -27,8 +20,6 @@ const numOrEmpty = (v: unknown) => {
   return Number.isFinite(n) ? n : v;
 };
 
-// ---------------- Xem ----------------
-
 export interface RepoView {
   name: string;
   path: string;
@@ -37,10 +28,8 @@ export interface ProjectView {
   agent: string;
   project: string;
   repos: RepoView[];
-  /** true = khai bằng `repos` (nhiều repo). */
   multi: boolean;
   baseBranch: string;
-  /** '' = theo workspace của agent. */
   mode: string;
 }
 export interface AgentView {
@@ -123,7 +112,6 @@ export function agentView(a: Raw): AgentView {
   };
 }
 
-/** Phần chung của runner, đã điền mặc định (lấy từ cấu hình đã đọc để khớp đúng giá trị runner dùng). */
 export function runnerView(c: RunnerConfig, raw: Raw): RunnerView {
   return {
     mcpUrl: c.mcpUrl,
@@ -143,8 +131,6 @@ export function runnerView(c: RunnerConfig, raw: Raw): RunnerView {
 }
 
 export const agentsOf = (raw: Raw): Raw[] => (Array.isArray(raw.agents) ? raw.agents : []);
-
-// ---------------- Sửa (trên bản sao, chưa ghi) ----------------
 
 export class EditError extends Error {}
 
@@ -187,7 +173,6 @@ export function patchRunner(raw: Raw, b: Partial<RunnerView>): Raw {
   return r;
 }
 
-/** Thân request sửa / thêm agent. Token bỏ trống = giữ token cũ. `firstProject` chỉ dùng khi thêm agent có repo. */
 export interface AgentInput {
   employeeCode: string;
   telegramBot: string;
@@ -207,7 +192,6 @@ export interface AgentInput {
   firstProject?: { project: string; repo: string; baseBranch?: string };
 }
 
-/** Thêm (`original` trống) hoặc sửa agent `original`. */
 export function upsertAgent(raw: Raw, original: string | null, b: AgentInput): Raw {
   const r = clone(raw);
   const list = (r.agents = agentsOf(r));
@@ -224,7 +208,6 @@ export function upsertAgent(raw: Raw, original: string | null, b: AgentInput): R
   put(ws, 'allow_env_files', b.workspace.allowEnvFiles ? true : undefined);
   put(a, 'workspace', Object.keys(ws).length ? ws : undefined);
   const ex = obj(a.executor);
-  // đổi loại CLI: bỏ tham số riêng của CLI cũ (args / resume_args / output của custom)
   if (ex.kind && ex.kind !== b.executor.kind) for (const k of ['args', 'resume_args', 'output']) delete ex[k];
   put(ex, 'kind', text(b.executor.kind));
   put(ex, 'bin', text(b.executor.bin));
@@ -255,7 +238,6 @@ export function deleteAgent(raw: Raw, code: string): Raw {
   return r;
 }
 
-/** Thân request sửa / thêm một mục `projects` của agent. `repos` một phần tử không tên = khai `repo` đơn. `mode` '' = theo agent. */
 export interface ProjectInput {
   project: string;
   repos: RepoView[];
@@ -301,9 +283,6 @@ export function deleteProject(raw: Raw, agent: string, project: string): Raw {
   return r;
 }
 
-// ---------------- Kiểm + ghi ----------------
-
-/** Kiểm cấu hình mới: trả danh sách lỗi (rỗng = hợp lệ) và cấu hình đã đọc. */
 export function validate(raw: Raw): { problems: string[]; config?: RunnerConfig } {
   try {
     return { problems: [], config: parseConfig(clone(raw)) };
@@ -322,10 +301,6 @@ const HEADER = `# Ghi bởi giao diện web của runner (TEST-296) — chú th�
 # Có token → KHÔNG commit, chmod 600.
 `;
 
-/**
- * Ghi cấu hình đã kiểm: sao lưu file cũ (`<file>.bak-YYYYMMDD-HHMMSS`, chmod 600), ghi file tạm rồi đổi tên (không để file dở). Không hợp lệ → ném
- * {@link ConfigError}, không ghi gì.
- */
 export function saveRaw(path: string, raw: Raw, now = new Date()): { backup: string } {
   const { problems } = validate(raw);
   if (problems.length) throw new ConfigError(problems);

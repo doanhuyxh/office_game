@@ -22,7 +22,6 @@ export const KIND: Record<AssetKind, { label: string; icon: LucideIcon; classNam
 
 export const SPACE_KIND: Record<SpaceKind, string> = { Company: 'Công ty', Department: 'Phòng ban', Project: 'Dự án' };
 
-/** 1 234 567 → "1,2 MB" */
 export function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   const units = ['KB', 'MB', 'GB', 'TB'];

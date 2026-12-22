@@ -4,27 +4,19 @@ import { ApiError, httpPost } from '@/services/api-client';
 import { OFFICE_MAP } from '../engine/officeMap';
 import { VOICE_FAR, voiceChannelAt, voiceVolume, type VoiceChannelInfo } from '../engine/voiceChannel';
 
-/** Khớp VoiceTokenResponse (backend/src/OfficeHub.Realtime/Voice/VoiceEndpoints.cs). */
 interface VoiceToken { url: string; token: string; room: string; channel: string; meeting: boolean; screen: boolean }
 
 export type VoiceStatus = 'off' | 'connecting' | 'on';
 export interface VoiceView {
   status: VoiceStatus;
-  /** Kênh đang ở (đã kết nối) — null khi tắt voice. */
   channel: VoiceChannelInfo | null;
   micOn: boolean;
-  /** Đang nghe (loa bật). Tắt loa = vẫn trong kênh nhưng không phát âm thanh người khác. */
   speakerOn: boolean;
   sharing: boolean;
-  /** Số người nghe thấy mình (khu mở: trong ~6 m; phòng: cả phòng). */
   peers: number;
-  /** Trình duyệt chặn phát âm thanh → cần người dùng bấm một lần. */
   needsAudioClick: boolean;
-  /** Màn hình người khác đang chia sẻ trong phòng (mới nhất nếu nhiều người cùng chia sẻ). */
   screen: { track: RemoteTrack; name: string } | null;
-  /** Số màn hình đang được chia sẻ trong phòng (của người khác). */
   screenCount: number;
-  /** Lý do không vào được voice (hiện trên thẻ voice, kèm nút thử lại). */
   error: string | null;
 }
 
@@ -32,29 +24,19 @@ export const VOICE_INITIAL: VoiceView = {
   status: 'off', channel: null, micOn: false, speakerOn: true, sharing: false, peers: 0, needsAudioClick: false, screen: null, screenCount: 0, error: null,
 };
 
-/** Vị trí lấy từ OfficeScene (identity LiveKit = userId = id người chơi trên hub). */
 export interface VoicePositions {
   me(): { x: number; z: number } | null;
   of(id: string): { x: number; z: number } | null;
 }
 
-// livekit-client (~400 KB) chỉ tải khi bật voice lần đầu.
 type LiveKit = typeof import('livekit-client');
 let LK: LiveKit | null = null;
 const loadLiveKit = async () => (LK ??= await import('livekit-client'));
 
-const SWITCH_DEBOUNCE = 400; // đứng ở cửa không bị đổi kênh liên tục
-const TOKEN_RETRY = 500; // server chưa nhận vị trí mới (Move gửi mỗi 100 ms)
-const HYSTERESIS = 1; // m — tránh bật / tắt nhận âm liên tục khi đứng ở rìa 6 m
+const SWITCH_DEBOUNCE = 400;
+const TOKEN_RETRY = 500;
+const HYSTERESIS = 1;
 
-/**
- * Voice LiveKit cho văn phòng 3D (không phụ thuộc React). Vào văn phòng là tự vào voice ĐỂ NGHE; micro mặc định tắt
- * (chỉ xin quyền micro khi người dùng bật). "Tắt loa" chỉ ngừng phát âm thanh, vẫn giữ kết nối.
- * - Server quyết định room theo vị trí (`POST /rt/voice/token`); client chỉ báo đổi kênh khi đi qua cửa phòng.
- * - Kênh không phải phòng họp: chỉ nhận âm người trong ~6 m, âm lượng giảm theo khoảng cách (`voiceVolume`).
- * - Phòng họp (`voice: "room"`): nghe cả phòng.
- * - Mọi phòng có tường: chia sẻ màn hình — chỉ người đang ở trong phòng (cùng room LiveKit, server bảo vệ) xem được.
- */
 export class VoiceClient {
   private room: Room | null = null;
   private joined: VoiceChannelInfo | null = null;
@@ -66,7 +48,6 @@ export class VoiceClient {
   private switchTimer = 0;
   private tick = 0;
   private audioHost = document.createElement('div');
-  /** Màn hình người khác đang chia sẻ, theo thứ tự nhận (cuối = mới nhất). */
   private screens: { track: RemoteTrack; name: string }[] = [];
   private view: VoiceView = VOICE_INITIAL;
 
@@ -82,7 +63,6 @@ export class VoiceClient {
 
   get state() { return this.view; }
 
-  /** Gọi khi kênh tại vị trí của mình đổi (OfficeScene.onVoiceChannel). */
   setChannel(ch: VoiceChannelInfo) {
     this.wanted = ch;
     if (!this.enabled || this.joined?.id === ch.id) { clearTimeout(this.switchTimer); return; }
@@ -90,7 +70,6 @@ export class VoiceClient {
     this.switchTimer = window.setTimeout(() => void this.join(), SWITCH_DEBOUNCE);
   }
 
-  /** Vào voice (tự gọi khi vào văn phòng). Micro giữ nguyên trạng thái người dùng chọn (mặc định tắt). */
   async enable() {
     if (this.enabled) return;
     this.enabled = true;
@@ -108,7 +87,6 @@ export class VoiceClient {
     this.set({ status: 'off', channel: null, micOn: false, sharing: false, peers: 0, needsAudioClick: false });
   }
 
-  /** Bật / tắt nghe (loa) — vẫn ở trong kênh, người khác vẫn nghe mình nếu micro bật. */
   toggleSpeaker() {
     this.speakerOn = !this.speakerOn;
     this.set({ speakerOn: this.speakerOn });
@@ -133,7 +111,6 @@ export class VoiceClient {
     this.set({ sharing: lp.isScreenShareEnabled });
   }
 
-  /** Trình duyệt chặn tự phát âm thanh → gọi trong onClick. */
   async resumeAudio() {
     await this.room?.startAudio().catch(() => {});
     this.set({ needsAudioClick: !!this.room && !this.room.canPlaybackAudio });
@@ -148,9 +125,6 @@ export class VoiceClient {
     this.audioHost.remove();
   }
 
-  // ---------- nội bộ ----------
-
-  /** Không vào được voice: dừng, ghi lý do lên thẻ voice (không toast — tự vào khi mở văn phòng nên tránh làm phiền). */
   private fail(message: string) {
     this.enabled = false;
     this.set({ status: 'off', channel: null, error: message });
@@ -181,7 +155,6 @@ export class VoiceClient {
     if (g !== this.gen) return;
     this.set({ status: 'connecting', channel: target, sharing: false, peers: 0 });
 
-    // Server cấp token cho kênh tại vị trí nó đang biết; vừa qua cửa thì có thể chưa kịp cập nhật → hỏi lại vài lần.
     let tk: VoiceToken | null = null;
     for (let i = 0; i < 6; i++) {
       try {
@@ -227,7 +200,6 @@ export class VoiceClient {
     this.set({ status: 'on', channel, needsAudioClick: !room.canPlaybackAudio });
     await this.applyMic();
     this.updateHearing();
-    // Server trả kênh khác kênh mình đang đứng (vị trí chưa kịp đồng bộ) → thử lại.
     if (this.wanted && this.wanted.id !== channel.id) this.setChannel(this.wanted);
   }
 
@@ -263,7 +235,7 @@ export class VoiceClient {
         track.detach().forEach((el) => el.remove());
         if (!mine() || !this.screens.some((s) => s.track === track)) return;
         this.screens = this.screens.filter((s) => s.track !== track);
-        this.publishScreens(); // còn người khác đang chia sẻ → hiện màn hình của họ
+        this.publishScreens();
       })
       .on(RoomEvent.TrackPublished, () => mine() && this.updateHearing())
       .on(RoomEvent.ParticipantConnected, () => mine() && this.updateHearing())
@@ -281,7 +253,6 @@ export class VoiceClient {
       .on(RoomEvent.AudioPlaybackStatusChanged, () => mine() && this.set({ needsAudioClick: !room.canPlaybackAudio }))
       .on(RoomEvent.Disconnected, () => {
         if (!mine()) return;
-        // Bị server cắt (đổi kênh, mất mạng lâu…) → vào lại kênh tại vị trí hiện tại.
         this.room = null;
         this.joined = null;
         this.audioHost.replaceChildren();
@@ -303,7 +274,6 @@ export class VoiceClient {
     if (this.view.screen || this.view.screenCount) this.publishScreens();
   }
 
-  /** Bật / tắt nhận âm + chỉnh âm lượng theo khoảng cách (4 lần / giây). */
   private updateHearing() {
     const room = this.room, ch = this.joined;
     if (!room || !ch) return;
@@ -319,14 +289,13 @@ export class VoiceClient {
   }
 
   private subscribe(p: RemoteParticipant, pub: RemoteTrackPublication, ch: VoiceChannelInfo, dist: number) {
-    const { Track } = LK!; // có room thì module đã tải
+    const { Track } = LK!;
     const { meeting } = ch;
     let want: boolean;
     if (pub.source === Track.Source.Microphone) {
       want = meeting || dist < VOICE_FAR + (pub.isSubscribed ? HYSTERESIS : 0);
       p.setVolume(!this.speakerOn ? 0 : meeting ? 1 : voiceVolume(dist), Track.Source.Microphone);
     } else {
-      // Màn hình: cả phòng xem (không theo khoảng cách) — chỉ phòng có tường mới có, khu mở không.
       want = ch.screen && isScreen(pub);
       if (pub.source === Track.Source.ScreenShareAudio) p.setVolume(this.speakerOn ? 1 : 0, Track.Source.ScreenShareAudio);
     }

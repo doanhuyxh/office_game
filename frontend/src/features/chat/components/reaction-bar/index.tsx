@@ -1,7 +1,6 @@
 import { cn } from '@/utils/cn';
 import type { IReaction } from '../../types/chat.types';
 
-/** Các emoji đã thả dưới bong bóng tin: số người, emoji của tôi được tô; bấm = thả / gỡ. */
 export function ReactionBar({ reactions, meId, mine, onToggle }: {
   reactions: IReaction[];
   meId: string | undefined;

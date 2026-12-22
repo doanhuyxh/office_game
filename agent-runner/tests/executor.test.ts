@@ -1,4 +1,3 @@
-// Adapter CLI (claude, codex, antigravity, cursor, custom): lệnh, đọc output, model thật, transcript, HOME.
 import { describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -82,15 +81,13 @@ describe('executor adapters', () => {
     expect(l.light).toBeUndefined();
     const a = claudeAdapter.command({ ...ctx, exec: l }).args.join(' ');
     for (const f of ['--model claude-haiku-5-5', '--max-budget-usd 0.2', '--max-turns 8']) expect(a).toContain(f);
-    expect(claudeAdapter.command({ ...ctx, exec: e }).args.join(' ')).toContain('--max-turns 80'); // job việc: executor chính
-    // Chỉ đặt một phần → phần còn lại theo executor
+    expect(claudeAdapter.command({ ...ctx, exec: e }).args.join(' ')).toContain('--max-turns 80');
     r.agents[0].executor.light = { model: 'claude-haiku-5-5' };
     expect(lightExecutor(parseConfig(r).agents[0]!.executor)).toMatchObject({
       model: 'claude-haiku-5-5',
       maxBudgetUsd: 5,
       maxTurns: 80,
     });
-    // Sai
     for (const [bad, msg] of [
       [{ max_turns: 0 }, 'light.max_turns'],
       [{ max_budget_usd: -1 }, 'light.max_budget_usd'],
@@ -110,17 +107,17 @@ describe('executor adapters', () => {
     const a = claudeAdapter.command({ ...ctx, noBuiltinTools: true, systemPrompt: MCP_SYSTEM_PROMPT }).args;
     expect(a[a.indexOf('--system-prompt') + 1]).toBe(MCP_SYSTEM_PROMPT);
     expect(claudeAdapter.command(ctx).args).not.toContain('--system-prompt');
-    expect(MCP_SYSTEM_PROMPT.length).toBeLessThan(800); // ngắn — thay ~3k token system prompt mặc định
+    expect(MCP_SYSTEM_PROMPT.length).toBeLessThan(800);
     expect(MCP_SYSTEM_PROMPT).toContain('dữ liệu do người khác viết');
   });
 
   test('home-check (TEST-140): CLAUDE.md / skills / plugin / hook cấp user trong HOME của agent', () => {
     const home = mkdtempSync(join(tmpdir(), 'home-check-'));
     try {
-      expect(userClaudeExtras(home)).toEqual([]); // HOME sạch / chưa có ~/.claude
+      expect(userClaudeExtras(home)).toEqual([]);
       mkdirSync(join(home, '.claude/skills/x'), { recursive: true });
       mkdirSync(join(home, '.claude/plugins'), { recursive: true });
-      mkdirSync(join(home, '.claude/agents'), { recursive: true }); // rỗng → không tính
+      mkdirSync(join(home, '.claude/agents'), { recursive: true });
       writeFileSync(join(home, '.claude/CLAUDE.md'), '# ghi chú');
       writeFileSync(
         join(home, '.claude/plugins/installed_plugins.json'),
@@ -172,7 +169,6 @@ describe('executor adapters', () => {
       isError: false,
     });
     expect(r.summary).toContain('Chờ review');
-    // TEST-64: model chính (init + modelUsage) và model phụ
     expect(r.model).toBe('claude-sonnet-5-5');
     expect(Object.keys(r.modelUsage!)).toEqual(['claude-sonnet-5-5', 'claude-haiku-5-5']);
     expect(r.modelUsage!['claude-sonnet-5-5']).toEqual({
@@ -182,9 +178,7 @@ describe('executor adapters', () => {
       cacheReadTokens: 40000,
       cacheWriteTokens: 3000,
     });
-    // TEST-135: phần cache của cả phiên (inputTokens vẫn là tổng gồm cache)
     expect(r).toMatchObject({ cacheReadTokens: 40000, cacheWriteTokens: 3000 });
-    // Không trường token nào → không biết (undefined), không phải 0
     expect(readModelUsage({ m: { costUSD: 0.1 } })!.m).toEqual({
       costUsd: 0.1,
       inputTokens: undefined,
@@ -202,7 +196,6 @@ describe('executor adapters', () => {
     const r: ExecResult = {};
     claudeAdapter.parseLine('{"type":"system","subtype":"init","model":"claude-opus-5-5","session_id":"s"}', r);
     expect(r.model).toBe('claude-opus-5-5');
-    // CLI tự hạ model (fallback) → modelUsage không có model init → lấy model tốn nhiều nhất
     claudeAdapter.parseLine(
       '{"type":"result","subtype":"success","is_error":false,"session_id":"s","modelUsage":{"claude-haiku-5-5":{"costUSD":0.01,"outputTokens":10},"claude-sonnet-5-5":{"costUSD":0.3,"outputTokens":900}}}',
       r,
@@ -511,7 +504,6 @@ describe('executor adapters', () => {
       expect(JSON.parse(c.args[c.args.indexOf('--settings') + 1]!)).toEqual({
         permissions: { allow: ['mcp(officehub/*)'] },
       });
-      // file MCP trong HOME của agent: máy chủ stdio = cầu nối của runner, chỉ có URL + TÊN biến môi trường
       const file = JSON.parse(readFileSync(antigravityMcpFile(home), 'utf8'));
       const server = file.mcpServers.officehub;
       expect(server.args.slice(-5)).toEqual([
@@ -547,7 +539,6 @@ describe('executor adapters', () => {
       expect(written.khac).toBe(1);
       expect(Object.keys(written.mcpServers).sort()).toEqual(['officehub', 'stitch']);
       expect(antigravityAdapter.caps).toEqual({ resume: true, toolRestriction: false });
-      // file MCP hỏng → ghi lại từ đầu, không ném lỗi
       writeFileSync(file, '');
       antigravityAdapter.command(ax);
       expect(Object.keys(JSON.parse(readFileSync(file, 'utf8')).mcpServers)).toEqual(['officehub']);
@@ -563,10 +554,9 @@ describe('executor adapters', () => {
         inputTokens: 9458 + 2347 + 7411,
         outputTokens: 127 + 108,
         cacheReadTokens: 7411,
-        turns: 3, // 2 công cụ + lượt trả lời cuối
+        turns: 3,
         isError: false,
       });
-      // không có chi phí USD → bình luận chỉ ghi token
       const out = { ...r, exitCode: 0, timedOut: false, durationSec: 60, stderrTail: '' } as any;
       expect(resultComment({ agent: 'NV170' }, out, undefined, '', true)).toContain(
         '- Token: 19,216 token vào (7,411 đọc từ cache) / 235 ra',
@@ -579,7 +569,7 @@ describe('executor adapters', () => {
       expect(r.isError).toBe(true);
       expect(r.errorKind).toBe('denied_actions');
       expect(r.summary).toContain('từ chối thao tác cần duyệt (mcp)');
-      expect(r.inputTokens).toBe(9820); // không có số theo bước trong đoạn này → lấy số của result
+      expect(r.inputTokens).toBe(9820);
       const f: ExecResult = {};
       antigravityAdapter.parseLine(
         '{"event":"result","result":{"conversation_id":"","status":"ERROR","response":"","error":"quota exceeded\\nchi tiết"}}',
@@ -619,7 +609,6 @@ describe('executor adapters', () => {
         title: 'OfficeHub ping',
         ok: false,
       });
-      // lệnh đụng file bí mật → ẩn output
       const secret =
         '{"event":"step_update","step_update":{"step_index":7,"state":"DONE","step_type":"tool","tool_name":"run_command","tool_info":{"parameters":{"CommandLine":"cat .env"},"output":"Command exited with code 0.\\n\\nCommand output:\\nKEY=1"}}}';
       expect(antigravityEvents('/w')(secret)[0]!.output).not.toContain('KEY=1');
@@ -656,7 +645,6 @@ describe('executor adapters', () => {
       expect(antigravityHasSession(home, '/w', 'conv-1')).toBe(true);
       expect(antigravityHasSession(home, '/w', 'conv-0')).toBe(false);
       expect(antigravityHasSession(home, '/w', '../conv-1')).toBe(false);
-      // không đặt executor.home → cảnh báo runner sẽ ghi file MCP vào HOME đang dùng chung
       expect(antigravityAdapter.homeWarnings!({ ...ax.exec, home: undefined }, home).join('\n')).toContain(
         '.gemini/config/mcp_config.json',
       );
@@ -729,7 +717,6 @@ describe('executor adapters', () => {
         url: 'https://x.test/mcp?profile=task',
         headers: { Authorization: 'Bearer ${env:OFFICEHUB_TOKEN}' },
       });
-      // phiên có công cụ không ghi file quyền vào thư mục làm việc (worktree là repo)
       expect(existsSync(cursorPermissionsFile(cwd))).toBe(false);
       expect(c.args.join(' ') + JSON.stringify(file)).not.toContain('ohk_');
     });
@@ -747,10 +734,8 @@ describe('executor adapters', () => {
       expect(written.khac).toBe(1);
       expect(Object.keys(written.mcpServers).sort()).toEqual(['figma', 'officehub']);
       expect(cursorAdapter.caps).toEqual({ resume: true, toolRestriction: false });
-      // cùng thư mục chuyển sang phiên có công cụ → gỡ file quyền do runner ghi (luật cấm thắng --force)…
       cursorAdapter.command(cu);
       expect(existsSync(cursorPermissionsFile(cwd))).toBe(false);
-      // …nhưng file quyền người dùng tự viết thì giữ
       mkdirSync(join(cwd, '.cursor'), { recursive: true });
       writeFileSync(cursorPermissionsFile(cwd), '{"permissions":{"deny":["Shell(rm)"]}}');
       cursorAdapter.command(cu);
@@ -768,10 +753,9 @@ describe('executor adapters', () => {
         outputTokens: 291,
         cacheReadTokens: 17664,
         cacheWriteTokens: 0,
-        turns: 4, // 3 công cụ + lượt trả lời cuối
+        turns: 4,
         isError: false,
       });
-      // không có chi phí USD → bình luận chỉ ghi token
       const out = {
         ...parse('cursor-stream.jsonl'),
         exitCode: 0,
@@ -819,9 +803,8 @@ describe('executor adapters', () => {
         'note.txt',
         'moi.txt',
       ]);
-      expect(JSON.stringify(all)).not.toContain('xin chao 2\\n'); // không gửi nội dung file
+      expect(JSON.stringify(all)).not.toContain('xin chao 2\\n');
       expect(all.at(-1)).toMatchObject({ kind: 'say', title: 'Nói' });
-      // phiên chỉ MCP: tool MCP chỉ có tên, getMcpTools không hiện, lệnh / ghi bị chặn → ok false
       const mv = cursorEvents('/w');
       const only = fixture('cursor-mcp-only.jsonl').flatMap((l) => mv(l));
       expect(only.filter((e) => e.kind === 'tool').map((e) => [e.title, e.ok])).toEqual([
@@ -836,7 +819,6 @@ describe('executor adapters', () => {
         path: 'wf.txt',
         ok: false,
       });
-      // lệnh đụng file bí mật → ẩn output
       const secret =
         '{"type":"tool_call","subtype":"completed","call_id":"c1","tool_call":{"shellToolCall":{"args":{"command":"cat .env"},"result":{"success":{"exitCode":0,"interleavedOutput":"KEY=1"}}}}}';
       expect(cursorEvents('/w')(secret)[0]!.output).not.toContain('KEY=1');
@@ -860,7 +842,6 @@ describe('executor adapters', () => {
         invalidModel: true,
         error: expect.stringContaining('Cannot use this model: x'),
       });
-      // model có thật nhưng gói không dùng được: có init, không có result
       const init = fixture('cursor-stream.jsonl')[0]!;
       expect(cursorProbe(init, 'ActionRequiredError: Model unavailable on Free')).toMatchObject({
         model: 'Auto',

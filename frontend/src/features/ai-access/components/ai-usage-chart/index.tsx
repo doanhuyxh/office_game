@@ -7,16 +7,10 @@ import { allBuckets, bucketLabel, bucketLongLabel, formatTokensShort, formatUsd,
 
 export type AiUsageMetric = 'tokens' | 'cost';
 
-/**
- * Cột chồng theo model, trục X = ngày / tháng / năm (TEST-136). Vẽ bằng CSS như biểu đồ Báo cáo → Trợ lý AI — không thêm thư viện.
- * Chú thích bấm để ẩn / hiện model (`hidden`). Nhiều kỳ → cuộn ngang (mỗi cột ≥ 14 px).
- * Trỏ / chạm / focus một cột → thẻ nổi `ChartHoverCard` (TEST-224): kỳ, tổng token + chi phí, từng model (ô màu, số rút gọn, %), phiên thiếu chi phí.
- */
 export function AiUsageChart({ data, metric, hidden, onToggle }: {
   data: IAiUsageSummary; metric: AiUsageMetric; hidden: ReadonlySet<string>; onToggle: (model: string) => void;
 }) {
   const models = useMemo(() => {
-    // Thứ tự chồng cố định: model dùng nhiều nhất (theo chỉ số đang xem) ở đáy.
     const sum = new Map<string, number>();
     for (const g of data.groups) sum.set(g.model, (sum.get(g.model) ?? 0) + (metric === 'cost' ? g.costUsd : totalTokens(g)));
     return [...sum.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([m]) => m);
@@ -40,9 +34,8 @@ export function AiUsageChart({ data, metric, hidden, onToggle }: {
   const hover = useChartHover<string>();
   const max = Math.max(...columns.map((c) => c.total), metric === 'cost' ? 0.01 : 1);
   const fmt = (v: number) => (metric === 'cost' ? formatUsd(v) : `${formatNumber(v, 0)} token`);
-  const step = Math.max(1, Math.ceil(columns.length / 12)); // tối đa ~12 nhãn trục X
+  const step = Math.max(1, Math.ceil(columns.length / 12));
 
-  /** Nội dung thẻ của một cột (cũng dùng làm `aria-label`): model sắp giảm dần, số rút gọn, % trong kỳ. */
   const card = (c: (typeof columns)[number]) => {
     const tokensText = `${formatTokensShort(c.tokens)} token`, costText = formatUsd(c.cost);
     const rows = [...c.parts].sort((a, b) => b.value - a.value).map((p) => ({

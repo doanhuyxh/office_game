@@ -1,31 +1,16 @@
 import type { WakeData } from '../validator';
 import { hardRules } from './common';
 
-/** Công cụ của phiên theo dõi, theo cấu hình agent (`jobs/follow.ts` `toolsOf`). */
 export type FollowTools = 'repo' | 'shell' | 'mcp';
 
 export interface FollowPromptOptions {
   tools: FollowTools;
   baseBranch: string;
-  /** Nối phiên CLI cũ của cùng việc (≤ 10 phút trước). */
   resumed: boolean;
-  /** Dự án nhiều repo (TEST-271, tools = repo): tên các repo = thư mục con của thư mục chạy. Một repo → không đặt. */
   repos?: string[];
-  /**
-   * Workspace review (thư mục review riêng, dùng lại cho mọi việc): ref runner đã checkout — hash ngắn (commit mới nhất trong bình luận) hoặc
-   * `origin/<nhánh gốc>`; nhiều repo: `be: abc1234, fe: origin/main`. Không đặt = worktree tạm theo việc.
-   */
   reviewAt?: string;
 }
 
-/**
- * Prompt phiên THEO DÕI (TEST-180): việc agent đang theo dõi vừa vào cột "Đánh thức bot theo dõi". Runner KHÔNG nói agent phải làm gì (review,
- * deploy, đăng bài…) — agent đọc hướng dẫn chức vụ + workGuide, tự xét ở cột hiện tại vai trò mình có bước không; không có thì dừng, không
- * bình luận. Có thì làm theo hướng dẫn và MỘT bình luận kết quả, cả khi thành công lẫn thất bại.
- * TEST-187: đọc `get_task` TRƯỚC — có `columnGuide` (hướng dẫn riêng của cột, TEST-186) thì làm theo nó, không đọc cả workGuide (`get_project`);
- * không có (dự án chưa viết hướng dẫn cột / OfficeHub bản cũ) mới đọc workGuide và tự xét như trước.
- * Chỉ mã / id — không chép tên / nội dung việc (agent tự đọc qua MCP, coi là dữ liệu).
- */
 export function followPrompt(w: WakeData, o: FollowPromptOptions): string {
   const role = o.resumed
     ? '2. (get_my_role đã đọc ở phiên trước — bỏ qua trừ khi cần xem lại.)'
@@ -66,14 +51,12 @@ ${WORK_STEP[o.tools](w, o.baseBranch, o.reviewAt)}
 ${hardRules(`${BASE_RULES}\n${RULES[o.tools]}${o.reviewAt ? `\n${REVIEW_DIR_RULE}` : ''}`)}`;
 }
 
-/** Phiên theo dõi dự án nhiều repo (TEST-271): thư mục cha chứa worktree tạm chỉ đọc của từng repo. */
 const multiRepoLine = (repos: string[]) =>
   `Thư mục hiện tại KHÔNG phải repo: dự án gồm ${repos.length} repo, mỗi repo là một worktree TẠM chỉ đọc (không push được) trong thư mục con —
 ${repos.map((r) => `${r}/`).join(', ')} — đều đang ở origin/<nhánh gốc> (detached). Việc có thể có PR / commit ở NHIỀU repo: tìm trong bình luận
 của việc, lấy code của người làm trong ĐÚNG thư mục con của repo đó (cd <repo>/ rồi làm như bước 5), xem đủ thay đổi ở mọi repo; đọc
 AGENTS.md / CLAUDE.md của từng repo (thư mục cha không có hướng dẫn) và build / test theo hướng dẫn của từng repo có thay đổi.`;
 
-/** Workspace review: thư mục review riêng (bản clone, dùng lại cho mọi việc), runner đã dọn sạch + checkout commit cần xem. */
 const reviewLine = (at: string, repos?: string[]) =>
   repos?.length
     ? `Thư mục hiện tại KHÔNG phải repo: dự án gồm ${repos.length} repo, mỗi repo là bản clone REVIEW riêng của bạn (chỉ đọc, không push được,

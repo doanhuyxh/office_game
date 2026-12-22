@@ -91,7 +91,7 @@ describe('sự kiện xem trực tiếp (TEST-93): stream-json của Claude Code
       path: 'src/a.ts',
       diff: '-const a = 1;\n-const b = 2;\n+const a = 10;\n+const b = 2;\n+const c = 3;',
     });
-    expect(ev[7]).toEqual({ id: 'toolu_edit1', kind: 'file_edit', ok: true }); // thông báo "has been updated" không gửi
+    expect(ev[7]).toEqual({ id: 'toolu_edit1', kind: 'file_edit', ok: true });
     expect(ev[8]).toEqual({
       id: 'toolu_write1',
       kind: 'file_write',
@@ -253,7 +253,7 @@ describe('sự kiện xem trực tiếp: an toàn', () => {
     )[0]!;
     expect(edit.diff).toBe('-const password = ***\n+const password = ***');
     expect(mask('123456789:AAH-test-token-abcdefghijklmnopqrstu')).toBe('***');
-    expect(mask('maxTokens = 5, bun test, const a = 1')).toBe('maxTokens = 5, bun test, const a = 1'); // không che nhầm chữ thường gặp
+    expect(mask('maxTokens = 5, bun test, const a = 1')).toBe('maxTokens = 5, bun test, const a = 1');
   });
 
   test('che chữ ký link tạm S3 (create_upload → curl, TEST-152)', () => {
@@ -262,7 +262,7 @@ describe('sự kiện xem trực tiếp: an toàn', () => {
     const out = mask(url);
     expect(out).not.toContain('0123abcdef');
     expect(out).toContain('X-Amz-Signature=***');
-    expect(out).toContain('https://s3.example.com/b/chat/x.png?X-Amz-Algorithm=AWS4-HMAC-SHA256'); // vẫn đọc được file nào
+    expect(out).toContain('https://s3.example.com/b/chat/x.png?X-Amz-Algorithm=AWS4-HMAC-SHA256');
     expect(mask('https://s/k?X-Amz-Credential=AKIAXXXX%2F20261117&X-Amz-Security-Token=FQoGZX')).not.toMatch(
       /AKIAXXXX|FQoGZX/,
     );
@@ -298,7 +298,7 @@ describe('sự kiện xem trực tiếp: an toàn', () => {
     expect(displayPath('/w/src/a.ts', '/w', '/home/u')).toBe('src/a.ts');
     expect(displayPath('/home/u/.claude/x.json', '/w', '/home/u')).toBe('~/.claude/x.json');
     expect(displayPath('/etc/hosts', '/w', '/home/u')).toBe('/etc/hosts');
-    expect(displayPath('/w2/a.ts', '/w', '/home/u')).toBe('/w2/a.ts'); // tiền tố trùng tên không tính là trong cwd
+    expect(displayPath('/w2/a.ts', '/w', '/home/u')).toBe('/w2/a.ts');
   });
 });
 

@@ -3,11 +3,6 @@ import type { useResizableWidth } from '../../hooks/useResizableWidth';
 
 type Props = { state: ReturnType<typeof useResizableWidth>; className?: string };
 
-/**
- * Tay nắm kéo rộng / thu hẹp cột cây trang của Sổ tay (TEST-293). Đặt `absolute` ở mép phải cột (giữa khe lưới),
- * chỉ hiện từ `@4xl/content` (layout nhiều cột). Kéo chuột / cảm ứng, ← / → (Shift = bước lớn), Home / End = min / max,
- * nhấp đúp = về độ rộng mặc định.
- */
 export function WikiAsideResizer({ state, className }: Props) {
   return (
     <div {...state.handleProps} aria-label="Đổi độ rộng cột trang" title="Kéo để đổi độ rộng · nhấp đúp để về mặc định" data-testid="wiki-aside-resizer"

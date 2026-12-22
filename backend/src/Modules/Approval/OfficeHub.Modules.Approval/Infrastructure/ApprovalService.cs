@@ -21,7 +21,6 @@ internal sealed class ApprovalService(ApprovalDbContext db, IEmployeeDirectory d
             Guid? approver = null;
             if (kind == ApprovalStepKind.Manager)
             {
-                // Không có quản lý (hoặc quản lý đã nghỉ) → bỏ bước này, chuyển thẳng HR.
                 if (requester.ManagerId is not { } mid || await dir.GetAsync(mid, ct) is not { IsActive: true }) continue;
                 approver = mid;
             }
@@ -36,7 +35,7 @@ internal sealed class ApprovalService(ApprovalDbContext db, IEmployeeDirectory d
             request.Steps.Add(new ApprovalStep { Order = 0, Kind = ApprovalStepKind.Hr, Status = StepStatus.Pending });
         db.Requests.Add(request);
         await db.SaveChangesAsync(ct);
-        await notify.SubmittedAsync(request, ct); // không ném lỗi
+        await notify.SubmittedAsync(request, ct);
         return request.Id;
     }
 }

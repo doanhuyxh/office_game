@@ -3,7 +3,6 @@ import { Button } from '@/components/common/button';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { Textarea } from '@/components/common/textarea';
 
-/** Hỏi lý do (ẩn bài / bình luận — HR). Tác giả nhận được lý do này trong thông báo. */
 export function ReasonDialog({ open, title, description, confirmLabel, busy, onClose, onConfirm }: {
   open: boolean; title: string; description: string; confirmLabel: string; busy?: boolean; onClose: () => void; onConfirm: (reason: string) => void;
 }) {

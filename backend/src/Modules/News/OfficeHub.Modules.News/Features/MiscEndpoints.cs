@@ -15,7 +15,6 @@ using static OfficeHub.Modules.News.Features.PostEndpoints;
 
 namespace OfficeHub.Modules.News.Features;
 
-/// <summary>Tải tệp lên S3 (<c>feed/</c>), link tải, danh sách người / phòng ban để chọn phạm vi và @nhắc.</summary>
 public static class MiscEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -30,13 +29,12 @@ public static class MiscEndpoints
         IFileStorage files, TimeProvider clock, CancellationToken ct)
     {
         var name = NewsRules.CleanFileName(req.FileName);
-        var contentType = FileTypes.ContentTypeFor(name); // TEST-13: theo đuôi, không tin trình duyệt
+        var contentType = FileTypes.ContentTypeFor(name);
         var val = new Validation();
         foreach (var (f, m) in NewsRules.ValidateUpload(name, contentType, req.Size, req.ForComment)) val.Add(f, m);
         if (val.Failed) return val.Problem();
 
         var now = clock.GetUtcNow();
-        // Dọn vé bỏ dở (đã xin link nhưng không đăng): xoá cả file mồ côi trên S3 (key chính + key tạm) — TEST-54
         await UploadCleanup.PurgeAsync(db.UploadTickets, t => t.CreatedAt < now - NewsRules.TicketCleanupAfter, t => t.CreatedAt, t => t.FileKey, files, db, ct);
         var ticket = new UploadTicket
         {
@@ -49,7 +47,6 @@ public static class MiscEndpoints
         return TypedResults.Ok(new UploadTicketDto(ticket.Id, url, contentType, ticket.Kind, now + NewsRules.UploadUrlTtl));
     }
 
-    /// <summary>Link mới cho một tệp của bài (link trong feed hết hạn sau 60 phút). 404 nếu bài ngoài phạm vi.</summary>
     private static async Task<Results<Ok<UrlDto>, ProblemHttpResult>> MediaUrlAsync(Guid id, bool? download, ClaimsPrincipal user, NewsDbContext db, NewsStore store,
         IFileStorage files, CancellationToken ct)
     {
@@ -59,8 +56,6 @@ public static class MiscEndpoints
         return TypedResults.Ok(new UrlDto(await files.GetDownloadUrlAsync(m.FileKey, m.FileName, inline: m.Kind != MediaKind.File && download != true, NewsRules.MediaUrlTtl)));
     }
 
-    /// <summary>Tìm đồng nghiệp (gợi ý @nhắc, chọn người): tìm chung ở Organization (TEST-71) — bỏ dấu, tách từ, xếp hạng, tối đa <see cref="NewsRules.MaxPeople"/>; trừ chính mình.
-    /// Chỉ trả tên, mã, phòng ban, chức danh, ảnh, cờ bot.</summary>
     private static async Task<Ok<List<PersonDto>>> PeopleAsync(string? search, ClaimsPrincipal user, IEmployeeDirectory dir, IAccountService accounts, CancellationToken ct)
     {
         var me = Me(user);

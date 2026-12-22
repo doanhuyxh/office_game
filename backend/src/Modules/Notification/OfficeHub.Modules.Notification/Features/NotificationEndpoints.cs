@@ -11,7 +11,6 @@ using OfficeHub.Modules.Notification.Infrastructure;
 
 namespace OfficeHub.Modules.Notification.Features;
 
-/// <summary>Đối tượng thông báo trỏ tới (TEST-237): client tự định tuyến theo type / id / params — nguồn duy nhất, không còn <c>link</c> (TEST-238).</summary>
 public sealed record NotificationTargetDto(string Type, Guid? Id, IReadOnlyDictionary<string, string>? Params);
 public sealed record NotificationDto(Guid Id, string Category, string Title, string Body, NotificationTargetDto Target, DateTimeOffset CreatedAt, bool Read);
 public sealed record NotificationListDto(int UnreadCount, IReadOnlyList<NotificationDto> Items);
@@ -19,11 +18,9 @@ public sealed record UnreadCountDto(int Count);
 public sealed record PushTokenRequest(string Token);
 public sealed record NotificationPreferencesDto(bool EmailEnabled);
 
-/// <summary>Một trang thông báo (trang /notifications) + số chưa đọc toàn bộ (không phụ thuộc bộ lọc).</summary>
 public sealed record NotificationPage(IReadOnlyList<NotificationDto> Items, int Total, int Page, int PageSize, int UnreadCount)
     : PagedResult<NotificationDto>(Items, Total, Page, PageSize);
 
-/// <summary>Thông báo in-app của tài khoản đang đăng nhập (mọi truy vấn lọc theo UserId của chính người gọi).</summary>
 internal static class NotificationEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -38,10 +35,6 @@ internal static class NotificationEndpoints
         g.MapPut("/preferences", SavePreferencesAsync);
     }
 
-    /// <summary>
-    /// Thông báo của tôi, mới nhất trước. Có <c>page</c> → <see cref="NotificationPage"/> (trang /notifications, <c>unread=true</c> chỉ lấy chưa đọc);
-    /// không có → <c>{ unreadCount, items }</c> với <c>take</c> mục mới nhất (chuông trên header).
-    /// </summary>
     private static async Task<Results<Ok<NotificationListDto>, Ok<NotificationPage>>> ListAsync(int? take, int? page, int? pageSize, bool? unread,
         ClaimsPrincipal user, NotificationDbContext db, CancellationToken ct)
     {
@@ -73,7 +66,6 @@ internal static class NotificationEndpoints
         return TypedResults.Ok(new UnreadCountDto(await db.Notifications.CountAsync(x => x.UserId == uid && x.ReadAt == null, ct)));
     }
 
-    /// <summary>Thông báo của người khác → 404 (không lộ là có tồn tại).</summary>
     private static async Task<Results<NoContent, NotFound>> ReadAsync(Guid id, ClaimsPrincipal user, NotificationDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var uid = user.GetUserId()!.Value;
@@ -92,7 +84,6 @@ internal static class NotificationEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Tuỳ chọn nhận thông báo của tôi (chưa lưu lần nào → mặc định nhận email).</summary>
     private static async Task<Ok<NotificationPreferencesDto>> GetPreferencesAsync(ClaimsPrincipal user, NotificationDbContext db, CancellationToken ct)
     {
         var uid = user.GetUserId()!.Value;
@@ -100,7 +91,6 @@ internal static class NotificationEndpoints
         return TypedResults.Ok(new NotificationPreferencesDto(p?.EmailEnabled ?? true));
     }
 
-    /// <summary>Bật / tắt email thông báo. Chỉ áp dụng cho thông báo tạo sau đó (thư đang chờ trong hàng đợi vẫn gửi).</summary>
     private static async Task<Ok<NotificationPreferencesDto>> SavePreferencesAsync(NotificationPreferencesDto req, ClaimsPrincipal user,
         NotificationDbContext db, TimeProvider clock, CancellationToken ct)
     {
@@ -113,7 +103,6 @@ internal static class NotificationEndpoints
         return TypedResults.Ok(new NotificationPreferencesDto(p.EmailEnabled));
     }
 
-    /// <summary>Đăng ký / cập nhật token thiết bị (FCM) của tài khoản đang đăng nhập. Idempotent.</summary>
     private static async Task<Results<NoContent, ValidationProblem>> RegisterPushTokenAsync(PushTokenRequest req, ClaimsPrincipal user,
         NotificationDbContext db, TimeProvider clock, CancellationToken ct)
     {
@@ -125,13 +114,11 @@ internal static class NotificationEndpoints
         var now = clock.GetUtcNow();
         var existing = await db.PushTokens.FirstOrDefaultAsync(t => t.Token == req.Token, ct);
         if (existing is null) db.PushTokens.Add(new Domain.PushToken { UserId = uid, Token = req.Token, CreatedAt = now, LastSeenAt = now });
-        else { existing.UserId = uid; existing.LastSeenAt = now; } // token có thể đổi chủ (đăng nhập tài khoản khác cùng máy)
+        else { existing.UserId = uid; existing.LastSeenAt = now; }
         await db.SaveChangesAsync(ct);
         return TypedResults.NoContent();
     }
 
-    // DELETE không tự suy ra body (chỉ POST/PUT/PATCH) — phải đánh dấu [FromBody] rõ ràng, thiếu thì app không khởi động được.
-    // TEST-14: chỉ xoá token của chính tài khoản đang đăng nhập (người khác không gỡ được thiết bị nhận push của mình).
     private static async Task<NoContent> UnregisterPushTokenAsync([FromBody] PushTokenRequest req, ClaimsPrincipal user, NotificationDbContext db,
         CancellationToken ct)
     {

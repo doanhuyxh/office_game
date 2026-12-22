@@ -10,7 +10,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.News.Infrastructure;
 
-/// <summary>Giới hạn tốc độ đăng bài / bình luận theo tài khoản (bộ nhớ, một instance Api).</summary>
 public sealed class NewsThrottle(TimeProvider clock)
 {
     private readonly ConcurrentDictionary<(Guid, string), DateTimeOffset> _last = new();
@@ -28,10 +27,8 @@ public sealed class NewsThrottle(TimeProvider clock)
     }
 }
 
-/// <summary>Người xem: phòng ban (kèm phòng cha) để so với phạm vi bài; IsHr được thấy bài bị ẩn và ẩn / ghim bài.</summary>
 public sealed record Viewer(Guid UserId, bool IsHr, IReadOnlySet<Guid> Departments);
 
-/// <summary>Dùng chung cho các endpoint: phạm vi người xem, truy vấn bài xem được, quy đổi DTO, người nhận thông báo.</summary>
 public sealed class NewsStore(NewsDbContext db, IEmployeeDirectory directory, IAccountService accounts, IFileStorage files, INotifier notifier, TimeProvider clock)
 {
     public async Task<Viewer> ViewerAsync(Guid userId, bool isHr, CancellationToken ct)
@@ -44,7 +41,6 @@ public sealed class NewsStore(NewsDbContext db, IEmployeeDirectory directory, IA
     private async Task<Dictionary<Guid, Guid?>> ParentMapAsync(CancellationToken ct) =>
         (await directory.ListDepartmentsAsync(ct)).ToDictionary(d => d.Id, d => d.ParentId);
 
-    /// <summary>Bài người xem thấy được (chưa xoá; bài ẩn chỉ tác giả + HR thấy; bài hẹn giờ chưa đăng chỉ tác giả thấy).</summary>
     public IQueryable<Post> Visible(Viewer v)
     {
         var me = v.UserId;
@@ -58,14 +54,12 @@ public sealed class NewsStore(NewsDbContext db, IEmployeeDirectory directory, IA
                 || (p.Audience == PostAudience.Custom && p.Targets.Any(t => t.Kind == TargetKind.User && t.TargetId == me))));
     }
 
-    /// <summary>Kiểm tra một bài cụ thể (đọc / bình luận / tệp): null = không thấy (→ 404).</summary>
     public Task<Post?> FindVisibleAsync(Guid postId, Viewer v, CancellationToken ct, bool track = false)
     {
         var q = Visible(v).Include(p => p.Targets).Include(p => p.Media).Where(p => p.Id == postId);
         return (track ? q : q.AsNoTracking()).FirstOrDefaultAsync(ct);
     }
 
-    /// <summary>Lọc <paramref name="userIds"/> còn những người xem được bài (người được @nhắc, người nhận thông báo). Bài ẩn / xoá → rỗng.</summary>
     public async Task<List<Guid>> FilterVisibleAsync(Post p, IEnumerable<Guid> userIds, CancellationToken ct)
     {
         var ids = userIds.Distinct().ToList();
@@ -76,9 +70,6 @@ public sealed class NewsStore(NewsDbContext db, IEmployeeDirectory directory, IA
         return ids.Where(u => NewsRules.CanView(p.Audience, p.AuthorUserId, u, NewsRules.DepartmentChain(emps.GetValueOrDefault(u)?.DepartmentId, parents), targets)).ToList();
     }
 
-    // ---------------- Người nhận theo phạm vi ----------------
-
-    /// <summary>Tài khoản trong phạm vi bài (trừ tác giả): Company = mọi nhân viên đang làm + admin / HR; Departments = nhân viên thuộc phòng đích hoặc phòng con; Custom = danh sách đã chọn (còn hoạt động).</summary>
     public async Task<IReadOnlyCollection<Guid>> AudienceUsersAsync(Post p, CancellationToken ct)
     {
         var ids = new HashSet<Guid>();
@@ -104,20 +95,16 @@ public sealed class NewsStore(NewsDbContext db, IEmployeeDirectory directory, IA
         return ids;
     }
 
-    /// <summary>Gửi thông báo, không bao giờ ném lỗi (đã lưu dữ liệu xong).</summary>
     public async Task NotifyAsync(IReadOnlyCollection<Guid> to, string category, string title, string body, NotificationTarget target, bool email, CancellationToken ct)
     {
         if (to.Count == 0) return;
         try { await notifier.NotifyAsync(new NotificationRequest(to, category, title, body, target, email), ct); }
-        catch { /* thông báo là phụ — bài / bình luận đã lưu */ }
+        catch { }
     }
-
-    // ---------------- DTO ----------------
 
     public async Task<IReadOnlyList<PostDto>> ToDtosAsync(IReadOnlyList<Post> posts, Viewer v, bool forAi, CancellationToken ct, bool withShared = true)
     {
         if (posts.Count == 0) return [];
-        // Bài gốc của các bài chia sẻ — chỉ những bài người xem tự xem được (chia sẻ không mở rộng phạm vi)
         var sharedIds = withShared ? posts.Where(p => p.SharedPostId is not null).Select(p => p.SharedPostId!.Value).Distinct().ToList() : [];
         var shared = new Dictionary<Guid, PostDto>();
         if (sharedIds.Count > 0)
@@ -126,7 +113,6 @@ public sealed class NewsStore(NewsDbContext db, IEmployeeDirectory directory, IA
                 .Where(p => sharedIds.Contains(p.Id) && p.PublishAt == null).ToListAsync(ct);
             foreach (var d in await ToDtosAsync(originals, v, forAi, ct, withShared: false)) shared[d.Id] = d;
         }
-        // "Đã xem": chỉ tác giả + HR
         var statIds = posts.Where(p => p.AuthorUserId == v.UserId || v.IsHr).Select(p => p.Id).ToList();
         var views = statIds.Count == 0 ? [] : await db.Views.AsNoTracking().Where(x => statIds.Contains(x.PostId))
             .GroupBy(x => x.PostId).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, ct);
@@ -165,7 +151,6 @@ public sealed class NewsStore(NewsDbContext db, IEmployeeDirectory directory, IA
         var mine = await db.Reactions.AsNoTracking().Where(r => r.TargetType == TargetType.Comment && ids.Contains(r.TargetId) && r.UserId == v.UserId)
             .ToDictionaryAsync(r => r.TargetId, r => r.Type, ct);
         var authors = await AuthorsAsync(comments.Select(c => (c.AuthorUserId, c.AuthorName)), ct);
-        // Chủ bài xoá được bình luận trên bài mình (khớp DELETE /comments/{id} — TEST-251)
         var postIds = comments.Select(c => c.PostId).Distinct().ToList();
         var myPosts = (await db.Posts.AsNoTracking().Where(p => postIds.Contains(p.Id) && p.AuthorUserId == v.UserId).Select(p => p.Id).ToListAsync(ct)).ToHashSet();
         var list = new List<CommentDto>();
@@ -210,7 +195,6 @@ public sealed class NewsStore(NewsDbContext db, IEmployeeDirectory directory, IA
         return map;
     }
 
-    /// <summary>Đặt lại số cảm xúc / bình luận từ dữ liệu gốc (tránh lệch do đua).</summary>
     public async Task RecountReactionsAsync(TargetType type, Guid id, CancellationToken ct)
     {
         var n = await db.Reactions.CountAsync(r => r.TargetType == type && r.TargetId == id, ct);

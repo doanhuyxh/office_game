@@ -17,7 +17,6 @@ import type { IProjectDetail, MemberRole } from '../../types/project.types';
 const ROLE_OPTIONS: { value: MemberRole; label: string }[] = [{ value: 'Member', label: 'Thành viên' }, { value: 'Manager', label: 'Quản lý dự án' }];
 const roleLabel = (r: MemberRole) => ROLE_OPTIONS.find((o) => o.value === r)?.label ?? r;
 
-/** Thành viên + vai trò. Thành viên vào được kho tài liệu dự án; quản lý dự án quản lý kho, mốc, phân bổ. Luôn còn ≥ 1 quản lý. */
 export function MembersPanel({ d }: { d: IProjectDetail }) {
   const p = d.project;
   const employees = useEmployees().data ?? [];
@@ -41,7 +40,6 @@ export function MembersPanel({ d }: { d: IProjectDetail }) {
       )}
       <div className="grid grid-cols-1 gap-2">
         {d.members.map((m) => {
-          // Quản lý cuối cùng: back-end chặn đổi vai trò / bỏ — FE khoá sẵn để khỏi bấm vô ích.
           const lastManager = m.role === 'Manager' && managerCount <= 1;
           const changing = change.isPending && change.variables?.id === m.employeeId;
           return (

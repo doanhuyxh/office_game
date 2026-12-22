@@ -11,7 +11,6 @@ import type { ISettingsGroup } from '../../types/system.types';
 
 const MAX_BYTES = 1024 * 1024;
 
-/** Logo công ty (TEST-261): xem trước, tải lên (PNG / JPG / WebP ≤ 1 MB), xoá. Server kiểm loại + chữ ký file. */
 export function CompanyLogoCard({ group }: { group: ISettingsGroup }) {
   const { upload, remove } = useCompanyLogo();
   const input = useRef<HTMLInputElement>(null);

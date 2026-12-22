@@ -11,7 +11,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Assets.Features;
 
-/// <summary>Xuất Excel danh sách thiết bị và dịch vụ + ghế (HR).</summary>
 internal static class ExportEndpoints
 {
     private const string ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";

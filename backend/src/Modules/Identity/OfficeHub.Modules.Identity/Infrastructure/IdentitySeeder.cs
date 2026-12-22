@@ -17,7 +17,6 @@ public sealed class SeedSettings
     public string AdminFullName { get; set; } = "Quản trị hệ thống";
 }
 
-/// <summary>Khi khởi động: chạy migration (nếu bật), tạo các vai trò, tạo admin đầu tiên từ .env nếu chưa có.</summary>
 public sealed class IdentitySeeder(IServiceProvider sp, IConfiguration config, TimeProvider clock, ILogger<IdentitySeeder> log) : IHostedService
 {
     public async Task StartAsync(CancellationToken ct)

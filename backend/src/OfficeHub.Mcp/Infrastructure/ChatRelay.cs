@@ -7,13 +7,8 @@ using OfficeHub.BuildingBlocks.Office;
 
 namespace OfficeHub.Mcp.Infrastructure;
 
-/// <summary>
-/// Bot gửi tin chat qua Api (không qua hub SignalR) → báo Realtime phát tin tới client chat + HUD 3D (<see cref="ChatRelayRoute"/>).
-/// Tin đã lưu ở Api nên lỗi ở đây chỉ ghi log: người nhận vẫn thấy tin khi tải lại / mở lại hội thoại.
-/// </summary>
 public sealed class ChatRelay(IHttpClientFactory http, IOptions<ChatSettings> chat, ILogger<ChatRelay> log)
 {
-    /// <returns>true = Realtime đã nhận (tin hiện ngay cho người đang mở chat / trong văn phòng 3D).</returns>
     public async Task<bool> PublishAsync(JsonNode sendResult, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(chat.Value.McpRealtimeKey)) return false;

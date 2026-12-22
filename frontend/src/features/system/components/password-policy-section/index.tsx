@@ -13,7 +13,6 @@ const PASSWORD_FIELDS: ISettingsField[] = [
   { key: 'requireNonAlphanumeric', label: 'Bắt buộc có ký tự đặc biệt (vd ! @ # $)', kind: 'bool' },
 ];
 
-/** Mục Bảo mật → Mật khẩu & đăng nhập sai của tab Cấu hình (TEST-260). */
 export function PasswordPolicySection() {
   return (
     <DbSettingsSection group="password">

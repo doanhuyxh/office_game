@@ -27,23 +27,15 @@ import { MessageSearch } from '../message-search';
 const GROUP_GAP_MS = 5 * 60 * 1000;
 const NEAR_BOTTOM_PX = 120;
 
-/** Tuỳ biến khi nhúng ngoài trang /chat (khung chat văn phòng 3D — TEST-126). */
 export interface MessagePaneExtras {
-  /** Nút quay lại danh sách: 'mobile' (mặc định) = chỉ màn hình < md; 'always' = luôn hiện (khung hẹp); 'none' = ẩn. */
   back?: 'mobile' | 'always' | 'none';
-  /** Dòng phụ dưới tên (thay mô tả mặc định theo loại hội thoại). */
   subtitle?: ReactNode;
-  /** Nút thêm ở đầu khung, trước nút tìm (vd "Đi tới"). */
   headerActions?: ReactNode;
-  /** Dòng báo ngay dưới đầu khung (vd "Bạn vừa vào phòng … — đã mở kênh của phòng"). */
   notice?: ReactNode;
-  /** Chữ gợi ý ô soạn. */
   placeholder?: string;
-  /** false = không tự focus ô soạn khi mở. */
   autoFocus?: boolean;
 }
 
-/** Khung chat bên phải: tiêu đề, danh sách tin (cuộn, tải tin cũ), kéo-thả tệp, ô soạn. Đặt `key={conversation.id}` để đổi hội thoại là làm mới trạng thái. */
 export function MessagePane({ conversation, onBack, onLeft, back = 'mobile', subtitle, headerActions, notice, placeholder, autoFocus }: {
   conversation: IConversation; onBack: () => void; onLeft: () => void;
 } & MessagePaneExtras) {
@@ -76,7 +68,6 @@ export function MessagePane({ conversation, onBack, onLeft, back = 'mobile', sub
 
   const scrollToBottom = () => { const el = box.current; if (el) el.scrollTop = el.scrollHeight; };
 
-  // Sau mỗi lần danh sách đổi: vừa tải tin cũ → giữ nguyên vị trí đang đọc; đang ở cuối / tin của mình → trượt xuống cuối.
   const last = items[items.length - 1];
   useLayoutEffect(() => {
     const el = box.current;
@@ -88,8 +79,6 @@ export function MessagePane({ conversation, onBack, onLeft, back = 'mobile', sub
     } else if (stick.current) scrollToBottom();
   }, [items.length, last?.id, last?.local?.status, isLoading]);
 
-  // Nội dung cao lên SAU khi vẽ (ảnh tải xong, thêm hàng cảm xúc, tin sửa dài hơn — TEST-148): đang ở cuối thì bám xuống cuối;
-  // đang cuộn lên đọc tin cũ (stick = false) hoặc đang giữ vị trí khi tải tin cũ (snap) thì để nguyên.
   const content = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = content.current;
@@ -153,7 +142,6 @@ export function MessagePane({ conversation, onBack, onLeft, back = 'mobile', sub
     addFiles([...e.dataTransfer.files]);
   };
 
-  // Trình xem ảnh (TEST-147): mọi ảnh trong các tin đã tải (bỏ tin thu hồi / tin hệ thống), theo thứ tự thời gian; ảnh tin đang gửi không tải về
   const gallery = useMemo<ImageViewerItem[]>(() => items
     .filter((m) => !m.deleted && !isSystemMessage(m))
     .flatMap((m) => m.attachments.filter(isImage).map((a) => ({
@@ -193,7 +181,6 @@ export function MessagePane({ conversation, onBack, onLeft, back = 'mobile', sub
   });
 
   return (
-    // Container `pane`: ngăn cài đặt hội thoại (TEST-285) là cột phải khi khung ≥ 600 px, phủ cả khung khi hẹp (mobile, khung chat 3D)
     <div className="@container/pane relative flex h-full min-h-0" onDragEnter={onDragEnter} onDragOver={(e) => hasFiles(e) && e.preventDefault()} onDragLeave={onDragLeave} onDrop={onDrop}>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="flex items-center gap-3 border-b px-3 py-2.5">
@@ -222,14 +209,12 @@ export function MessagePane({ conversation, onBack, onLeft, back = 'mobile', sub
         {notice}
 
         {conversation.type === 'Room' && (
-          // Kênh phòng họp: thanh "Họp với AI" (TEST-83). Mở / kết thúc → tải lại tin để thấy tin hệ thống (chưa phát realtime).
           <AgentMeetingBar roomId={conversation.roomId} onOpen={() => setAgentDraft({ roomId: conversation.roomId })} onChange={() => void refetch()} />
         )}
 
         {searching && <MessageSearch conversationId={conversation.id} onClose={() => setSearching(false)} />}
 
         <div ref={box} onScroll={onScroll} className={cn('min-h-0 flex-1 overflow-y-auto px-3 py-2', searching && 'hidden')} data-testid="chat-messages">
-          {/* Thẻ con để ResizeObserver đo chiều cao nội dung; chỉ flex khi hiện ô trống (giữ gộp lề dọc giữa các tin như cũ). */}
           <div ref={content} className={cn('min-h-full', !isLoading && !isError && items.length === 0 && 'flex flex-col')}>
             {isLoading && <Spinner />}
             {isError && (

@@ -30,7 +30,6 @@ export const assetKeys = {
   templateFields: ['assets', 'template-fields'] as const,
 };
 
-/** Link tải Excel (GET, cookie cùng origin) — dùng với `downloadUrl` (@/utils/money). */
 export const assetExcelUrl = { devices: `${base}/export/devices`, services: `${base}/export/services` };
 
 export const assetApi = {
@@ -82,7 +81,7 @@ export const assetApi = {
   attachments: (deviceId: string) => http<IDeviceAttachment[]>(`${base}/devices/${deviceId}/attachments`),
   attachmentUrl: (id: string, download: boolean) => http<{ url: string }>(`${base}/attachments/${id}/url${download ? '?download=true' : ''}`),
   deleteAttachment: (id: string) => http<void>(`${base}/attachments/${id}`, { method: 'DELETE' }),
-  /** Xin link → trình duyệt PUT thẳng lên S3 (đúng Content-Type) → xác nhận. */
+  /* PUT lên link presigned S3 phải gửi đúng Content-Type server trả. */
   uploadAttachment: async (deviceId: string, kind: AttachmentKind, file: File) => {
     const t = await httpPost<{ id: string; uploadUrl: string; contentType: string }>(`${base}/devices/${deviceId}/attachments`,
       { kind, fileName: file.name, contentType: file.type || null, size: file.size });
@@ -94,7 +93,6 @@ export const assetApi = {
   myHandovers: () => http<IHandover[]>(`${base}/handovers/my`),
   handovers: (unconfirmed: boolean) => http<IHandover[]>(`${base}/handovers${unconfirmed ? '?unconfirmed=true' : ''}`),
   confirmHandover: (id: string) => httpPost<IHandover>(`${base}/handovers/${id}/confirm`),
-  /** File Word biên bản (GET, cookie cùng origin) — dùng với `downloadUrl`. */
   handoverDocxUrl: (id: string) => `${base}/handovers/${id}/docx`,
 
   settings: () => http<IAssetSettings>(`${base}/settings`),

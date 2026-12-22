@@ -27,7 +27,7 @@ public class AiAlertRulesTests
     public void Errors_need_count_and_majority()
     {
         Assert.Equal([AiAlertRules.Errors], Rules(S(total: 30, errors: 20)));
-        Assert.Empty(Rules(S(total: 40, errors: 20))); // đúng 50 % → chưa báo
+        Assert.Empty(Rules(S(total: 40, errors: 20)));
         Assert.Empty(Rules(S(total: 19, errors: 19)));
     }
 
@@ -38,7 +38,7 @@ public class AiAlertRulesTests
     public void Approval_only_alerts_for_bot_accounts()
     {
         Assert.Equal([AiAlertRules.BotApproval], Rules(S(total: 3, writes: 1, approvals: 1), isBot: true));
-        Assert.Empty(Rules(S(total: 3, writes: 1, approvals: 1), isBot: false)); // người thật duyệt qua Claude: hợp lệ
+        Assert.Empty(Rules(S(total: 3, writes: 1, approvals: 1), isBot: false));
     }
 
     [Fact]
@@ -62,8 +62,6 @@ public class AiAlertRulesTests
         Assert.False(AiAlertRules.InCooldown(now.AddMinutes(-60), now));
     }
 
-    // ---- Ngưỡng chỉnh được (TEST-232) ----
-
     [Fact]
     public void Default_thresholds_match_original_constants()
     {
@@ -81,11 +79,10 @@ public class AiAlertRulesTests
         string[] R(AiWindowStats s, bool bot = false) => AiAlertRules.Evaluate(s, bot, t).Select(h => h.Rule).ToArray();
         Assert.Equal([AiAlertRules.Blocked], R(S(total: 3, blocked: 3)));
         Assert.Empty(R(S(total: 3, blocked: 2)));
-        Assert.Equal([AiAlertRules.Errors], R(S(total: 20, errors: 5))); // 25 % > 20 %
-        Assert.Empty(R(S(total: 25, errors: 5))); // đúng 20 % → chưa báo
+        Assert.Equal([AiAlertRules.Errors], R(S(total: 20, errors: 5)));
+        Assert.Empty(R(S(total: 25, errors: 5)));
         Assert.Equal([AiAlertRules.BurstWrites], R(S(total: 10, writes: 10)));
         Assert.Equal([AiAlertRules.ChatSpam], R(S(total: 4, chats: 4)));
-        // Ngưỡng cao hơn mặc định → hoạt động mặc định vốn báo nay không báo.
         var high = AiAlertThresholds.Default with { Blocked = 50 };
         Assert.Empty(AiAlertRules.Evaluate(S(total: 12, blocked: 10), false, high));
     }

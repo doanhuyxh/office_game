@@ -12,10 +12,8 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Attendance.Features.Check;
 
-/// <summary>source = "web" | "office3d". Gọi bằng token AI (MCP) thì server bỏ qua source: luôn Mcp + Remote.</summary>
 public sealed record CheckRequest(string? Source);
 
-/// <summary>Nút chấm công (web + văn phòng 3D). Một nút đổi trạng thái vào ↔ ra; giờ và IP do server ghi.</summary>
 internal static class CheckEndpoints
 {
     private static readonly TimeSpan Debounce = TimeSpan.FromMinutes(1);
@@ -58,7 +56,6 @@ internal static class CheckEndpoints
             WorkDate = today,
             Type = last?.Type == PunchType.In ? PunchType.Out : PunchType.In,
             Source = viaAi ? PunchSource.Mcp : req.Source?.ToLowerInvariant() == "office3d" ? PunchSource.Office3D : PunchSource.Web,
-            // Qua MCP, IP là của máy chủ MCP chứ không phải của nhân viên → không thể biết có ở văn phòng hay không.
             WorkMode = !viaAi && net.IsOnsite(http.Connection.RemoteIpAddress) ? WorkMode.Onsite : WorkMode.Remote,
             Ip = http.Connection.RemoteIpAddress?.ToString(),
             UserAgent = http.Request.Headers.UserAgent.ToString() is { Length: > 0 } ua ? ua[..Math.Min(ua.Length, 512)] : null,

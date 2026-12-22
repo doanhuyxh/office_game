@@ -14,7 +14,6 @@ import { assetApi } from '../../api/asset.api';
 import { useAssetMutation, useCategories } from '../../hooks/useAssets';
 import type { ICategory, ICategoryRequest } from '../../types/asset.types';
 
-/** Tab Danh mục (HR): loại thiết bị — mã loại là tiền tố của mã thiết bị (TB-MT-00001), số tháng khấu hao mặc định — và mẫu Word biên bản giao nhận. */
 export function CategoriesTab({ creating, onCreatedClose }: { creating: boolean; onCreatedClose: () => void }) {
   const { data = [], isLoading } = useCategories();
   const [edit, setEdit] = useState<ICategory | null>(null);
@@ -54,7 +53,6 @@ function CategoryDialog({ open, category, onClose }: { open: boolean; category: 
     setForm(category ? {
       code: category.code, name: category.name, sortOrder: category.sortOrder, isActive: category.isActive, depreciationMonths: category.depreciationMonths,
     } : blank);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, category?.id]);
   const errors = fieldErrors(save.error);
   return (

@@ -16,7 +16,6 @@ import { QuoteFormDialog } from '../quote-form-dialog';
 import { QuoteLinkIcon } from '../quote-links';
 import { QuoteSettingsDialog } from '../quote-settings-dialog';
 
-/** Danh sách báo giá (bản mới nhất; lọc trạng thái để xem bản đã thay / huỷ). Cấu hình: ngưỡng chiết khấu + mẫu Word. */
 export function QuotesTab({ creating, onCreatedClose, onOpen }: { creating: boolean; onCreatedClose: () => void; onOpen: (id: string) => void }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<QuoteStatus | null>(null);

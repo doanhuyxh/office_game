@@ -1,4 +1,3 @@
-// Dừng phiên CLI (kể cả Windows) và job kết thúc sau khi runner đã đóng DB để khởi động lại
 import { expect, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

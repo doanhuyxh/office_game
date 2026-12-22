@@ -17,7 +17,6 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-/** Thao tác (tool MCP) dùng nhiều nhất + ứng dụng AI (+ IP khi xem một người). */
 export function AiUsageBreakdown({ data, single }: { data: IAiUsageReport; single?: boolean }) {
   return (
     <div className={`grid grid-cols-1 gap-4 ${data.ips ? 'xl:grid-cols-3' : 'xl:grid-cols-2'}`}>

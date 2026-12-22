@@ -5,7 +5,6 @@ import { AuthorAvatar } from '../author-avatar';
 import { MediaGrid } from '../media-grid';
 import { RichContent } from '../rich-content';
 
-/** Bài gốc nằm trong bài chia sẻ. `post` null = người xem không xem được bài gốc (phạm vi khác) hoặc bài đã bị xoá / ẩn. */
 export function SharedPost({ post }: { post: IPost | null | undefined }) {
   if (!post) {
     return (

@@ -2,7 +2,6 @@ import { Copy, Download } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 
-/** Mã dự phòng chỉ hiện MỘT lần (server không trả lại) → sao chép / tải về ngay. */
 export function RecoveryCodesPanel({ codes, userName }: { codes: string[]; userName?: string }) {
   const text = codes.join('\n');
   const copy = () =>

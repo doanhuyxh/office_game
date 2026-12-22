@@ -1,4 +1,3 @@
-// Bắt bù lúc khởi động (TEST-158): Runner.catchUp với MCP giả — chỉ khâu xếp hàng, không chạy CLI (luồng start → chạy job ở flow.test.ts).
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,9 +22,7 @@ const row = (n: number, over: Record<string, unknown> = {}) => ({
 });
 
 const root = mkdtempSync(join(tmpdir(), 'runner-catchup-'));
-/** Kết quả `list_my_tasks` của MCP giả; null = tool báo lỗi. */
 let mine: unknown[] | null = [];
-/** `get_task` của việc: mặc định vẫn giao cho agent; ghi đè theo id để giả việc vừa bị giao người khác. */
 const taskOver: Record<string, Record<string, unknown>> = {};
 const calls: string[] = [];
 let mcp: ReturnType<typeof Bun.serve>;
@@ -74,7 +71,6 @@ beforeEach(() => {
   for (const k of Object.keys(taskOver)) delete taskOver[k];
 });
 
-/** Runner + runner.db mới, agent NV120 coi như đã qua `doctor`. */
 function setup() {
   const raw = baseRaw();
   raw.officehub.mcp_url = `http://localhost:${mcp.port}/mcp`;
@@ -85,7 +81,7 @@ function setup() {
   const s = runner.agents.get('NV120')!;
   s.enabled = true;
   s.employeeId = 'emp-1';
-  s.cfg.projects[0]!.projectId = P; // `doctor` đã đổi mã dự án TEST → id (TEST-200)
+  s.cfg.projects[0]!.projectId = P;
   const queued = () =>
     store.db
       .query<{ label: string }, []>(`SELECT task_code AS label FROM jobs WHERE status = 'queued' ORDER BY id`)
@@ -108,7 +104,7 @@ describe('Runner.catchUp', () => {
     expect(queued()).toEqual(['TEST-7', 'TEST-5']);
     const job = store.claimNext(1, ['NV120'])!;
     expect(job).toMatchObject({ agent: 'NV120', key: id(7), label: 'TEST-7', project_id: P, kind: 'task' });
-    expect(calls.filter((c) => c === 'get_task').length).toBe(2); // chỉ hỏi lại việc được chọn
+    expect(calls.filter((c) => c === 'get_task').length).toBe(2);
   });
 
   test('việc đã có job chờ (tin Telegram tồn / job dở được đưa lại) → gộp, không tạo job thứ hai; chạy lại lần nữa cũng không', async () => {
@@ -186,7 +182,7 @@ describe('Runner.catchUp', () => {
           headers: { host: '127.0.0.1:7498', 'x-runner-ui': '1' },
         }),
       );
-    expect((await post()).status).toBe(409); // runner tắt
+    expect((await post()).status).toBe(409);
     runner.startedAt = new Date().toISOString();
     const [a, b] = await Promise.all([post(), post()]);
     expect([a.status, b.status].sort()).toEqual([200, 409]);

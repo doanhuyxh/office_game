@@ -14,7 +14,6 @@ const SMTP_FIELDS: ISettingsField[] = [
   { key: 'checkCertificateRevocation', label: 'Kiểm tra thu hồi chứng chỉ TLS', kind: 'bool', hint: 'Nên bật. Chỉ tắt khi máy chủ báo "incomplete certificate revocation check".' },
 ];
 
-/** Mục Hạ tầng → Email (SMTP) của tab Cấu hình (TEST-41): khung "Đang dùng" + tình trạng (TEST-235, trước là tab riêng) trên form cấu hình. */
 export function SmtpSettingsSection() {
   return (
     <DbSettingsSection group="smtp">

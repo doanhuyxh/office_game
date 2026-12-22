@@ -1,4 +1,3 @@
-// Public API của module Tin nhắn (chat).
 export { ChatProvider } from './components/chat-provider';
 export { ChatButton } from './components/chat-button';
 export { ConversationList, ConversationIcon } from './components/conversation-list';

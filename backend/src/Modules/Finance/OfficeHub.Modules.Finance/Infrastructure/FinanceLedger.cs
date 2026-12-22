@@ -6,7 +6,6 @@ using OfficeHub.Modules.Projects.Contracts;
 
 namespace OfficeHub.Modules.Finance.Infrastructure;
 
-/// <summary>Cài đặt <see cref="IFinanceLedger"/>: cùng quy tắc kiểm tra với màn ghi sổ (<see cref="LedgerEndpoints.ValidateAsync"/>).</summary>
 internal sealed class FinanceLedger(FinanceDbContext db, FinanceClock clock, IProjectDirectory projects) : IFinanceLedger
 {
     public async Task<LedgerWriteResult> RecordIncomeAsync(LedgerIncome x, CancellationToken ct = default)

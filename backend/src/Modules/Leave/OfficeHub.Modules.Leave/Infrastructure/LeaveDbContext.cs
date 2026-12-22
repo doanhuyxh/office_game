@@ -54,7 +54,6 @@ public sealed class DesignTimeFactory : IDesignTimeDbContextFactory<LeaveDbConte
             .UseNpgsql("Host=localhost;Database=design_time", o => o.MigrationsHistoryTable("__ef_migrations", LeaveDbContext.Schema)).Options);
 }
 
-/// <summary>Migration + 4 loại phép mặc định lần đầu.</summary>
 internal sealed class LeaveSeeder(IServiceProvider sp, IConfiguration config) : IHostedService
 {
     public async Task StartAsync(CancellationToken ct)

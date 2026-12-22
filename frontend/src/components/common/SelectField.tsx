@@ -9,7 +9,6 @@ export interface SelectOption {
   label: string;
 }
 
-/** Label + Select (shadcn). `allowEmpty` thêm lựa chọn "— Không —" (giá trị null). */
 export function SelectField({ id, label, value, onChange, options, allowEmpty, emptyLabel = '— Không —', error, placeholder, disabled }: {
   id: string;
   label: string;

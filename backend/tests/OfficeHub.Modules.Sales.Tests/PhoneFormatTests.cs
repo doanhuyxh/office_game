@@ -2,22 +2,21 @@ using OfficeHub.BuildingBlocks.Text;
 
 namespace OfficeHub.Modules.Sales.Tests;
 
-/// <summary>TEST-320: SĐT khách hàng / người liên hệ lưu E.164 (libphonenumber), tìm kiếm khớp mọi cách gõ.</summary>
 public class PhoneFormatTests
 {
     [Theory]
-    [InlineData("0912345678", "+84912345678")]           // VN di động
+    [InlineData("0912345678", "+84912345678")]
     [InlineData("0912 345 678", "+84912345678")]
     [InlineData("(+84) 912.345.678", "+84912345678")]
     [InlineData("+84 912-345-678", "+84912345678")]
-    [InlineData("84912345678", "+84912345678")]          // thiếu dấu +
-    [InlineData("0084912345678", "+84912345678")]        // tiền tố quốc tế 00
-    [InlineData("+84 0912 345 678", "+84912345678")]     // thừa số 0 sau mã quốc gia
-    [InlineData("0243 456 7890", "+842434567890")]       // VN cố định Hà Nội
-    [InlineData("02838221234", "+842838221234")]         // VN cố định TP.HCM
-    [InlineData("+65 9123 4567", "+6591234567")]         // Singapore
-    [InlineData("+1 (415) 555-2671", "+14155552671")]    // Mỹ
-    [InlineData("+44 20 7946 0958", "+442079460958")]    // Anh
+    [InlineData("84912345678", "+84912345678")]
+    [InlineData("0084912345678", "+84912345678")]
+    [InlineData("+84 0912 345 678", "+84912345678")]
+    [InlineData("0243 456 7890", "+842434567890")]
+    [InlineData("02838221234", "+842838221234")]
+    [InlineData("+65 9123 4567", "+6591234567")]
+    [InlineData("+1 (415) 555-2671", "+14155552671")]
+    [InlineData("+44 20 7946 0958", "+442079460958")]
     public void Normalizes_to_E164(string raw, string expected)
     {
         var r = PhoneFormat.Normalize(raw);
@@ -33,11 +32,11 @@ public class PhoneFormatTests
 
     [Theory]
     [InlineData("12345")]
-    [InlineData("091234")]          // quá ngắn
-    [InlineData("09123456789012")]  // quá dài
-    [InlineData("0112345678")]      // đầu số VN không tồn tại
+    [InlineData("091234")]
+    [InlineData("09123456789012")]
+    [InlineData("0112345678")]
     [InlineData("abc0912345678")]
-    [InlineData("+999 123 456 789")] // mã quốc gia không tồn tại
+    [InlineData("+999 123 456 789")]
     public void Rejects_invalid(string raw)
     {
         var r = PhoneFormat.Normalize(raw);
@@ -53,7 +52,7 @@ public class PhoneFormatTests
     [InlineData("+84 912 345 678", "912345678")]
     [InlineData("84912345678", "912345678")]
     [InlineData("912 345", "912345")]
-    [InlineData("0912", "912")]       // < 4 chữ số sau khi bỏ tiền tố → null (xem test dưới)
+    [InlineData("0912", "912")]
     [InlineData("00659123", "659123")]
     public void Search_digits_strip_prefixes(string term, string expected)
     {

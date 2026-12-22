@@ -15,10 +15,8 @@ import type { AccountMode, IEmployee } from '../../types/employee.types';
 import { GRANTABLE_ROLES, ROLE_LABEL } from '../../utils/labels';
 import { todayVn } from '@/utils/date';
 
-// Nạp lười để tránh vòng import employees ↔ assets (assets dùng danh sách nhân viên) và giữ trang Tài sản ở chunk riêng.
 const EmployeeHoldings = lazy(() => import('@/features/assets').then((m) => ({ default: m.EmployeeHoldings })));
 
-/** Chọn vai trò (employee luôn có). Chỉ admin thấy lựa chọn "admin". */
 function RolePicker({ value, onChange }: { value: string[]; onChange: (r: string[]) => void }) {
   const { data: me } = useMe();
   const roles = GRANTABLE_ROLES.filter((r) => r !== 'admin' || hasRole(me, 'admin'));
@@ -38,7 +36,6 @@ function RolePicker({ value, onChange }: { value: string[]; onChange: (r: string
   );
 }
 
-/** Hiện mật khẩu tạm MỘT LẦN để HR gửi cho nhân viên. */
 export function TempPasswordDialog({ open, onOpenChange, userName, password }: {
   open: boolean; onOpenChange: (o: boolean) => void; userName: string; password: string;
 }) {
@@ -68,10 +65,6 @@ export function TempPasswordDialog({ open, onOpenChange, userName, password }: {
   );
 }
 
-/**
- * Cấp tài khoản: mời qua email hoặc mật khẩu tạm.
- * Mật khẩu tạm được trả lên component cha qua onTempPassword (dialog này đóng ngay khi tạo xong).
- */
 export function CreateAccountDialog({ open, onOpenChange, employee, onTempPassword }: {
   open: boolean; onOpenChange: (o: boolean) => void; employee: IEmployee | null;
   onTempPassword: (userName: string, password: string) => void;
@@ -87,7 +80,6 @@ export function CreateAccountDialog({ open, onOpenChange, employee, onTempPasswo
     setMode(employee.email ? 'invite' : 'password');
     setUserName(employee.code);
     setRoles([]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, employee?.id]);
 
   if (!employee) return null;
@@ -147,7 +139,6 @@ export function CreateAccountDialog({ open, onOpenChange, employee, onTempPasswo
   );
 }
 
-/** Đổi vai trò tài khoản. */
 export function RolesDialog({ open, onOpenChange, employee }: { open: boolean; onOpenChange: (o: boolean) => void; employee: IEmployee | null }) {
   const setRolesM = useSetRoles();
   const [roles, setRoles] = useState<string[]>([]);
@@ -179,7 +170,6 @@ export function RolesDialog({ open, onOpenChange, employee }: { open: boolean; o
   );
 }
 
-/** Chọn ngày nghỉ việc. */
 export function ResignDialog({ open, onOpenChange, employee, onConfirm, pending }: {
   open: boolean; onOpenChange: (o: boolean) => void; employee: IEmployee | null; onConfirm: (leftAt: string) => void; pending: boolean;
 }) {

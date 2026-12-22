@@ -1,13 +1,10 @@
 import { fold } from '@/components/common/SearchSelectField';
 import type { IMember, ITask, ITaskColumn } from '../types/project.types';
 
-/** Chế độ xem tab Công việc (TEST-192): bảng cột (kanban) / danh sách. */
 export type TaskView = 'board' | 'list';
 export type TaskGroupBy = 'status' | 'assignee' | 'due' | 'none';
 export type TaskSort = 'rank' | 'dueAsc' | 'dueDesc';
-/** Lọc hạn: quá hạn / 7 ngày tới (chưa xong) / chưa có hạn. */
 export type TaskDueFilter = 'all' | 'overdue' | 'week' | 'none';
-/** Lọc người làm: 'all' / 'none' (chưa giao) / employeeId. */
 export interface ITaskListFilter { search: string; columnId: string; assignee: string; due: TaskDueFilter; mine: boolean }
 
 export const EMPTY_FILTER: ITaskListFilter = { search: '', columnId: 'all', assignee: 'all', due: 'all', mine: false };
@@ -18,14 +15,12 @@ export const GROUP_LABEL: Record<TaskGroupBy, string> = { status: 'Trạng thái
 export const SORT_LABEL: Record<TaskSort, string> = { rank: 'Thứ tự bảng', dueAsc: 'Hạn gần nhất', dueDesc: 'Hạn xa nhất' };
 export const DUE_LABEL: Record<TaskDueFilter, string> = { all: 'Tất cả', overdue: 'Quá hạn', week: '7 ngày tới', none: 'Chưa có hạn' };
 
-/** "yyyy-MM-dd" + n ngày (so sánh chuỗi ngày, không lệch múi giờ). */
 function addDays(day: string, n: number) {
   const d = new Date(`${day}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
 
-/** Lọc trên dữ liệu `useTasks` (client — không gọi API). `today` = ngày hôm nay giờ VN (yyyy-MM-dd). */
 export function filterTasks(tasks: ITask[], f: ITaskListFilter, myEmployeeId: string | null, today: string) {
   const q = fold(f.search.trim());
   const weekEnd = addDays(today, 7);
@@ -40,7 +35,6 @@ export function filterTasks(tasks: ITask[], f: ITaskListFilter, myEmployeeId: st
       || (f.due === 'week' && !t.done && !!t.dueOn && t.dueOn >= today && t.dueOn <= weekEnd)));
 }
 
-/** Sắp xếp: thứ tự bảng (rank, như kanban) / hạn tăng / giảm — việc không hạn luôn ở cuối, cùng hạn giữ thứ tự bảng. */
 export function sortTasks(tasks: ITask[], sort: TaskSort) {
   const byRank = (a: ITask, b: ITask) => a.rank - b.rank;
   if (sort === 'rank') return [...tasks].sort(byRank);
@@ -53,9 +47,7 @@ export function sortTasks(tasks: ITask[], sort: TaskSort) {
 
 export interface ITaskGroup {
   key: string; label: string;
-  /** Màu chấm (nhóm theo trạng thái). */
   color?: string;
-  /** Nhóm của cột hoàn thành → thu gọn sẵn. */
   isDone?: boolean;
   tasks: ITask[];
 }
@@ -65,10 +57,6 @@ const DUE_GROUPS = [
   { key: 'none', label: 'Chưa có hạn' }, { key: 'done', label: 'Đã xong' },
 ] as const;
 
-/**
- * Chia nhóm (đã lọc + sắp xếp trước). Theo trạng thái: thứ tự nhóm = thứ tự cột của dự án (kể cả cột tự đặt), nhóm trống vẫn hiện
- * khi không lọc trạng thái — giữ đủ quy trình như ảnh thiết kế; theo người làm: thứ tự thành viên, "Chưa giao" cuối; theo hạn: các khoảng cố định.
- */
 export function groupTasks(tasks: ITask[], by: TaskGroupBy, columns: ITaskColumn[], members: IMember[], today: string, keepEmpty: boolean): ITaskGroup[] {
   if (by === 'none') return [{ key: 'all', label: 'Tất cả', tasks }];
   if (by === 'status') {
@@ -92,7 +80,6 @@ export function groupTasks(tasks: ITask[], by: TaskGroupBy, columns: ITaskColumn
     .filter((g) => g.tasks.length > 0);
 }
 
-/** Đọc / ghi localStorage bọc try/catch (trình duyệt chặn lưu trữ → dùng mặc định). */
 export function readStored<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
   try {
     const v = localStorage.getItem(key);
@@ -100,5 +87,5 @@ export function readStored<T extends string>(key: string, allowed: readonly T[],
   } catch { return fallback; }
 }
 export function writeStored(key: string, value: string) {
-  try { localStorage.setItem(key, value); } catch { /* bỏ qua: trình duyệt chặn lưu trữ */ }
+  try { localStorage.setItem(key, value); } catch { }
 }

@@ -15,10 +15,6 @@ export interface RunOutcome extends ExecResult {
   durationSec: number;
 }
 
-/**
- * Chạy CLI của agent trong worktree. Tiến trình tách nhóm (detached) → hết giờ / huỷ thì SIGTERM cả process group, 10 giây sau SIGKILL
- * (Windows: `taskkill` cả cây, xem {@link killTree}; CLI agent hay sinh tiến trình con: dotnet, bun, git…). stdout / stderr ghi ra {jobDir}/output.log (đã che bí mật).
- */
 export function runExecutor(ctx: ExecContext, env: Record<string, string>, signal?: AbortSignal): Promise<RunOutcome> {
   const adapter: Adapter = adapters[ctx.exec.kind];
   const cmd = adapter.command(ctx);
@@ -41,7 +37,6 @@ export function runExecutor(ctx: ExecContext, env: Record<string, string>, signa
       timedOut = true;
       killGroup();
     }, ctx.exec.timeoutMin * 60_000);
-    // Đã huỷ từ lúc chuẩn bị (trước khi CLI chạy) → sự kiện `abort` không bắn lại
     if (signal?.aborted) killGroup();
     else signal?.addEventListener('abort', killGroup, { once: true });
     createInterface({ input: child.stdout! }).on('line', (line) => {
@@ -50,12 +45,9 @@ export function runExecutor(ctx: ExecContext, env: Record<string, string>, signa
       adapter.parseLine(line, r);
       if (ctx.onActivity && adapter.activity) for (const a of adapter.activity(line, ctx.cwd)) ctx.onActivity(a);
       if (extract) {
-        // Lỗi khi tách / gửi sự kiện xem trực tiếp không được làm hỏng job
         try {
           for (const e of extract(line)) ctx.onEvent!(e);
-        } catch {
-          /* bỏ qua */
-        }
+        } catch {}
       }
     });
     child.stderr!.on('data', (d: Buffer) => logFile.write('[stderr] ' + redact(d.toString())));
@@ -68,7 +60,6 @@ export function runExecutor(ctx: ExecContext, env: Record<string, string>, signa
       clearTimeout(timer);
       if (killTimer) clearTimeout(killTimer);
       adapter.finish?.(tail, r, env.HOME);
-      // CLI không báo model → ghi model cấu hình, đánh dấu để bình luận / report ghi "(cấu hình)".
       if (!r.model && ctx.exec.model) {
         r.model = ctx.exec.model;
         r.modelFromConfig = true;

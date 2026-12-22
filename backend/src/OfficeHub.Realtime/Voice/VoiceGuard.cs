@@ -4,10 +4,6 @@ using OfficeHub.Realtime.Simulation;
 
 namespace OfficeHub.Realtime.Voice;
 
-/// <summary>
-/// Giữ voice khớp vị trí: ai đã ra khỏi phòng (kênh tại vị trí khác room đã cấp token) quá <see cref="Grace"/> thì bị đẩy khỏi room LiveKit.
-/// Client tử tế tự đổi kênh trong ~0,5 giây; guard chỉ để client bị sửa không ở lại nghe lén. Rời văn phòng / bị kick → cũng đẩy khỏi voice.
-/// </summary>
 public sealed class VoiceGuard(Presence presence, OfficeMap map, IOptions<LiveKitSettings> options, TimeProvider clock, ILogger<VoiceGuard> log) : BackgroundService
 {
     public static readonly TimeSpan Grace = TimeSpan.FromSeconds(3);
@@ -15,7 +11,6 @@ public sealed class VoiceGuard(Presence presence, OfficeMap map, IOptions<LiveKi
         ? new RoomServiceClient(options.Value.ApiHttpUrl, options.Value.ApiKey!, options.Value.ApiSecret!)
         : null;
 
-    /// <summary>Đẩy <paramref name="identity"/> khỏi room (không chờ; không có trong room thì bỏ qua).</summary>
     public void Kick(string room, string identity)
     {
         if (_rooms is null) return;
@@ -28,7 +23,6 @@ public sealed class VoiceGuard(Presence presence, OfficeMap map, IOptions<LiveKi
             }
             catch (Exception ex)
             {
-                // not_found (đã tự rời / room đã đóng) là bình thường
                 log.LogDebug(ex, "Không đẩy được {User} khỏi voice {Room}", identity, room);
             }
         });

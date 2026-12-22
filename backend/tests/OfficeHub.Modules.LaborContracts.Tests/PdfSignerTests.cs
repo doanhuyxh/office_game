@@ -7,7 +7,6 @@ namespace OfficeHub.Modules.LaborContracts.Tests;
 
 public class PdfSignerTests
 {
-    // PNG 1×1 trong suốt (ảnh chữ ký tối giản)
     private static readonly byte[] Png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
 
     private static byte[] OnePagePdf()

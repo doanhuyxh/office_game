@@ -10,7 +10,6 @@ export interface IReportEmployee {
   leftAt: string | null;
 }
 
-/** Khớp OvertimePayRow (Reporting). Tiền null = thiếu hợp đồng / lương. */
 export interface IOvertimePayRow {
   employee: IReportEmployee;
   contractNumber: string | null;
@@ -47,11 +46,9 @@ export interface IOvertimePayReport {
   lines: IOvertimePayLine[];
   totalMinutes: number;
   totalAmount: number;
-  /** Số người có giờ tăng ca nhưng thiếu hợp đồng / lương — không nằm trong `totalAmount` (TEST-316). */
   missingSalaryRows: number;
 }
 
-/** Khớp LeavePayoutRow. payoutDue = đã nghỉ việc (phải trả); false = ước tính. */
 export interface ILeavePayoutRow {
   employee: IReportEmployee;
   year: number;
@@ -71,7 +68,6 @@ export interface ILeavePayoutRow {
   warning: string | null;
 }
 
-/** Trang tiền tăng ca: chỉ người có tăng ca trong tháng; `totalMinutes` / `totalAmount` là tổng cả tháng (không chỉ trang). */
 export interface IOvertimePayPage extends IPaged<IOvertimePayRow> {
   month: string;
   totalMinutes: number;
@@ -79,17 +75,13 @@ export interface IOvertimePayPage extends IPaged<IOvertimePayRow> {
   missingSalaryRows: number;
 }
 
-/** Trang phép năm → tiền; `due` = người đã nghỉ việc trong năm còn phép phải trả (toàn bộ, không theo trang). */
 export interface ILeavePayoutPage extends IPaged<ILeavePayoutRow> {
   due: ILeavePayoutRow[];
 }
 
-// ---------- Sử dụng trợ lý AI (module Audit: /api/audit/ai-usage) ----------
-
 export type AiUsageKind = 'tool' | 'api';
 export type AiUsageSort = 'total' | 'writes' | 'errors' | 'blocked' | 'ips' | 'last' | 'name';
 
-/** Bộ lọc chung: from / to = yyyy-MM-dd (lịch VN). */
 export interface IAiUsageFilter {
   from: string;
   to: string;
@@ -98,7 +90,6 @@ export interface IAiUsageFilter {
   kind?: AiUsageKind | null;
 }
 
-/** Khớp AiUsageSummary. errors = status ≥ 400 trừ bị chặn; blocked = 403 + 429. */
 export interface IAiUsageSummary {
   total: number;
   users: number;
@@ -110,7 +101,6 @@ export interface IAiUsageSummary {
 }
 
 export interface IAiUsageDay { date: string; total: number; errors: number; blocked: number }
-/** tool null = gọi API trực tiếp bằng token. errors = mọi status ≥ 400. */
 export interface IAiUsageTool { tool: string | null; total: number; errors: number; users: number }
 export interface IAiUsageClient { clientName: string; total: number; users: number }
 export interface IAiUsageIp { ip: string; total: number; lastAt: string }
@@ -122,7 +112,6 @@ export interface IAiUsageReport {
   daily: IAiUsageDay[];
   byTool: IAiUsageTool[];
   byClient: IAiUsageClient[];
-  /** Chỉ khi lọc một người. */
   ips: IAiUsageIp[] | null;
 }
 
@@ -144,10 +133,8 @@ export interface IAiUsageUserRow {
 
 export type IAiUsageUsersPage = IPaged<IAiUsageUserRow>;
 
-/** Luật cảnh báo AI (AiAlertRules ở module Audit). */
 export type AiAlertRule = 'blocked' | 'errors' | 'burst_writes' | 'bot_approval' | 'chat_spam';
 
-/** Cảnh báo trợ lý AI bất thường (AiAlertDto, `GET /api/audit/ai-alerts`). */
 export interface IAiAlert {
   id: string;
   createdAt: string;
@@ -159,7 +146,6 @@ export interface IAiAlert {
   rule: AiAlertRule | string;
   title: string;
   body: string;
-  /** Số lệnh khớp luật / tổng lệnh trong cửa sổ (mặc định 15 phút, admin chỉnh — TEST-232). */
   count: number;
   total: number;
   windowStart: string;
@@ -168,11 +154,9 @@ export interface IAiAlert {
 
 export type IAiAlertPage = IPaged<IAiAlert>;
 
-/** Ngưỡng cảnh báo AI chỉnh được (TEST-232, `PUT /api/audit/ai-alert-settings`). `bot_approval` luôn bật, không có ngưỡng. */
 export interface IAiAlertSettingsRequest {
   blockedThreshold: number;
   errorsThreshold: number;
-  /** Lỗi phải chiếm HƠN số % này trên tổng lệnh. */
   errorsPercent: number;
   burstWritesThreshold: number;
   chatSpamThreshold: number;
@@ -180,15 +164,11 @@ export interface IAiAlertSettingsRequest {
   cooldownMinutes: number;
 }
 
-/** `GET /api/audit/ai-alert-settings` (chỉ admin trên web). */
 export interface IAiAlertSettings extends IAiAlertSettingsRequest {
-  /** Chưa ai chỉnh / đã khôi phục mặc định. */
   isDefault: boolean;
   updatedAt: string | null;
   updatedByName: string | null;
   defaults: IAiAlertSettingsRequest;
-  /** Khoảng cho phép theo tên trường (min / max). */
   ranges: Record<keyof IAiAlertSettingsRequest, { min: number; max: number }>;
-  /** Chu kỳ quét của job (phút, cố định). */
   intervalMinutes: number;
 }

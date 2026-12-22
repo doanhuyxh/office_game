@@ -1,10 +1,5 @@
 import raw from '@shared/avatar-catalog.json';
 
-/**
- * Ngoại hình nhân vật (lưu theo tài khoản ở Identity, gửi qua hub dạng chuỗi JSON). Danh mục `shared/avatar-catalog.json`
- * sinh bởi `scripts/dev/import-characters.ts`, dùng chung với BE (Identity AvatarCatalog kiểm tra khi lưu).
- * Màu = chỉ số trong bảng màu, null = màu gốc của model. Không phụ thuộc Three.js (editor + engine dùng chung).
- */
 export type BodyType = 'male' | 'female';
 export const SLOTS = ['head', 'top', 'bottom', 'shoes'] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -37,7 +32,6 @@ export interface AvatarCatalog {
 export const AVATAR_CATALOG = raw as unknown as AvatarCatalog;
 export const DEFAULT_LOOK: AvatarLook = AVATAR_CATALOG.default;
 
-/** Bảng màu dùng cho từng ô màu. */
 export const paletteOf = (k: ColorKey): string[] => {
   const p = AVATAR_CATALOG.palettes;
   return k === 'skin' ? p.skin : k === 'hair' ? p.hair : k === 'eyes' ? p.eyes : p.cloth;
@@ -48,7 +42,6 @@ export const partOf = (look: AvatarLook, slot: Slot) => partsOf(look.body, slot)
 
 const COLOR_KEYS: ColorKey[] = ['skin', 'hair', 'eyes', 'topColor', 'bottomColor', 'shoesColor'];
 
-/** Kiểm tra theo danh mục (giống BE). Sai → null. */
 export function validLook(x: unknown): AvatarLook | null {
   if (!x || typeof x !== 'object') return null;
   const o = x as Record<string, unknown>;
@@ -66,13 +59,11 @@ export function validLook(x: unknown): AvatarLook | null {
   return look;
 }
 
-/** Chuỗi JSON từ hub / API → ngoại hình; null / lỗi / không còn trong danh mục → nhân vật mặc định. */
 export function parseLook(json: string | null | undefined): AvatarLook {
   if (!json) return DEFAULT_LOOK;
   try { return validLook(JSON.parse(json)) ?? DEFAULT_LOOK; } catch { return DEFAULT_LOOK; }
 }
 
-/** Đổi dáng người: phần không có ở dáng mới → phần đầu tiên của dáng đó. */
 export function withBody(look: AvatarLook, body: BodyType): AvatarLook {
   if (look.body === body) return look;
   const next = { ...look, body };

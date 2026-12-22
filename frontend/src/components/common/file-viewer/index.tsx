@@ -8,22 +8,17 @@ import { httpStream } from '@/services/api-client';
 import { cn } from '@/utils/cn';
 import { errorMessage } from '@/utils/errors';
 
-/** Cách xem trước do back-end quyết định theo đuôi tệp (`previewKind` trong DTO). `none` = chỉ tải về. */
 export type FilePreviewKind = 'image' | 'pdf' | 'docx' | 'html' | 'text' | 'none';
 
-/** Một tệp trong trình xem. `contentUrl(raw)` = endpoint nội dung cùng domain (cookie); `raw` = mã gốc HTML. */
 export interface FileViewerItem {
   id: string;
   fileName: string;
   previewKind: FilePreviewKind;
   contentUrl: (raw?: boolean) => string;
-  /** Link tải về (presigned, `attachment`). */
   downloadUrl: string;
-  /** Dòng phụ dưới tên: dung lượng · người tải · giờ · ngữ cảnh (mốc…). */
   meta?: string;
 }
 
-/** Nhãn + màu ô loại tệp (đỏ PDF · xanh Word · cam HTML · xám khác) — dùng chung cho chip ngoài danh sách. */
 export function fileKindBadge(kind: FilePreviewKind, fileName: string): { label: string; className: string } {
   const ext = fileName.includes('.') ? fileName.slice(fileName.lastIndexOf('.') + 1).toUpperCase().slice(0, 4) : 'TỆP';
   switch (kind) {
@@ -34,7 +29,6 @@ export function fileKindBadge(kind: FilePreviewKind, fileName: string): { label:
   }
 }
 
-/** Ô vuông nhỏ ghi loại tệp. */
 export function FileKindIcon({ kind, fileName, className }: { kind: FilePreviewKind; fileName: string; className?: string }) {
   const b = fileKindBadge(kind, fileName);
   return (
@@ -44,23 +38,16 @@ export function FileKindIcon({ kind, fileName, className }: { kind: FilePreviewK
   );
 }
 
-/**
- * Trình xem tệp dùng chung (TEST-284) — PDF (`<iframe>` trình xem của trình duyệt), Word .docx (docx-preview, bản gần đúng),
- * HTML (bản đã làm sạch ở server, hiện trong `<iframe sandbox srcdoc>` không script + CSP chặn mọi tài nguyên ngoài; nút Mã nguồn = chữ thuần),
- * chữ thuần (`<pre>`). Ảnh vẫn dùng `ImageViewer`. Nhiều tệp → ‹ › / ← → "Tệp i / n". Đóng: Esc, ✕.
- */
 export function FileViewerDialog({ files, index, onIndex }: { files: FileViewerItem[]; index: number | null; onIndex: (i: number | null) => void }) {
   const cur = index !== null ? files[index] ?? null : null;
   const many = files.length > 1;
   const contentRef = useRef<HTMLDivElement>(null);
   const go = (d: number) => { if (index !== null && many) onIndex((index + d + files.length) % files.length); };
   const onKeyDown = (e: KeyboardEvent) => {
-    // Phím trong khung xem (cuộn chữ) không chuyển tệp; chỉ khi tiêu điểm ở khung ngoài / thanh trên
     if (e.target instanceof HTMLElement && e.target.closest('[data-file-viewer-body]')) return;
     if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
   };
-  // HTML: đang xem Mã nguồn của tệp nào (đổi tệp → về Bản xem)
   const [sourceFor, setSourceFor] = useState<string | null>(null);
   const source = !!cur && sourceFor === cur.id;
 
@@ -137,7 +124,6 @@ function Body({ file, source }: { file: FileViewerItem; source: boolean }) {
   }
 }
 
-/** Tải nội dung qua cookie (TanStack Query, không giữ cache lâu — tệp có thể bị xoá / đổi quyền). */
 function useContent<T>(file: FileViewerItem, kind: string, read: (r: Response) => Promise<T>, raw = false, enabled = true) {
   return useQuery({
     queryKey: ['file-viewer', file.id, kind, raw],
@@ -149,7 +135,6 @@ function useContent<T>(file: FileViewerItem, kind: string, read: (r: Response) =
   });
 }
 
-/** Khung trang mờ khi đang tải. */
 function PageSkeleton() {
   return (
     <div className="absolute inset-0 flex justify-center overflow-hidden p-6" data-testid="file-viewer-loading" aria-label="Đang tải">
@@ -161,7 +146,6 @@ function PageSkeleton() {
   );
 }
 
-/** Gợi ý theo loại khi xem lỗi (tệp hỏng / có mật khẩu / định dạng cũ — hoặc link hết hạn, mạng lỗi). */
 const ERROR_HINT: Partial<Record<FilePreviewKind, string>> = {
   docx: 'Tệp có thể bị hỏng, có mật khẩu hoặc dùng định dạng Word cũ. Tải về để mở bằng Word.',
   pdf: 'Tệp có thể bị hỏng hoặc có mật khẩu. Tải về để mở bằng trình đọc PDF.',
@@ -193,7 +177,6 @@ function Unsupported({ file }: { file: FileViewerItem }) {
   );
 }
 
-/** Dải báo dưới header: `info` (Word — bản gần đúng) / `warning` (HTML — chế độ an toàn). */
 function Notice({ tone, icon, children }: { tone: 'info' | 'warning'; icon: ReactNode; children: ReactNode }) {
   return (
     <div className={cn('flex shrink-0 items-center gap-2 border-b px-3 py-1.5 text-xs', tone === 'info' ? 'bg-info/15' : 'bg-warning/15')} data-testid="file-viewer-notice">
@@ -214,7 +197,6 @@ function PdfBody({ file }: { file: FileViewerItem }) {
   );
 }
 
-/** Link trong tài liệu Word: chỉ http(s) / mailto, mở tab mới; còn lại (javascript:…) gỡ href. */
 function safeLinks(root: HTMLElement) {
   root.querySelectorAll('a[href]').forEach((a) => {
     const href = a.getAttribute('href') ?? '';
@@ -232,7 +214,6 @@ function DocxBody({ file }: { file: FileViewerItem }) {
     const el = ref.current;
     if (!q.data || !el) return;
     let alive = true;
-    // Nạp lười: docx-preview (+ jszip) chỉ tải khi mở tệp Word
     import('docx-preview')
       .then(({ renderAsync }) => renderAsync(q.data, el, el, { inWrapper: true, breakPages: true, renderAltChunks: false, renderComments: false, experimental: false }))
       .then(() => { if (alive) { safeLinks(el); setRendered('ok'); } })
@@ -254,14 +235,12 @@ function DocxBody({ file }: { file: FileViewerItem }) {
   );
 }
 
-/** Tài liệu cho iframe srcdoc: CSP chặn mọi tải ngoài + script (lớp hai, sau khi server đã làm sạch). */
 const srcDoc = (body: string) =>
   `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">`
   + `<style>body{font-family:system-ui,sans-serif;margin:24px;color:#111;background:#fff;line-height:1.5;word-wrap:break-word}img{max-width:100%;height:auto}table{border-collapse:collapse}`
   + `[data-blocked]{display:block;margin:8px 0;padding:20px 12px;border:1px dashed #a3a3a3;border-radius:6px;color:#525252;font-size:13px;text-align:center}</style>`
   + `</head><body>${body}</body></html>`;
 
-/** Bản đã làm sạch + số mục server đã bỏ (header `X-Preview-Removed`). */
 const readClean = async (r: Response) => ({ html: await r.text(), removed: Number(r.headers.get('X-Preview-Removed') ?? 0) || 0 });
 
 function HtmlBody({ file, source }: { file: FileViewerItem; source: boolean }) {
@@ -278,7 +257,6 @@ function HtmlBody({ file, source }: { file: FileViewerItem; source: boolean }) {
         {q.isPending ? <PageSkeleton />
           : q.isError ? <ErrorState file={file} error={q.error} onRetry={() => void q.refetch()} />
           : source ? <TextPre text={raw.data ?? ''} testId="file-viewer-html-raw" />
-          // Màu cứng có chủ đích (TEST-318): HTML trong iframe luôn nền trắng (style trong srcDoc), khung khớp nền tài liệu.
           : <iframe sandbox="" srcDoc={srcDoc(clean.data?.html ?? '')} title={file.fileName} referrerPolicy="no-referrer" className="absolute inset-0 size-full border-0 bg-white" data-testid="file-viewer-html" />}
       </div>
     </div>

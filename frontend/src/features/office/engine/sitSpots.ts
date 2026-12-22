@@ -1,25 +1,16 @@
 import type { MapObject, OfficeMapV2 } from './mapTypes';
 import { FACING_ANGLE } from './officeMap';
 
-/**
- * Chỗ ngồi được: bàn làm việc (`seats[]`) + đồ ngồi trong `objects[]` (ghế phòng họp / phòng gọi / pantry, ghế lười, sofa).
- * ⚠ Danh sách prefab khớp `OfficeMap.Sittable` ở server (backend/src/OfficeHub.Realtime/Simulation/OfficeMap.cs): server cho đứng
- * trong footprint của các đồ này (sofa là vật cản nên ô của nó bị chặn trong lưới).
- */
 export const SITTABLE_PREFABS = ['chair', 'beanbag', 'loungeSofa', 'loungeSofaCorner'] as const;
 
 export interface SitSpot {
-  /** id ghế: `KTH-02` (bàn làm việc) hoặc `<id đồ vật>#<chỗ>` */
   id: string;
   x: number;
   z: number;
-  /** góc quay quanh trục Y khi ngồi (model nhìn về +z) */
   angle: number;
-  /** "bàn KTH-02", "ghế · Phòng gọi 1", "sofa · Khu nghỉ" */
   label: string;
 }
 
-/** Hướng ghế rời: quay mặt về bàn / quầy gần nhất (≤ 2,5 m). Dùng chung cho vẽ ghế (world.ts) và tư thế ngồi. */
 export function chairAngle(o: MapObject, all: MapObject[]) {
   let best: MapObject | null = null, bd = 2.5;
   for (const t of all) {
@@ -30,10 +21,6 @@ export function chairAngle(o: MapObject, all: MapObject[]) {
   return best ? Math.atan2(best.x - o.x, best.z - o.z) : 0;
 }
 
-/**
- * Màn hình / bàn làm việc: giữ trục của `rot` trên bản đồ nhưng lật 180° nếu cần để mặt trước hướng về chỗ ngồi gần nhất (≤ 1,3 m).
- * Bản đồ đặt mọi màn hình rot 0 → dãy bàn quay mặt bắc từng thấy lưng màn hình. `frontZ`: mặt trước ở +z (1) hay −z (−1) khi chưa xoay.
- */
 export function faceSeatAngle(o: MapObject, seats: OfficeMapV2['seats'], frontZ: 1 | -1) {
   const rot = (o.rot * Math.PI) / 180;
   let best: { x: number; z: number } | null = null, bd = 1.3;
@@ -43,7 +30,6 @@ export function faceSeatAngle(o: MapObject, seats: OfficeMapV2['seats'], frontZ:
   return dot < 0 ? rot + Math.PI : rot;
 }
 
-/** Điểm (lx, lz) trong hệ toạ độ đồ vật (chưa xoay) → toạ độ bản đồ, xoay `rot` quanh Y như THREE.rotateY. */
 const local = (o: MapObject, lx: number, lz: number, rot: number) =>
   ({ x: o.x + lx * Math.cos(rot) + lz * Math.sin(rot), z: o.z - lx * Math.sin(rot) + lz * Math.cos(rot) });
 
@@ -65,7 +51,6 @@ export function buildSitSpots(map: OfficeMapV2): SitSpot[] {
         break;
       case 'loungeSofa':
       case 'loungeSofaCorner': {
-        // Sofa nhìn về +z (lưng ở -z); chỗ ngồi dàn theo chiều rộng w, mỗi chỗ ~0,8 m. Sofa góc: chỉ phần thẳng (sâu 0,9 m ở phía -z).
         const rot = (o.rot * Math.PI) / 180;
         const n = Math.max(1, Math.floor(o.w / 0.8));
         const lz = o.prefab === 'loungeSofaCorner' ? -o.d / 2 + 0.5 : 0.1;

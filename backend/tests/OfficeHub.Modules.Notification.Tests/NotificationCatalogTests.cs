@@ -4,10 +4,6 @@ using OfficeHub.Modules.Notification.Features;
 
 namespace OfficeHub.Modules.Notification.Tests;
 
-/// <summary>
-/// TEST-59: danh mục sự kiện thông báo (<see cref="NotificationCatalog"/>) phải khớp code. Thêm / xoá hằng NotificationCategories, phương thức
-/// ITelegramWakeup hay WebhookEvents mà quên sửa danh mục → test này fail.
-/// </summary>
 public partial class NotificationCatalogTests
 {
     private static readonly string Src = FindSrc();
@@ -95,8 +91,6 @@ public partial class NotificationCatalogTests
         Assert.DoesNotContain(NotificationCatalog.UsedBy(NotificationCatalog.Email), u => u.Key == "projects.task_assigned");
     }
 
-    // ---------------- TEST-237: target (type / id / params) ----------------
-
     [Fact]
     public void Every_category_declares_target_types_and_every_type_has_link()
     {
@@ -108,7 +102,6 @@ public partial class NotificationCatalogTests
         var declared = NotificationCatalog.CategoryTargets.Values.SelectMany(v => v).Concat(NotificationCatalog.ChatPushTargets).ToHashSet();
         var unknownType = declared.Except(types).ToList();
         Assert.True(unknownType.Count == 0, "Loại không có trong NotificationTargetTypes: " + string.Join(", ", unknownType));
-        // Mọi loại có factory + NotificationLinkBuilder sinh được link (gọi factory với tham số mẫu).
         var noLink = Factories().Where(f => NotificationLinkBuilder.Build(f.Sample) is null).Select(f => f.Sample.Type).ToList();
         Assert.True(noLink.Count == 0, "NotificationLinkBuilder chưa xử lý loại: " + string.Join(", ", noLink));
         var noFactory = types.Except(Factories().Select(f => f.Sample.Type)).ToList();
@@ -123,7 +116,6 @@ public partial class NotificationCatalogTests
             Assert.Equal(Snake(name), sample.Type);
     }
 
-    /// <summary>Câu lệnh có cả NotificationCategories.X và NotificationTarget.Y(…) → loại Y phải nằm trong danh mục của X (bắt gửi sai loại lúc build test).</summary>
     [Fact]
     public void Notifications_send_allowed_target_type()
     {
@@ -146,7 +138,6 @@ public partial class NotificationCatalogTests
     [Fact]
     public void Business_modules_do_not_build_web_links_for_notifications()
     {
-        // Module nghiệp vụ không tự ghép URL cho thông báo (link sinh ở NotificationLinkBuilder) — chặn quay lại kiểu cũ.
         var bad = Files.Where(f => !f.Path.Contains($"OfficeHub.Modules.Notification{Path.DirectorySeparatorChar}"))
             .Where(f => OldLinkArg().IsMatch(f.Text)).Select(f => Path.GetFileName(f.Path)).ToList();
         Assert.True(bad.Count == 0, "Truyền NotificationTarget thay cho chuỗi link: " + string.Join(", ", bad));
@@ -155,17 +146,14 @@ public partial class NotificationCatalogTests
     [Fact]
     public void Notifications_carry_target_only_no_link()
     {
-        // TEST-238 (G2): target là nguồn duy nhất — không còn Link trên yêu cầu / dòng lưu / API chuông; URL chỉ dựng lúc gửi email.
         Assert.Null(typeof(NotificationRequest).GetProperty("Link"));
         var target = typeof(NotificationRequest).GetProperty(nameof(NotificationRequest.Target))!;
-        Assert.Equal(System.Reflection.NullabilityState.NotNull, new System.Reflection.NullabilityInfoContext().Create(target).ReadState); // Target bắt buộc
+        Assert.Equal(System.Reflection.NullabilityState.NotNull, new System.Reflection.NullabilityInfoContext().Create(target).ReadState);
         Assert.Null(typeof(Domain.Notification).GetProperty("Link"));
         Assert.Null(typeof(NotificationDto).GetProperty("Link"));
         var push = typeof(IPushSender).GetMethod(nameof(IPushSender.PushAsync))!.GetParameters().Select(p => p.Name).ToList();
         Assert.DoesNotContain("link", push);
 
-        // Không chỗ nào còn gán / đọc Link của thông báo: nơi gọi NotificationRequest (mọi module) và module Notification (trừ migration +
-        // NotificationMigrator — backfill đọc cột Link cũ bằng SQL thô trước khi migration xoá cột).
         var callers = Files.Where(f => LinkInit().IsMatch(f.Text)).Select(f => Path.GetFileName(f.Path)).ToList();
         Assert.True(callers.Count == 0, "Còn truyền Link vào NotificationRequest: " + string.Join(", ", callers));
         var sep = Path.DirectorySeparatorChar;
@@ -192,15 +180,12 @@ public partial class NotificationCatalogTests
     [GeneratedRegex(@"NotificationTarget\.(\w+)\(")]
     private static partial Regex TargetRef();
 
-    /// <summary>Chuỗi đường dẫn web truyền vào NotificationRequest / PushAsync (kiểu trước TEST-237).</summary>
     [GeneratedRegex(@"(NotificationRequest|PushAsync)\([^;]*,\s*\$?""/[a-z]")]
     private static partial Regex OldLinkArg();
 
-    /// <summary>new NotificationRequest(…) { Link = … } — kiểu G1 (TEST-237), bỏ ở TEST-238.</summary>
     [GeneratedRegex(@"NotificationRequest\([^;]*\)\s*\{[^;}]*Link\s*=")]
     private static partial Regex LinkInit();
 
-    /// <summary>Thuộc tính / cột Link của thông báo (n.Link, Link = …, string? Link, "link" trong payload).</summary>
     [GeneratedRegex(@"\.Link|Link\s*=|string\??\s+Link|[\s,{]link\s*=|""link""")]
     private static partial Regex LinkMember();
 
@@ -210,7 +195,6 @@ public partial class NotificationCatalogTests
     [GeneratedRegex(@"WebhookEvents\.(\w+)")]
     private static partial Regex WebhookRef();
 
-    /// <summary>new NotificationRequest(người nhận, "chuỗi", …) — category viết thẳng chuỗi thì danh mục không thấy.</summary>
     [GeneratedRegex(@"NotificationRequest\(\s*(\[[^\]]*\]|[^,\[]+),\s*""")]
     private static partial Regex LiteralCategory();
 

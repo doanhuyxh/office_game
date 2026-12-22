@@ -6,7 +6,6 @@ using PdfSharp.Pdf.IO;
 
 namespace OfficeHub.Modules.Documents.Tests;
 
-/// <summary>TEST-54: mức Hạn chế / Mật + watermark PDF.</summary>
 public class DocumentProtectionTests
 {
     private static readonly TimeZoneInfo Vn = TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh");
@@ -14,7 +13,7 @@ public class DocumentProtectionTests
     [Fact]
     public void Watermark_text_is_code_and_vietnam_time()
     {
-        var utc = new DateTimeOffset(2026, 11, 12, 16, 5, 0, TimeSpan.Zero); // 23:05 giờ VN
+        var utc = new DateTimeOffset(2026, 11, 12, 16, 5, 0, TimeSpan.Zero);
         Assert.Equal("NV018 2026/11/12-23:05", DocumentRules.WatermarkText("NV018", utc, Vn));
         Assert.Equal("NV001 2026/01/02-07:09", DocumentRules.WatermarkText("NV001", new DateTimeOffset(2026, 1, 2, 0, 9, 0, TimeSpan.Zero), Vn));
     }

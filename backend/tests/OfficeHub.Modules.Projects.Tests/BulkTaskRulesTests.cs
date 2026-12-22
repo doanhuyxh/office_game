@@ -2,7 +2,6 @@ using OfficeHub.Modules.Projects.Domain;
 
 namespace OfficeHub.Modules.Projects.Tests;
 
-/// <summary>Thao tác hàng loạt trên việc: kiểm tra cấu trúc yêu cầu, chữ xác nhận xoá, dời hạn.</summary>
 public class BulkTaskRulesTests
 {
     private static string? Err(string? action, int ids = 3, bool column = false, bool follower = false, string? dueMode = null, int shift = 0, bool dueOn = false, string? confirm = null) =>

@@ -30,12 +30,6 @@ function Section({ title, hint, children, testId, className = '' }: { title: str
   );
 }
 
-/**
- * Tạo / sửa dự án. Làm cho khách → gắn một hoặc nhiều hợp đồng bán (tìm theo số / tên / khách); một hợp đồng chỉ thuộc một dự án.
- * Mã không đổi sau khi tạo (dùng trong mã việc + số hiệu tài liệu). Quy trình "Đi lần lượt" (mặc định bật cho dự án mới)
- * + hướng dẫn làm việc (Markdown — người và BOT đọc qua MCP get_project).
- * Bố cục: header + footer cố định; từ `lg` 2 cột cuộn riêng — trái: thông tin chung / hợp đồng / thời gian / quy trình / thành viên, phải: chỉ mô tả + hướng dẫn (cả hai Markdown, Viết / Xem trước).
- */
 export function ProjectFormDialog({ open, project, workGuide, onClose, onCreated }: {
   open: boolean; project?: IProject | null; workGuide?: string | null; onClose: () => void; onCreated?: (id: string) => void;
 }) {
@@ -62,7 +56,6 @@ export function ProjectFormDialog({ open, project, workGuide, onClose, onCreated
       : { code: '', name: '', kind: 'Internal', description: '', departmentIds: [], leadDepartmentId: null, businessLineId: null, salesContractIds: [], startOn: todayVn(), endOn: '', budgetManDays: null, status: 'Active',
         sequential: true, workGuide: '' });
     setMembers([]); setQ(''); setPicked(p?.contracts ?? []); setPreview(!!workGuide?.trim()); setDescPreview(!!p?.description?.trim());
-    /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [open, project?.id]);
   const errors = fieldErrors(save.error);
   const set = <K extends keyof IProjectRequest>(k: K, v: IProjectRequest[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -83,7 +76,6 @@ export function ProjectFormDialog({ open, project, workGuide, onClose, onCreated
             <DialogTitle>{project ? `Sửa dự án ${project.code}` : 'Dự án mới'}</DialogTitle>
             <DialogDescription>Mỗi dự án có kho tài liệu riêng cho thành viên. Người tạo là quản lý dự án.</DialogDescription>
           </DialogHeader>
-          {/* Mobile: 1 cột, cả thân cuộn chung; từ lg: trái = các ô thông tin (28rem), phải = mô tả + hướng dẫn (phần còn lại, hướng dẫn cao lấp cột), mỗi cột cuộn riêng */}
           <div className="grid min-h-0 flex-1 grid-cols-1 content-start overflow-y-auto lg:grid-cols-[28rem_minmax(0,1fr)] lg:content-stretch lg:overflow-hidden">
             <div className="grid min-w-0 grid-cols-1 content-start gap-6 px-6 py-5 lg:min-h-0 lg:overflow-y-auto" data-testid="pj-col-fields">
               <Section title="Thông tin chung">

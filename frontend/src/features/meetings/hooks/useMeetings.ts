@@ -4,15 +4,12 @@ import { meetingApi, meetingKeys } from '../api/meeting.api';
 
 export const useMeetingRooms = () => useQuery({ queryKey: meetingKeys.rooms, queryFn: meetingApi.rooms, staleTime: Infinity });
 
-/** Lịch cả ngày (giờ VN) của mọi phòng. */
 export const useDayBookings = (date: string) =>
   useQuery({ queryKey: meetingKeys.day(date), queryFn: () => meetingApi.list(vnInstant(date, '00:00'), vnInstant(addDays(date, 1), '00:00')), refetchInterval: 60_000 });
 
-/** Lịch tôi tổ chức / được mời trong 14 ngày tới. */
 export const useMyBookings = (today: string) =>
   useQuery({ queryKey: meetingKeys.mine, queryFn: () => meetingApi.list(vnInstant(today, '00:00'), vnInstant(addDays(today, 14), '00:00'), true) });
 
-/** Trạng thái phòng hiện tại (văn phòng 3D). */
 export const useRoomsNow = (enabled = true) =>
   useQuery({ queryKey: meetingKeys.now, queryFn: meetingApi.now, refetchInterval: 60_000, enabled });
 
@@ -31,12 +28,6 @@ export function useCancelBooking() {
   return useMutation({ mutationFn: meetingApi.cancel, onSuccess: invalidate });
 }
 
-// ── Phiên họp agent (TEST-83) ──
-
-/**
- * Phiên họp agent mới nhất của phòng (đang họp hoặc vừa kết thúc). Lượt nói đổi theo tin bot gửi → đang họp thì hỏi lại mỗi 3 giây,
- * không thì 15 giây (để thấy phiên người khác vừa mở). roomId null = không hỏi.
- */
 export const useRoomAgentSession = (roomId: string | null | undefined) =>
   useQuery({
     queryKey: meetingKeys.roomSession(roomId ?? ''),
@@ -45,7 +36,6 @@ export const useRoomAgentSession = (roomId: string | null | undefined) =>
     refetchInterval: (q) => (q.state.data?.status === 'Active' ? 3_000 : 15_000),
   });
 
-/** Mọi phiên họp agent đang họp — bảng nổi trên phòng họp ở văn phòng 3D (TEST-76): lượt x / trần đổi theo tin bot → hỏi lại mỗi 5 giây. */
 export const useActiveAgentSessions = (enabled = true) =>
   useQuery({
     queryKey: [...meetingKeys.sessions, 'active'],

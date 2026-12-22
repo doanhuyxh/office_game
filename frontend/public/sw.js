@@ -1,9 +1,3 @@
-// Service worker OfficeHub (PWA + push FCM). Chỉ đăng ký ở bản build production (src/pwa.ts).
-// - KHÔNG bao giờ cache API / realtime / MCP / LiveKit: dữ liệu nhân sự luôn lấy mới, đăng xuất không để lại dữ liệu.
-// - Trang (navigation): luôn lấy mạng; mất mạng → offline.html (không mở app khi không gọi được API — tránh trạng thái nửa vời).
-// - /assets/* (tên có hash, không đổi nội dung): cache trước. Font Google: cache rồi làm mới nền.
-// Đổi VERSION khi sửa file này → cache cũ bị xoá ở bước activate. Lúc build, VERSION được nối thêm mã build
-// (scripts/build-version.ts) → mỗi deploy sw.js đổi nội dung → SW mới cài nền, kích hoạt khi đóng hết tab và dọn cache /assets cũ.
 const VERSION = 'v2';
 const SHELL = `officehub-shell-${VERSION}`;
 const ASSETS = `officehub-assets-${VERSION}`;
@@ -29,7 +23,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
 
   if (url.origin === location.origin) {
-    if (NEVER.some((p) => url.pathname.startsWith(p))) return; // để trình duyệt tự xử lý (không cache)
+    if (NEVER.some((p) => url.pathname.startsWith(p))) return;
 
     if (req.mode === 'navigate') {
       e.respondWith(fetch(req).catch(async () => (await caches.match('/offline.html', { cacheName: SHELL })) ?? Response.error()));
@@ -58,8 +52,6 @@ self.addEventListener('fetch', (e) => {
   }
 });
 
-// Push FCM lúc tab đóng / nền: trình duyệt tự giao sự kiện "push" cho SW đang đăng ký (getToken() ở trang đã gắn SW này).
-// Tab đang mở thì FCM gọi onMessage() trong trang thay vì event này (xem services/firebase.ts) — tránh hiện 2 lần.
 self.addEventListener('push', (e) => {
   const payload = e.data?.json() ?? {};
   const { notification, data } = payload;
@@ -70,8 +62,6 @@ self.addEventListener('push', (e) => {
   }));
 });
 
-// TEST-237: dựng URL từ target (targetType / targetId / targetParams) — bản rút gọn của features/notifications/utils/target.ts
-// (SW không import được module app; giữ khớp BE NotificationLinkBuilder). TEST-238: không còn `link` — loại chưa biết / thiếu → '/notifications'.
 function targetUrl(d) {
   if (!d || !d.targetType) return null;
   let p = {};

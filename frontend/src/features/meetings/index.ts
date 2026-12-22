@@ -1,4 +1,3 @@
-// Public API của module Phòng họp (đặt phòng, trạng thái phòng cho văn phòng 3D, họp với AI).
 export { AgentMeetingDialog, type AgentMeetingDraft } from './components/agent-meeting-dialog';
 export { AgentMeetingBar } from './components/agent-meeting-bar';
 export { AgentMeetingSettingsCard } from './components/agent-meeting-settings-card';

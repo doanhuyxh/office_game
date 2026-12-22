@@ -5,22 +5,12 @@ using OfficeHub.Modules.Chat.Domain;
 
 namespace OfficeHub.Modules.Chat.Infrastructure;
 
-/// <summary>Lỗi khi đổi nhóm / rời nhóm: 400 (có <see cref="Field"/>), 409, 422 — endpoint đổi sang ProblemDetails.</summary>
 public sealed record GroupError(int Status, string Message, string? Field = null);
 
-/// <summary>Kết quả đổi nhóm / rời nhóm: hội thoại sau khi đổi + tin hệ thống vừa ghi (theo thứ tự) để phát realtime.</summary>
 public sealed record GroupChange(Conversation Conversation, IReadOnlyList<Message> SystemMessages);
 
-/// <summary>
-/// Đổi ảnh / tên nhóm và rời nhóm có chuyển quyền chủ nhóm (TEST-286). Người gọi đã được kiểm tra là thành viên nhóm (endpoint trả 404 nếu không).
-/// Tách khỏi endpoint để test bằng EF InMemory (transaction + khoá dòng chỉ chạy trên Postgres).
-/// </summary>
 public sealed class ChatGroups(ChatDbContext db, IFileStorage files, TimeProvider clock)
 {
-    /// <summary>
-    /// Đổi tên (<paramref name="title"/> khác null) và / hoặc ảnh (<paramref name="avatarUploadId"/> = vé <c>POST /uploads</c> của chính tôi cho nhóm này,
-    /// hoặc <paramref name="removeAvatar"/>). Mỗi thay đổi thật ghi một tin hệ thống; không đổi gì → không ghi.
-    /// </summary>
     public async Task<(GroupChange? Ok, GroupError? Error)> UpdateAsync(Conversation conv, Guid me, string actorName, string? title,
         Guid? avatarUploadId, bool removeAvatar, CancellationToken ct)
     {
@@ -81,17 +71,11 @@ public sealed class ChatGroups(ChatDbContext db, IFileStorage files, TimeProvide
         await db.SaveChangesAsync(ct);
         await BumpLastAsync(db, conv, msgs, now, ct);
 
-        // Sau khi đã lưu: dọn file gốc của vé và ảnh cũ (lỗi S3 ở đây không làm hỏng thay đổi đã ghi)
         if (ticket is not null) await TryDeleteAsync(ticket.FileKey, ct);
         if (oldKey is not null && oldKey != conv.AvatarFileKey) await TryDeleteAsync(oldKey, ct);
         return (new GroupChange(conv, msgs), null);
     }
 
-    /// <summary>
-    /// Rời nhóm. Không phải chủ → chỉ rời. Chủ rời, nhóm còn người → chuyển chủ cho <paramref name="newOwnerId"/> (phải là thành viên còn lại)
-    /// hoặc người vào sớm nhất, ghi tin hệ thống. Chủ là người cuối → <c>OwnerId = null</c>. Đổi chủ + xoá thành viên trong một transaction,
-    /// khoá dòng hội thoại (<c>FOR UPDATE</c>) — hai người rời đồng thời không làm nhóm mất chủ. Đã không còn là thành viên → null (404).
-    /// </summary>
     public async Task<(GroupChange? Ok, GroupError? Error)> LeaveAsync(Conversation conv, Guid me, string actorName, Guid? newOwnerId,
         Func<Guid, CancellationToken, Task<string>> nameOf, CancellationToken ct)
     {
@@ -101,7 +85,7 @@ public sealed class ChatGroups(ChatDbContext db, IFileStorage files, TimeProvide
         {
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"SELECT 1 FROM chat.conversations WHERE \"Id\" = {conv.Id} FOR UPDATE", ct);
-            await db.Entry(conv).ReloadAsync(ct); // chủ có thể vừa đổi bởi người rời trước
+            await db.Entry(conv).ReloadAsync(ct);
         }
         var members = await db.RoomMembers.Where(m => m.ConversationId == conv.Id).ToListAsync(ct);
         var mine = members.FirstOrDefault(m => m.UserId == me);
@@ -132,7 +116,6 @@ public sealed class ChatGroups(ChatDbContext db, IFileStorage files, TimeProvide
         Text = text.Length > ChatRules.MaxTextLength ? text[..ChatRules.MaxTextLength] : text, CreatedAt = now,
     };
 
-    /// <summary>Tin hệ thống mới nhất thành dòng xem trước của hội thoại (Postgres: chỉ tiến <c>LastSeq</c> như khi gửi tin).</summary>
     internal static async Task BumpLastAsync(ChatDbContext db, Conversation conv, IReadOnlyList<Message> msgs, DateTimeOffset now, CancellationToken ct)
     {
         if (msgs.Count == 0) return;
@@ -154,6 +137,6 @@ public sealed class ChatGroups(ChatDbContext db, IFileStorage files, TimeProvide
     private async Task TryDeleteAsync(string key, CancellationToken ct)
     {
         try { await files.DeleteAsync(key, ct); }
-        catch (Exception) when (!ct.IsCancellationRequested) { /* file mồ côi trên S3 — không ảnh hưởng dữ liệu */ }
+        catch (Exception) when (!ct.IsCancellationRequested) { }
     }
 }

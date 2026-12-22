@@ -12,11 +12,9 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Attendance.Features.Shifts;
 
-/// <summary>Giờ dạng "HH:mm".</summary>
 public sealed record UpsertShiftRequest(string Name, string Type, string? StartTime, string? EndTime, int GraceMinutes,
     int RequiredMinutes, string? EarliestIn, string? LatestIn, string? BreakStart, string? BreakEnd);
 
-/// <summary>Lịch tuần: 7 phần tử (0 = Chủ nhật … 6 = Thứ 7), ShiftId null = nghỉ.</summary>
 public sealed record WeekDay(int DayOfWeek, Guid? ShiftId);
 public sealed record ScheduleDto(Guid? EmployeeId, string? EmployeeName, DateOnly EffectiveFrom, IReadOnlyList<WeekDay> Days);
 public sealed record SaveScheduleRequest(Guid? EmployeeId, DateOnly EffectiveFrom, WeekDay[] Days);
@@ -24,7 +22,6 @@ public sealed record SaveScheduleRequest(Guid? EmployeeId, DateOnly EffectiveFro
 public sealed record HolidayDto(Guid Id, DateOnly Date, string Name);
 public sealed record CreateHolidayRequest(DateOnly Date, string Name);
 
-/// <summary>HR cấu hình ca làm, lịch tuần (công ty / từng nhân viên), ngày lễ. Ai cũng xem được ca và ngày lễ.</summary>
 internal static class ShiftEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -42,8 +39,6 @@ internal static class ShiftEndpoints
         g.MapPost("/holidays", CreateHolidayAsync).RequireAuthorization(AuthPolicies.Hr);
         g.MapDelete("/holidays/{id:guid}", DeleteHolidayAsync).RequireAuthorization(AuthPolicies.Hr);
     }
-
-    // ---------------- Ca làm ----------------
 
     private static async Task<Ok<List<ShiftDto>>> ListShiftsAsync(AttendanceDbContext db, CancellationToken ct) =>
         TypedResults.Ok((await db.Shifts.AsNoTracking().OrderBy(s => s.Name).ToListAsync(ct)).Select(DtoMap.Shift).ToList());
@@ -77,7 +72,7 @@ internal static class ShiftEndpoints
         if (s is null) return TypedResults.NotFound();
         if (await db.Schedules.AnyAsync(x => x.ShiftId == id && x.EffectiveFrom >= svc.Today, ct) || await IsInCurrentScheduleAsync(id, db, svc, ct))
             return Problems.Conflict("Ca đang được dùng trong lịch làm việc, hãy đổi lịch trước");
-        s.DeletedAt = svc.Now; // xoá mềm: bảng công cũ vẫn hiện tên ca
+        s.DeletedAt = svc.Now;
         await db.SaveChangesAsync(ct);
         return TypedResults.NoContent();
     }
@@ -136,10 +131,6 @@ internal static class ShiftEndpoints
         return v;
     }
 
-    // ---------------- Lịch tuần ----------------
-
-    /// <summary>Lịch đang áp dụng (và sắp áp dụng) của công ty + từng nhân viên có lịch riêng.</summary>
-    /// <summary>Bộ đang hiệu lực + tương lai của công ty rồi từng nhân viên còn làm. Có <c>page</c> → trang.</summary>
     private static async Task<Results<Ok<List<ScheduleDto>>, Ok<PagedResult<ScheduleDto>>>> ListSchedulesAsync(int? page, int? pageSize, AttendanceDbContext db,
         IEmployeeDirectory dir, AttendanceService svc, CancellationToken ct)
     {
@@ -148,11 +139,10 @@ internal static class ShiftEndpoints
         var result = new List<ScheduleDto>();
         foreach (var byOwner in all.GroupBy(s => s.EmployeeId).OrderBy(g => g.Key is null ? 0 : 1))
         {
-            // bộ đang hiệu lực + các bộ tương lai
             var current = byOwner.Where(s => s.EffectiveFrom <= svc.Today).Select(s => s.EffectiveFrom).DefaultIfEmpty().Max();
             foreach (var set in byOwner.GroupBy(s => s.EffectiveFrom).Where(g => g.Key >= current).OrderBy(g => g.Key))
             {
-                if (byOwner.Key is { } eid && !names.ContainsKey(eid)) continue; // nhân viên đã nghỉ
+                if (byOwner.Key is { } eid && !names.ContainsKey(eid)) continue;
                 result.Add(new ScheduleDto(byOwner.Key, byOwner.Key is { } id ? names[id] : null, set.Key,
                     [.. set.OrderBy(x => x.DayOfWeek).Select(x => new WeekDay((int)x.DayOfWeek, x.ShiftId))]));
             }
@@ -172,7 +162,6 @@ internal static class ShiftEndpoints
         if (req.EmployeeId is { } eid && await dir.GetAsync(eid, ct) is null) v.Add("employeeId", "Nhân viên không tồn tại");
         if (v.Failed) return v.Problem();
 
-        // Ghi đè bộ lịch cùng ngày hiệu lực (nếu có), giữ nguyên các bộ khác → bảng công quá khứ không đổi.
         await db.Schedules.Where(s => s.EmployeeId == req.EmployeeId && s.EffectiveFrom == req.EffectiveFrom).ExecuteDeleteAsync(ct);
         var now = clock.GetUtcNow();
         db.Schedules.AddRange(req.Days!.Select(d => new ScheduleEntry
@@ -183,7 +172,6 @@ internal static class ShiftEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Xoá một bộ lịch chưa/đang áp dụng. Xoá lịch riêng của nhân viên → quay về lịch công ty.</summary>
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteScheduleAsync(Guid? employeeId, DateOnly effectiveFrom,
         AttendanceDbContext db, CancellationToken ct)
     {
@@ -192,8 +180,6 @@ internal static class ShiftEndpoints
         await db.Schedules.Where(s => s.EmployeeId == employeeId && s.EffectiveFrom == effectiveFrom).ExecuteDeleteAsync(ct);
         return TypedResults.NoContent();
     }
-
-    // ---------------- Ngày lễ ----------------
 
     private static async Task<Ok<List<HolidayDto>>> ListHolidaysAsync(int? year, AttendanceDbContext db, AttendanceService svc, CancellationToken ct)
     {
@@ -204,9 +190,9 @@ internal static class ShiftEndpoints
 
     private static async Task<Results<Ok<HolidayDto>, ValidationProblem>> CreateHolidayAsync(CreateHolidayRequest req, AttendanceDbContext db, CancellationToken ct)
     {
-        var name = (req.Name ?? "").Trim(); // body JSON có thể thiếu name dù kiểu không null
+        var name = (req.Name ?? "").Trim();
         var v = new Validation().Required(name, "name", "Tên ngày lễ")
-            .MaxLength(name, Holiday.NameMaxLength, "name", "Tên ngày lễ") // TEST-303: quá cột varchar → 400 thay vì lỗi lưu
+            .MaxLength(name, Holiday.NameMaxLength, "name", "Tên ngày lễ")
             .When(req.Date == default, "date", "Chọn ngày");
         if (await db.Holidays.AnyAsync(h => h.Date == req.Date, ct)) v.Add("date", "Ngày này đã là ngày lễ");
         if (v.Failed) return v.Problem();

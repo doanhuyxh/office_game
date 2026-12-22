@@ -1,18 +1,8 @@
 namespace OfficeHub.Modules.Projects.Domain;
 
-/// <summary>
-/// Thông tin dự án tại một thời điểm, đã đổi sẵn ra chữ hiển thị (tên phòng ban, mã hợp đồng) để <see cref="ProjectChangeRules.Diff"/> là hàm thuần.
-/// Mảng kinh doanh chỉ so id (tên nằm ở module Finance, Projects không tra được).
-/// </summary>
-/// <param name="Department">Phòng ban tham gia dạng chữ ("Kỹ thuật (chủ trì), Kinh doanh"), null = không có.</param>
 public sealed record ProjectSnapshot(string Name, ProjectKind Kind, ProjectStatus Status, string? Description, string? Department, Guid? BusinessLineId,
     IReadOnlyCollection<string> Contracts, DateOnly? StartOn, DateOnly? EndOn, decimal? BudgetManDays, bool Sequential, string? WorkGuide);
 
-/// <summary>
-/// Chuông "Dự án … đã được cập nhật" cho mọi thành viên (TEST-38, chủ dự án chốt 2026-11-12): sửa qua web bỏ người sửa;
-/// sửa qua token AI (bot / MCP) thì chủ token CŨNG nhận. Không đổi gì → không gửi.
-/// Hàm thuần — test: tests/OfficeHub.Modules.Projects.Tests/ProjectChangeRulesTests.cs.
-/// </summary>
 public static class ProjectChangeRules
 {
     public const string GuideField = "Hướng dẫn làm việc";
@@ -24,7 +14,6 @@ public static class ProjectChangeRules
     private static string Text(string? s) => string.IsNullOrWhiteSpace(s) ? "trống" : s;
     private static string Num(decimal? n) => n is { } x ? x.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "trống";
 
-    /// <summary>Các thay đổi, mỗi mục một dòng ngắn ("Trạng thái: Đang chạy → Đã đóng"). Mô tả / hướng dẫn chỉ ghi "đã sửa", không chép nội dung.</summary>
     public static List<string> Diff(ProjectSnapshot a, ProjectSnapshot b)
     {
         var c = new List<string>();
@@ -46,12 +35,10 @@ public static class ProjectChangeRules
         return c;
     }
 
-    /// <summary>Người sửa hiển thị trong chuông: qua token AI → "BOT (token của X)".</summary>
     public static string Actor(string name, bool byToken) => byToken ? $"BOT (token của {name})" : name;
 
     public static string Body(string actor, IReadOnlyCollection<string> changes) => TaskNotifyRules.Body($"{actor} đã sửa: {string.Join("; ", changes)}.");
 
-    /// <summary>Thành viên nhận chuông: còn làm, có tài khoản; sửa trên web bỏ người sửa, qua token AI thì chủ token vẫn nhận.</summary>
     public static List<Guid> Recipients(IEnumerable<(Guid? UserId, bool IsActive)> members, Guid actorUserId, bool byToken) =>
         TaskNotifyRules.Recipients(members, byToken ? Guid.Empty : actorUserId, []);
 }

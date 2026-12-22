@@ -2,13 +2,6 @@ import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/utils/cn';
 
-/**
- * Thẻ nổi của biểu đồ cột vẽ bằng CSS (TEST-224) — thay thuộc tính `title` của trình duyệt.
- * - `useChartHover()` giữ cột đang trỏ: chuột vào / ra, focus bàn phím, chạm trên điện thoại (chạm ra ngoài khung → tắt).
- * - `ChartHoverCard` render qua portal (không bị `overflow-x-auto` cắt), nằm PHÍA TRÊN phần tử neo (cột cao hết vùng vẽ → không che cột
- *   và nhãn trục X), mép trái ở giữa cột; sát mép phải màn hình thì lật sang trái. Hiện ngay, không trễ.
- * - Nội dung: `ChartHoverHeader` (kỳ + tổng) · `ChartHoverRows` + `ChartHoverRow` (ô màu, nhãn, giá trị căn phải, %) · `ChartHoverNote` (cảnh báo).
- */
 export function useChartHover<K extends string>() {
   const [active, setActive] = React.useState<{ key: K; anchor: HTMLElement } | null>(null);
   const containerRef = React.useRef<HTMLDivElement>(null);
@@ -27,7 +20,6 @@ export function useChartHover<K extends string>() {
   const show = (key: K) => (e: React.SyntheticEvent<HTMLElement>) => setActive({ key, anchor: e.currentTarget });
   const hide = (key: K) => () => setActive((a) => (a?.key === key ? null : a));
 
-  /** Gắn vào từng cột: chuột, focus (cột có `tabIndex=0`), chạm (click). */
   const bind = (key: K) => ({
     tabIndex: 0,
     onMouseEnter: show(key),
@@ -56,7 +48,7 @@ export function ChartHoverCard({ anchor, className, children, ...props }: React.
       const w = card.offsetWidth, h = card.offsetHeight;
       const vw = document.documentElement.clientWidth;
       const mid = r.left + r.width / 2;
-      let left = mid + w + EDGE > vw ? mid - w : mid; // sát mép phải → lật sang trái
+      let left = mid + w + EDGE > vw ? mid - w : mid;
       left = Math.max(EDGE, Math.min(left, vw - w - EDGE));
       const top = Math.max(EDGE, r.top - h - GAP);
       setPos((p) => (p && p.left === left && p.top === top ? p : { left, top }));
@@ -79,7 +71,6 @@ export function ChartHoverCard({ anchor, className, children, ...props }: React.
   );
 }
 
-/** Dòng đầu: kỳ (đầy đủ) · tổng chỉ số đang xem (đậm) · chỉ số phụ (mờ). */
 export function ChartHoverHeader({ title, value, extra }: { title: React.ReactNode; value: React.ReactNode; extra?: React.ReactNode }) {
   return (
     <div className="grid gap-0.5">
@@ -92,12 +83,10 @@ export function ChartHoverHeader({ title, value, extra }: { title: React.ReactNo
   );
 }
 
-/** Khung các dòng — lưới 4 cột để giá trị / % thẳng hàng giữa các dòng. */
 export function ChartHoverRows({ children }: { children: React.ReactNode }) {
   return <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 border-t pt-2">{children}</div>;
 }
 
-/** Một dòng: ô màu (class nền, vd `bg-chart-1` / `bg-primary`), nhãn, giá trị căn phải, % (tuỳ chọn). */
 export function ChartHoverRow({ color, label, value, share }: { color: string; label: React.ReactNode; value: React.ReactNode; share?: React.ReactNode }) {
   return (
     <>
@@ -109,7 +98,6 @@ export function ChartHoverRow({ color, label, value, share }: { color: string; l
   );
 }
 
-/** Dòng cuối màu cảnh báo (vd "⚠ 2 phiên không có chi phí"). */
 export function ChartHoverNote({ children }: { children: React.ReactNode }) {
   return <div className="mt-2 border-t pt-2 text-warning">⚠ {children}</div>;
 }

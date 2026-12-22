@@ -16,7 +16,6 @@ import { useAddAmendment, useDeleteAmendment, useUploadContractFile } from '../.
 import type { IContract, ICreateAmendment, IStoredFile } from '../../types/contract.types';
 import { ACCEPT_FILES, CONTRACT_STATUS, CONTRACT_TYPE, EXPIRING_DAYS, formatMoney } from '../../utils/labels';
 
-/** Mở file qua presigned URL (hết hạn sau vài phút) — không lưu link. */
 async function openFile(contractId: string, amendmentId?: string) {
   try {
     const { url } = await contractApi.fileUrl(contractId, amendmentId);
@@ -37,7 +36,6 @@ export function ContractStatusBadge({ c }: { c: IContract }) {
 }
 
 function FileButton({ file, canUpload, onOpen, onUpload, busy, loading }: {
-  /** busy: đang tải file bất kỳ (khoá nút); loading: đang tải file của chính nút này (vòng xoay). */
   file: IStoredFile | null; canUpload: boolean; onOpen: () => void; onUpload: (f: File) => void; busy: boolean; loading: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -111,7 +109,6 @@ function AmendmentDialog({ contract, open, onClose }: { contract: IContract; ope
   );
 }
 
-/** Thông tin một hợp đồng + phụ lục + file. `canEdit` (HR): tải file lên, thêm / xoá phụ lục. Nhân viên: chỉ xem / tải file. */
 export function ContractDetails({ contract: c, canEdit }: { contract: IContract; canEdit: boolean }) {
   const upload = useUploadContractFile();
   const removeAmendment = useDeleteAmendment();

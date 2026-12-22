@@ -7,7 +7,6 @@ const YOUTUBE_FIELDS: ISettingsField[] = [
     hint: 'Khoá Google Cloud đã bật YouTube Data API v3.' },
 ];
 
-/** Mục Tích hợp → YouTube của tab Cấu hình (TEST-298): khoá đồng bộ kênh YouTube ở Tài sản → MXH. */
 export function YouTubeSettingsSection() {
   return (
     <DbSettingsSection group="youtube">

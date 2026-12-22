@@ -14,11 +14,6 @@ import { facebookApi } from '../../api/facebook.api';
 import { useFacebookMutation, useFacebookPageDetail, useFacebookPagePosts } from '../../hooks/useFacebook';
 import { FacebookPagePostCard } from '../facebook-page-post-card';
 
-/**
- * Chi tiết Fanpage Facebook (`/social/facebook/pages/$pageId`, TEST-206): thông tin trang + BM, trạng thái đồng bộ bài, nút "Đồng bộ bài viết"
- * (100 bài mới nhất — back-end chặn bấm dồn), danh sách bài đã đồng bộ (phân trang). Chỉ HR + người giữ BM; người khác → 404 từ API.
- * TEST-211: mỗi bài có menu Ẩn / Hiện lại / Xoá; bài đã xoá bỏ khỏi danh sách, xem lại ở bộ lọc "Đã xoá".
- */
 export function FacebookPageDetailPage() {
   const { pageId } = useParams({ strict: false }) as { pageId: string };
   const detail = useFacebookPageDetail(pageId);

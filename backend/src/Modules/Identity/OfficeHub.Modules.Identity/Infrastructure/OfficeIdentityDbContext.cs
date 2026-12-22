@@ -82,7 +82,7 @@ public sealed class OfficeIdentityDbContext(DbContextOptions<OfficeIdentityDbCon
             c.ToTable("attempt_counters");
             c.HasKey(x => x.Key);
             c.Property(x => x.Key).HasMaxLength(300);
-            c.HasIndex(x => x.Until).HasDatabaseName("ix_attempt_counters_until"); // dọn dòng hết hạn
+            c.HasIndex(x => x.Until).HasDatabaseName("ix_attempt_counters_until");
         });
 
         b.Entity<PasswordResetRequest>(r =>
@@ -115,7 +115,6 @@ public sealed class OfficeIdentityDbContext(DbContextOptions<OfficeIdentityDbCon
         {
             u.ToTable("users");
             u.Property(x => x.FullName).HasMaxLength(200).IsRequired();
-            // Email không bắt buộc nhưng nếu có thì phải duy nhất.
             u.HasIndex(x => x.NormalizedEmail).IsUnique().HasFilter("\"NormalizedEmail\" IS NOT NULL").HasDatabaseName("ux_users_email");
         });
         b.Entity<IdentityRole<Guid>>().ToTable("roles");
@@ -127,7 +126,6 @@ public sealed class OfficeIdentityDbContext(DbContextOptions<OfficeIdentityDbCon
     }
 }
 
-/// <summary>Dùng khi chạy `dotnet ef migrations add` (không cần khởi động cả host).</summary>
 public sealed class DesignTimeFactory : IDesignTimeDbContextFactory<OfficeIdentityDbContext>
 {
     public OfficeIdentityDbContext CreateDbContext(string[] args) =>

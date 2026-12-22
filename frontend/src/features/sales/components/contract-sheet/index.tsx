@@ -21,7 +21,6 @@ import { CollectDialog } from '../collect-dialog';
 
 const onErr = (err: unknown) => !Object.keys(fieldErrors(err)).length && toast.error(errorMessage(err));
 
-/** Chi tiết hợp đồng bán: tổng giá trị / đã thu / còn nợ, phụ lục (tăng / giảm giá trị, từ yêu cầu thay đổi của dự án), lịch thu + lịch sử thu; kế toán ghi nhận thu, người phụ trách quản lý đợt + phụ lục. */
 export function ContractSheet({ id, onClose, onOpenCustomer }: { id: string | null; onClose: () => void; onOpenCustomer: (id: string) => void }) {
   const { data, isLoading, error } = useContract(id);
   return (

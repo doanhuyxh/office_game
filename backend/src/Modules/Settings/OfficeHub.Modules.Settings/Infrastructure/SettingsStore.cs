@@ -6,7 +6,6 @@ using OfficeHub.BuildingBlocks.Security;
 
 namespace OfficeHub.Modules.Settings.Infrastructure;
 
-/// <summary>Nạp mọi nhóm cấu hình trong DB cho <see cref="RuntimeConfig"/> (đồng bộ — gọi trong lock cache, vài dòng).</summary>
 internal sealed class SettingsStore(SettingsDbContext db, IFieldEncryptor enc) : ISystemSettingsStore
 {
     public IReadOnlyList<StoredSettingsGroup> LoadAll() =>

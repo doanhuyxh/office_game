@@ -9,7 +9,6 @@ import { formatTime, parseInstant } from '@/utils/date';
 import { useMeetingRooms, useRoomAgentSession, useStopAgentMeeting } from '../../hooks/useMeetings';
 import { endReasonText, remaining } from '../../utils/labels';
 
-/** Phiên vừa kết thúc trong khoảng này còn hiện dòng tóm tắt. */
 const ENDED_VISIBLE_MS = 60 * 60_000;
 
 function useTick(active: boolean) {
@@ -22,12 +21,6 @@ function useTick(active: boolean) {
   return now;
 }
 
-/**
- * Thanh trạng thái họp với AI trong khung chat của phòng họp (trang Tin nhắn + HUD văn phòng 3D) — TEST-83.
- * Đang họp: chủ đề, bot đang nói, lượt x / trần, thời gian còn lại, nút Dừng họp (khi back-end trả canStop). Vừa kết thúc: lý do.
- * Không có phiên: nút "Họp với AI" (khi truyền onOpen; tài khoản bot không mở được nên ẩn). variant "hud": màu cho nền tối của văn phòng 3D.
- * Phòng không phải phòng họp → không hiện gì. onChange: phiên mở / kết thúc (để khung chat tải lại tin hệ thống — tin này chưa phát realtime).
- */
 export function AgentMeetingBar({ roomId, onOpen, onChange, variant = 'web', className }: {
   roomId: string | null | undefined;
   onOpen?: () => void;
@@ -52,7 +45,6 @@ export function AgentMeetingBar({ roomId, onOpen, onChange, variant = 'web', cla
   const now = useTick(active);
   const hud = variant === 'hud';
   const box = cn('flex flex-wrap items-center gap-x-3 gap-y-1 text-xs',
-    // Màu cứng có chủ đích (TEST-318): chế độ HUD nổi trên cảnh 3D (không theo theme) — lớp nền đen mờ + chữ trắng.
     hud ? 'rounded-md bg-black/35 px-2 py-1.5 text-white' : 'border-b bg-info/10 px-3 py-2', className);
 
   if (!meetingRoom) return null;

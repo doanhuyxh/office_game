@@ -11,14 +11,14 @@ public class SalesOutlookRulesTests
     public void Receivables_sum_remaining_and_bucket_overdue_by_age()
     {
         var r = SummarizeReceivables([
-            (100, 100, Today.AddDays(-200)),   // đã thu đủ → bỏ
-            (100, 40, Today.AddDays(-10)),     // quá hạn 1-30, còn 60
-            (50, 0, Today.AddDays(-45)),       // 31-60
-            (70, 0, Today.AddDays(-75)),       // 61-90
-            (80, 0, Today.AddDays(-91)),       // >90
-            (20, 0, Today.AddDays(-30)),       // 1-30 (biên)
-            (30, 0, Today),                    // đến hạn hôm nay: chưa quá hạn, sắp đến hạn
-            (90, 10, Today.AddDays(30)),       // chưa đến hạn, còn 80
+            (100, 100, Today.AddDays(-200)),
+            (100, 40, Today.AddDays(-10)),
+            (50, 0, Today.AddDays(-45)),
+            (70, 0, Today.AddDays(-75)),
+            (80, 0, Today.AddDays(-91)),
+            (20, 0, Today.AddDays(-30)),
+            (30, 0, Today),
+            (90, 10, Today.AddDays(30)),
         ], Today);
         Assert.Equal(60 + 50 + 70 + 80 + 20 + 30 + 80, r.Outstanding);
         Assert.Equal(60 + 50 + 70 + 80 + 20, r.Overdue);

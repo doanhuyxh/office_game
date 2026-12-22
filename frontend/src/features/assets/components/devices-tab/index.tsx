@@ -15,7 +15,6 @@ import { DEVICE_STATUS, DEVICE_STATUS_OPTIONS } from '../../utils/labels';
 import { DeviceFormDialog } from '../device-form-dialog';
 import { DeviceSheet } from '../device-sheet';
 
-/** Tab Thiết bị (HR): bảng + bộ lọc, bấm dòng mở chi tiết. `creating` bật hộp thoại thêm (nút ở thanh tab). */
 export function DevicesTab({ creating, onCreatedClose }: { creating: boolean; onCreatedClose: () => void }) {
   const [search, setSearch] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);

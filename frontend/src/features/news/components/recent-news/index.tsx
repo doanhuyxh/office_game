@@ -7,7 +7,6 @@ import { AuthorAvatar } from '../author-avatar';
 import { MediaGrid } from '../media-grid';
 import { RichContent } from '../rich-content';
 
-/** Vài bài mới nhất (bài ghim trước) — thẻ gọn ở Tổng quan; `full` hiện đủ nội dung + ảnh/tệp (Bảng tin trong văn phòng 3D). `newTab` mở bài ở tab mới (giữ phiên 3D). */
 export function RecentNews({ limit = 3, newTab, full }: { limit?: number; newTab?: boolean; full?: boolean }) {
   const { data, isLoading } = useQuery({ queryKey: [...newsKeys.all, 'recent', limit], queryFn: () => newsApi.feed(null, null, false, limit), staleTime: 30_000 });
   const posts = [...(data?.pinned ?? []), ...(data?.items ?? [])].slice(0, limit);

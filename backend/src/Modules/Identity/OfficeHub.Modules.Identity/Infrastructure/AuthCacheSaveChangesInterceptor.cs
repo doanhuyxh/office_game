@@ -6,14 +6,6 @@ using OfficeHub.Modules.Identity.Domain;
 
 namespace OfficeHub.Modules.Identity.Infrastructure;
 
-/// <summary>
-/// Điểm chung xoá cache xác thực (TEST-244): mọi SaveChanges của <see cref="OfficeIdentityDbContext"/> có thêm / sửa / xoá
-/// users (security stamp, khoá, lockout, 2FA, mật khẩu tạm, họ tên…), user_roles, user_claims, access_tokens, oauth_grants
-/// → xoá cache của user / token / grant đó SAU khi ghi xong; roles / role_claims → xoá toàn bộ cache xác thực.
-/// UserManager (UpdateSecurityStampAsync, ChangePasswordAsync, AddToRoleAsync, AccessFailedAsync, SetLockoutEndDateAsync…) đều đi qua đây,
-/// nên chỗ mới đổi stamp sau này không phải nhớ xoá cache. Ngoại lệ: <c>ExecuteUpdate</c> / <c>ExecuteDelete</c> không qua SaveChanges
-/// → nơi gọi phải tự <see cref="AuthCacheInvalidator.InvalidateAsync"/> (xem AiAccessRevoker, OAuthEndpoints).
-/// </summary>
 public sealed class AuthCacheSaveChangesInterceptor(AuthCacheInvalidator invalidator) : SaveChangesInterceptor
 {
     private readonly ConditionalWeakTable<DbContext, HashSet<string>> _pending = new();
@@ -44,7 +36,6 @@ public sealed class AuthCacheSaveChangesInterceptor(AuthCacheInvalidator invalid
         return result;
     }
 
-    // Lỗi giữa chừng vẫn xoá: thừa một lần đọc lại DB còn hơn giữ ảnh chụp có thể đã cũ.
     public override void SaveChangesFailed(DbContextErrorEventData eventData) => Flush(eventData.Context).AsTask().GetAwaiter().GetResult();
 
     public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default) =>
@@ -55,7 +46,6 @@ public sealed class AuthCacheSaveChangesInterceptor(AuthCacheInvalidator invalid
     public override Task SaveChangesCanceledAsync(DbContextEventData eventData, CancellationToken cancellationToken = default) =>
         Flush(eventData.Context).AsTask();
 
-    /// <summary>Tag cần xoá cho các thay đổi đang chờ ghi (tách riêng để unit test).</summary>
     public static HashSet<string> TagsFor(DbContext context)
     {
         if (context.ChangeTracker.AutoDetectChangesEnabled) context.ChangeTracker.DetectChanges();

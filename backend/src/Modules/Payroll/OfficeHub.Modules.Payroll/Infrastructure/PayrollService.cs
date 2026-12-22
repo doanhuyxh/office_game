@@ -11,7 +11,6 @@ using OfficeHub.Modules.Payroll.Domain;
 
 namespace OfficeHub.Modules.Payroll.Infrastructure;
 
-/// <summary>Gom dữ liệu kỳ lương từ các module khác (chỉ qua *.Contracts), tính bằng <see cref="PayrollCalculator"/>, lưu phiếu mã hoá.</summary>
 internal sealed class PayrollService(PayrollDbContext db, IEmployeeDirectory dir, IAttendanceReports attendance, IWorkCalendar calendar,
     ILeaveCalendar leave, ISalaryLookup salaries, IFieldEncryptor enc, IOptions<OfficeSettings> office, TimeProvider clock)
 {
@@ -19,7 +18,6 @@ internal sealed class PayrollService(PayrollDbContext db, IEmployeeDirectory dir
 
     public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(office.Value.TimeZone)).DateTime);
 
-    /// <summary>Bộ thông số có hiệu lực mới nhất ≤ ngày 1 của tháng (không có → bộ sớm nhất).</summary>
     public async Task<(PayrollSettings Row, PayrollRules Rules)> RulesForAsync(DateOnly month, CancellationToken ct)
     {
         var row = await db.Settings.AsNoTracking().Where(s => s.EffectiveFrom <= month).OrderByDescending(s => s.EffectiveFrom).FirstOrDefaultAsync(ct)
@@ -31,11 +29,10 @@ internal sealed class PayrollService(PayrollDbContext db, IEmployeeDirectory dir
     public decimal Amount(PayAdjustment a) => enc.DecryptDecimal(a.AmountEncrypted) ?? 0;
     public string EncryptAmount(decimal v) => enc.EncryptDecimal(v)!;
 
-    /// <summary>Tính lại toàn bộ phiếu của kỳ (chỉ kỳ Draft). Nhân viên làm việc ít nhất một ngày trong tháng đều có phiếu.</summary>
     public async Task<int> ComputeAsync(PayPeriod period, CancellationToken ct)
     {
         var (settingsRow, slips) = await BuildAsync(period.Month, period.Id, null, ct);
-        await using var tx = await db.Database.BeginTransactionAsync(ct); // xoá phiếu cũ + ghi phiếu mới: cùng thành công hoặc cùng huỷ
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.Payslips.Where(p => p.PeriodId == period.Id).ExecuteDeleteAsync(ct);
         var now = clock.GetUtcNow();
         foreach (var (employeeId, data) in slips)
@@ -51,12 +48,6 @@ internal sealed class PayrollService(PayrollDbContext db, IEmployeeDirectory dir
         return slips.Count;
     }
 
-    /// <summary>
-    /// Tính phiếu lương của tháng (không lưu). <paramref name="periodId"/> có → cộng / trừ các khoản HR đã nhập cho kỳ đó.
-    /// <paramref name="only"/> có → chỉ tính những nhân viên này (ước tính chi phí nhân công dự án).
-    /// <paramref name="assumeFullAttendance"/> = true → coi như hưởng lương đủ công chuẩn (ước tính tháng đang chạy theo lương hợp đồng, không để
-    /// các ngày CHƯA tới bị tính là "không hưởng lương" → mất bảo hiểm). Bảng lương thật luôn false.
-    /// </summary>
     public async Task<(PayrollSettings Settings, List<(Guid EmployeeId, PayslipData Data)> Slips)> BuildAsync(DateOnly month, Guid? periodId,
         IReadOnlyCollection<Guid>? only, CancellationToken ct, bool assumeFullAttendance = false)
     {
@@ -78,7 +69,6 @@ internal sealed class PayrollService(PayrollDbContext db, IEmployeeDirectory dir
             ? (await db.Adjustments.AsNoTracking().Where(a => a.PeriodId == pid).ToListAsync(ct)).ToLookup(a => a.EmployeeId)
             : Array.Empty<PayAdjustment>().ToLookup(a => a.EmployeeId);
 
-        // Lương tại ngày cuối kỳ (người nghỉ giữa tháng: ngày nghỉ việc)
         var asOf = employees.ToDictionary(e => e.Id, e => e.LeftAt is { } l && l < to ? l : to);
         var salaryByEmp = new Dictionary<Guid, SalaryInfo>();
         foreach (var g in asOf.GroupBy(kv => kv.Value))

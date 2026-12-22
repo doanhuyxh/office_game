@@ -4,24 +4,16 @@ import { adapters } from '../executor/run';
 import { sh } from '../workspace';
 import { CheckFailed, type Report } from './finding';
 
-/** Hạn chạy thử model (một lượt không tool, không MCP). */
 const PROBE_TIMEOUT_MS = 120_000;
 
 export interface ModelProbe {
   exec: ExecutorConfig;
   env: Record<string, string>;
-  /** Thư mục chạy lệnh thử (data_dir — ngoài repo). */
   cwd: string;
-  /** false = `--no-model-check`. */
   enabled: boolean;
-  /** Model phụ đang kiểm tra, vd "chat / họp" (`executor.light`); không có = model chính. */
   scope?: string;
 }
 
-/**
- * Model thật của agent (TEST-64): adapter có `probe` → chạy thử một lượt, đọc model từ output. Model không hợp lệ → {@link CheckFailed} (agent tắt);
- * chạy thử lỗi / lệch cấu hình → cảnh báo, vẫn bật. Trả model thật đọc được (undefined = không chạy thử / không đọc được).
- */
 export async function checkModel(p: ModelProbe, report: Report): Promise<string | undefined> {
   const configured = p.exec.model;
   const adapter = adapters[p.exec.kind];

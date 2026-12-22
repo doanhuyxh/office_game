@@ -4,10 +4,6 @@ import type { IWikiCreate, IWikiPrefs, IWikiPage, IWikiSearchHit, IWikiTree, IWi
 const base = (projectId: string) => `/api/projects/${projectId}/wiki`;
 const send = <T>(method: string, url: string, body?: unknown) => http<T>(url, { method, body: body === undefined ? undefined : JSON.stringify(body) });
 
-/**
- * Query key sổ tay — mọi key bắt đầu `['projects', 'wiki', projectId]` nên nút "Làm mới" của trang dự án (invalidate key `projects` chứa id dự án)
- * và lệnh ghi (`wikiKeys.all(projectId)`) làm mới cả cây, trang, tìm, lịch sử.
- */
 export const wikiKeys = {
   all: (projectId: string) => ['projects', 'wiki', projectId] as const,
   tree: (projectId: string) => ['projects', 'wiki', projectId, 'tree'] as const,

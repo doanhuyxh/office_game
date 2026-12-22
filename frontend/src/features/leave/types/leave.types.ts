@@ -1,4 +1,3 @@
-// Khớp với DTO ở backend/src/Modules/Leave/.../Features/LeaveEndpoints.cs, Infrastructure/LeaveServices.cs
 
 export type LeavePeriod = 'FullDay' | 'Morning' | 'Afternoon';
 export type LeaveStatus = 'Pending' | 'Approved' | 'Rejected' | 'Cancelled';

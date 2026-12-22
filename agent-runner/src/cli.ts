@@ -43,10 +43,8 @@ const HELP = `officehub-agent-runner — bộ điều phối agent (TEST-44)
 
 const DEFAULT_CONFIG = '/etc/officehub-runner/agents.yaml';
 
-/** Lệnh theo tên. Thêm lệnh mới = một file trong `commands/` + một dòng ở đây + một dòng trong `HELP`. */
 const COMMANDS: Record<string, Command> = { start, doctor, run, report, usage: usagePush, cleanup, ui };
 
-/** Đọc dòng lệnh. Cờ lạ / thiếu giá trị → ném lỗi (không âm thầm bỏ qua cờ gõ sai). */
 function readArgs(argv: string[]) {
   const { values, positionals } = parseArgs({
     args: argv,
@@ -103,7 +101,6 @@ async function main(): Promise<number> {
     console.log(HELP);
     return 0;
   }
-  // Cầu nối MCP stdio → HTTP cho CLI agent (TEST-201): CLI agent tự gọi lệnh này, không đọc agents.yaml, stdout chỉ có JSON-RPC.
   if (cli.command === BRIDGE_COMMAND) {
     if (!cli.bridge.url) {
       console.error(`${BRIDGE_COMMAND} cần --url <địa chỉ MCP>`);

@@ -5,7 +5,6 @@ import type { IDashboard } from '../../types/finance.types';
 import { AGING_LABEL } from '../../utils/labels';
 import { BlockCard } from '../block-card';
 
-/** Công nợ quá hạn + tuổi nợ (toàn công ty) → tab Công nợ của Kinh doanh. */
 export function ReceivablesCard({ data }: { data: IDashboard['receivables'] }) {
   const max = Math.max(1, ...data.aging.map((a) => a.amount));
   return (

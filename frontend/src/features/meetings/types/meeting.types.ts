@@ -9,7 +9,6 @@ export interface IAttendee {
   name: string;
 }
 
-/** Khớp BookingDto. startAt / endAt: ISO 8601 UTC "…Z". */
 export interface IBooking {
   id: string;
   roomId: string;
@@ -25,7 +24,6 @@ export interface IBooking {
   canCancel: boolean;
 }
 
-/** startAt / endAt: ISO 8601 KÈM múi giờ (vnInstant). */
 export interface ICreateBooking {
   roomId: string;
   title: string;
@@ -43,9 +41,7 @@ export interface IRoomNow {
   next: IBooking | null;
 }
 
-// ── Phiên họp agent (TEST-74/75/83) ──
 export type AgentMeetingStatus = 'Active' | 'Ended';
-/** Stopped = người dừng · TurnLimit = hết lượt · TimeLimit = hết giờ · AllPassed = không còn ai phát biểu. */
 export type AgentMeetingEndReason = 'Stopped' | 'TurnLimit' | 'TimeLimit' | 'AllPassed';
 
 export interface IAgentMeetingBot {
@@ -53,11 +49,9 @@ export interface IAgentMeetingBot {
   name: string;
   isChair: boolean;
   isSpeaking: boolean;
-  /** Thứ tự chờ lượt (1 = kế tiếp), null = không chờ. */
   queuePosition: number | null;
 }
 
-/** Khớp AgentMeetingDto. Thời điểm: ISO 8601 UTC "…Z". */
 export interface IAgentMeeting {
   id: string;
   roomId: string;
@@ -68,7 +62,6 @@ export interface IAgentMeeting {
   openedByEmployeeId: string;
   openedByName: string;
   chairEmployeeId: string;
-  /** Bot chủ trì đứng đầu. */
   bots: IAgentMeetingBot[];
   turnsUsed: number;
   maxTurns: number;
@@ -77,7 +70,6 @@ export interface IAgentMeeting {
   expiresAt: string;
   endedAt: string | null;
   endedByName: string | null;
-  /** Người mở hoặc HR / admin, phiên đang họp (back-end quyết định). */
   canStop: boolean;
   currentSpeakerEmployeeId: string | null;
   turnDeadline: string | null;
@@ -90,7 +82,6 @@ export interface IOpenAgentMeeting {
   botIds: string[];
 }
 
-/** Tài khoản bot chọn được khi mở họp (GET /agent-bots). */
 export interface IAgentBotOption {
   employeeId: string;
   code: string;
@@ -100,7 +91,6 @@ export interface IAgentBotOption {
   avatarUrl: string | null;
 }
 
-/** Trần lượt / phút (chỉ admin). */
 export interface IAgentMeetingSettings {
   maxTurns: number;
   maxMinutes: number;

@@ -1,4 +1,3 @@
-// HubEndpoint: phân loại kết quả request tới endpoint phụ của OfficeHub — dùng chung cho presence / activity / usage / transcript.
 import { afterAll, describe, expect, test } from 'bun:test';
 import { FailureLog, failureKey, HubEndpoint, hubUrl, isTransient } from '../src/hub/endpoint';
 
@@ -63,7 +62,7 @@ describe('HubEndpoint', () => {
     if (down.status === 'error') {
       expect(down.code).toBeUndefined();
       expect(isTransient(down)).toBe(true);
-      expect(failureKey(down)).toBe(down.detail); // lỗi mạng: khoá gộp log là chính câu lỗi
+      expect(failureKey(down)).toBe(down.detail);
     }
   });
 
@@ -87,7 +86,7 @@ test('FailureLog: lỗi giống lần trước không ghi lại; chạy lại đ
     failures.recovered('đã chạy lại');
     failures.recovered('đã chạy lại');
     expect(lines.filter((l) => l.includes('đã chạy lại')).length).toBe(1);
-    failures.warn('status=503', 'gửi lỗi'); // sau khi chạy lại, lỗi cũ được ghi lại
+    failures.warn('status=503', 'gửi lỗi');
     expect(lines.length).toBe(4);
   } finally {
     [console.log, console.error] = orig;

@@ -6,19 +6,12 @@ import { sharedHomeWarning } from '../shared';
 import { claudeEvents } from './events';
 import { userClaudeExtras } from './home';
 
-/**
- * Claude Code CLI không giao diện (kiểm với 2.1.x: `claude --help`):
- * -p + stream-json (--verbose bắt buộc với stream-json) · MCP chỉ từ file của job (--strict-mcp-config) · chỉ nạp setting của user
- * (--setting-sources user: bỏ hook / quyền trong .claude/settings.json của repo — agent sửa được file đó) · bypassPermissions (chạy không hỏi;
- * CLI từ chối khi chạy bằng root → runner phải chạy bằng user thường) · --max-budget-usd · --resume khi việc bị trả về.
- * CLAUDE.md / AGENTS.md của repo vẫn được đọc (hướng dẫn dự án). Skill / subagent của dự án: `--plugin-dir` do runner dựng theo job (TEST-288).
- */
+/* Claude Code: stream-json bắt buộc kèm --verbose; bypassPermissions bị CLI từ chối khi chạy bằng root. */
 const clip = (t: string, n = 200) => {
   const one = t.replace(/\s+/g, ' ').trim();
   return one.length > n ? one.slice(0, n) + '…' : one;
 };
 
-/** Một khối trong message `assistant` của stream-json → câu tiếng Việt ngắn mô tả việc agent đang làm. */
 export function describeBlock(b: any, cwd: string): string | undefined {
   if (b?.type === 'text') return typeof b.text === 'string' && b.text.trim() ? `Nói: ${clip(b.text)}` : undefined;
   if (b?.type !== 'tool_use') return undefined;
@@ -56,7 +49,6 @@ export function describeBlock(b: any, cwd: string): string | undefined {
   }
 }
 
-/** Lệnh chạy thử model (TEST-64): không tool, không MCP, system prompt ngắn → vài trăm token. */
 export function probeArgs(model: string | undefined): string[] {
   const args = [
     '-p',
@@ -78,10 +70,6 @@ export function probeArgs(model: string | undefined): string[] {
   return args;
 }
 
-/**
- * Đọc stdout của lệnh chạy thử: model thật = model chính trong `modelUsage` của `result` (init chỉ lặp lại tên được yêu cầu).
- * Model sai: CLI 2.1.x trả `result` is_error + `api_error_status: 404` ("There's an issue with the selected model …").
- */
 export function parseProbe(stdout: string): ProbeResult {
   let init: string | undefined, res: any;
   for (const line of stdout.split('\n')) {
@@ -104,25 +92,18 @@ export function parseProbe(stdout: string): ProbeResult {
   return { model: invalidModel ? undefined : model, error: text, invalidModel };
 }
 
-/**
- * Thư mục transcript của Claude Code cho một cwd: `<HOME>/.claude/projects/<cwd, mọi ký tự không phải chữ / số → "-">` (kiểm với 2.1.x, vd
- * `/private/tmp/a_b` → `-private-tmp-a-b`). Định dạng nội bộ của CLI — sai / đổi thì runner chỉ mở phiên mới (an toàn).
- */
+/* Claude Code lưu transcript ở `<HOME>/.claude/projects/<cwd, ký tự không phải chữ / số → "-">` (kiểm với 2.1.x) — định dạng nội bộ của CLI. */
 export const claudeProjectDir = (home: string, cwd: string) =>
   join(home, '.claude', 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'));
 
-/** Transcript `<session>.jsonl` có ở thư mục của cwd (hoặc đường dẫn thật của cwd — macOS /tmp → /private/tmp) không. */
 export function claudeHasSession(home: string, cwd: string, sessionId: string): boolean {
   const dirs = [cwd];
   try {
     dirs.push(realpathSync(cwd));
-  } catch {
-    /* cwd đã bị xoá */
-  }
+  } catch {}
   return dirs.some((d) => existsSync(join(claudeProjectDir(home, d), `${sessionId}.jsonl`)));
 }
 
-/** cwd + đường dẫn thật của nó (macOS /tmp → /private/tmp) — CLI ghi theo đường dẫn nó thấy. */
 function cwdVariants(cwd: string): string[] {
   try {
     const real = realpathSync(cwd);
@@ -135,7 +116,6 @@ function cwdVariants(cwd: string): string[] {
 export const claudeAdapter: Adapter = {
   kind: 'claude',
   caps: { resume: true, toolRestriction: true, plugins: true },
-  // TEST-140: cấu hình cấp user trong HOME của agent được nạp vào mọi phiên (--setting-sources user) → tốn token / đổi hành vi
   homeWarnings(exec, home) {
     const warnings: string[] = [];
     if (!exec.home) warnings.push(sharedHomeWarning(home));
@@ -147,7 +127,6 @@ export const claudeAdapter: Adapter = {
     return warnings;
   },
   transcriptFile: (home, cwd, sessionId) => join(claudeProjectDir(home, cwd), `${sessionId}.jsonl`),
-  // `<session>.jsonl` + thư mục `<session>/` (subagent, kết quả tool lớn) — kiểm với CLI 2.1.x
   sessionPaths: (home, cwd, sessionId) =>
     cwdVariants(cwd).flatMap((d) => {
       const dir = claudeProjectDir(home, d);
@@ -174,9 +153,8 @@ export const claudeAdapter: Adapter = {
     if (e.maxBudgetUsd !== undefined) args.push('--max-budget-usd', String(e.maxBudgetUsd));
     if (e.maxTurns !== undefined) args.push('--max-turns', String(e.maxTurns));
     if (ctx.resumeSessionId) args.push('--resume', ctx.resumeSessionId);
-    if (ctx.noBuiltinTools) args.push('--tools', ''); // chỉ tool MCP (CLI 2.1.x: --tools "" = tắt mọi tool có sẵn)
-    if (ctx.systemPrompt) args.push('--system-prompt', ctx.systemPrompt); // TEST-140: chỉ dẫn của máy chủ MCP vẫn được nạp
-    // TEST-288: skill / subagent của dự án (tiền tố `<tên repo>:`); vẫn --setting-sources user → skill chung ở HOME cũng nạp
+    if (ctx.noBuiltinTools) args.push('--tools', '');
+    if (ctx.systemPrompt) args.push('--system-prompt', ctx.systemPrompt);
     for (const dir of ctx.pluginDirs ?? []) args.push('--plugin-dir', dir);
     args.push(...e.extraArgs);
     return { bin: e.bin, args };
@@ -220,7 +198,6 @@ export const claudeAdapter: Adapter = {
     if (typeof u.output_tokens === 'number') r.outputTokens = u.output_tokens;
     if (typeof m.result === 'string') r.summary = m.result;
     r.isError = m.is_error === true || (typeof m.subtype === 'string' && m.subtype !== 'success');
-    // Lỗi API (vd model sai: subtype vẫn là success, terminal_reason api_error, api_error_status 404).
     if (r.isError)
       r.errorKind =
         typeof m.api_error_status === 'number'

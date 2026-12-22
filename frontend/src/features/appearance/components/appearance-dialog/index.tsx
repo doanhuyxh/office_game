@@ -25,7 +25,6 @@ const MODES: { value: Theme; label: string; icon: typeof Sun }[] = [
   { value: 'system', label: 'Theo hệ thống', icon: Laptop },
 ];
 
-/** Lưới 3×2 theo đúng vị trí trên màn hình: hàng trên / dưới × trái / giữa / phải (TEST-332). */
 const TOAST_SPOTS: { value: ToastPosition; label: string; icon: typeof Sun }[] = [
   { value: 'top-left', label: 'Trên trái', icon: ArrowUpLeft },
   { value: 'top-center', label: 'Trên giữa', icon: ArrowUp },
@@ -35,7 +34,6 @@ const TOAST_SPOTS: { value: ToastPosition; label: string; icon: typeof Sun }[] =
   { value: 'bottom-right', label: 'Dưới phải', icon: ArrowDownRight },
 ];
 
-/** Ngưỡng WCAG AA: chữ thường trên nút 4,5:1; link / chữ màu chủ đạo trên nền 3:1 (chữ đậm / thành phần giao diện). */
 const MIN_BUTTON = 4.5;
 const MIN_LINK = 3;
 
@@ -56,7 +54,6 @@ function Swatch({ seeds, dark }: { seeds: PaletteSeeds; dark: boolean }) {
   );
 }
 
-/** Khung xem thử dùng biến CSS của bản nháp (biến CSS kế thừa → class token bên trong lấy màu nháp). */
 function Preview({ seeds, dark }: { seeds: PaletteSeeds; dark: boolean }) {
   const style = derivePalette(seeds)[dark ? 'dark' : 'light'] as CSSProperties;
   return (
@@ -146,10 +143,6 @@ function download(name: string, seeds: PaletteSeeds) {
   URL.revokeObjectURL(url);
 }
 
-/**
- * Hộp thoại "Màu giao diện": chế độ sáng / tối, chọn bảng màu có sẵn, tự chỉnh vài màu gốc (xem thử trước khi áp dụng),
- * xuất / nhập file .json, vị trí thông báo, đóng bảng bên khi nhấn ra ngoài. Lưu localStorage + đồng bộ theo tài khoản (ThemeAccountSync).
- */
 export function AppearanceDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { theme, setTheme, palette, setPalette, custom, setCustom, seeds } = useTheme();
   const dark = useResolvedDark(theme);
@@ -159,7 +152,6 @@ export function AppearanceDialog({ open, onOpenChange }: { open: boolean; onOpen
   const [sheetOutside, setSheetOutside] = useSheetCloseOnOutside();
   const [toastPosition, setToastPosition] = useToastPosition();
 
-  // Mở lại hộp thoại → bản nháp bắt đầu từ bảng màu đang dùng.
   const [openedWith, setOpenedWith] = useState(open);
   if (open !== openedWith) {
     setOpenedWith(open);

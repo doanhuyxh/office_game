@@ -14,7 +14,6 @@ import { downloadUrl } from '@/utils/money';
 import { employeesApi, orgKeys } from '../../api/org.api';
 import type { IImportPreview } from '../../types/employee.types';
 
-/** Nhập nhân viên từ Excel: tải mẫu → chọn file → xem trước (lỗi từng dòng) → nhập (có lỗi thì không nhập dòng nào). */
 export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -44,7 +43,6 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
       await qc.invalidateQueries({ queryKey: orgKeys.all });
       close(false);
     } catch (err) {
-      // 400 kèm bản xem trước mới (dữ liệu đã đổi giữa lúc xem và lúc nhập)
       if (err instanceof ApiError && Array.isArray((err.problem as unknown as IImportPreview).rows)) setPreview(err.problem as unknown as IImportPreview);
       else toast.error(errorMessage(err));
     } finally { setBusy(false); }

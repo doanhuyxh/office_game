@@ -6,22 +6,13 @@ using W = DocumentFormat.OpenXml.Wordprocessing;
 
 namespace OfficeHub.BuildingBlocks.Documents;
 
-/// <summary>
-/// Điền mẫu Word (.docx): thay <c>{{TenTruong}}</c> (không phân biệt hoa thường, cho phép khoảng trắng: <c>{{ HoTen }}</c>)
-/// ở thân văn bản, header, footer. Word hay tách một trường thành nhiều run (do sửa lỗi chính tả, đổi định dạng giữa chừng) →
-/// ghép theo vị trí ký tự trong cả đoạn: chữ ngoài trường giữ nguyên định dạng, giá trị lấy định dạng của ký tự đầu trường.
-/// Bảng lặp: dòng bảng chứa trường bắt đầu bằng tiền tố (vd <c>{{HM_NoiDung}}</c>) được nhân lên cho mỗi phần tử của danh sách.
-/// Dùng chung: mẫu hợp đồng lao động (LaborContracts), báo giá (Sales).
-/// </summary>
 public static partial class DocxTemplate
 {
-    /// <summary>TEST-13: giới hạn ký tự mỗi phần XML (chống bomb giải nén mà dung lượng khai báo trong zip bị làm giả).</summary>
     private static readonly OpenSettings Settings = new() { MaxCharactersInPart = 50_000_000 };
 
     [GeneratedRegex(@"\{\{\s*([A-Za-z0-9_]+)\s*\}\}")]
     private static partial Regex Field();
 
-    /// <summary>Tên các trường có trong mẫu (giữ nguyên chữ hoa / thường như trong file, không trùng).</summary>
     public static IReadOnlyList<string> ScanFields(Stream docx)
     {
         ZipGuard.Check(docx);
@@ -33,14 +24,8 @@ public static partial class DocxTemplate
         return names;
     }
 
-    /// <summary>Trả về file .docx đã điền. Trường không có trong <paramref name="values"/> được giữ nguyên để HR thấy và sửa tay.</summary>
     public static byte[] Fill(Stream template, IReadOnlyDictionary<string, string> values) => Fill(template, values, null, null);
 
-    /// <summary>
-    /// Như <see cref="Fill(Stream, IReadOnlyDictionary{string, string})"/> + bảng lặp: MỌI dòng bảng (thân văn bản) chứa trường bắt đầu bằng
-    /// <paramref name="rowPrefix"/> được nhân lên theo <paramref name="rows"/> (mỗi phần tử = giá trị các trường của một dòng), rồi dòng mẫu bị bỏ.
-    /// Danh sách rỗng → bỏ dòng mẫu.
-    /// </summary>
     public static byte[] Fill(Stream template, IReadOnlyDictionary<string, string> values, IReadOnlyList<IReadOnlyDictionary<string, string>>? rows, string? rowPrefix)
     {
         using var ms = new MemoryStream();
@@ -91,7 +76,6 @@ public static partial class DocxTemplate
         var matches = Field().Matches(full.ToString()).Where(m => values.ContainsKey(m.Groups[1].Value)).ToList();
         if (matches.Count == 0) return;
 
-        // Thay từ cuối lên đầu để vị trí các trường phía trước không bị lệch.
         foreach (var m in Enumerable.Reverse(matches))
         {
             var value = values[m.Groups[1].Value];
@@ -117,7 +101,7 @@ public static partial class DocxTemplate
         var i = Array.BinarySearch(starts, pos);
         if (i >= 0)
         {
-            while (i + 1 < starts.Length && starts[i + 1] == pos) i++; // bỏ qua các Text rỗng cùng vị trí
+            while (i + 1 < starts.Length && starts[i + 1] == pos) i++;
             return i;
         }
         return ~i - 1;
@@ -126,6 +110,6 @@ public static partial class DocxTemplate
     private static void Set(W.Text t, string value)
     {
         t.Text = value;
-        t.Space = SpaceProcessingModeValues.Preserve; // giữ khoảng trắng đầu / cuối
+        t.Space = SpaceProcessingModeValues.Preserve;
     }
 }

@@ -12,21 +12,13 @@ using OfficeHub.Modules.Organization.Infrastructure;
 
 namespace OfficeHub.Modules.Organization.Features.Employees;
 
-/// <summary>
-/// Đổi hàng loạt. Mỗi cặp Set* = true mới đổi trường đó (giá trị null = bỏ trống, ví dụ gỡ quản lý); Set* = false giữ nguyên.
-/// </summary>
 public sealed record BulkUpdateRequest(Guid[] Ids, bool SetDepartment, Guid? DepartmentId, bool SetPosition, Guid? PositionId,
     bool SetManager, Guid? ManagerId);
 
 public sealed record BulkResignRequest(Guid[] Ids, DateOnly LeftAt);
 
-/// <param name="Affected">Số nhân viên thực sự bị đổi (bỏ qua người đã nghỉ khi cho nghỉ việc).</param>
 public sealed record BulkResult(int Affected);
 
-/// <summary>
-/// Thao tác hàng loạt trên danh sách nhân viên (HR): đổi phòng ban / chức vụ / quản lý, cho nghỉ việc, xuất Excel.
-/// Ghi qua entity được theo dõi để lịch sử sửa dữ liệu ([Audited]) ghi từng người; cả nhóm trong một transaction — lỗi một người thì không đổi ai.
-/// </summary>
 internal static class BulkEndpoints
 {
     private const string XlsxType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -81,7 +73,6 @@ internal static class BulkEndpoints
         return TypedResults.Ok(new BulkResult(rows.Count));
     }
 
-    /// <summary>Như "Nghỉ việc" từng người: đổi trạng thái, gỡ khỏi vai trò quản lý / trưởng phòng, khoá tài khoản. Người đã nghỉ được bỏ qua.</summary>
     private static async Task<Results<Ok<BulkResult>, ValidationProblem, ProblemHttpResult>> ResignAsync(BulkResignRequest req,
         ClaimsPrincipal user, OrgDbContext db, IAccountService accounts, CancellationToken ct)
     {
@@ -92,13 +83,12 @@ internal static class BulkEndpoints
         var early = rows.Where(e => req.LeftAt < e.JoinedAt).Select(e => e.Code).Order().ToList();
         if (early.Count > 0) return v.Add("leftAt", $"Ngày nghỉ việc phải sau ngày vào làm: {string.Join(", ", early)}").Problem();
         if (rows.Count == 0) return TypedResults.Ok(new BulkResult(0));
-        if (await AccountEndpoints.ResignGuardAsync(user, rows, accounts, ct) is { } denied) return denied; // TEST-313: cả nhóm không đổi
+        if (await AccountEndpoints.ResignGuardAsync(user, rows, accounts, ct) is { } denied) return denied;
 
         var resigning = rows.Select(e => e.Id).ToList();
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             foreach (var e in rows) { e.Status = EmployeeStatus.Resigned; e.LeftAt = req.LeftAt; }
-            // Qua entity được theo dõi để [Audited] ghi từng người / phòng bị gỡ quản lý / trưởng phòng (TEST-250)
             foreach (var x in await db.Employees.Where(x => x.ManagerId != null && resigning.Contains(x.ManagerId.Value)).ToListAsync(ct))
                 x.ManagerId = null;
             foreach (var d in await db.Departments.Where(x => x.HeadEmployeeId != null && resigning.Contains(x.HeadEmployeeId.Value)).ToListAsync(ct))
@@ -111,10 +101,6 @@ internal static class BulkEndpoints
         return TypedResults.Ok(new BulkResult(rows.Count));
     }
 
-    /// <summary>
-    /// Excel danh sách nhân viên. <c>ids</c> (phân cách bằng dấu phẩy) → chỉ những người đó; không có → mọi người khớp bộ lọc
-    /// (cùng tham số với danh bạ: search, departmentId, includeResigned, status — vd status=Resigned cho tab Đã nghỉ việc).
-    /// </summary>
     private static async Task<Results<FileContentHttpResult, ValidationProblem>> ExportAsync(string? ids, string? search, Guid? departmentId,
         bool? includeResigned, string? status, OrgDbContext db, IAccountService accounts, CancellationToken ct)
     {

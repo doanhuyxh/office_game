@@ -12,17 +12,11 @@ using OfficeHub.Modules.Identity.Infrastructure;
 
 namespace OfficeHub.Modules.Identity.Features.Auth;
 
-/// <summary>
-/// expiresInDays ∈ {30, 90, 180, 365}; mặc định 90. <c>Confirm</c> = mật khẩu hiện tại HOẶC mã 2FA 6 số — bắt buộc trừ khi vừa
-/// đăng nhập ≤ 10 phút (<see cref="ReauthRules"/>): cookie bị đánh cắp không tự tạo được token AI dài hạn.
-/// </summary>
 public sealed record CreateAccessTokenRequest(string Name, int? ExpiresInDays, string? Confirm = null);
 public sealed record AccessTokenDto(Guid Id, string Name, string Prefix, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt,
     DateTimeOffset? LastUsedAt, DateTimeOffset? RevokedAt, string Status);
-/// <summary><c>Token</c> chỉ trả về MỘT lần lúc tạo.</summary>
 public sealed record AccessTokenCreatedDto(AccessTokenDto AccessToken, string Token);
 
-/// <summary>Token truy cập cá nhân cho trợ lý AI (MCP). Chỉ quản lý bằng phiên web (cookie), không bằng chính token.</summary>
 internal static class AccessTokenEndpoints
 {
     public static readonly int[] AllowedLifetimes = [30, 90, 180, 365];
@@ -34,15 +28,12 @@ internal static class AccessTokenEndpoints
         g.MapGet("/", ListAsync);
         g.MapPost("/", CreateAsync);
         g.MapDelete("/{id:guid}", RevokeAsync);
-        // HR: mọi token cá nhân + ứng dụng OAuth đang hoạt động của cả công ty (thu hồi bằng DELETE tương ứng).
         api.MapGet("/auth/ai-connections", ConnectionsAsync).WithTags("Auth").RequireAuthorization(AuthPolicies.Hr);
     }
 
-    /// <summary>kind = "token" (token cá nhân) | "app" (ứng dụng OAuth).</summary>
     public sealed record AiConnectionDto(string Kind, Guid Id, Guid UserId, string UserName, string FullName, string Name,
         DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt, DateTimeOffset ExpiresAt);
 
-    /// <summary>HR: token + ứng dụng đang hoạt động của cả công ty (mới dùng gần nhất trước). Có <c>page</c> → trang.</summary>
     private static async Task<Results<Ok<List<AiConnectionDto>>, Ok<PagedResult<AiConnectionDto>>, ProblemHttpResult>> ConnectionsAsync(int? page, int? pageSize,
         ClaimsPrincipal user, OfficeIdentityDbContext db, TimeProvider clock, CancellationToken ct)
     {
@@ -89,7 +80,7 @@ internal static class AccessTokenEndpoints
         if (account is null) return TypedResults.Problem("Không tìm thấy tài khoản", statusCode: StatusCodes.Status401Unauthorized);
         if (!ReauthRules.IsRecentLogin(account.LastLoginAt, now) && !await ConfirmAsync(users, account, req.Confirm))
         {
-            await users.AccessFailedAsync(account); // sai nhiều lần → khoá như đăng nhập sai
+            await users.AccessFailedAsync(account);
             return new Validation().Add("confirm", "Nhập đúng mật khẩu hiện tại hoặc mã xác thực 2 lớp để tạo token").Problem();
         }
 
@@ -117,7 +108,6 @@ internal static class AccessTokenEndpoints
     {
         if (user.IsAccessToken()) return TokenNotAllowed();
         var uid = user.GetUserId()!.Value;
-        // Chủ token hoặc HR (thu hồi hộ khi nhân viên mất máy / nghỉ việc).
         var token = await db.AccessTokens.FirstOrDefaultAsync(t => t.Id == id && t.GrantId == null, ct);
         if (token is null || (token.UserId != uid && !user.IsHr())) return TypedResults.NotFound();
         if (token.RevokedAt is null)
@@ -128,7 +118,6 @@ internal static class AccessTokenEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>6 số + đã bật 2FA → kiểm mã TOTP; còn lại coi là mật khẩu (mật khẩu tối thiểu 8 ký tự nên không nhầm).</summary>
     private static async Task<bool> ConfirmAsync(UserManager<AppUser> users, AppUser account, string? confirm)
     {
         if (string.IsNullOrWhiteSpace(confirm) || await users.IsLockedOutAsync(account)) return false;

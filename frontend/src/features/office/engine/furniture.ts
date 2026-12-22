@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { P } from './palette';
 
-/** Một khối của đồ vật, toạ độ theo tâm đồ vật (chưa xoay). `glow` = vật liệu tự phát sáng (màn hình máy chấm công). */
 export interface Part { geo: THREE.BufferGeometry; color: number; glow?: boolean }
 
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: number, glow = false): Part =>
@@ -11,7 +10,6 @@ const cyl = (r0: number, r1: number, h: number, x: number, y: number, z: number,
 const ball = (r: number, x: number, y: number, z: number, color: number, sy = 1): Part =>
   ({ geo: new THREE.IcosahedronGeometry(r, 0).scale(1, sy, 1).translate(x, y, z), color });
 
-/** Mặt bàn + 4 chân. */
 function table(w: number, d: number, h: number, top: number, legs = P.metal): Part[] {
   const ix = w / 2 - 0.06, iz = d / 2 - 0.06;
   return [
@@ -20,7 +18,6 @@ function table(w: number, d: number, h: number, top: number, legs = P.metal): Pa
   ];
 }
 
-/** Ghế: lưng ghế về phía -z (người ngồi nhìn về +z). Xoay bằng `rot` của nơi gọi. */
 export function chair(color = P.dark): Part[] {
   return [
     box(0.46, 0.07, 0.44, 0, 0.46, 0, color),
@@ -47,7 +44,6 @@ function plant(scale: number): Part[] {
   ];
 }
 
-/** Dựng đồ vật theo `prefab` với kích thước w (trục x) × d (trục z). Prefab lạ → hộp xám (không chặn tiến độ khi thêm loại mới). */
 export function buildPrefab(prefab: string, w: number, d: number): Part[] {
   switch (prefab) {
     case 'desk': return table(w, d, 0.74, P.wood);
@@ -63,7 +59,6 @@ export function buildPrefab(prefab: string, w: number, d: number): Part[] {
     case 'loungeSofaCorner': return [...sofa(w, 0.9, P.fabricTeal).map((p) => ({ ...p, geo: p.geo.translate(0, 0, -d / 2 + 0.45) })), ...sofa(0.9, d - 0.9, P.fabricTeal).map((p) => ({ ...p, geo: p.geo.rotateY(Math.PI / 2).translate(-w / 2 + 0.45, 0, 0.45) }))];
     case 'beanbag': return [ball(0.4, 0, 0.26, 0, P.orange, 0.65)];
     case 'bookcaseOpen': {
-      // Dựng theo chiều dài L dọc trục x, sách nhìn ra +z; tủ đặt dọc (d > w) thì xoay 90°.
       const L = Math.max(w, d), D = Math.min(w, d);
       const colors = [0xef4444, 0x3b82f6, 0xeab308, 0x22c55e, 0xa855f7];
       const parts: Part[] = [box(L, 1.8, D, 0, 0.9, 0, P.woodDark)];
@@ -82,7 +77,6 @@ export function buildPrefab(prefab: string, w: number, d: number): Part[] {
     case 'lockers': return [box(w, 1.9, d, 0, 0.95, 0, 0x60a5fa), ...[-0.6, 0, 0.6].map((z) => box(0.01, 1.8, 0.02, w / 2, 0.95, z * (d / 1.8), P.brand))];
     case 'deskReception': return [box(w, 1.05, d, 0, 0.525, 0, P.white), box(w + 0.06, 0.05, d + 0.1, 0, 1.07, 0, P.woodDark), box(w * 0.98, 0.12, 0.01, 0, 0.75, d / 2 + 0.005, P.brand)];
     case 'timeclock': return [box(w, 1.25, d, 0, 0.625, 0, P.dark), box(w * 0.75, 0.22, 0.01, 0, 1.1, d / 2 + 0.006, 0x22c55e, true), box(w * 0.5, 0.06, 0.01, 0, 0.8, d / 2 + 0.006, 0x86efac, true)];
-    // Studio (cánh Nội dung số): phông xanh treo tường (khối theo w × d nên đặt dọc / ngang đều được), đèn chân, máy quay trên chân ba càng
     case 'greenScreen': return [box(w, 2.4, d, 0, 1.25, 0, 0x22c55e), box(w + 0.04, 0.05, d + 0.04, 0, 2.47, 0, P.metal)];
     case 'studioLight': return [cyl(0.02, 0.02, 1.7, 0, 0.85, 0, P.metal, 6), cyl(0.2, 0.2, 0.03, 0, 0.02, 0, P.metal, 8), box(0.42, 0.32, 0.08, 0, 1.8, 0, P.dark), box(0.38, 0.28, 0.01, 0, 1.8, 0.045, 0xfef9c3, true)];
     case 'cameraTripod': return [...[0, 2.1, 4.2].map((a) => cyl(0.015, 0.015, 1.3, Math.sin(a) * 0.18, 0.65, Math.cos(a) * 0.18, P.metal, 5)), box(0.18, 0.14, 0.28, 0, 1.38, 0, P.dark), cyl(0.05, 0.05, 0.08, 0, 1.38, -0.17, 0x0f172a, 10)];

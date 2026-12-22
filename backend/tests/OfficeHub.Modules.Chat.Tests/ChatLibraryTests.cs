@@ -5,10 +5,6 @@ using OfficeHub.Modules.Chat.Infrastructure;
 
 namespace OfficeHub.Modules.Chat.Tests;
 
-/// <summary>
-/// TEST-285: kho Ảnh / Tệp / Link của hội thoại — 3 loại kind, phân trang con trỏ <c>before</c>, bỏ tin thu hồi, tách nhiều link / tin,
-/// người ngoài nhóm / người thứ ba của 1-1 không xem được (endpoint trả 404). DB = EF InMemory (truy vấn LINQ thuần, không SQL riêng Postgres).
-/// </summary>
 public class ChatLibraryTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 10, 3, 0, 0, TimeSpan.Zero);
@@ -90,7 +86,7 @@ public class ChatLibraryTests
 
         var p1 = (await Page(db, c, Alice, LibraryKind.Media, take: 2))!;
         Assert.True(p1.HasMore);
-        Assert.Equal(4, p1.Items.Count); // 2 tin × 2 ảnh — không cắt đôi một tin
+        Assert.Equal(4, p1.Items.Count);
         Assert.Equal([sent[4].Id, sent[3].Id], p1.Items.Select(i => i.MessageId).Distinct());
         Assert.Equal(sent[3].Seq, p1.NextBefore);
 

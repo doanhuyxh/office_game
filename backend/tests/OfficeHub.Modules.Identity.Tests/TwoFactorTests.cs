@@ -29,7 +29,7 @@ public class TwoFactorTests
     [InlineData("12345", false)]
     [InlineData("1234567", false)]
     [InlineData("12a456", false)]
-    [InlineData("١٢٣٤٥٦", false)] // chữ số không phải ASCII
+    [InlineData("١٢٣٤٥٦", false)]
     public void Totp_format_is_six_ascii_digits(string code, bool ok) => Assert.Equal(ok, TwoFactorRules.IsTotpFormat(code));
 
     [Theory]
@@ -50,12 +50,10 @@ public class TwoFactorTests
         Assert.Equal(required, TwoFactorPolicy.IsRequiredFor(roles, isBot: false, new TwoFactorSettings()));
 
     [Theory]
-    // scope, vai trò, bot, bắt buộc?
     [InlineData(TwoFactorScopes.Managers, new[] { "manager", "employee" }, false, true)]
     [InlineData(TwoFactorScopes.Managers, new[] { "employee" }, false, false)]
     [InlineData(TwoFactorScopes.All, new[] { "employee" }, false, true)]
     [InlineData(TwoFactorScopes.All, new string[0], false, true)]
-    // Bot: chỉ bắt buộc khi có admin / hr, phạm vi mở rộng không áp
     [InlineData(TwoFactorScopes.All, new[] { "employee" }, true, false)]
     [InlineData(TwoFactorScopes.Managers, new[] { "manager" }, true, false)]
     [InlineData(TwoFactorScopes.AdminHr, new[] { "hr" }, true, true)]
@@ -66,7 +64,6 @@ public class TwoFactorTests
     [Fact]
     public void Cached_identity_recomputes_must_setup_claim_from_current_policy()
     {
-        // Ảnh chụp cũ có claim must_setup_2fa (từ chính sách trước) — principal dựng lại phải theo chính sách hiện hành.
         var snap = new OfficeHub.Modules.Identity.Infrastructure.UserAuthSnapshot(Guid.NewGuid(), "stamp", true, false, false, null,
             TwoFactorEnabled: false, IsBot: false, ["manager", "employee"],
             [new("sub", "x"), new(ClaimNames.MustSetupTwoFactor, "true")], 0);
@@ -95,7 +92,7 @@ public class TwoFactorTests
     [InlineData("/api/auth/2fa/disable")]
     [InlineData("/api/auth/2fa/recovery-codes")]
     [InlineData("/api/auth/avatar")]
-    [InlineData("/api/auth/me/role")]           // chỉ khớp chính xác, không theo tiền tố
+    [InlineData("/api/auth/me/role")]
     [InlineData("/api/auth/2fa/setup/../../org")]
     [InlineData("/api/system/info")]
     [InlineData("/API/ORG/EMPLOYEES")]

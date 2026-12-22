@@ -10,7 +10,6 @@ import { useAddMembers, useGroupMembers } from '../../hooks/useChatData';
 import type { IPerson } from '../../types/chat.types';
 import { PeoplePicker } from '../people-picker';
 
-/** Mục "Thành viên" trong ngăn cài đặt nhóm (TEST-285, trước là hộp thoại): xem danh sách, thêm người (thành viên nào cũng thêm được). */
 export function GroupMembers({ conversationId }: { conversationId: string }) {
   const members = useGroupMembers(conversationId, true);
   const add = useAddMembers(conversationId);

@@ -8,7 +8,6 @@ import { pushRoute } from '../utils/target';
 import { playNotificationSound } from '../utils/sound';
 import { getPushSnapshot, setPushEnabledFlag, subscribePush } from '../utils/push';
 
-/** Bật/tắt thông báo đẩy (FCM): [đã bật theo lựa chọn người dùng, trình duyệt có hỗ trợ không, hàm bật, hàm tắt]. */
 export function usePush() {
   const enabled = useSyncExternalStore(subscribePush, getPushSnapshot, getPushSnapshot);
 
@@ -21,7 +20,7 @@ export function usePush() {
   }, []);
 
   const disable = useCallback(async () => {
-    const token = await requestPushToken().catch(() => null); // token hiện tại để huỷ đúng dòng ở BE
+    const token = await requestPushToken().catch(() => null);
     setPushEnabledFlag(false);
     await clearPushToken();
     if (token) await notificationApi.unregisterPushToken(token).catch(() => {});
@@ -30,21 +29,12 @@ export function usePush() {
   return { enabled, supported: pushAvailable(), enable, disable } as const;
 }
 
-/**
- * Gọi một lần khi mở app: nếu người dùng đã bật trước đó và quyền trình duyệt vẫn "granted" → đăng ký lại token
- * (có thể đã đổi). Im lặng, không xin quyền lại, không báo lỗi lên UI.
- */
 export async function syncPushTokenIfEnabled() {
   if (!getPushSnapshot()) return;
   const token = await currentPushTokenIfGranted();
   if (token) await notificationApi.registerPushToken(token).catch(() => {});
 }
 
-/**
- * Mount một lần (MainLayout): đồng bộ token lúc mở app (nếu đã bật trước) + lắng nghe push khi tab đang mở
- * (không qua Service Worker) → phát âm chuông + toast, bấm vào thì điều hướng như chuông thường.
- * `quiet` (văn phòng ảo, TEST-109): push chỉ làm mới chuông ngay — âm + toast do `NotificationBell office` lo, tránh báo trùng.
- */
 export function usePushForeground({ quiet = false }: { quiet?: boolean } = {}) {
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -54,7 +44,7 @@ export function usePushForeground({ quiet = false }: { quiet?: boolean } = {}) {
     void onForegroundPush((title, body, data) => {
       if (quiet) { void qc.invalidateQueries({ queryKey: notificationKeys.list }); return; }
       playNotificationSound();
-      const route = pushRoute(data); // target (TEST-237); loại chưa biết → /notifications
+      const route = pushRoute(data);
       toast.info(title, { description: body, action: { label: 'Xem', onClick: () => void navigate(route) } });
     }).then((u) => (unsub = u));
     return () => unsub?.();

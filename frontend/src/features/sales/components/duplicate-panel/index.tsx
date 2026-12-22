@@ -4,10 +4,6 @@ import { Button } from '@/components/common/button';
 import { FormField } from '@/components/common/FormField';
 import type { IDuplicateInfo } from '../../utils/duplicate';
 
-/**
- * Báo trùng SĐT / email khi tạo khách (TEST-322). Khách được xem → ghi lượt quay lại cho khách đó; khách người khác phụ trách → chỉ báo "đã có khách"
- * (BE đã ghi lượt + báo người phụ trách). Vẫn tạo khách mới → bắt buộc lý do, khách mới mang nhãn "Có thể trùng".
- */
 export function DuplicatePanel({ info, touching, forcing, reasonError, onTouch, onForce }: {
   info: IDuplicateInfo; touching: string | null; forcing: boolean; reasonError?: string;
   onTouch: (customerId: string) => void; onForce: (reason: string) => void;

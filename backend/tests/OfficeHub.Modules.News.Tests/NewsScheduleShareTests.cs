@@ -2,7 +2,6 @@ using OfficeHub.Modules.News.Domain;
 
 namespace OfficeHub.Modules.News.Tests;
 
-/// <summary>TEST-54: hẹn giờ đăng, chia sẻ trỏ bài gốc.</summary>
 public class NewsScheduleShareTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 12, 3, 0, 0, TimeSpan.Zero);

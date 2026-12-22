@@ -6,7 +6,6 @@ using ModelContextProtocol;
 
 namespace OfficeHub.Mcp.Infrastructure;
 
-/// <summary>Giới hạn một lần chạy <c>execute</c> (TEST-272).</summary>
 internal sealed record SandboxLimits(
     TimeSpan Timeout,
     long MemoryBytes,
@@ -28,22 +27,11 @@ internal sealed record SandboxLimits(
         MaxCodeChars: 20_000);
 }
 
-/// <summary>Gọi một tool cho script: tên tool + đối số (JSON object) → chữ kết quả của tool. Lỗi → ném <see cref="McpException"/> (thông điệp cho script).</summary>
 internal delegate Task<string> SandboxToolInvoker(string tool, string argsJson, CancellationToken ct);
 
-/// <summary>
-/// Chạy JS của model trong Jint (TEST-272, MCP Code Mode). Script là THÂN một hàm async: dùng <c>await officehub.&lt;tool&gt;(args)</c> (Promise, kết
-/// quả đã parse JSON — chữ không phải JSON thì giữ nguyên chuỗi), <c>Promise.all</c> để gọi song song, <c>return</c> giá trị cuối (được JSON.stringify).
-/// <para>
-/// Vòng sự kiện tự viết, không dùng tính năng thử nghiệm TaskInterop / RegisterPromise của Jint: mỗi <c>officehub.x()</c> tạo Promise JS thường,
-/// CLR giữ hàm resolve / reject + Task của tool; vòng lặp chờ Task xong rồi gọi resolve / reject và chạy hàng đợi microtask. Mọi thao tác với
-/// Engine nằm trên MỘT luồng riêng (Jint không an toàn đa luồng; giới hạn bộ nhớ của Jint đo theo luồng) — Task của tool chạy trên thread pool.
-/// </para>
-/// Không có fetch / setTimeout / require / CLR interop (Jint mặc định không mở) — script chỉ ra ngoài được qua <c>officehub</c>.
-/// </summary>
+// Jint không an toàn đa luồng, giới hạn bộ nhớ đo theo luồng → Engine chỉ chạy trên một luồng riêng; TaskInterop / RegisterPromise còn thử nghiệm
 internal static class CodeSandbox
 {
-    /// <summary>Số script chạy cùng lúc trên một bản Mcp (mỗi script giữ một luồng + một Engine tới 20 giây).</summary>
     private static readonly SemaphoreSlim Running = new(16);
 
     private const string Prelude = """
@@ -59,7 +47,6 @@ internal static class CodeSandbox
         });
         """;
 
-    /// <summary>Bọc script vào hàm async; dòng đầu của script vẫn là dòng 1 (thông báo lỗi khớp số dòng model viết).</summary>
     internal static string Wrap(string code) => "(async () => {" + code + """
 
         })().then(
@@ -67,10 +54,6 @@ internal static class CodeSandbox
           (e) => __fail(e instanceof Error ? e.name + ': ' + e.message : String(e)));
         """;
 
-    /// <summary>
-    /// Chạy <paramref name="code"/>; trả JSON của giá trị <c>return</c> (<c>null</c> khi không return). Lỗi script / vượt giới hạn → <see cref="McpException"/>
-    /// với thông điệp tiếng Việt để model sửa script.
-    /// </summary>
     public static async Task<string?> RunAsync(string code, SandboxToolInvoker invoke, SandboxLimits limits, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(code)) throw new McpException("Thiếu code");
@@ -79,7 +62,6 @@ internal static class CodeSandbox
             throw new McpException("Máy chủ đang chạy nhiều script cùng lúc, thử lại sau vài giây.");
         try
         {
-            // ExecutionContext (HttpContext, token người dùng) đi theo Task sang luồng riêng
             return await Task.Factory.StartNew(() => Run(code, invoke, limits, ct), ct, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         }
         finally { Running.Release(); }
@@ -111,7 +93,6 @@ internal static class CodeSandbox
             var task = ++calls > limits.MaxToolCalls
                 ? Task.FromException<string>(new McpException($"Một script gọi tối đa {limits.MaxToolCalls} lần tool — gộp bớt hoặc chia thành nhiều lần execute"))
                 : Throttled(tool, argsJson);
-            // Script lỗi / hết giờ giữa chừng → Task còn chạy bị bỏ: quan sát lỗi để không thành UnobservedTaskException
             _ = task.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
             pending.Add((task, resolve, reject));
         }));
@@ -163,7 +144,7 @@ internal static class CodeSandbox
         }
         finally
         {
-            cts.Cancel(); // dừng các tool con còn chạy
+            cts.Cancel();
         }
 
         if (failure is not null) throw new McpException("Script lỗi: " + failure);
@@ -179,7 +160,6 @@ internal static class CodeSandbox
         }
     }
 
-    /// <summary>Thông điệp lỗi của một lời gọi tool cho script (<c>catch (e) { e.message }</c>).</summary>
     private static string ToolError(Task task) => task.Exception?.InnerException switch
     {
         McpException e => e.Message,

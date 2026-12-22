@@ -2,10 +2,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Organization.Infrastructure;
 
-/// <summary>
-/// Quyền tài chính theo chức vụ. Đọc từ ảnh chụp nhân viên + chức vụ trong RAM (<see cref="OrgCatalog"/>, TEST-245): đổi chức vụ / quyền của
-/// chức vụ / nghỉ việc → xoá cache ngay khi ghi. Scoped: nhớ kết quả trong một request để endpoint filter + handler không tra lặp.
-/// </summary>
 internal sealed class FinanceAccess(OrgCatalog catalog) : IFinanceAccess
 {
     private readonly Dictionary<Guid, FinancePermission> _cache = [];

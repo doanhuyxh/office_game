@@ -5,14 +5,8 @@ import { errorMessage } from '@/utils/errors';
 import { useFacebookComments } from '../../hooks/useFacebook';
 import { FacebookCommentItem } from '../facebook-comment-item';
 
-/**
- * Khung bình luận của một bài Fanpage (TEST-212) — mở bằng nút số bình luận trên thẻ bài. Bình luận cấp 1 lấy thẳng từ Facebook (mới nhất trước,
- * "Xem thêm bình luận"); mỗi bình luận có "Xem N trả lời" + "Trả lời" dưới tên Trang. Token thiếu `pages_manage_engagement` / token lỗi → ẩn nút
- * trả lời, hiện lý do. Lỗi (Facebook / mạng) → thông báo + Thử lại.
- */
 export function FacebookPostComments({ pageId, postId }: { pageId: string; postId: string }) {
   const q = useFacebookComments(pageId, postId, true);
-  // Lượt tải gần nhất phản ánh quyền hiện tại (token có thể vừa hỏng)
   const latest = q.data?.pages.at(-1);
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
 

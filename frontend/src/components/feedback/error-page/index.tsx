@@ -6,13 +6,6 @@ import { cn } from '@/utils/cn';
 import { formatTime, todayVn } from '@/utils/date';
 import { isChunkLoadError, reloadOnceForChunkError } from '@/utils/chunk-reload';
 
-/**
- * Trang lỗi chung (TEST-67) thay cho "Something went wrong!" của TanStack Router: tiếng Việt, theo theme, có Tải lại / Về trang chủ.
- * KHÔNG hiện stack trace / thông báo lỗi thô — chỉ ghi console.error và hiện mã lỗi ngắn (thời điểm + đường dẫn) để báo admin.
- * Lỗi tải chunk sau deploy → tự tải lại một lần (utils/chunk-reload.ts), lần sau vẫn lỗi → "Hệ thống vừa được cập nhật".
- * `fullScreen`: lỗi ngoài khung trang (root router, error boundary gốc ở main.tsx); trong khung trang (route main) giữ sidebar / header.
- * Dùng thẻ <a> / location thay Link: boundary gốc nằm ngoài router.
- */
 export function ErrorPage({ error, fullScreen = false }: { error: unknown; fullScreen?: boolean }) {
   const chunk = isChunkLoadError(error);
   const [code] = useState(() => `${todayVn().replaceAll('-', '')}-${formatTime(new Date()).replace(':', '')} · ${location.pathname}`);

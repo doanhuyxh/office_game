@@ -1,4 +1,3 @@
-// Khớp DTO ở backend/src/Modules/LaborContracts/.../Features/ContractEndpoints.cs
 
 export type ContractType = 'Indefinite' | 'Fixed' | 'Probation';
 export type ContractStatus = 'Upcoming' | 'Active' | 'Expired' | 'Terminated';
@@ -22,7 +21,6 @@ export interface IAmendment {
   number: string;
   effectiveDate: string;
   content: string;
-  /** null = phụ lục không đổi lương */
   salary: number | null;
   allowance: number | null;
   file: IStoredFile | null;
@@ -43,11 +41,9 @@ export interface IContract {
   jobTitle: string | null;
   salary: number | null;
   allowance: number | null;
-  /** Hiệu lực hôm nay (tính cả phụ lục) */
   currentSalary: number | null;
   currentAllowance: number | null;
   note: string | null;
-  /** Chỉ có khi đang hiệu lực và có ngày kết thúc */
   daysLeft: number | null;
   file: IStoredFile | null;
   amendments: IAmendment[];
@@ -75,7 +71,6 @@ export interface ICreateAmendment {
   allowance: number | null;
 }
 
-/** Mẫu hợp đồng Word (TemplateDto). unknownFields = trường hệ thống không hỗ trợ (giữ nguyên khi xuất). */
 export interface IContractTemplate {
   id: string;
   name: string;
@@ -102,10 +97,8 @@ export interface ISignRequest {
 }
 export interface IOtpSent { sentTo: string; expiresAt: string }
 
-/** Nút lọc danh sách hợp đồng (BE `?filter=`): active = Active + Upcoming; expiring = Active còn ≤ 30 ngày; ended = Expired + Terminated. */
 export type ContractFilter = 'all' | 'active' | 'expiring' | 'ended';
 
-/** `GET /api/contracts/summary`: số hợp đồng theo nút lọc + nhân viên đang làm chưa có hợp đồng hiệu lực. */
 export interface IContractSummary {
   all: number;
   active: number;

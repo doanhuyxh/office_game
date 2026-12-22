@@ -9,7 +9,6 @@ import { newsApi } from '../../api/news.api';
 import type { IMedia } from '../../types/news.types';
 import { formatSize } from '../../utils/labels';
 
-/** Ảnh / video dạng lưới (như Facebook; quá 4 mục thì ô cuối hiện "+N"), tệp khác liệt kê bên dưới. Ảnh bấm để xem lớn (trình xem ảnh dùng chung — TEST-147). */
 export function MediaGrid({ media }: { media: IMedia[] }) {
   const visual = media.filter((m) => m.kind !== 'File');
   const files = media.filter((m) => m.kind === 'File');
@@ -33,7 +32,6 @@ export function MediaGrid({ media }: { media: IMedia[] }) {
           {shown.map((m, i) => (
             <div key={m.id} className={cn('relative bg-muted', visual.length === 1 ? 'max-h-112' : 'aspect-square', visual.length === 3 && i === 0 && 'col-span-2 aspect-video')}>
               {m.kind === 'Video' ? (
-                // Màu cứng có chủ đích (TEST-318): nền đen cho video, lớp phủ đen + chữ trắng trên ảnh — không theo theme.
                 <video src={m.url ?? undefined} controls preload="metadata" className="size-full bg-black object-contain" />
               ) : (
                 <button type="button" className="block size-full cursor-zoom-in" onClick={() => setOpen(images.findIndex((x) => x.id === m.id))} aria-label={`Xem ảnh ${m.fileName}`}>

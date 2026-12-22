@@ -5,7 +5,6 @@ export interface IFieldChange {
   masked: boolean;
 }
 
-/** Khớp ChangeDto (module Audit). source: web | ai | system. */
 export interface IChange {
   id: string;
   occurredAt: string;

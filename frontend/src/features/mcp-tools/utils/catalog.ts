@@ -1,11 +1,3 @@
-/**
- * Danh mục công cụ (tool) của máy chủ MCP OfficeHub — bảo trì THỦ CÔNG.
- *
- * ⚠️ Khi thêm / sửa / xoá tool trong `backend/src/OfficeHub.Mcp/Tools/*.cs`
- *    PHẢI cập nhật file này cho khớp (tên, tiêu đề, mô tả, tham số, loại, endpoint).
- *    Đây là màn hình tham chiếu cho mọi nhân viên (xem trợ lý AI làm được gì) nên không được để lệch với code.
- *    Xem thêm: .claude/business/mcp.md.
- */
 
 export type McpToolKind = 'read' | 'write' | 'destructive';
 
@@ -14,21 +6,15 @@ export interface McpToolParam {
   type: string;
   required: boolean;
   description: string;
-  /** Giá trị mặc định khi không truyền (hiển thị). */
   default?: string;
 }
 
 export interface McpTool {
-  /** Tên tool (client AI gọi bằng tên này). */
   name: string;
-  /** Tiêu đề tiếng Việt (Title). */
   title: string;
-  /** Mô tả (Description) — AI đọc để biết khi nào dùng. */
   description: string;
   kind: McpToolKind;
-  /** Gọi nhiều lần cho cùng kết quả (annotation Idempotent). */
   idempotent?: boolean;
-  /** REST của Api mà tool gọi lại (bằng token của người dùng). */
   endpoint: string;
   params: McpToolParam[];
 }
@@ -38,7 +24,6 @@ export interface McpToolGroup {
   tools: McpTool[];
 }
 
-/** Thông tin máy chủ MCP (một máy chủ duy nhất: OfficeHub.Mcp). */
 export const MCP_SERVER = {
   name: 'OfficeHub.Mcp',
   endpoint: '/mcp',
@@ -47,7 +32,6 @@ export const MCP_SERVER = {
   note: 'Máy chủ không đọc DB — mỗi tool gọi lại REST của Api bằng token của người dùng, nên phân quyền và validate đều do Api làm. Tool ghi yêu cầu AI hỏi xác nhận trước.',
 } as const;
 
-/** Những việc KHÔNG mở cho AI (token bị Api chặn → 403). */
 export const MCP_EXCLUDED = [
   'Hợp đồng lao động & mẫu hợp đồng (/api/contracts/*)',
   'Bảng lương, phiếu lương, báo cáo tiền (/api/payroll/*, /api/reports/*)',

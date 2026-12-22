@@ -16,17 +16,10 @@ import { WikiHistorySheet } from '../wiki-history-sheet';
 import { WikiMoveDialog } from '../wiki-move-dialog';
 import { WikiShareDialog } from '../wiki-share-dialog';
 
-/** Tiền tố id tiêu đề trong trang sổ tay (mục lục ở `ProjectWiki` cuộn tới). */
 export const WIKI_HEADING_PREFIX = 'wiki';
 
-/**
- * Xem một trang sổ tay (TEST-217): đường dẫn trang cha, tiêu đề, tóm tắt, "Sửa lần cuối bởi … lúc …" (BOT), nhãn "Đã khoá bởi …",
- * nội dung Markdown (mục lục tiêu đề `##` do `ProjectWiki` dựng ở cột trái / phải). Nút / menu theo cờ API: Sửa (canEdit), Trang con (canEdit + chưa đủ cấp),
- * Lịch sử (mọi người xem), Chia sẻ link công khai cho khách (canManage — TEST-229; mở sẵn phạm vi "Chọn trang" với trang này — TEST-230), ⋯ Đổi tên / Chuyển trang cha / Lên / Xuống (canEdit), Khoá / Mở khoá / Xoá (canManage).
- */
 export function WikiPageView({ projectId, page, node, siblings, tree, maxDepth, canCreate, onEdit, onNewChild, onSelect, onDeleted }: {
   projectId: string; page: IWikiPage;
-  /** Nút của trang trong cây (độ sâu, con) — chưa có trong cây (vừa tạo, cây đang tải) → undefined. */
   node?: IWikiNode; siblings: IWikiNode[]; tree: IWikiNode[]; maxDepth: number; canCreate: boolean;
   onEdit: () => void; onNewChild: () => void; onSelect: (id: string) => void; onDeleted: (parentId: string | null) => void;
 }) {

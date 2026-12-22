@@ -22,7 +22,6 @@ function Checkbox({
         data-slot="checkbox-indicator"
         className="group grid place-content-center text-current transition-none"
       >
-        {/* "Chọn một phần" (checked="indeterminate") → gạch ngang */}
         <CheckIcon className="size-3.5 group-data-[state=indeterminate]:hidden" />
         <MinusIcon className="hidden size-3.5 group-data-[state=indeterminate]:block" />
       </CheckboxPrimitive.Indicator>

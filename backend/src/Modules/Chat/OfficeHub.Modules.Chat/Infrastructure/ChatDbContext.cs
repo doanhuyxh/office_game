@@ -49,11 +49,9 @@ public sealed class ChatDbContext(DbContextOptions<ChatDbContext> options) : DbC
             e.Property(x => x.SenderName).HasMaxLength(200);
             e.Property(x => x.Text).HasMaxLength(ChatRules.MaxTextLength);
             e.Property(x => x.ClientId).HasMaxLength(64);
-            // @nhắc (TEST-70): uuid[] — lọc "tin chưa đọc nhắc tôi" sau khi đã thu hẹp theo hội thoại + Seq (không cần chỉ mục riêng)
             e.Property(x => x.MentionedUserIds).HasDefaultValueSql("'{}'::uuid[]");
             e.HasIndex(x => x.Seq).IsUnique().HasDatabaseName("ux_messages_seq");
             e.HasIndex(x => new { x.ConversationId, x.Seq }).HasDatabaseName("ix_messages_conversation_seq");
-            // Hạn mức bot: đếm tin của bot trong 1 giờ qua (chỉ dòng ByBot — chỉ mục nhỏ).
             e.HasIndex(x => new { x.SenderId, x.CreatedAt }).HasFilter("\"ByBot\"").HasDatabaseName("ix_messages_bot_sender_time");
             e.HasIndex(x => new { x.ConversationId, x.SenderId, x.ClientId }).IsUnique().HasFilter("\"ClientId\" IS NOT NULL").HasDatabaseName("ux_messages_client");
             e.HasMany(x => x.Attachments).WithOne().HasForeignKey(a => a.MessageId).OnDelete(DeleteBehavior.Cascade);
@@ -98,7 +96,6 @@ public sealed class DesignTimeFactory : IDesignTimeDbContextFactory<ChatDbContex
             .Options);
 }
 
-/// <summary>Migrate lúc khởi động, rồi đảm bảo có kênh Office + một kênh cho mỗi phòng có tường trong bản đồ văn phòng.</summary>
 internal sealed class ChatMigrator(IServiceProvider sp, IConfiguration config, TimeProvider clock) : IHostedService
 {
     public async Task StartAsync(CancellationToken ct)
@@ -120,7 +117,6 @@ internal sealed class ChatMigrator(IServiceProvider sp, IConfiguration config, T
     public Task StopAsync(CancellationToken ct) => Task.CompletedTask;
 }
 
-/// <summary>Phòng có tường (kênh chat nhóm) lấy từ shared/office-map.json — cùng nguồn với văn phòng 3D (Realtime__MapPath).</summary>
 public sealed class ChatRooms
 {
     public IReadOnlyList<ChatRoom> All { get; }

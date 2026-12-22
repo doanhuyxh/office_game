@@ -36,7 +36,6 @@ builder.Services.AddOfficeHubEmail(builder.Configuration);
 builder.Services.AddOfficeHubAuthorization();
 builder.Services.AddOpenApi();
 
-// Thêm module mới: tạo project trong src/Modules rồi thêm vào danh sách này.
 IModule[] modules =
 [
     new IdentityModule(),
@@ -54,30 +53,30 @@ IModule[] modules =
     new AssetsModule(),
     new FinanceModule(),
     new SalesModule(),
-    new ProjectsModule(), // sau DocumentsModule: chép dự án cũ của kho tài liệu
+    new ProjectsModule(),
     new ChatModule(),
     new NewsModule(),
-    new SettingsModule(), // cấu hình S3 / SMTP / FCM / IP văn phòng trong DB (TEST-41)
+    new SettingsModule(),
 ];
 foreach (var m in modules) m.Register(builder.Services, builder.Configuration);
 
 var app = builder.Build();
 app.UseOfficeHubDefaults();
-app.UseCors();            // chỉ endpoint có RequireCors (OAuth công khai cho ứng dụng AI)
-app.UseCsrfGuard();       // request ghi bằng cookie phải đến từ chính trang (Sec-Fetch-Site / Origin)
+app.UseCors();
+app.UseCsrfGuard();
 app.UseAuthentication();
-app.UsePasswordChangeGate();      // mật khẩu tạm → 403 trừ route đổi mật khẩu / đăng xuất / me (TwoFactorGate.cs)
-app.UseTwoFactorEnrollmentGate(); // admin / HR chưa bật 2FA → 403 trừ route bật 2FA (BuildingBlocks/Auth/TwoFactorGate.cs)
+app.UsePasswordChangeGate();
+app.UseTwoFactorEnrollmentGate();
 app.UseAuthorization();
 app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();                 // /openapi/v1.json → FE sinh client bằng Orval
-    app.MapScalarApiReference();      // /scalar → giao diện thử API
+    app.MapOpenApi();
+    app.MapScalarApiReference();
 }
 
-app.MapSystemEndpoints();          // /api/system/*: trang Hệ thống + tài liệu API cho admin (mọi môi trường)
+app.MapSystemEndpoints();
 
 var api = app.MapGroup("/api");
 foreach (var m in modules) m.MapEndpoints(api);

@@ -4,7 +4,6 @@ using OfficeHub.BuildingBlocks.Text;
 
 namespace OfficeHub.Modules.LaborContracts.Domain;
 
-/// <summary>Trường dùng được trong mẫu hợp đồng Word: <c>{{Ten}}</c>. Thông tin cố định của công ty (tên, địa chỉ, người đại diện) gõ thẳng vào mẫu.</summary>
 public static class ContractFields
 {
     public sealed record Field(string Name, string Description, string Example);
@@ -59,7 +58,7 @@ public static class ContractFields
             ["MaNhanVien"] = s.Code,
             ["NgaySinh"] = D(s.DateOfBirth),
             ["Email"] = s.Email ?? "",
-            ["SoDienThoai"] = PhoneFormat.Display(s.Phone), // E.164 → "+84 912 345 678" (TEST-325)
+            ["SoDienThoai"] = PhoneFormat.Display(s.Phone),
             ["SoCCCD"] = s.IdNumber ?? "",
             ["NgayCapCCCD"] = D(s.IdIssuedOn),
             ["NoiCapCCCD"] = s.IdIssuedPlace ?? "",
@@ -92,7 +91,6 @@ public static class ContractFields
         _ => "Hợp đồng thử việc",
     };
 
-    /// <summary>Thử việc tính theo ngày; có thời hạn: tròn tháng → "N tháng", lẻ → "N ngày"; vô thời hạn → "Không xác định thời hạn".</summary>
     public static string Duration(ContractType type, DateOnly start, DateOnly? end)
     {
         if (end is not { } e) return "Không xác định thời hạn";

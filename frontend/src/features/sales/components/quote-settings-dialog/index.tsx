@@ -10,7 +10,6 @@ import { downloadUrl } from '@/utils/money';
 import { salesApi } from '../../api/sales.api';
 import { useQuoteFields, useSalesMutation, useSalesSettings } from '../../hooks/useSales';
 
-/** Cấu hình báo giá: ngưỡng chiết khấu cần duyệt (Quản trị tài chính), mẫu Word riêng của công ty (HR / Quản trị tài chính) + danh sách trường. */
 export function QuoteSettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const s = useSalesSettings().data;
   const fields = useQuoteFields(open).data ?? [];

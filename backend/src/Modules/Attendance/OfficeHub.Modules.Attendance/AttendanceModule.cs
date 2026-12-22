@@ -19,7 +19,6 @@ using OfficeHub.Modules.Attendance.Infrastructure;
 
 namespace OfficeHub.Modules.Attendance;
 
-/// <summary>Chấm công: nút chấm công (web / 3D), ca làm, lịch tuần, ngày lễ, bảng công (tính trực tiếp từ sự kiện), giải trình, tăng ca.</summary>
 public sealed class AttendanceModule : IModule
 {
     public string Name => "attendance";
@@ -27,7 +26,6 @@ public sealed class AttendanceModule : IModule
     public void Register(IServiceCollection services, IConfiguration config)
     {
         services.AddModuleDbContext<AttendanceDbContext>(config, AttendanceDbContext.Schema);
-        // Cache ca / lịch / ngày lễ trong RAM (TEST-245): ghi vào shifts / schedules / holidays (cả ExecuteDelete) → xoá ngay.
         services.AddCatalogCache<AttendanceDbContext>(r => r
             .On<Domain.Shift>(AttendanceCacheTags.Calendar)
             .On<Domain.ScheduleEntry>(AttendanceCacheTags.Calendar)

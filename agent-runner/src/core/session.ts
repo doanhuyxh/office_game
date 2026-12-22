@@ -15,49 +15,35 @@ import { agentEnv } from './env';
 import { live } from './live';
 import { jobDir } from './paths';
 
-/** Runner được dừng khi phiên CLI đang chạy — job về hàng đợi thay vì ghi lỗi. */
 export class RunnerStopped extends Error {
   constructor() {
     super('runner dừng giữa phiên');
   }
 }
 
-/** Phiên CLI kết thúc bình thường: mã thoát 0, không hết giờ, CLI không báo lỗi. */
 export const succeeded = (out: Pick<RunOutcome, 'exitCode' | 'timedOut' | 'isError'>) =>
   out.exitCode === 0 && !out.timedOut && !out.isError;
 
 export interface SessionRequest {
   cwd: string;
   prompt: string;
-  /** Id phiên CLI cũ để nối (xem {@link Sessions.resumeFor}). */
   resume?: string;
-  /** Executor dùng cho phiên này; không đặt = executor của agent (chat / họp dùng `executor.light`). */
   exec?: ExecutorConfig;
-  /** Chỉ tool MCP (mode none, chat, họp). */
   noBuiltinTools?: boolean;
-  /** Phiên chỉ đọc (review, TEST-167): đặt `READONLY_ENV` → hook pre-push của runner chặn mọi push. */
   readOnly?: boolean;
-  /** Có báo thao tác lên văn phòng 3D không. */
   presence: boolean;
-  /** Tên phiên người xem trực tiếp thấy ("MÃ · tên việc"; chat / họp: nhãn chung, không có nội dung tin). */
   label: string;
 }
 
-/** Nơi phiên vừa chạy — ghi vào `task_sessions` để lần sau nối phiên / gửi transcript. */
 export interface SessionPlace {
   cwd: string;
   branch?: string;
-  /** Lần này nối phiên cũ. */
   resumed: boolean;
 }
 
 type JobRef = Pick<Job, 'id' | 'agent' | 'label'>;
 const jobFields = (job: JobRef) => ({ job: job.id, agent: job.agent, task: job.label });
 
-/**
- * Vòng đời một phiên CLI của job, dùng chung cho job việc / chat / họp: quyết định nối phiên → chạy CLI → ghi phiên + transcript → ghi kết quả
- * + mức dùng AI. Không biết gì về loại job (kiểm tra, workspace, publish nằm ở nơi gọi).
- */
 export class Sessions {
   constructor(
     private readonly config: RunnerConfig,
@@ -65,17 +51,12 @@ export class Sessions {
     private readonly git: Git,
   ) {}
 
-  /**
-   * Chạy CLI của agent cho một job: ghi prompt + cấu hình MCP vào thư mục tạm của job, env riêng (không kế thừa env runner), log từng thao tác.
-   * Runner bị dừng giữa phiên → ném {@link RunnerStopped} (không ghi kết quả / bình luận "phiên lỗi").
-   */
   async run(s: AgentState, job: Job, signal: AbortSignal, request: SessionRequest): Promise<RunOutcome> {
     const dir = jobDir(this.config.dataDir, job.id);
     const exec = request.exec ?? s.cfg.executor;
     const files = this.writeJobFiles(dir, job, request.prompt);
     const place = workspaceFor(s.cfg, job.project_id);
     const env = {
-      // TEST-200: nhánh gốc theo DỰ ÁN của job (hook pre-push), không theo agent; job không thuộc dự án có repo → không đặt
       ...agentEnv(s.cfg, this.git, place?.baseBranch),
       OFFICEHUB_TOKEN: s.cfg.token,
       [AGENT_ENV]: job.agent,
@@ -84,11 +65,8 @@ export class Sessions {
     };
     const onActivity = this.activityLogger(s, job, dir, request.presence);
     const pluginDirs = await this.projectPlugins(s, job, exec, request, place, dir);
-    // Dòng đầu job ghi model: adapter claude tự báo từ sự kiện system/init; adapter khác chỉ biết model cấu hình.
     if (!adapters[exec.kind]?.activity)
       onActivity(`Model ${exec.model ? `${exec.model} (cấu hình)` : 'mặc định của CLI'}`);
-    // Người đứng gần bot trong 3D xem trực tiếp: bắt đầu phiên → từng thao tác → kết thúc phiên. Bộ gửi chạy ở nền: job KHÔNG chờ nó
-    // và lỗi của nó không tới được đây (lỗi 2026-11-14: chờ gửi nốt ở cuối job làm runner treo, không ghi kết quả / bình luận chi phí).
     const emit = (e: ActivityEvent) => {
       live.event(job.agent, job.id, job.label, e);
       if (s.activity.active) s.activity.push(e);
@@ -125,10 +103,6 @@ export class Sessions {
     return out;
   }
 
-  /**
-   * Plugin skill / subagent của dự án (TEST-288): chỉ phiên có công cụ của CLI (việc worktree / in_place, theo dõi / review — chat / họp / mode
-   * none là `noBuiltinTools`), adapter có `caps.plugins`, dự án có repo và `workspace.project_skills` bật. Lỗi git của một repo không chặn phiên.
-   */
   private async projectPlugins(
     s: AgentState,
     job: Job,
@@ -152,37 +126,26 @@ export class Sessions {
     return built.plugins.map((p) => p.dir);
   }
 
-  /** Prompt + cấu hình MCP của job (hồ sơ tool theo loại job, TEST-143) — file riêng tư, runner xoá khi job xong. */
   private writeJobFiles(dir: string, job: Job, prompt: string) {
     mkdirSync(dir, { recursive: true });
     const files = { prompt: join(dir, 'prompt.md'), mcp: join(dir, 'mcp.json') };
     writeFileSync(files.prompt, prompt, { mode: 0o600 });
-    // follow dùng bộ tool việc (get_task, comment_task…)
     const profile = reportKind(job.kind) as McpProfile;
     const mcp = mcpConfig(this.config.mcpUrl, profile, codeModeFor(this.config, profile));
     writeFileSync(files.mcp, JSON.stringify(mcp, null, 2), { mode: 0o600 });
     return files;
   }
 
-  /** Mỗi thao tác của agent → log runner, nhãn văn phòng 3D (nếu bật), và `activity.log` (bản đọc được; `output.log` là stream-json thô). */
   private activityLogger(s: AgentState, job: Job, dir: string, presence: boolean) {
     return (action: string) => {
       log('info', 'agent đang làm', { ...jobFields(job), action });
       if (presence) s.presence.activity(action);
       try {
         appendFileSync(join(dir, 'activity.log'), redact(`${new Date().toTimeString().slice(0, 8)}  ${action}\n`));
-      } catch {
-        /* không chặn job vì log */
-      }
+      } catch {}
     };
   }
 
-  /**
-   * Nối phiên CLI cũ của khoá job không (TEST-142) — chỉ khi RẺ hơn mở phiên mới:
-   * cùng agent, lần chạy trước cách ≤ {@link RESUME_MAX_GAP_MIN} phút (cache prompt còn sống; xa hơn thì nối phiên = ghi lại cả transcript cũ
-   * vào cache, đắt hơn phiên mới đọc lại từ OfficeHub), transcript còn ở máy (adapter có `hasSession`), chưa nối quá `maxResumes` lần liên tiếp.
-   * `task_sessions` mất (máy mới) → thử bản trên cloud của đúng khoá này (TEST-144), không có thì phiên mới, không lỗi.
-   */
   async resumeFor(s: AgentState, job: Job, cwd: string, maxResumes?: number): Promise<string | undefined> {
     const adapter = adapters[s.cfg.executor.kind];
     if (!adapter?.caps.resume) return undefined;
@@ -205,7 +168,6 @@ export class Sessions {
     return prev.session_id;
   }
 
-  /** Khôi phục transcript của khoá job từ cloud (TEST-144); lỗi không chặn job — trả undefined = phiên mới. */
   private async restoreFromCloud(s: AgentState, job: Job, cwd: string): Promise<string | undefined> {
     if (!s.transcripts) return undefined;
     try {
@@ -220,10 +182,6 @@ export class Sessions {
     }
   }
 
-  /**
-   * Sau phiên: ghi phiên CLI của khoá job (để lần sau nối) rồi đưa transcript vào hàng chờ gửi lên cloud, kèm bản bàn giao = câu cuối của
-   * agent (TEST-144; gửi ở nền, lỗi chỉ ghi log).
-   */
   record(s: AgentState, job: Job, out: RunOutcome, place: SessionPlace) {
     this.store.saveSession(job.key, job.agent, out.sessionId ?? null, place.branch ?? '', place.cwd, place.resumed);
     if (!s.transcripts || !out.sessionId) return;
@@ -231,10 +189,6 @@ export class Sessions {
     void s.transcripts.flush().catch((e) => log('warn', 'gửi transcript lỗi', { agent: job.agent, error: errText(e) }));
   }
 
-  /**
-   * Ghi kết quả phiên vào hàng đợi (trạng thái, chi phí, token, model) rồi gửi mức dùng AI lên OfficeHub ở nền (TEST-135 — lỗi không ảnh hưởng job,
-   * phiên chưa gửi được gửi lại theo nhịp). Trả `ok`.
-   */
   finish(s: AgentState, job: Job, out: RunOutcome, extra: { note?: string; prUrl?: string } = {}): boolean {
     const ok = succeeded(out);
     this.store.finish(job.id, ok ? 'done' : 'failed', {
@@ -269,7 +223,6 @@ export class Sessions {
   }
 }
 
-/** Lý do phiên hỏng ghi vào `jobs.reason`; phiên ổn → undefined. */
 function failureReason(out: RunOutcome): string | undefined {
   if (out.timedOut) return 'hết giờ';
   if (out.isError) return `CLI báo lỗi (${out.errorKind ?? out.exitCode})`;

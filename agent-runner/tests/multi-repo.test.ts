@@ -1,5 +1,3 @@
-// Dự án nhiều repo (BE / FE / APP — TEST-268..271): cấu hình `repos`, doctor từng repo, mode worktree / in_place, theo dõi, dọn dẹp.
-// Test tích hợp KHÔNG cần mạng: MCP giả (Bun.serve) + CLI agent giả (script sh, adapter custom) + mỗi repo một origin bare tạm.
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,9 +12,7 @@ const TOKEN = 'ohk_multirepo_secret_123456',
   TG = '123456789:AAH-multi-repo-token-abcdefghijklmn';
 const root = mkdtempSync(join(tmpdir(), 'runner-multi-'));
 const pid = (n: number) => `01a1cb11-4644-716a-bf4d-${String(n).padStart(12, '0')}`;
-/** Dự án trên OfficeHub giả theo mã. */
 const hubProjects: Record<string, string> = { SHOP: pid(1), BROKEN: pid(2), LOCAL: pid(3), ONE: pid(4) };
-/** Việc trên OfficeHub giả theo id (kết quả get_task). */
 const tasks: Record<string, any> = {};
 const comments: { task: string; content: string }[] = [];
 const servers: { stop: () => void }[] = [];
@@ -35,7 +31,6 @@ const run = async (cmd: string[], cwd: string) => {
   return r.out;
 };
 
-/** Origin bare + bản clone của agent tại `clone` (có danh tính git); trả đường dẫn origin. */
 async function makeRepo(name: string, clone: string, branches: string[] = ['main']) {
   const origin = join(root, 'origins', `${name}-${Math.random().toString(36).slice(2, 8)}.git`),
     seed = join(root, 'seeds', `${name}-${Math.random().toString(36).slice(2, 8)}`);
@@ -58,7 +53,6 @@ async function makeRepo(name: string, clone: string, branches: string[] = ['main
   return origin;
 }
 
-/** Runner riêng cho một test (data_dir / worktrees_dir riêng), agent NV120 với `projects` cho trước. */
 function makeRunner(
   name: string,
   projects: unknown[],
@@ -128,7 +122,6 @@ beforeAll(() => {
   servers.push(mcp);
   mcpUrl = `http://localhost:${mcp.port}/mcp`;
 
-  // CLI agent giả: chạy ở `cwd`; file `plans/<mã việc>` liệt kê thư mục con (repo) cần commit — `.` = chính cwd. In dòng JSON kết quả.
   fakeCli = join(root, 'fake-agent.sh');
   mkdirSync(join(root, 'plans'), { recursive: true });
   writeFileSync(
@@ -158,10 +151,6 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-/**
- * HEAD của `dir`, hash ngắn (7 ký tự) có cả chữ số lẫn chữ cái: `commitRefs` bỏ chuỗi hex toàn số / toàn chữ
- * (tránh nhầm số thường) → hash ngẫu nhiên như "1234567" (~4%) làm test chập chờn. Không đạt → đổi message, commit lại.
- */
 const refHead = async (dir: string) => {
   for (let i = 0; ; i++) {
     const h = await run(['git', 'rev-parse', 'HEAD'], dir);
@@ -176,7 +165,7 @@ test('TEST-268: doctor kiểm tra TỪNG repo của dự án — một repo lỗ
   for (const r of ['be', 'fe', 'app']) await makeRepo(r, join(shop, r));
   await makeRepo('be', join(broken, 'be'));
   await makeRepo('fe', join(broken, 'fe'));
-  await run(['git', 'remote', 'remove', 'origin'], join(broken, 'fe')); // fe của BROKEN không có origin
+  await run(['git', 'remote', 'remove', 'origin'], join(broken, 'fe'));
   const { runner, store } = makeRunner('doctor', [
     {
       project: 'SHOP',
@@ -202,7 +191,6 @@ test('TEST-268: doctor kiểm tra TỪNG repo của dự án — một repo lỗ
       undefined,
       `repo fe: ${join(broken, 'fe')} không phải git repo có remote origin`,
     ]);
-    // hook cài cho từng repo của dự án
     for (const r of ['be', 'fe', 'app'])
       expect(await Bun.file(join(shop, r, '.git/hooks/pre-push')).text()).toContain('officehub-agent-runner');
   } finally {
@@ -213,7 +201,6 @@ test('TEST-268: doctor kiểm tra TỪNG repo của dự án — một repo lỗ
 
 const tid = (n: number) => `01a1ced9-7777-7c5f-a773-${String(n).padStart(12, '0')}`;
 
-/** Đặt việc trên OfficeHub giả + kế hoạch của CLI giả (repo nào commit), rồi nhận tin + chạy job. Trả job và prompt agent nhận. */
 async function runTask(
   r: { runner: Runner; store: Store; config: RunnerConfig },
   n: number,
@@ -265,11 +252,10 @@ test('TEST-269: worktree nhiều repo — thư mục cha chứa worktree từng 
   ]);
   try {
     await r.runner.checkAgents({ only: 'NV120', telegram: false, modelCheck: false });
-    // chỉ sửa FE → chỉ FE được push, be / app: không đổi
     const fe = await runTask(r, 1, 'SHOP', 'SHOP-1', ['fe']);
     expect(fe.job.status).toBe('done');
     const dir = join(r.config.worktreesDir, 'NV120/SHOP-1');
-    expect(existsSync(join(dir, '.git'))).toBe(false); // thư mục cha không phải repo
+    expect(existsSync(join(dir, '.git'))).toBe(false);
     for (const name of ['be', 'fe', 'app']) {
       expect(existsSync(join(dir, name, `${name}.txt`))).toBe(true);
       expect((await sh(['git', 'symbolic-ref', '--short', 'HEAD'], join(dir, name))).out).toBe('agent/nv120/shop-1');
@@ -284,7 +270,6 @@ test('TEST-269: worktree nhiều repo — thư mục cha chứa worktree từng 
     expect(fe.prompt).toContain('be/, fe/, app/');
     expect(fe.prompt).toContain('AGENTS.md / CLAUDE.md của RIÊNG repo đó');
 
-    // sửa BE + FE → cả hai được push, app không
     const both = await runTask(r, 2, 'SHOP', 'SHOP-2', ['be', 'fe']);
     expect(both.job.status).toBe('done');
     expect(await onOrigin(origins.be!, 'agent/nv120/shop-2')).toBe(true);
@@ -292,7 +277,6 @@ test('TEST-269: worktree nhiều repo — thư mục cha chứa worktree từng 
     expect(await onOrigin(origins.app!, 'agent/nv120/shop-2')).toBe(false);
     expect(both.comment).toMatch(/be: .*\(1 commit\).* · fe: .*\(1 commit\).* · app: không đổi/);
 
-    // máy mới: mất worktree + nhánh local → be / fe lấy lại nhánh từ origin, app tạo mới từ develop; prompt bảo làm tiếp
     const dir2 = join(r.config.worktreesDir, 'NV120/SHOP-2');
     const beFile = (await sh(['git', 'log', '-1', '--format=%H'], join(dir2, 'be'))).out;
     for (const name of ['be', 'fe', 'app']) {
@@ -307,7 +291,7 @@ test('TEST-269: worktree nhiều repo — thư mục cha chứa worktree từng 
     expect((await sh(['git', 'rev-list', '--count', 'origin/develop..HEAD'], join(dir2, 'fe'))).out).toBe('1');
     expect((await sh(['git', 'rev-list', '--count', 'origin/develop..HEAD'], join(dir2, 'app'))).out).toBe('0');
     expect(again.prompt).toContain('ĐÃ TỪNG LÀM');
-    expect(again.comment).toMatch(/be: .*\(1 commit\).* · fe: .*\(1 commit\).* · app: không đổi/); // nhánh vẫn đi trước develop 1 commit
+    expect(again.comment).toMatch(/be: .*\(1 commit\).* · fe: .*\(1 commit\).* · app: không đổi/);
   } finally {
     r.runner.stop();
     r.store.db.close();
@@ -337,7 +321,6 @@ test('TEST-270: in_place nhiều repo — CLI ở thư mục cha; repo bẩn / k
       `✔ NV120 (dự án LOCAL): workspace in_place nhiều repo — CLI chạy ở thư mục cha ${parent}`,
     );
 
-    // cả 3 sạch, cùng nhánh, chỉ sửa BE → chỉ BE được push
     const be = await runTask(r, 11, 'LOCAL', 'LOCAL-1', ['be']);
     expect(be.job.status).toBe('done');
     expect(be.prompt).toContain('be/, fe/, app/');
@@ -349,21 +332,18 @@ test('TEST-270: in_place nhiều repo — CLI ở thư mục cha; repo bẩn / k
       /- be: 1 commit mới trên nhánh `feat-x` \(đã push lên origin\): `[0-9a-f]+ agent commit be` · fe: không đổi · app: không đổi/,
     );
 
-    // FE còn file chưa commit → skipped + bình luận nêu fe, không chạy CLI
     writeFileSync(join(parent, 'fe', 'dang-do.txt'), 'x\n');
     const dirty = await runTask(r, 12, 'LOCAL', 'LOCAL-2', ['be']);
     expect(dirty.job.status).toBe('skipped');
     expect(dirty.comment).toContain('KHÔNG chạy: repo fe: repo còn 1 thay đổi chưa commit');
     rmSync(join(parent, 'fe', 'dang-do.txt'));
 
-    // APP khác tên nhánh → skipped
     await run(['git', 'checkout', '-q', '-b', 'feat-y'], join(parent, 'app'));
     const branch = await runTask(r, 13, 'LOCAL', 'LOCAL-3', ['be']);
     expect(branch.job.status).toBe('skipped');
     expect(branch.comment).toContain('các repo không cùng tên nhánh (be: feat-x, fe: feat-x, app: feat-y)');
     await run(['git', 'checkout', '-q', 'feat-x'], join(parent, 'app'));
 
-    // push lỗi ở FE (origin mất) → BE vẫn push, bình luận ghi fe: CHƯA push
     await run(['git', 'remote', 'set-url', 'origin', join(root, 'khong-co.git')], join(parent, 'fe'));
     const fail = await runTask(r, 14, 'LOCAL', 'LOCAL-4', ['be', 'fe']);
     expect(fail.job.status).toBe('done');
@@ -373,13 +353,11 @@ test('TEST-270: in_place nhiều repo — CLI ở thư mục cha; repo bẩn / k
     expect((await sh(['git', 'rev-list', '--count', 'origin/feat-x..feat-x'], join(parent, 'be'))).out).toBe('0');
     await run(['git', 'remote', 'set-url', 'origin', origins.fe!], join(parent, 'fe'));
 
-    // doctor: .env trong một repo con → dự án tắt (agent chỉ có dự án này → agent tắt)
     writeFileSync(join(parent, 'app', '.env'), 'SECRET=1\n');
     const env = (await r.runner.checkAgents({ only: 'NV120', telegram: false, modelCheck: false })).map(formatFinding);
     expect(env.join('\n')).toContain('⚠ NV120 (dự án LOCAL · app): workspace in_place nhưng repo có .env');
     expect(env.some((l) => l.startsWith('✘ NV120') && l.includes('không dự án nào'))).toBe(true);
     rmSync(join(parent, 'app', '.env'));
-    // .env ở thư mục cha → cũng tắt
     writeFileSync(join(parent, '.env'), 'SECRET=1\n');
     const envParent = (await r.runner.checkAgents({ only: 'NV120', telegram: false, modelCheck: false })).map(
       formatFinding,
@@ -408,7 +386,6 @@ test('TEST-271: theo dõi nhiều repo — worktree chỉ đọc của mọi rep
     await r.runner.checkAgents({ only: 'NV120', telegram: false, modelCheck: false });
     const s = r.runner.agents.get('NV120')!;
 
-    // người làm (máy khác) đã commit ở BE + FE: BE đã push, FE push sau
     const commitAs = async (name: string) => {
       const dev = join(root, `dev-${name}`);
       await run(['git', 'clone', '-q', origins[name]!, dev], root);
@@ -458,16 +435,15 @@ test('TEST-271: theo dõi nhiều repo — worktree chỉ đọc của mọi rep
     setTimeout(() => void run(['git', 'push', '-q', 'origin', 'viec-dev'], fe.dev), 800);
     await r.runner.process(r.store.claimNext(1, ['NV120'])!);
     expect(r.store.getJob(jobId)!.status).toBe('done');
-    expect(Date.now() - t0).toBeGreaterThanOrEqual(800); // đã chờ FE push (BE có sẵn không đủ)
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(800);
     const dir = join(r.config.worktreesDir, 'NV120/FOLLOW-SHOP-31');
     expect(existsSync(join(dir, '.git'))).toBe(false);
     for (const name of ['be', 'fe', 'app'])
-      expect((await sh(['git', 'symbolic-ref', '-q', 'HEAD'], join(dir, name))).code).not.toBe(0); // detached
+      expect((await sh(['git', 'symbolic-ref', '-q', 'HEAD'], join(dir, name))).code).not.toBe(0);
     expect((await sh(['git', 'cat-file', '-t', fe.hash], join(dir, 'fe'))).out).toBe('commit');
     const prompt = readFileSync(join(r.config.dataDir, 'jobs', String(jobId), 'prompt-copy.md'), 'utf8');
     expect(prompt).toContain('mỗi repo là một worktree TẠM chỉ đọc');
     expect(prompt).toContain('be/, fe/, app/');
-    // push bị hook chặn ở phiên chỉ đọc (từng repo)
     const push = await sh(['git', 'push', 'origin', 'HEAD:refs/heads/thu'], join(dir, 'app'), {
       ...process.env,
       OFFICEHUB_READONLY: '1',
@@ -475,7 +451,6 @@ test('TEST-271: theo dõi nhiều repo — worktree chỉ đọc của mọi rep
     expect(push.code).not.toBe(0);
     expect(push.err).toContain('phiên review chỉ đọc');
 
-    // dọn dẹp: việc Xong nhưng FE còn commit chưa push → giữ CẢ việc; push xong → gỡ mọi worktree con + nhánh local
     const work = await runTask(r, 32, 'SHOP', 'SHOP-32', ['be', 'fe']);
     expect(work.job.status).toBe('done');
     const wdir = join(r.config.worktreesDir, 'NV120/SHOP-32');

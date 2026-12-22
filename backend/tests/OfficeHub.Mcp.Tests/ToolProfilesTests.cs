@@ -6,10 +6,8 @@ using OfficeHub.Mcp.Tools;
 
 namespace OfficeHub.Mcp.Tests;
 
-/// <summary>TEST-143: hồ sơ tool theo loại phiên agent (/mcp?profile=…) + cắt gọn kết quả get_task / read_chat.</summary>
 public class ToolProfilesTests
 {
-    /// <summary>Mọi tool trong assembly Mcp (tên + ReadOnly) — đọc từ attribute như WithToolsFromAssembly.</summary>
     private static readonly (string Name, bool ReadOnly)[] All = typeof(ChatTools).Assembly.GetTypes()
         .Where(t => t.GetCustomAttribute<McpServerToolTypeAttribute>() is not null)
         .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static))
@@ -25,10 +23,8 @@ public class ToolProfilesTests
     {
         var names = All.Select(t => t.Name).ToHashSet();
         Assert.Equal(114, names.Count);
-        // Tên sai trong hồ sơ = tool lặng lẽ biến mất khỏi phiên agent
         foreach (var n in ToolProfiles.ChatWrites.Concat(ToolProfiles.MeetingWrites).Concat(ToolProfiles.TaskExcluded))
             Assert.Contains(n, names);
-        // Danh sách ghi của chat / họp chỉ chứa tool GHI (tool đọc đã có sẵn)
         foreach (var n in ToolProfiles.ChatWrites.Concat(ToolProfiles.MeetingWrites))
             Assert.False(All.Single(t => t.Name == n).ReadOnly, n);
     }
@@ -87,14 +83,13 @@ public class ToolProfilesTests
         var r = ProjectTools.TrimTask(detail, comments: 20, history: 20);
         var c = r["comments"]!.AsArray();
         Assert.Equal(20, c.Count);
-        Assert.Equal("c6", c[0]!["id"]!.GetValue<string>()); // cũ → mới, giữ 20 cái cuối
+        Assert.Equal("c6", c[0]!["id"]!.GetValue<string>());
         Assert.Equal("c25", c[19]!["id"]!.GetValue<string>());
         Assert.Equal(25, r["commentsTotal"]!.GetValue<int>());
         Assert.Equal(3, r["activities"]!.AsArray().Count);
-        Assert.Null(r["activitiesTotal"]); // không bị cắt → không ghi tổng
-        Assert.False(r["task"]!.AsObject().ContainsKey("dueOn")); // bỏ trường null
+        Assert.Null(r["activitiesTotal"]);
+        Assert.False(r["task"]!.AsObject().ContainsKey("dueOn"));
         Assert.False(c[0]!.AsObject().ContainsKey("note"));
-        // 0 = không lấy; vượt trần 200 bị kẹp
         var none = ProjectTools.TrimTask(new JsonObject { ["comments"] = Items("c", 5) }, comments: 0, history: 999);
         Assert.Empty(none["comments"]!.AsArray());
         Assert.Equal(5, none["commentsTotal"]!.GetValue<int>());
@@ -103,7 +98,6 @@ public class ToolProfilesTests
     [Fact]
     public void Column_guides_are_stripped_but_has_guide_kept()
     {
-        // TEST-186: get_project / get_task không trả nội dung hướng dẫn của các cột — chỉ hasGuide; columnGuide (cột hiện tại) giữ nguyên
         var detail = new JsonObject
         {
             ["columnGuide"] = "Review theo checklist",
@@ -116,6 +110,6 @@ public class ToolProfilesTests
         foreach (var c in r["columns"]!.AsArray()) Assert.False(c!.AsObject().ContainsKey("guide"));
         Assert.True(r["columns"]![0]!["hasGuide"]!.GetValue<bool>());
         Assert.Equal("Review theo checklist", r["columnGuide"]!.GetValue<string>());
-        ProjectTools.StripColumnGuides(null); // không có columns → không lỗi
+        ProjectTools.StripColumnGuides(null);
     }
 }

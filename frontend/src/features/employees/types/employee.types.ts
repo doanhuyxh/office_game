@@ -1,4 +1,3 @@
-// Khớp với DTO ở backend/src/Modules/Organization/.../Features/*
 
 export type EmployeeStatus = 'Probation' | 'Active' | 'Resigned';
 
@@ -9,9 +8,7 @@ export interface IAccountSummary {
   mustChangePassword: boolean;
   invitePending: boolean;
   lastLoginAt: string | null;
-  /** Đã bật xác thực 2 lớp. */
   twoFactorEnabled: boolean;
-  /** Tài khoản do bot / agent AI vận hành (hiện trong văn phòng 3D khi gọi MCP). */
   isBot: boolean;
 }
 
@@ -25,20 +22,15 @@ export interface IEmployee {
   departmentName: string | null;
   positionId: string | null;
   positionName: string | null;
-  /** Cấp bậc của chức vụ (1 = cao nhất) */
   positionLevel: number | null;
-  /** Chức danh — công việc cụ thể (Lễ tân, Lập trình viên…) */
   jobTitle: string | null;
   managerId: string | null;
   managerName: string | null;
-  /** Thông tin nhân sự: null nếu người xem không phải HR / chính chủ / quản lý của người này (BE ẩn). */
   status: EmployeeStatus | null;
-  joinedAt: string | null; // yyyy-MM-dd
+  joinedAt: string | null;
   leftAt: string | null;
   userId: string | null;
-  /** Chỉ HR (hoặc chính chủ) nhận được */
   account: IAccountSummary | null;
-  /** /api/org/profile/avatars/{id}?v=… hoặc null */
   avatarUrl: string | null;
 }
 
@@ -68,11 +60,9 @@ export interface IEmployeeFilter {
   search?: string;
   departmentId?: string;
   includeResigned?: boolean;
-  /** Chỉ người đã nghỉ việc (tab "Đã nghỉ việc", HR) → status=Resigned. */
   onlyResigned?: boolean;
 }
 
-/** Đổi hàng loạt: set* = true mới đổi trường đó (giá trị null = bỏ trống). */
 export interface IBulkUpdateEmployees {
   ids: string[];
   setDepartment: boolean;
@@ -115,7 +105,6 @@ export interface IUpsertDepartment {
   sortOrder?: number;
 }
 
-/** Chức vụ = cấp bậc. level 1 = cao nhất; nhiều chức vụ có thể cùng cấp. */
 export interface IPosition {
   id: string;
   name: string;
@@ -124,15 +113,10 @@ export interface IPosition {
   employeeCount: number;
   description: string | null;
   hasGuide: boolean;
-  /** Tự ban hành tài liệu không cần duyệt (chỉ cấp 1–6, Chuyên viên trở lên). */
   selfPublishDocuments: boolean;
-  /** Bit quyền tài chính (xem `FINANCE_PERMISSION`). */
   financePermissions: number;
-  /** Số phòng ban khác nhau của người đang giữ chức vụ (cảnh báo khi bật quyền tiền cho chức vụ dùng chung). */
   departmentCount: number;
-  /** Quản lý trạng thái (cột) công việc ở mọi dự án người đó xem được. */
   manageTaskColumns: boolean;
-  /** Đăng bài Bảng tin qua trợ lý AI (MCP) như admin / HR. */
   postNewsViaAi: boolean;
 }
 
@@ -141,21 +125,15 @@ export interface IUpsertPosition {
   level: number;
   sortOrder?: number;
   selfPublishDocuments?: boolean;
-  /** Bỏ trống = giữ nguyên. Chỉ admin / người có quyền Quản trị tài chính mới đổi được. */
   financePermissions?: number;
-  /** Bỏ trống = giữ nguyên. */
   manageTaskColumns?: boolean;
-  /** Bỏ trống = giữ nguyên. */
   postNewsViaAi?: boolean;
 }
 
-/** Quyền tài chính của tài khoản đang đăng nhập. `canManage` = được sửa quyền tài chính trên chức vụ. */
 export interface IMyFinanceAccess { permissions: number; canManage: boolean }
 
-/** Khớp `FinancePermission` ở back-end (Organization.Contracts). Record / Approve / Admin bao hàm View. */
 export const FINANCE_PERMISSION = { view: 1, record: 2, approve: 4, admin: 8 } as const;
 
-/** Một dòng xem trước khi nhập Excel (ImportRowDto). row = số dòng trong file. */
 export interface IImportRow {
   row: number;
   code: string | null;
@@ -185,7 +163,6 @@ export interface IImportResult {
   codes: string[];
 }
 
-/** Mô tả + hướng dẫn phòng ban / chức vụ — mọi nhân viên và trợ lý AI (MCP) đọc được. */
 export interface IGuide {
   description: string | null;
   guide: string | null;
@@ -200,5 +177,4 @@ export interface IPositionDetail { id: string; name: string; level: number; empl
 export interface IRolePerson { id: string; code: string; fullName: string; jobTitle: string | null; positionName: string | null }
 export interface IRoleDepartment { id: string; name: string; code: string | null; headName: string | null; isHead: boolean; description: string | null; guide: string | null }
 export interface IRolePosition { id: string; name: string; level: number; description: string | null; guide: string | null }
-/** Vai trò của tôi — cùng nội dung tool MCP get_my_role trả cho trợ lý AI. departments: phòng mình trước, rồi phòng cha. */
 export interface IMyRole { me: IRolePerson; position: IRolePosition | null; departments: IRoleDepartment[]; manager: IRolePerson | null; headOf: string[] }

@@ -8,7 +8,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Leave.Infrastructure;
 
-/// <summary>Số dư phép năm. Năm = năm hiện tại theo giờ văn phòng.</summary>
 public sealed record BalanceDto(int Year, int EntitlementThisYear, decimal AccruedThisYear, decimal CarriedFromPreviousYears,
     decimal AdjustedThisYear, decimal UsedThisYear, decimal Pending, decimal Available);
 
@@ -51,7 +50,6 @@ internal sealed class LeaveBalanceService(LeaveDbContext db, IOptions<OfficeSett
     }
 }
 
-/// <summary>Attendance đọc ngày nghỉ đã duyệt để hiện "Nghỉ phép" trong bảng công.</summary>
 internal sealed class LeaveCalendar(LeaveDbContext db) : ILeaveCalendar
 {
     public async Task<IReadOnlyList<LeaveDay>> GetApprovedAsync(IReadOnlyCollection<Guid> employeeIds, DateOnly fromDate, DateOnly toDate, CancellationToken ct = default)
@@ -70,7 +68,6 @@ internal sealed class LeaveCalendar(LeaveDbContext db) : ILeaveCalendar
     }
 }
 
-/// <summary>Nhận kết quả duyệt đơn nghỉ. Idempotent: chỉ đổi khi đơn còn Pending.</summary>
 internal sealed class LeaveApprovalHandler(LeaveDbContext db, TimeProvider clock) : IApprovalHandler
 {
     public string Type => ApprovalTypes.Leave;

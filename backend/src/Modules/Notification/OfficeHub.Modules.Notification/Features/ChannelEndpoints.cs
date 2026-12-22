@@ -12,28 +12,18 @@ namespace OfficeHub.Modules.Notification.Features;
 
 public sealed record ChannelUseDto(string Key, string Label);
 
-/// <param name="Source">"builtin" (luôn có) · "db" (cấu hình lưu trên trang) · "env" (.env) · "user" (mỗi người tự cài) · "none" (chưa cấu hình).</param>
-/// <param name="ConfigGroup">Nhóm ở tab Hệ thống → Cấu hình (s3 / smtp / fcm / telegram) để FE dẫn link; null = không có khung cấu hình chung.</param>
-/// <param name="Health">ok · error (lỗi gần nhất mới hơn lần thành công gần nhất, trong 24 giờ) · off (chưa cấu hình / đang tắt).</param>
-/// <param name="StatsSince">Số liệu gửi tính từ lúc nào (null = theo dữ liệu lưu trong DB; có giá trị = từ lúc Api khởi động, chỉ trong RAM).</param>
 public sealed record ChannelDto(string Key, string Name, string Description, bool Configured, bool Enabled, string Source, string? ConfigGroup,
     string Health, IReadOnlyList<ChannelUseDto> UsedBy, DateTimeOffset? LastSuccessAt, DateTimeOffset? LastFailureAt, string? LastError, string? Detail,
     DateTimeOffset? StatsSince = null);
 
-/// <summary>
-/// Một kênh thông báo (TEST-43). Thêm kênh mới: cài interface này trong module Notification + đăng ký ở <see cref="NotificationModule"/>
-/// → trang Hệ thống → Kênh thông báo tự có (FE chỉ hiển thị). KHÔNG BAO GIỜ trả giá trị bí mật.
-/// </summary>
 internal interface INotificationChannel
 {
     int Order { get; }
     Task<ChannelDto> DescribeAsync(CancellationToken ct);
 }
 
-/// <summary>Quy tắc chung của bảng kênh. Chip "Dùng cho" lấy từ <see cref="NotificationCatalog"/>.</summary>
 internal static class ChannelLabels
 {
-    /// <param name="configChangedAt">Lần lưu cấu hình gần nhất: lỗi xảy ra trước đó (cấu hình cũ) không tính.</param>
     public static string Health(bool configured, bool enabled, DateTimeOffset? lastOk, DateTimeOffset? lastFail, DateTimeOffset now, bool initError = false,
         DateTimeOffset? configChangedAt = null)
     {
@@ -143,7 +133,6 @@ internal sealed class TelegramChannel(NotificationDbContext db, RuntimeConfig ru
     }
 }
 
-/// <summary>GET /api/system/notification-channels (TEST-43) · /events: danh mục sự kiện theo nhóm (TEST-59) — chỉ admin, ngoài allowlist token AI.</summary>
 internal static class ChannelEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -155,7 +144,7 @@ internal static class ChannelEndpoints
     private static async Task<Ok<List<ChannelDto>>> ListAsync(IEnumerable<INotificationChannel> channels, CancellationToken ct)
     {
         var list = new List<ChannelDto>();
-        foreach (var c in channels.OrderBy(c => c.Order)) list.Add(await c.DescribeAsync(ct)); // cùng DbContext → tuần tự
+        foreach (var c in channels.OrderBy(c => c.Order)) list.Add(await c.DescribeAsync(ct));
         return TypedResults.Ok(list);
     }
 }

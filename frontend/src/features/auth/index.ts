@@ -1,4 +1,3 @@
-// Public API của module auth — nơi khác chỉ import từ '@/features/auth'.
 export { LoginForm } from './components/login-form';
 export { AuthShell } from './components/auth-shell';
 export { ChangePasswordForm } from './components/change-password-form';

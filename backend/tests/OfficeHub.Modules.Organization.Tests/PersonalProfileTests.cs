@@ -12,8 +12,8 @@ public class PersonalProfileTests
     [InlineData("+84 901-234-567", true)]
     [InlineData("12345", false)]
     [InlineData("090abc4567", false)]
-    [InlineData("0901 23", false)]                // quá ngắn theo quy tắc VN (TEST-325)
-    [InlineData("+65 9123 4567", true)]           // số nước ngoài có mã quốc gia
+    [InlineData("0901 23", false)]
+    [InlineData("+65 9123 4567", true)]
     public void Phone(string? s, bool ok) => Assert.Equal(ok, PersonalProfile.ValidPhone(s));
 
     [Theory]
@@ -26,9 +26,9 @@ public class PersonalProfileTests
 
     [Theory]
     [InlineData("079095001234", true)]
-    [InlineData("079 095 001 234", true)]     // gõ có dấu cách vẫn nhận (chuẩn hoá còn số)
-    [InlineData("07909500123", false)]        // 11 số
-    [InlineData("", true)]                    // rỗng = xoá
+    [InlineData("079 095 001 234", true)]
+    [InlineData("07909500123", false)]
+    [InlineData("", true)]
     public void Id_number(string s, bool ok) => Assert.Equal(ok, PersonalProfile.ValidIdNumber(s));
 
     [Fact]

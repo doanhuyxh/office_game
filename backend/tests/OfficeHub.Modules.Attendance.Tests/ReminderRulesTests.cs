@@ -43,7 +43,7 @@ public class ReminderRulesTests
     {
         Assert.True(ReminderRules.MissingCheckoutDue(PunchType.In, false, new(8, 0), S));
         Assert.False(ReminderRules.MissingCheckoutDue(PunchType.In, false, new(7, 59), S));
-        Assert.False(ReminderRules.MissingCheckoutDue(PunchType.In, true, new(9, 0), S));   // đã gửi giải trình
+        Assert.False(ReminderRules.MissingCheckoutDue(PunchType.In, true, new(9, 0), S));
         Assert.False(ReminderRules.MissingCheckoutDue(PunchType.Out, false, new(9, 0), S));
     }
 }

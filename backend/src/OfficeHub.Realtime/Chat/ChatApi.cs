@@ -8,10 +8,6 @@ using OfficeHub.Realtime.Auth;
 
 namespace OfficeHub.Realtime.Chat;
 
-/// <summary>
-/// Gọi module Chat của OfficeHub.Api. Gửi / xoá tin dùng COOKIE của chính người dùng (Api kiểm tra quyền); cấp thành viên kênh phòng
-/// dùng khoá nội bộ <c>X-Chat-Key</c> (chỉ Realtime biết vị trí thật trong văn phòng 3D). Lỗi → <see cref="HubException"/> tiếng Việt.
-/// </summary>
 public sealed class ChatApi(IHttpClientFactory http, IOptions<ChatSettings> settings)
 {
     public const string OfficeId = "office";
@@ -19,7 +15,6 @@ public sealed class ChatApi(IHttpClientFactory http, IOptions<ChatSettings> sett
     public const string Unreachable = "Không kết nối được máy chủ tin nhắn, thử lại sau";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    /// <summary>Id hội thoại của kênh phòng có tường (Api hiểu "room:&lt;id phòng trong bản đồ&gt;").</summary>
     public static string RoomConversation(string mapRoomId) => "room:" + mapRoomId;
 
     public Task<SendResultDto> SendAsync(string? cookie, string conversationId, string? text, IReadOnlyCollection<Guid>? uploadIds,
@@ -47,7 +42,6 @@ public sealed class ChatApi(IHttpClientFactory http, IOptions<ChatSettings> sett
     public Task<DeleteResultDto> DeleteAsync(string? cookie, Guid messageId, CancellationToken ct) =>
         CallAsync<DeleteResultDto>(new HttpRequestMessage(HttpMethod.Delete, $"/api/chat/messages/{messageId}"), cookie, ct);
 
-    /// <summary>Đổi tên / ảnh nhóm (TEST-286) — <c>PATCH /api/chat/conversations/{id}</c>, mọi thành viên nhóm.</summary>
     public Task<GroupChangeResultDto> UpdateGroupAsync(string? cookie, string conversationId, string? title, Guid? avatarUploadId, bool removeAvatar,
         CancellationToken ct) =>
         CallAsync<GroupChangeResultDto>(new HttpRequestMessage(HttpMethod.Patch, $"/api/chat/conversations/{Uri.EscapeDataString(conversationId)}")
@@ -55,15 +49,10 @@ public sealed class ChatApi(IHttpClientFactory http, IOptions<ChatSettings> sett
             Content = JsonContent.Create(new { title, avatarUploadId, removeAvatar }, options: Json),
         }, cookie, ct);
 
-    /// <summary>Rời nhóm; chủ nhóm rời → chuyển quyền cho <paramref name="newOwnerId"/> (null = server chọn người vào sớm nhất).</summary>
     public Task<GroupChangeResultDto> LeaveGroupAsync(string? cookie, string conversationId, Guid? newOwnerId, CancellationToken ct) =>
         CallAsync<GroupChangeResultDto>(new HttpRequestMessage(HttpMethod.Delete,
             $"/api/chat/conversations/{Uri.EscapeDataString(conversationId)}/members/me{(newOwnerId is { } o ? $"?newOwnerId={o}" : "")}"), cookie, ct);
 
-    /// <summary>
-    /// Xoá lịch sử hội thoại (TEST-287) — <c>DELETE /api/chat/conversations/{id}/messages</c>; Api kiểm quyền (1-1 / chủ nhóm / HR).
-    /// null = 204, không có gì để xoá (không phát gì).
-    /// </summary>
     public async Task<ClearHistoryResultDto?> ClearHistoryAsync(string? cookie, string conversationId, CancellationToken ct)
     {
         using var req = new HttpRequestMessage(HttpMethod.Delete, $"/api/chat/conversations/{Uri.EscapeDataString(conversationId)}/messages");
@@ -82,7 +71,6 @@ public sealed class ChatApi(IHttpClientFactory http, IOptions<ChatSettings> sett
         }
     }
 
-    /// <summary>Báo Api: người dùng đã ở trong phòng này (cấp quyền xem kênh phòng). Idempotent; không gửi cookie.</summary>
     public async Task JoinRoomAsync(string userId, string mapRoomId, CancellationToken ct = default)
     {
         if (!Guid.TryParse(userId, out var id)) throw new HubException("Tài khoản không hợp lệ");
@@ -90,7 +78,7 @@ public sealed class ChatApi(IHttpClientFactory http, IOptions<ChatSettings> sett
         {
             Content = JsonContent.Create(new { userId = id }, options: Json),
         };
-        req.Headers.Add(KeyHeader, settings.Value.RealtimeApiKey); // TEST-29: khoá chiều Realtime → Api
+        req.Headers.Add(KeyHeader, settings.Value.RealtimeApiKey);
         using var res = await DoAsync(req, ct);
         if (!res.IsSuccessStatusCode) throw await ErrorAsync(res, ct);
     }
@@ -139,7 +127,6 @@ public sealed class ChatApi(IHttpClientFactory http, IOptions<ChatSettings> sett
         };
     }
 
-    /// <summary>Câu tiếng Việt cho người dùng: lỗi field đầu tiên (ValidationProblem) hoặc <c>detail</c> (ProblemDetails).</summary>
     public static string? DetailOf(string body)
     {
         try

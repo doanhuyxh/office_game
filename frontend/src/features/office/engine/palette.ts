@@ -1,4 +1,3 @@
-/** Màu cảnh 3D (hex). Tách khỏi theme app vì WebGL không đọc biến CSS. */
 export const P = {
   sky: 0xeef2f7,
   ground: 0xcbd5e1,

@@ -15,7 +15,6 @@ function Row({ label, value, strong, sub, negative }: { label: string; value: st
   );
 }
 
-/** Phiếu lương chi tiết (HR xem trong kỳ lương; nhân viên xem phiếu đã chốt). */
 export function PayslipView({ d }: { d: IPayslipData }) {
   const taxableAdj = d.adjustments.filter((a) => a.taxable);
   const otherAdj = d.adjustments.filter((a) => !a.taxable);
@@ -61,7 +60,6 @@ export function PayslipView({ d }: { d: IPayslipData }) {
   );
 }
 
-/** Phần doanh nghiệp đóng (chỉ HR). */
 export function EmployerCost({ d }: { d: IPayslipData }) {
   return (
     <div className="rounded-md border p-3 text-sm">

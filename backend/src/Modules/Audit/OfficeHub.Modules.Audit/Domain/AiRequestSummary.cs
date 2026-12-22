@@ -3,13 +3,8 @@ using System.Text.Json;
 
 namespace OfficeHub.Modules.Audit.Domain;
 
-/// <summary>
-/// Tóm tắt body JSON của lệnh ghi bằng token AI để người quản lý xem agent đã ghi gì.
-/// Cắt chuỗi dài, giới hạn mảng / độ sâu, che khoá nhạy cảm; kết quả luôn là JSON hợp lệ ≤ <see cref="MaxBytes"/>.
-/// </summary>
 public static class AiRequestSummary
 {
-    /// <summary>Đọc tối đa từng này byte body (lớn hơn → coi như quá lớn, chỉ ghi kích thước).</summary>
     public const int MaxBodyBytes = 8 * 1024;
     public const int MaxBytes = 4 * 1024;
     public const int MaxString = 500;
@@ -18,7 +13,6 @@ public static class AiRequestSummary
     private const int MaxDepth = 5;
     public const string Masked = "•••";
 
-    /// <summary>Khoá chứa một trong các chuỗi này (không phân biệt hoa thường) → che giá trị.</summary>
     private static readonly string[] SensitiveKeys =
         ["password", "token", "secret", "otp", "salary", "bank", "idnumber", "nationalid", "cccd", "apikey", "code_verifier"];
 
@@ -30,7 +24,6 @@ public static class AiRequestSummary
         return false;
     }
 
-    /// <summary>Body JSON → tóm tắt; body không phải JSON hợp lệ → <c>{"_type":"invalid_json","bytes":N}</c>; rỗng → null.</summary>
     public static string? FromJson(ReadOnlySpan<byte> body)
     {
         if (body.IsEmpty) return null;
@@ -48,7 +41,6 @@ public static class AiRequestSummary
         }
     }
 
-    /// <summary>Body không đọc / không phải JSON (multipart, quá lớn…) → chỉ ghi loại + kích thước.</summary>
     public static string Meta(string type, long? bytes) =>
         bytes is { } n ? $"{{\"_type\":\"{type}\",\"bytes\":{n}}}" : $"{{\"_type\":\"{type}\"}}";
 
@@ -91,12 +83,11 @@ public static class AiRequestSummary
                 w.WriteStringValue(Cut(e.GetString() ?? "", maxString));
                 return;
             default:
-                e.WriteTo(w); // số, true / false, null
+                e.WriteTo(w);
                 return;
         }
     }
 
-    /// <summary>Cắt không tách đôi cặp surrogate (emoji) — Utf8JsonWriter từ chối UTF-16 lỗi.</summary>
     private static string Cut(string s, int max)
     {
         if (s.Length <= max) return s;

@@ -16,10 +16,6 @@ import { AssetTable } from '../asset-table';
 import { LibraryTab } from '../library-tab';
 import { useTabParam } from '@/hooks/useTabParam';
 
-/**
- * Kho tài sản số. URL: `?asset=<id>` mở chi tiết (link từ thông báo / phê duyệt), `?space=Project:<id>` mở thẳng một kho.
- * Tab: Quản trị (HR / admin) · Kho tài liệu · Thùng rác. Dự án + thành viên quản lý ở /projects (module Projects, 2026-11-08); kho dự án vẫn hiện ở Kho tài liệu.
- */
 export function DocumentsPage() {
   const search = useSearch({ strict: false }) as { asset?: string; space?: string };
   const navigate = useNavigate();

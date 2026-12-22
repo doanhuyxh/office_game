@@ -1,40 +1,26 @@
-// Phân tích transcript phiên agent (.jsonl, TEST-197) thành từng lượt để xem nhanh trên web.
-// Hỗ trợ đầy đủ định dạng adapter `claude` (Claude Code: `<HOME>/.claude/projects/<cwd>/<session>.jsonl`); dòng không nhận ra (adapter khác,
-// loại sự kiện lạ, JSON hỏng) → lượt "raw" hiện JSON thô — KHÔNG ném lỗi. Nội dung do agent sinh ra → chỉ là dữ liệu, chỉ hiển thị dạng chữ.
 
 export type TranscriptTurnKind = 'user' | 'assistant' | 'thinking' | 'tool_call' | 'tool_result' | 'meta' | 'raw';
 
 export const TURN_KINDS: TranscriptTurnKind[] = ['user', 'assistant', 'thinking', 'tool_call', 'tool_result', 'meta', 'raw'];
 
-/** Nhãn từng loại lượt (bộ lọc + đầu lượt). */
 export const TURN_KIND_LABEL: Record<TranscriptTurnKind, string> = {
   user: 'Người dùng', assistant: 'Assistant', thinking: 'Suy nghĩ', tool_call: 'Gọi tool', tool_result: 'Kết quả tool', meta: 'Hệ thống', raw: 'Khác (JSON thô)',
 };
 
-/** Loại lượt ẩn sẵn trong bộ lọc: bản ghi nội bộ của CLI (api-request, attachment…) — nhiều và dài, ít khi cần đọc. */
 export const TURN_KINDS_HIDDEN_BY_DEFAULT: TranscriptTurnKind[] = ['meta'];
 
 export interface ITranscriptTurn {
-  /** Số thứ tự lượt (0..n-1) — khoá ổn định khi lọc. */
   i: number;
   kind: TranscriptTurnKind;
-  /** Dòng trong file .jsonl (bắt đầu từ 1). */
   line: number;
-  /** Thời điểm ISO (UTC) nếu dòng có. */
   at: string | null;
-  /** Nội dung chính: Markdown (assistant), chữ (user, kết quả tool, suy nghĩ), JSON tham số (gọi tool), dòng gốc (meta / raw). */
   text: string;
-  /** Tên tool (gọi tool / kết quả tool) hoặc loại bản ghi (meta / raw). */
   title?: string;
-  /** Tham số gọi tool (đã parse). */
   input?: Record<string, unknown>;
-  /** Kết quả tool báo lỗi. */
   isError?: boolean;
-  /** Lượt của agent con (Task / subagent). */
   sidechain?: boolean;
 }
 
-/** Bản ghi nội bộ của Claude Code (không phải hội thoại) → lượt "Hệ thống". */
 const CLAUDE_META_TYPES = new Set([
   'summary', 'system', 'attachment', 'file-history-snapshot', 'queue-operation', 'session-owner', 'atis-latch', 'last-prompt', 'tools-used',
   'cost-state', 'api-request', 'api-request-shape', 'api-request-blob', 'progress', 'custom-title', 'tag', 'pr-link', 'agent-name',
@@ -44,7 +30,6 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
-/** Nội dung kết quả tool → chữ: chuỗi giữ nguyên; mảng khối → nối chữ, ảnh / tham chiếu tool thành nhãn ngắn. */
 function toolResultText(content: unknown): string {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return content == null ? '' : JSON.stringify(content, null, 2);
@@ -57,10 +42,6 @@ function toolResultText(content: unknown): string {
   }).join('\n');
 }
 
-/**
- * Bộ phân tích theo luồng: gọi {@link push} cho từng dòng (theo thứ tự file), đọc {@link turns}.
- * Nhớ `tool_use.id → tên tool` để kết quả tool biết của tool nào.
- */
 export class TranscriptParser {
   readonly turns: ITranscriptTurn[] = [];
   private lineNo = 0;
@@ -84,12 +65,10 @@ export class TranscriptParser {
     try {
       if (!this.claude(o, line)) this.add({ kind: 'raw', line: this.lineNo, at: isObj(o) ? str(o.timestamp) || null : null, text: line, title: isObj(o) ? str(o.type) || undefined : undefined });
     } catch {
-      // dòng có hình dạng lạ làm hỏng nhánh claude → vẫn hiện JSON thô, không vỡ trang
       this.add({ kind: 'raw', line: this.lineNo, at: null, text: line });
     }
   }
 
-  /** Một dòng của adapter `claude`; không nhận ra → false. */
   private claude(o: unknown, line: string): boolean {
     if (!isObj(o) || typeof o.type !== 'string') return false;
     const at = str(o.timestamp) || null;
@@ -144,14 +123,12 @@ export class TranscriptParser {
   }
 }
 
-/** Phân tích cả chuỗi .jsonl (dùng cho thử nghiệm / file nhỏ). */
 export function parseTranscript(jsonl: string): ITranscriptTurn[] {
   const p = new TranscriptParser();
   for (const l of jsonl.split('\n')) p.push(l);
   return p.turns;
 }
 
-/** Tên tool MCP `mcp__officehub__get_task` → `officehub · get_task`. */
 export const toolLabel = (name: string) => {
   const m = /^mcp__(.+?)__(.+)$/.exec(name);
   return m ? `${m[1]} · ${m[2]}` : name;
@@ -162,7 +139,6 @@ const firstLine = (s: string, max = 160) => {
   return l.length > max ? `${l.slice(0, max)}…` : l;
 };
 
-/** Một dòng tóm tắt cho lượt đang thu gọn. */
 export function turnPreview(t: ITranscriptTurn): string {
   if (t.kind === 'tool_call') {
     const inp = t.input ?? {};
@@ -175,10 +151,8 @@ export function turnPreview(t: ITranscriptTurn): string {
   return firstLine(t.text);
 }
 
-/** Kết quả tool / JSON dài hơn bấy nhiêu ký tự thì cắt bớt, có nút "Xem đủ". */
 export const TURN_TEXT_CUT = 4000;
 
-/** Dòng JSON gốc → JSON thụt lề để đọc (không parse được → giữ nguyên). */
 export function prettyJson(line: string): string {
   try {
     return JSON.stringify(JSON.parse(line), null, 2);

@@ -7,7 +7,6 @@ import { cn } from '@/utils/cn';
 import { formatNumber } from '@/utils/number';
 import { prettyJson, toolLabel, TURN_KIND_LABEL, TURN_TEXT_CUT, turnPreview, type ITranscriptTurn, type TranscriptTurnKind } from '../../utils/transcriptParse';
 
-/** Màu (token) + biểu tượng từng loại lượt — chạy đúng cả nền sáng / tối. */
 const STYLE: Record<TranscriptTurnKind, { tone: StatusTone; bar: string; icon: LucideIcon }> = {
   user: { tone: 'info', bar: 'border-l-info bg-info/5', icon: User },
   assistant: { tone: 'primary', bar: 'border-l-primary bg-card', icon: Bot },
@@ -18,18 +17,14 @@ const STYLE: Record<TranscriptTurnKind, { tone: StatusTone; bar: string; icon: L
   raw: { tone: 'muted', bar: 'border-l-muted-foreground/40 border-dashed bg-muted/20', icon: Braces },
 };
 
-/** Lượt thu gọn sẵn (bấm đầu lượt để mở); người dùng / assistant mở sẵn. */
 export const TURN_COLLAPSED_BY_DEFAULT = (k: TranscriptTurnKind) => k !== 'user' && k !== 'assistant';
 
-/** Chiều cao ước lượng (px, gồm khoảng cách) của một lượt đang thu gọn — cho cuộn ảo trước khi đo. */
 export const TRANSCRIPT_COLLAPSED_BY_DEFAULT_HEIGHT = 48;
 
-/** Văn bản dài hơn bấy nhiêu dòng (người dùng) thì chỉ hiện phần đầu + nút "Xem cả N dòng". */
 const FOLD_LINES = 12;
 
 const PRE = 'font-mono text-xs leading-5 whitespace-pre-wrap wrap-break-word';
 
-/** Đoạn chữ dài: cắt ở `TURN_TEXT_CUT` ký tự + nút "Xem đủ" (bấm lại để thu). */
 function Cut({ text, full, onFull, className }: { text: string; full: boolean; onFull: () => void; className?: string }) {
   const long = text.length > TURN_TEXT_CUT;
   return (
@@ -49,7 +44,6 @@ function MoreButton({ onClick, children }: { onClick: () => void; children: Reac
   );
 }
 
-/** Diff gọn từ old_string / new_string của tool Edit: dòng bỏ đỏ, dòng thêm xanh (như "Màn hình của bot"). */
 function EditDiff({ before, after }: { before: string; after: string }) {
   const del = before ? before.split('\n') : [];
   const add = after ? after.split('\n') : [];
@@ -61,7 +55,6 @@ function EditDiff({ before, after }: { before: string; after: string }) {
   );
 }
 
-/** Tham số gọi tool: Bash → khung lệnh; Edit / Write / Read → đường dẫn + diff / nội dung; còn lại → JSON. */
 function ToolInput({ t, full, onFull }: { t: ITranscriptTurn; full: boolean; onFull: () => void }) {
   const inp = t.input ?? {};
   const s = (k: string) => (typeof inp[k] === 'string' ? (inp[k] as string) : null);
@@ -125,10 +118,6 @@ type Props = {
   onToggle: (i: number, what: 'open' | 'full') => void;
 };
 
-/**
- * Một lượt trong bảng xem transcript (TEST-197). Nội dung do agent sinh ra → KHÔNG tin cậy: vẽ dạng chữ thuần (React text node),
- * riêng lời assistant qua `Markdown` chung với `noImages` (không HTML thô, không tải ảnh) — như "Màn hình của bot".
- */
 export const TranscriptTurn = memo(function TranscriptTurn({ t, open, full, onToggle }: Props) {
   const st = STYLE[t.kind];
   const Icon = st.icon;

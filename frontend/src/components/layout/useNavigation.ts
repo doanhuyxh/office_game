@@ -7,12 +7,6 @@ import { useFacebookPages } from '@/features/social';
 import { useYouTubeChannels } from '@/features/assets';
 import { NAVIGATION, type NavGroup } from './navigation';
 
-/**
- * Menu đã lọc theo vai trò (PAGE_ROLES — chỉ để hiển thị, quyền thật kiểm tra ở back-end). Bỏ nhóm rỗng.
- * "Hồ sơ cá nhân" ẩn với tài khoản không gắn hồ sơ nhân viên (admin hệ thống).
- * Nhóm "Mạng xã hội" (Facebook · YouTube · Zalo OA · TikTok — TEST-207, TEST-300) chỉ hiện với HR / admin và người đang giữ tài khoản MXH:
- * được bàn giao Business Manager có ít nhất một trang, hoặc đang giữ ít nhất một kênh YouTube. Có tài khoản Zalo OA / TikTok thì cộng thêm điều kiện của nền tảng đó.
- */
 export function useNavigation(): NavGroup[] {
   const { data: me } = useMe();
   const { data: profile } = useMyProfile();

@@ -17,8 +17,6 @@ public sealed record ContractDto(Guid Id, string Code, Guid CustomerId, string C
 public sealed record CollectionDto(Guid Id, DateOnly Date, long Amount, bool Active, string CreatedByName, DateTimeOffset CreatedAt);
 public sealed record InstallmentDto(Guid Id, int Order, string Title, DateOnly DueOn, long Amount, long Collected, long Remaining, InstallmentState State, string? AgingBucket,
     string? CancelReason, List<CollectionDto> Collections, Guid? AppendixId);
-/// <param name="ValueBeforeTax">Hiện tại (đã gồm phụ lục). Gốc: <paramref name="OriginalValueBeforeTax"/> / <paramref name="OriginalTotalValue"/>.</param>
-/// <param name="PendingChangeRequests">CR có tính tiền đã được khách đồng ý, chưa lập phụ lục (dự án sở hữu hợp đồng).</param>
 public sealed record ContractDetail(ContractDto Contract, long ValueBeforeTax, int VatRate, string? Note, Guid? OpportunityId, List<InstallmentDto> Installments,
     bool CanEdit, bool CanCollect, long OriginalValueBeforeTax, long OriginalTotalValue, List<AppendixDto> Appendices, List<ChangeRequestRef> PendingChangeRequests);
 public sealed record InstallmentInput(string Title, DateOnly DueOn, long Amount);
@@ -31,10 +29,6 @@ public sealed record ReceivableItem(Guid InstallmentId, Guid ContractId, string 
     long Amount, long Collected, long Remaining, InstallmentState State, string? AgingBucket);
 public sealed record ReceivablesDto(long Outstanding, long Overdue, long DueSoon, Dictionary<string, long> Buckets, List<ReceivableItem> Items);
 
-/// <summary>
-/// Hợp đồng bán + lịch thu + ghi nhận tiền khách trả. Ghi nhận thu = dòng THU ở sổ Finance (<see cref="IFinanceLedger"/>), chỉ người có quyền Ghi sổ.
-/// Số đã thu luôn tính từ dòng sổ còn hiệu lực (<see cref="CollectedCalculator"/>).
-/// </summary>
 internal static class ContractEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -139,7 +133,6 @@ internal static class ContractEndpoints
             if (opp is null || opp.CustomerId != r.CustomerId) val.Add("opportunityId", "Cơ hội không thuộc khách này");
             else if (opp.Stage == OpportunityStage.Lost) val.Add("opportunityId", "Cơ hội đã thua");
         }
-        // Lập từ báo giá: cùng khách, báo giá đã chốt / đã gửi / khách đồng ý, chưa có hợp đồng → báo giá thành "Khách đồng ý".
         Quote? quote = null;
         if (r.QuoteId is { } qid)
         {
@@ -147,8 +140,6 @@ internal static class ContractEndpoints
             if (quote is null || quote.CustomerId != r.CustomerId) val.Add("quoteId", "Báo giá không thuộc khách này");
             else if (quote.ContractId is not null) val.Add("quoteId", "Báo giá đã có hợp đồng");
             else if (quote.Status is not (QuoteStatus.Ready or QuoteStatus.Sent or QuoteStatus.Accepted)) val.Add("quoteId", "Báo giá chưa chốt / đã bị thay / đã huỷ");
-            // TEST-21: giá trị + VAT lấy theo báo giá đã chốt (chiết khấu đã qua duyệt quote_discount) — client gửi số khác → 400,
-            // không lách duyệt chiết khấu bằng cách lập hợp đồng thấp hơn báo giá. Thay đổi giá sau ký → phụ lục.
             else if (r.ValueBeforeTax != quote.BeforeTax || r.VatRate != quote.VatRate)
                 val.Add("valueBeforeTax", $"Giá trị trước thuế / VAT phải đúng như báo giá ({quote.BeforeTax:N0} đ, VAT {quote.VatRate}%) — đổi giá thì sửa báo giá (duyệt lại chiết khấu) hoặc lập phụ lục sau khi ký");
         }
@@ -166,7 +157,6 @@ internal static class ContractEndpoints
         var order = 0;
         foreach (var (title, due, amount) in items.OrderBy(x => x.DueOn)) c.Installments.Add(new Installment { Title = title, DueOn = due, Amount = amount, Order = ++order });
         db.Contracts.Add(c);
-        // Ký hợp đồng từ cơ hội → cơ hội Thắng.
         if (opp is { } o && o.Stage != OpportunityStage.Won) { o.Stage = OpportunityStage.Won; o.Probability = 100; o.ClosedAt = clock.Now; }
         if (quote is not null)
         {
@@ -252,8 +242,6 @@ internal static class ContractEndpoints
         if (remaining <= 0) return Problems.Conflict("Đợt này đã thu đủ");
         if (r.Amount < 1 || r.Amount > remaining) return new Validation().Add("amount", $"Số tiền từ 1 đến {remaining:N0} đ (còn phải thu)").Problem();
 
-        // Lưu lần thu trước (chưa có dòng sổ) → ghi sổ với SourceId = Id lần thu → gắn Id dòng sổ. Ghi sổ lỗi → xoá lần thu.
-        // Nếu tiến trình chết giữa chừng, lần thu không có dòng sổ hiệu lực → không được tính (CollectedCalculator) → an toàn.
         var col = new Collection { InstallmentId = i.Id, Date = r.Date, Amount = r.Amount, CreatedAt = clock.Now, CreatedByName = v.Name };
         db.Collections.Add(col);
         await db.SaveChangesAsync(ct);
@@ -273,7 +261,6 @@ internal static class ContractEndpoints
         return TypedResults.Created($"/api/sales/collections/{col.Id}", col.Id);
     }
 
-    /// <summary>Công nợ phải thu: đợt chưa thu đủ của hợp đồng đang hiệu lực mà người xem được thấy. <paramref name="state"/> lọc thêm.</summary>
     private static async Task<Ok<ReceivablesDto>> ReceivablesAsync(ClaimsPrincipal user, SalesDbContext db, SalesAccess access, CollectedCalculator calc, SalesClock clock,
         InstallmentState? state, Guid? ownerId, Guid? customerId, CancellationToken ct)
     {

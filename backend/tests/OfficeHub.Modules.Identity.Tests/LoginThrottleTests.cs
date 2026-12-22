@@ -3,7 +3,6 @@ using OfficeHub.Modules.Identity.Infrastructure;
 
 namespace OfficeHub.Modules.Identity.Tests;
 
-/// <summary>TEST-20: chặn dò mật khẩu theo tài khoản + IP, không cho người khác khoá tài khoản của nạn nhân.</summary>
 public class LoginThrottleTests
 {
     private sealed class Clock(DateTimeOffset now) : TimeProvider
@@ -20,8 +19,8 @@ public class LoginThrottleTests
         var t = new LoginThrottle(new MemoryAttemptStore(new Clock(T0)), new PasswordPolicySettings());
         for (var i = 0; i < t.PerSourceLimit; i++) await t.FailAsync("u1", "1.1.1.1");
         Assert.True(await t.IsBlockedAsync("u1", "1.1.1.1"));
-        Assert.False(await t.IsBlockedAsync("u1", "2.2.2.2")); // nạn nhân ở IP khác vẫn đăng nhập được
-        Assert.False(await t.IsBlockedAsync("u2", "1.1.1.1")); // tài khoản khác không bị ảnh hưởng
+        Assert.False(await t.IsBlockedAsync("u1", "2.2.2.2"));
+        Assert.False(await t.IsBlockedAsync("u2", "1.1.1.1"));
     }
 
     [Fact]
@@ -52,7 +51,7 @@ public class LoginThrottleTests
         for (var i = 0; i < 3; i++) await t.FailAsync("u1", "1.1.1.1");
         Assert.True(await t.IsBlockedAsync("u1", "1.1.1.1"));
         clock.Now = T0.AddMinutes(30);
-        Assert.True(await t.IsBlockedAsync("u1", "1.1.1.1")); // mặc định 15 phút đã hết, nhưng chính sách chặn 60 phút
+        Assert.True(await t.IsBlockedAsync("u1", "1.1.1.1"));
         clock.Now = T0.AddMinutes(61);
         Assert.False(await t.IsBlockedAsync("u1", "1.1.1.1"));
     }

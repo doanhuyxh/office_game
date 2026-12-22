@@ -17,7 +17,6 @@ import { AudiencePicker, type IAudienceValue } from '../audience-picker';
 import { ScheduleField, type IScheduleValue } from '../schedule-field';
 import { SharedPost } from '../shared-post';
 
-// Tiptap + ProseMirror khá nặng → chỉ tải khi mở hộp soạn bài (giữ ngoài gói chính vì sidebar import barrel của feature)
 const PostEditor = lazy(() => import('../post-editor').then((m) => ({ default: m.PostEditor })));
 
 interface IPending { key: string; file: File; progress: number; ticketId?: string; preview?: string }
@@ -32,10 +31,6 @@ const initialSchedule = (post?: IPost): IScheduleValue => post?.publishAt
   ? { on: true, date: toVnDate(post.publishAt), time: formatTime(post.publishAt) }
   : { on: false, date: addDays(todayVn(), 1), time: '08:00' };
 
-/**
- * Hộp soạn bài: tạo mới, sửa (truyền `post`) hoặc chia sẻ lại (truyền `sharing` = bài gốc). Tệp tải thẳng lên S3 (thư mục feed/) trước khi lưu bài.
- * Hẹn giờ: bài mới, hoặc bài đang hẹn (đổi giờ / bỏ hẹn = đăng ngay).
- */
 export function ComposerDialog({ open, onOpenChange, post, sharing }: { open: boolean; onOpenChange: (o: boolean) => void; post?: IPost; sharing?: IPost }) {
   const editing = !!post;
   const shared = sharing ? (sharing.sharedPost ?? sharing) : post?.sharedPostId ? post.sharedPost : undefined;
@@ -57,7 +52,6 @@ export function ComposerDialog({ open, onOpenChange, post, sharing }: { open: bo
   const input = useRef<HTMLInputElement>(null);
   const phone = usePhone();
 
-  // Mở lại hộp (bài khác / bài mới) → đặt lại toàn bộ
   useEffect(() => {
     if (!open) return;
     setHtml(post?.contentHtml ?? ''); setPlain(post?.plainText ?? ''); setAud(initialAudience(post)); setPending([]); setRemoved([]);
@@ -88,7 +82,6 @@ export function ComposerDialog({ open, onOpenChange, post, sharing }: { open: bo
   async function submit() {
     setErrors({}); setBusy(true);
     try {
-      // Tải lần lượt; tệp đã có vé (lần thử trước lỗi giữa chừng) thì bỏ qua
       const ids: string[] = [];
       for (const p of pending) {
         let id = p.ticketId;
@@ -130,7 +123,6 @@ export function ComposerDialog({ open, onOpenChange, post, sharing }: { open: bo
 
   return (
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
-      {/* Điện thoại: toàn màn hình, nút Đăng ở header · tablet: hộp một cột 2xl · PC / 2K / 4K: 2 cột, rộng tối đa 64rem (≤ 90vw); chỉ thân hộp cuộn */}
       {/* modal-scroll-ok: header + footer shrink-0 riêng, vùng giữa tự chia cột cuộn (min-h-0 overflow-y-auto) */}
       <DialogContent showCloseButton={false} data-testid="composer-dialog"
         className={cn('flex flex-col gap-0 overflow-hidden p-0',
@@ -148,7 +140,6 @@ export function ComposerDialog({ open, onOpenChange, post, sharing }: { open: bo
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-6">
-            {/* Cột trái: nội dung + tệp */}
             <div className="grid min-w-0 grid-cols-1 content-start gap-4">
               <div className="grid grid-cols-1 gap-1.5">
                 <Suspense fallback={<div className="flex min-h-40 items-center justify-center rounded-md border"><Spinner /></div>}>
@@ -172,7 +163,6 @@ export function ComposerDialog({ open, onOpenChange, post, sharing }: { open: bo
               {errors.uploadIds && <p className="text-xs text-destructive">{errors.uploadIds}</p>}
             </div>
 
-            {/* Cột phải (PC) / bên dưới (tablet, điện thoại): người xem, đính kèm, tuỳ chọn */}
             <div className="grid min-w-0 grid-cols-1 content-start gap-4">
               <div>
                 <AudiencePicker value={aud} onChange={setAud} error={errors.targets} />
@@ -188,7 +178,6 @@ export function ComposerDialog({ open, onOpenChange, post, sharing }: { open: bo
               </div>
 
               <div className="rounded-md border">
-                {/* Điện thoại: khối tuỳ chọn thu gọn được */}
                 <button type="button" className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-medium sm:hidden" aria-expanded={showOptions}
                   onClick={() => setOptionsOpen((o) => !o)}>
                   <span className="flex-1">Tuỳ chọn{optionCount > 0 && <span className="ms-1 font-normal text-muted-foreground">· đang bật {optionCount}</span>}</span>
@@ -227,7 +216,6 @@ export function ComposerDialog({ open, onOpenChange, post, sharing }: { open: bo
   );
 }
 
-/** Màn hình điện thoại (< sm) — nút Đăng chuyển lên header (chỉ render một nút `submit-post`). */
 const PHONE_QUERY = '(max-width: 639.98px)';
 function subscribePhone(cb: () => void) {
   const mql = window.matchMedia(PHONE_QUERY);
@@ -238,7 +226,6 @@ const usePhone = () => useSyncExternalStore(subscribePhone, () => window.matchMe
 
 function Row({ name, size, kind, url, progress, onRemove, disabled }: { name: string; size: number; kind: 'Image' | 'Video' | 'File'; url?: string; progress?: number; onRemove: () => void; disabled: boolean }) {
   const Icon = kind === 'Image' ? ImageIcon : kind === 'Video' ? Film : FileText;
-  // < lg: một dòng (thumbnail nhỏ + tên) · lg+: ô lưới có thumbnail lớn
   return (
     <li className="relative flex items-center gap-2 rounded-md border bg-muted/30 p-1.5 lg:flex-col lg:items-stretch lg:gap-1.5">
       {url ? <img src={url} alt="" className="size-10 rounded object-cover lg:aspect-4/3 lg:size-auto lg:w-full" />

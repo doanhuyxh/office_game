@@ -9,7 +9,6 @@ import { downloadUrl } from '@/utils/money';
 import { assetApi } from '../../api/asset.api';
 import { useAssetMutation, useAssetSettings, useTemplateFields } from '../../hooks/useAssets';
 
-/** Mẫu Word biên bản giao nhận thiết bị (HR): tải mẫu mặc định để sửa, tải mẫu riêng (.docx có trường {{…}}), quay về mẫu mặc định. */
 export function HandoverTemplateCard() {
   const { data: s } = useAssetSettings();
   const fields = useTemplateFields().data ?? [];

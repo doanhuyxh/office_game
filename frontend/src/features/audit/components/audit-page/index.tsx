@@ -52,7 +52,6 @@ function ChangeItem({ c, names }: { c: IChange; names: Map<string, string> }) {
   );
 }
 
-/** Lịch sử sửa dữ liệu nhân sự (HR): ai sửa gì, lúc nào, từ giá trị nào sang giá trị nào. Lương chỉ hiện "đã thay đổi". */
 export function AuditPage() {
   const [entity, setEntity] = useState<string | null>(null);
   const [search, setSearch] = useState('');

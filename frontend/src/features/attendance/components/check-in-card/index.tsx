@@ -10,7 +10,6 @@ import { useCheck, useToday } from '../../hooks/useAttendance';
 import { WORK_MODE } from '../../utils/labels';
 import { StatusBadge } from '../status-badge';
 
-/** Đồng hồ theo giờ server (tránh máy người dùng lệch giờ). */
 function useServerClock(serverTime?: string) {
   const [offset, setOffset] = useState(0);
   const [now, setNow] = useState(() => new Date());
@@ -19,7 +18,6 @@ function useServerClock(serverTime?: string) {
   return now;
 }
 
-/** Thẻ chấm công hôm nay: đồng hồ, ca, các phiên vào/ra, nút chấm công. Dùng ở Tổng quan và trang Chấm công. */
 export function CheckInCard({ className }: { className?: string }) {
   const { data: today, isLoading, noProfile, error } = useToday();
   const check = useCheck();

@@ -28,9 +28,7 @@ export const attendanceApi = {
   check: (source: CheckSource) => httpPost<IToday>('/api/attendance/check', { source }),
   my: (month: string) => http<IMonth>(`/api/attendance/my?month=${month}`),
   employeeMonth: (id: string, month: string) => http<IMonth>(`/api/attendance/employees/${id}?month=${month}`),
-  /** Hôm nay, một trang: BE sắp theo trạng thái (đang làm → … → nghỉ) rồi mã NV, kèm đếm theo trạng thái. */
   boardPage: (q: IPageQuery) => http<IBoardPage>(`/api/attendance/board?${pageQs(q)}`),
-  /** Tổng hợp tháng, một trang nhân viên (BE chỉ tính bảng công cho trang). */
   reportPage: (month: string, q: IPageQuery) => http<IPaged<IReportRow>>(`/api/attendance/report?month=${month}&${pageQs(q)}`),
 
   shifts: () => http<IShift[]>('/api/attendance/shifts'),

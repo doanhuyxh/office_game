@@ -24,7 +24,6 @@ import {
 } from '../../utils/task-list';
 import { ColumnBadge } from '../column-badge';
 
-/** Số cột của bảng không tính ô tích chọn (dòng nhóm / trống / đang tải trải hết = COLS + 1 khi có ô tích). */
 const COLS = 7;
 
 interface Props {
@@ -37,33 +36,20 @@ interface Props {
   myEmployeeId: string | null;
   mine: boolean;
   onMine: (v: boolean) => void;
-  /** Mở hộp thoại chi tiết việc (`?task=<id>` như bảng kanban). */
   onOpen: (id: string) => void;
-  /** Rê chuột / focus dòng (id) hoặc rời (null) → tải trước chi tiết việc (TEST-242). */
   onHover?: (id: string | null) => void;
-  /** null = không có nút "Tạo công việc" (chỉ xem / không cột nào tạo được). */
   onCreate: (() => void) | null;
-  /** Chỉ xem: trạng thái là nhãn tĩnh. */
   readOnly: boolean;
-  /** Tập việc đang chọn cho thao tác hàng loạt (state ở `TaskBoard`, dùng chung với kanban). null = không có ô tích (chỉ xem). */
   selection: { selected: ReadonlySet<string>; onChange: (next: Set<string>) => void } | null;
-  /** Báo danh sách id đang hiện theo bộ lọc — `TaskBoard` bỏ chọn việc không còn hiện (lựa chọn gắn với bộ lọc như danh sách nhân viên). */
   onVisible: (ids: string[]) => void;
 }
 
-/**
- * Chế độ xem "Danh sách" của tab Công việc (TEST-192, thiết kế TEST-191 bản 2): lọc / nhóm / sắp xếp / tìm ở client trên dữ liệu `useTasks`
- * (không API mới, không phân trang). Vùng nội dung ≥ 56rem: bảng; hẹp hơn: mỗi việc một thẻ nhiều dòng. Nhóm theo trạng thái theo đúng
- * thứ tự cột của dự án, nhóm của cột hoàn thành thu gọn sẵn. Đổi trạng thái trên dòng: menu chỉ gồm cột được phép (`moveBlockReason`),
- * lùi hỏi lý do (`needsMoveNote`), lưu qua `useMoveTask` (optimistic, lỗi → trả về cột cũ + toast) — cùng quy tắc với kanban.
- */
 export function TaskList({ d, tasks, isLoading, isError, isFetching, onRetry, myEmployeeId, mine, onMine, onOpen, onHover, onCreate, readOnly, selection, onVisible }: Props) {
   const p = d.project;
   const columns = d.columns;
   const [filter, setFilter] = useState<ITaskListFilter>({ ...EMPTY_FILTER, mine });
   const [groupBy, setGroupBy] = useState<TaskGroupBy>('status');
   const [sort, setSort] = useState<TaskSort>('rank');
-  /** Nhóm người dùng đã bấm mở / thu (ghi đè mặc định: nhóm hoàn thành thu, nhóm khác mở). */
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const move = useMoveTask(p.id);
   const moving = new Set(useMutationState({ filters: { mutationKey: moveTaskKey(p.id), status: 'pending' },
@@ -77,7 +63,6 @@ export function TaskList({ d, tasks, isLoading, isError, isFetching, onRetry, my
   const shown = sortTasks(filterTasks(tasks, f, myEmployeeId, today), sort);
   const groups = groupTasks(shown, groupBy, columns, d.members, today, !isFiltered(f));
   const open = (g: ITaskGroup) => toggled[g.key] ?? !g.isDone;
-  // Thao tác hàng loạt (ô tích): chọn theo dòng đang hiện (nhóm thu gọn không tính vào ô tích tổng), Shift+click chọn dải.
   const sel = selection?.selected;
   const cols = selection ? COLS + 1 : COLS;
   const order = groups.filter((g) => groupBy === 'none' || open(g)).flatMap((g) => g.tasks.map((t) => t.id));
@@ -85,7 +70,7 @@ export function TaskList({ d, tasks, isLoading, isError, isFetching, onRetry, my
   const setIds = (ids: string[], on: boolean) => { if (selection) selection.onChange(withIds(selection.selected, ids, on)); };
   const pick = (id: string, on: boolean, shift: boolean) => { setIds(shift ? rangeIds(order, lastPick.current, id) : [id], on); lastPick.current = id; };
   const visibleKey = shown.map((t) => t.id).join(',');
-  useEffect(() => { if (!isLoading) onVisible(visibleKey ? visibleKey.split(',') : []); }, [visibleKey, isLoading]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!isLoading) onVisible(visibleKey ? visibleKey.split(',') : []); }, [visibleKey, isLoading]);
   const toggle = (g: ITaskGroup) => setToggled((t) => ({ ...t, [g.key]: !open(g) }));
   const clear = () => { setFilter(EMPTY_FILTER); onMine(false); };
 
@@ -97,7 +82,7 @@ export function TaskList({ d, tasks, isLoading, isError, isFetching, onRetry, my
       if (r === null) return;
       note = r;
     }
-    move.mutateAsync({ task: t, column, note }).catch(() => { /* hook đã trả việc về cột cũ + toast lỗi */ });
+    move.mutateAsync({ task: t, column, note }).catch(() => { });
   };
   const targets = (t: ITask) => columns.filter((c) => c.id !== t.columnId && !moveBlockReason(columns, t.columnId, c.id, p.sequential, p.canManage));
   const status = (t: ITask) => <StatusCell t={t} targets={readOnly ? [] : targets(t)} busy={moving.has(t.id)} onPick={(c) => void changeStatus(t, c)} />;
@@ -119,7 +104,6 @@ export function TaskList({ d, tasks, isLoading, isError, isFetching, onRetry, my
   </>;
   return (
     <div className="grid min-w-0" data-testid="task-list">
-      {/* Vùng công cụ nền `muted` nối tiếp hàng Cột / Danh sách của TaskBoard (thiết kế TEST-191 bản 2) */}
       <div className="grid gap-2 border-b bg-muted px-3 pb-3">
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center" data-testid="task-list-filters">
         <FilterSelect label="Trạng thái" value={f.columnId} onChange={(columnId) => set({ columnId })} testId="filter-status"
@@ -147,12 +131,10 @@ export function TaskList({ d, tasks, isLoading, isError, isFetching, onRetry, my
 
       {isError ? <div className="p-3"><ListError onRetry={onRetry} retrying={isFetching} /></div>
         : empty ? <>
-          {/* Trống: giữ hàng tiêu đề bảng (vùng rộng), thông báo nằm trong khung, dòng đếm ở chân (ảnh danh-sach-trong-v2) */}
           <div className="hidden @4xl/content:block"><Table className="table-fixed">{tableHead}</Table></div>
           <ListEmpty filtered={isFiltered(f)} onClear={clear} />
         </>
         : <>
-          {/* Vùng nội dung rộng: bảng */}
           <div className="hidden @4xl/content:block">
             <Table className="table-fixed" data-testid="task-table">
               {tableHead}
@@ -186,7 +168,6 @@ export function TaskList({ d, tasks, isLoading, isError, isFetching, onRetry, my
               </TableBody>
             </Table>
           </div>
-          {/* Vùng hẹp (điện thoại, máy tính bảng): thẻ nhiều dòng, không cuộn ngang */}
           <div className="grid gap-3 p-3 @4xl/content:hidden" data-testid="task-cards">
             {isLoading ? Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-24 w-full rounded-lg" />)
               : groups.map((g) => (
@@ -229,19 +210,16 @@ export function TaskList({ d, tasks, isLoading, isError, isFetching, onRetry, my
   );
 }
 
-/** Rê chuột / focus dòng → báo id, rời → null (tải trước chi tiết việc, TEST-242). */
 const hoverProps = (onHover: ((id: string | null) => void) | undefined, id: string) => onHover ? {
   onMouseEnter: () => onHover(id), onMouseLeave: () => onHover(null), onFocus: () => onHover(id), onBlur: () => onHover(null),
 } : {};
 
-/** Enter / Space trên dòng = bấm (dòng là phần tử bấm được bằng bàn phím). */
 const rowKey = (fn: () => void) => (e: KeyboardEvent) => {
   if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
   e.preventDefault();
   fn();
 };
 
-/** Ô chọn gọn "Nhãn: Giá trị" trên hàng lọc. */
 function FilterSelect({ label, value, onChange, options, testId }: {
   label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; testId: string;
 }) {
@@ -272,7 +250,6 @@ function GroupHeader({ g, open, onToggle }: { g: ITaskGroup; open: boolean; onTo
   );
 }
 
-/** Dòng tiêu đề nhóm (bấm để mở / thu) + các dòng việc khi đang mở. Không nhóm → chỉ các dòng. */
 function GroupRows({ g, open, onToggle, cols, check, children }: { g: ITaskGroup; open: boolean; onToggle?: () => void; cols: number; check?: ReactNode; children: ReactNode }) {
   if (!onToggle) return <>{children}</>;
   return (
@@ -286,13 +263,11 @@ function GroupRows({ g, open, onToggle, cols, check, children }: { g: ITaskGroup
   );
 }
 
-/** Ô tích chọn một việc (Shift+click = chọn cả dải từ lần tích trước). */
 function RowCheck({ t, checked, onPick }: { t: ITask; checked: boolean; onPick: (id: string, on: boolean, shift: boolean) => void }) {
-  return <Checkbox checked={checked} aria-label={`Chọn ${t.code}`} data-testid="task-check" onCheckedChange={() => { /* xử lý ở onClick để biết phím Shift */ }}
+  return <Checkbox checked={checked} aria-label={`Chọn ${t.code}`} data-testid="task-check" onCheckedChange={() => { }}
     onClick={(e) => { e.stopPropagation(); onPick(t.id, !checked, e.shiftKey); }} />;
 }
 
-/** Ô tích cả nhóm (true / một phần / không). */
 function GroupCheck({ g, sel, onChange }: { g: ITaskGroup; sel: ReadonlySet<string>; onChange: (ids: string[], on: boolean) => void }) {
   const ids = g.tasks.map((t) => t.id);
   return <Checkbox checked={checkState(sel, ids)} disabled={ids.length === 0} aria-label={`Chọn cả nhóm ${g.label}`} data-testid="group-check"
@@ -332,7 +307,6 @@ function Due({ t }: { t: ITask }) {
   );
 }
 
-/** 👁 + số người theo dõi (0 → trống). Rê chuột: tên lấy từ chi tiết việc (tải lúc mở tooltip, không thêm trường vào API danh sách). */
 function Followers({ t }: { t: ITask }) {
   const n = t.followerCount ?? 0;
   if (n === 0) return null;
@@ -355,7 +329,6 @@ function FollowerNames({ taskId }: { taskId: string }) {
   return <span data-testid="follower-names">{names.length ? `Theo dõi: ${names.join(', ')}` : 'Không có người theo dõi'}</span>;
 }
 
-/** Nhãn trạng thái: có cột chuyển được → menu (chỉ các cột được phép); không → nhãn tĩnh. Đang lưu → vòng xoay. */
 function StatusCell({ t, targets, busy, onPick }: { t: ITask; targets: ITaskColumn[]; busy: boolean; onPick: (c: ITaskColumn) => void }) {
   const badge = <ColumnBadge name={t.columnName} color={t.columnColor} className="max-w-full min-w-0 bg-background [&>span:last-child]:truncate" />;
   if (busy) return <span className="inline-flex max-w-full items-center gap-1" aria-busy data-testid="task-status-saving">

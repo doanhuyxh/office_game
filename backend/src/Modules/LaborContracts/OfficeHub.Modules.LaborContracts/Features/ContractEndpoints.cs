@@ -20,25 +20,18 @@ public sealed record EmployeeBrief(Guid Id, string Code, string FullName, string
 public sealed record FileDto(string Name, string? ContentType, long? Size);
 public sealed record AmendmentDto(Guid Id, string Number, DateOnly EffectiveDate, string Content, decimal? Salary, decimal? Allowance, FileDto? File,
     DateTimeOffset CreatedAt);
-/// <summary>status = Upcoming | Active | Expired | Terminated. currentSalary / currentAllowance: hiệu lực hôm nay (tính cả phụ lục).</summary>
 public sealed record ContractDto(Guid Id, EmployeeBrief Employee, string Number, string Type, string Status, DateOnly? SignedDate, DateOnly StartDate,
     DateOnly? EndDate, DateOnly? TerminatedOn, string? TerminationReason, string? JobTitle, decimal? Salary, decimal? Allowance,
     decimal? CurrentSalary, decimal? CurrentAllowance, string? Note, int? DaysLeft, FileDto? File, IReadOnlyList<AmendmentDto> Amendments,
     DateTimeOffset CreatedAt);
-/// <summary>type = "Indefinite" | "Fixed" | "Probation".</summary>
 public sealed record UpsertContractRequest(Guid EmployeeId, string Number, string Type, DateOnly? SignedDate, DateOnly StartDate, DateOnly? EndDate,
     string? JobTitle, decimal? Salary, decimal? Allowance, string? Note);
 public sealed record TerminateRequest(DateOnly TerminatedOn, string Reason);
 public sealed record CreateAmendmentRequest(string Number, DateOnly EffectiveDate, string Content, decimal? Salary, decimal? Allowance);
 public sealed record FileUrlDto(string Url, string Name);
 public sealed record NextNumberDto(string Number);
-/// <summary>Số hợp đồng theo từng nút lọc của FE + nhân viên đang làm chưa có hợp đồng hiệu lực.</summary>
 public sealed record ContractSummaryDto(int All, int Active, int Expiring, int Ended, IReadOnlyList<EmployeeBrief> WithoutContract);
 
-/// <summary>
-/// Hợp đồng lao động. Quyền (chủ dự án chốt): HR/admin quản lý mọi hợp đồng; nhân viên chỉ XEM hợp đồng của chính mình (kể cả lương, file).
-/// Quản lý không xem hợp đồng cấp dưới.
-/// </summary>
 internal static class ContractEndpoints
 {
     private const decimal MaxMoney = 10_000_000_000m;
@@ -56,7 +49,6 @@ internal static class ContractEndpoints
         g.MapDelete("/{id:guid}", DeleteAsync).RequireAuthorization(AuthPolicies.Hr);
         g.MapPost("/{id:guid}/amendments", AddAmendmentAsync).RequireAuthorization(AuthPolicies.Hr);
         g.MapDelete("/{id:guid}/amendments/{amendmentId:guid}", DeleteAmendmentAsync).RequireAuthorization(AuthPolicies.Hr);
-        // Upload multipart: SameSite=Lax chặn POST chéo site kèm cookie (dự án chưa dùng antiforgery — xem business/README.md).
         g.MapPost("/{id:guid}/file", UploadFileAsync).RequireAuthorization(AuthPolicies.Hr).DisableAntiforgery();
         g.MapGet("/{id:guid}/file", FileUrlAsync);
         g.MapPost("/{id:guid}/amendments/{amendmentId:guid}/file", UploadAmendmentFileAsync).RequireAuthorization(AuthPolicies.Hr).DisableAntiforgery();
@@ -68,13 +60,6 @@ internal static class ContractEndpoints
 
     private static IQueryable<LaborContract> WithAmendments(ContractsDbContext db) => db.Contracts.Include(c => c.Amendments);
 
-    // ---------- Đọc ----------
-
-    /// <summary>HR: mọi hợp đồng (lọc theo nhân viên / trạng thái), mới nhất trước.</summary>
-    /// <summary>
-    /// HR: mọi hợp đồng. <c>status</c> = Upcoming | Active | Expired | Terminated; <c>filter</c> = all | active (đang + sắp hiệu lực) | expiring (Active, còn ≤ 30 ngày)
-    /// | ended (hết hạn / chấm dứt); <c>search</c> = tên / mã nhân viên / số HĐ. Có <c>page</c> → trang (lọc + cắt ở DB, chỉ giải mã lương của trang); không → cả danh sách.
-    /// </summary>
     private static async Task<Results<Ok<List<ContractDto>>, Ok<PagedResult<ContractDto>>>> ListAsync(Guid? employeeId, string? status, string? filter, string? search,
         int? page, int? pageSize, ContractsDbContext db, IEmployeeDirectory dir, IFieldEncryptor enc, IOptions<OfficeSettings> office, TimeProvider clock,
         CancellationToken ct)
@@ -87,7 +72,6 @@ internal static class ContractEndpoints
         {
             var s = search.Trim();
             var like = Like.Contains(s);
-            // Tên / mã nhân viên nằm ở module Organization (không JOIN chéo schema) → lọc id qua directory rồi đưa vào truy vấn.
             var ids = (await dir.ListEmployedAsync(DateOnly.MinValue, DateOnly.MaxValue, ct))
                 .Where(e => e.FullName.Contains(s, StringComparison.OrdinalIgnoreCase) || e.Code.Contains(s, StringComparison.OrdinalIgnoreCase))
                 .Select(e => e.Id).ToList();
@@ -102,7 +86,6 @@ internal static class ContractEndpoints
         return TypedResults.Ok(await ToDtosAsync(await ordered.ToListAsync(ct), dir, enc, today, ct));
     }
 
-    /// <summary>Cùng quy tắc với <see cref="ContractRules.Status"/> nhưng viết dạng truy vấn để lọc / đếm ở DB.</summary>
     private static IQueryable<LaborContract> ByStatus(IQueryable<LaborContract> q, string? status, DateOnly today) =>
         status?.ToLowerInvariant() switch
         {
@@ -113,7 +96,6 @@ internal static class ContractEndpoints
             _ => q,
         };
 
-    /// <summary>Nút lọc trên FE: active = Active + Upcoming; expiring = Active còn ≤ <see cref="ContractRules.RemindDays"/> ngày; ended = Expired + Terminated.</summary>
     private static IQueryable<LaborContract> ByFilter(IQueryable<LaborContract> q, string? filter, DateOnly today)
     {
         var soon = today.AddDays(ContractRules.RemindDays);
@@ -155,13 +137,11 @@ internal static class ContractEndpoints
         return TypedResults.Ok((await ToDtosAsync([c], dir, enc, Today(office, clock), ct))[0]);
     }
 
-    // ---------- Ghi (HR) ----------
-
     private static async Task<Results<Ok<ContractDto>, ValidationProblem>> CreateAsync(UpsertContractRequest req, ContractsDbContext db,
         IEmployeeDirectory dir, IFieldEncryptor enc, IOptions<OfficeSettings> office, TimeProvider clock, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(req.Number) && Enum.TryParse<ContractType>(req.Type, true, out var t) && Enum.IsDefined(t))
-            req = req with { Number = await NextNumberAsync(db, t, Today(office, clock).Year, ct) }; // để trống = tự sinh
+            req = req with { Number = await NextNumberAsync(db, t, Today(office, clock).Year, ct) };
         if (await ValidateAsync(req, null, db, dir, ct) is { } problem) return problem;
         var c = new LaborContract { Number = req.Number.Trim(), CreatedAt = clock.GetUtcNow() };
         Apply(c, req, enc);
@@ -176,14 +156,13 @@ internal static class ContractEndpoints
         var c = await WithAmendments(db).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (c is null) return TypedResults.NotFound();
         if (await ValidateAsync(req, c, db, dir, ct) is { } problem) return problem;
-        if (c.EndDate != req.EndDate) (c.Reminded30At, c.Reminded7At, c.Reminded3At, c.OverdueRemindedAt) = (null, null, null, null); // đổi hạn → nhắc lại theo hạn mới
+        if (c.EndDate != req.EndDate) (c.Reminded30At, c.Reminded7At, c.Reminded3At, c.OverdueRemindedAt) = (null, null, null, null);
         Apply(c, req, enc);
         c.UpdatedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok((await ToDtosAsync([c], dir, enc, Today(office, clock), ct))[0]);
     }
 
-    /// <summary>Gợi ý số hợp đồng kế tiếp (form "Thêm hợp đồng" điền sẵn, HR sửa được).</summary>
     private static async Task<Results<Ok<NextNumberDto>, ValidationProblem>> NextNumberEndpointAsync(string? type, ContractsDbContext db,
         IOptions<OfficeSettings> office, TimeProvider clock, CancellationToken ct)
     {
@@ -192,7 +171,6 @@ internal static class ContractEndpoints
         return TypedResults.Ok(new NextNumberDto(await NextNumberAsync(db, t, Today(office, clock).Year, ct)));
     }
 
-    /// <summary>Tính cả hợp đồng đã xoá mềm để không cấp lại số cũ.</summary>
     private static async Task<string> NextNumberAsync(ContractsDbContext db, ContractType type, int year, CancellationToken ct)
     {
         var marker = $"/{year}/";
@@ -214,7 +192,6 @@ internal static class ContractEndpoints
         c.Note = Clean(r.Note);
     }
 
-    /// <summary>Thứ tự: field cơ bản → thời hạn theo loại → số HĐ trùng → trùng thời gian với hợp đồng khác của cùng nhân viên.</summary>
     private static async Task<ValidationProblem?> ValidateAsync(UpsertContractRequest r, LaborContract? self, ContractsDbContext db,
         IEmployeeDirectory dir, CancellationToken ct)
     {
@@ -259,10 +236,6 @@ internal static class ContractEndpoints
         return TypedResults.Ok((await ToDtosAsync([c], dir, enc, Today(office, clock), ct))[0]);
     }
 
-    /// <summary>
-    /// Xoá mềm (nhập nhầm). File trên S3 giữ lại. Yêu cầu ký đang chờ bị huỷ cùng (TEST-307); bản gốc / bản đã ký của các yêu cầu
-    /// vẫn tải được qua <c>/sign-requests/{rid}/document</c> (bằng chứng ký).
-    /// </summary>
     private static async Task<Results<NoContent, NotFound>> DeleteAsync(Guid id, ContractsDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var c = await db.Contracts.FirstOrDefaultAsync(x => x.Id == id, ct);
@@ -306,12 +279,6 @@ internal static class ContractEndpoints
         return TypedResults.NoContent();
     }
 
-    // ---------- File scan (S3) ----------
-
-    /// <summary>
-    /// Thay file scan hợp đồng. Đang có yêu cầu ký chờ → 409 (huỷ yêu cầu trước). File cũ là bản gốc / bản đã ký của một yêu cầu ký
-    /// → giữ trên S3 (bằng chứng ký), chỉ xoá file cũ không ai tham chiếu.
-    /// </summary>
     private static async Task<Results<Ok<FileDto>, NotFound, ValidationProblem, ProblemHttpResult>> UploadFileAsync(Guid id, IFormFile file, ContractsDbContext db,
         IFileStorage storage, TimeProvider clock, CancellationToken ct)
     {
@@ -368,29 +335,24 @@ internal static class ContractEndpoints
         else if (file.Length > ContractRules.MaxFileBytes) v.Add("file", $"File tối đa {ContractRules.MaxFileBytes / 1024 / 1024} MB");
         else
         {
-            // TEST-13: chữ ký đầu file phải khớp loại khai báo (PDF / JPG / PNG)
             using var head = file.OpenReadStream();
             if (!FileTypes.StreamMatches(head, ContractRules.AllowedFiles[file.ContentType])) v.Add("file", "Nội dung file không đúng PDF / JPG / PNG");
         }
         return v.Failed ? v.Problem() : null;
     }
 
-    /// <summary>Tải file mới lên trước, lưu thông tin, rồi xoá file cũ (best effort, trừ khi <paramref name="deleteOld"/> = false) — lỗi upload không làm mất file cũ.</summary>
     private static async Task StoreAsync(StoredFile target, string folder, IFormFile file, IFileStorage storage, CancellationToken ct, bool deleteOld = true)
     {
         var key = $"{folder}/{Guid.CreateVersion7()}{ContractRules.AllowedFiles[file.ContentType]}";
         await using (var s = file.OpenReadStream()) await storage.UploadAsync(key, s, file.ContentType, ct);
         var old = target.Key;
         (target.Key, target.Name, target.ContentType, target.Size) = (key, Path.GetFileName(file.FileName), file.ContentType, file.Length);
-        if (deleteOld && old is not null) try { await storage.DeleteAsync(old, ct); } catch { /* giữ file cũ cũng không sao */ }
+        if (deleteOld && old is not null) try { await storage.DeleteAsync(old, ct); } catch { }
     }
-
-    // ---------- Chung ----------
 
     private static async Task<EmployeeRef?> MeAsync(ClaimsPrincipal user, IEmployeeDirectory dir, CancellationToken ct) =>
         user.GetUserId() is { } uid ? await dir.GetByUserIdAsync(uid, ct) : null;
 
-    /// <summary>HR / admin: mọi hợp đồng; nhân viên: chỉ hợp đồng của mình.</summary>
     private static async Task<bool> CanViewAsync(ClaimsPrincipal user, LaborContract c, IEmployeeDirectory dir, CancellationToken ct) =>
         user.IsHr() || (await MeAsync(user, dir, ct))?.Id == c.EmployeeId;
 

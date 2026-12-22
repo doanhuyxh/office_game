@@ -2,26 +2,17 @@ namespace OfficeHub.Modules.Attendance.Domain;
 
 public enum DayStatus
 {
-    /// <summary>Không có ca (ngày nghỉ) và không chấm công.</summary>
     DayOff,
     Holiday,
-    /// <summary>Hôm nay, chưa chấm công, chưa hết ca.</summary>
     NotYet,
-    /// <summary>Đang trong phiên làm việc (đã vào, chưa ra) — chỉ hôm nay.</summary>
     Working,
-    /// <summary>Có đủ cặp vào/ra.</summary>
     Present,
-    /// <summary>Ngày đã qua, còn phiên chưa chấm ra.</summary>
     MissingCheckout,
-    /// <summary>Có ca nhưng không chấm công (ngày đã qua hoặc đã hết ca).</summary>
     Absent,
-    /// <summary>Trước ngày vào làm hoặc sau ngày nghỉ việc — không tính công.</summary>
     NotEmployed,
-    /// <summary>Nghỉ phép cả ngày (đơn đã duyệt), không chấm công.</summary>
     Leave,
 }
 
-/// <summary>Nghỉ phép đã duyệt trong ngày. Fraction 1 = cả ngày, 0.5 = nửa ngày (Morning / Afternoon).</summary>
 public sealed record DayLeave(decimal Fraction, bool Morning, bool Afternoon, string Name);
 
 public sealed record Punch(DateTimeOffset At, PunchType Type, WorkMode Mode);
@@ -37,24 +28,14 @@ public sealed record DayResult(
     int WorkedMinutes,
     int RequiredMinutes,
     int LateMinutes,
-    /// <summary>Ca cố định: về sớm. Ca linh hoạt: thiếu giờ so với số giờ phải đủ.</summary>
     int ShortMinutes,
-    /// <summary>"Onsite" / "Remote" / "Mixed" / null nếu không chấm công.</summary>
     string? WorkMode,
-    /// <summary>Có ca và không phải ngày lễ (ngày phải đi làm theo lịch).</summary>
     bool Scheduled = false,
-    /// <summary>Phần ngày nghỉ phép đã duyệt (0, 0.5, 1).</summary>
     decimal LeaveFraction = 0,
     string? LeaveName = null,
-    /// <summary>Phút tăng ca đã duyệt trong ngày (tính đúng theo đơn, không đối chiếu chấm công).</summary>
     int OvertimeMinutes = 0,
-    /// <summary>Loại ngày tăng ca (hệ số 150 / 200 / 300%); null nếu không tăng ca.</summary>
     OvertimeKind? OvertimeKind = null);
 
-/// <summary>
-/// Tính công MỘT ngày từ sự kiện thô + ca làm. Hàm thuần (không DB) để test được.
-/// Quy tắc: xem docs/ARCHITECTURE_V2.md mục 6.
-/// </summary>
 public static class TimesheetCalculator
 {
     public static DayResult Compute(DateOnly date, IEnumerable<Punch> punches, Shift? shift, bool isHoliday,
@@ -68,7 +49,6 @@ public static class TimesheetCalculator
         var isToday = date == today;
         var ordered = punches.OrderBy(p => p.At).ToList();
 
-        // 1) Ghép cặp vào → ra. Vào lặp khi đang mở phiên: bỏ qua. Ra khi chưa vào: bỏ qua.
         var sessions = new List<WorkSession>();
         DateTimeOffset? open = null;
         foreach (var p in ordered)
@@ -78,7 +58,6 @@ public static class TimesheetCalculator
         }
         if (open is { } o) sessions.Add(new WorkSession(o, null));
 
-        // Nghỉ cả ngày: không phải làm. Nghỉ nửa ngày: phải làm một nửa.
         var required = isHoliday || fullLeave ? 0 : halfLeave ? RequiredMinutes(shift) / 2 : RequiredMinutes(shift);
         var mode = ordered.Count == 0 ? null
             : ordered.Select(p => p.Mode).Distinct().Count() > 1 ? "Mixed"
@@ -95,7 +74,6 @@ public static class TimesheetCalculator
                 overtimeMinutes, otKind);
         }
 
-        // 2) Phiên đang mở: hôm nay → tính tới hiện tại; ngày cũ → thiếu giờ ra, không tính.
         var hasOpen = sessions.Any(s => s.Out is null);
         var counted = sessions.Select(s => s with { Out = s.Out ?? (isToday ? now : null) })
             .Where(s => s.Out is not null).ToList();
@@ -108,7 +86,6 @@ public static class TimesheetCalculator
         var dayStatus = hasOpen ? (isToday ? DayStatus.Working : DayStatus.MissingCheckout) : DayStatus.Present;
 
         int late = 0, shortMin = 0;
-        // Nghỉ buổi sáng → không xét đi muộn; nghỉ buổi chiều → không xét về sớm (ca cố định).
         if (shift is not null && !isHoliday && !fullLeave)
         {
             var skipLate = leave?.Morning == true;
@@ -148,7 +125,6 @@ public static class TimesheetCalculator
     private static (DateTimeOffset Start, DateTimeOffset End)? BreakWindow(DateOnly date, Shift? shift, TimeZoneInfo tz) =>
         shift?.BreakStart is { } bs && shift.BreakEnd is { } be && be > bs ? (At(date, bs, tz), At(date, be, tz)) : null;
 
-    /// <summary>Giờ địa phương của văn phòng → mốc thời gian tuyệt đối.</summary>
     public static DateTimeOffset At(DateOnly date, TimeOnly time, TimeZoneInfo tz)
     {
         var local = date.ToDateTime(time, DateTimeKind.Unspecified);

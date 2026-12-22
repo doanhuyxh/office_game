@@ -19,7 +19,6 @@ const empty = (): IUpsertEmployee => ({
   departmentId: null, positionId: null, jobTitle: '', managerId: null, status: 'Probation', joinedAt: today(), note: '',
 });
 
-/** Thêm / sửa hồ sơ nhân viên (HR). */
 export function EmployeeFormDialog({ open, onOpenChange, employee, note, dateOfBirth }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -46,14 +45,12 @@ export function EmployeeFormDialog({ open, onOpenChange, employee, note, dateOfB
           joinedAt: employee.joinedAt ?? '', note: note ?? '',
         }
       : empty());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, employee?.id]);
 
   const set = <K extends keyof IUpsertEmployee>(k: K, v: IUpsertEmployee[K]) => setForm((f) => ({ ...f, [k]: v }));
   const errors = fieldErrors(save.error);
   const suggestion = suggestedManager(departments, form.departmentId, employee?.id);
   const suggestionName = employees.find((x) => x.id === suggestion)?.fullName;
-  /** Đổi phòng ban: tự điền quản lý = trưởng phòng nếu ô quản lý đang trống hoặc đang là gợi ý cũ (HR đã chọn tay thì giữ). */
   const changeDepartment = (v: string | null) => setForm((f) => {
     const oldSuggestion = suggestedManager(departments, f.departmentId, employee?.id);
     const next = suggestedManager(departments, v, employee?.id);

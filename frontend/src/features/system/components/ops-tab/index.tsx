@@ -29,7 +29,6 @@ const JOB: Record<string, { tone: StatusTone; label: string }> = {
   failing: { tone: 'danger', label: 'Lỗi' },
 };
 
-/** "3 giờ trước" — thời gian tương đối (tiếng Việt) để nhìn nhanh độ "tươi". */
 function ago(iso: string | null, now = Date.now()) {
   if (!iso) return '—';
   const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
@@ -54,12 +53,10 @@ function Title({ icon: Icon, children, badge }: { icon: typeof Cog; children: Re
   return <CardTitle className="flex flex-wrap items-center gap-2 text-base"><Icon className="size-4 text-muted-foreground" />{children}{badge}</CardTitle>;
 }
 
-/** Phiên bản back-end (image Api / Realtime / MCP dùng chung) + bản web đang mở trong trình duyệt. */
 function VersionCard({ b }: { b: IBuildInfo }) {
   const web = import.meta.env.VITE_APP_COMMIT;
   const webCommit = web && web !== 'unknown' ? web : null;
   const webVersion = import.meta.env.VITE_APP_VERSION || null;
-  // Lệch commit hoặc lệch số phiên bản (TEST-333) → nhắc tải lại trang
   const mismatch = (!!b.commit && !!webCommit && b.commit !== webCommit) || (!!b.version && !!webVersion && b.version !== webVersion);
   return (
     <Card data-testid="ops-version">
@@ -115,7 +112,7 @@ function EmailCard({ e }: { e: IEmailQueue }) {
   const retry = useMutation({
     mutationFn: systemApi.retryEmails,
     onSuccess: (r) => { toast.success(r.count ? `Đã đưa ${r.count} email vào hàng đợi lại` : 'Không có email nào cần gửi lại'); void qc.invalidateQueries({ queryKey: systemKeys.ops }); },
-  }); // lỗi: confirmDialog (onConfirm) tự toast
+  });
   const stuck = e.oldestPendingAt && Date.now() - new Date(e.oldestPendingAt).getTime() > 2 * 3600_000;
   const tone: StatusTone = e.failed > 0 || stuck ? 'danger' : e.retrying > 0 ? 'warning' : 'success';
   return (
@@ -200,7 +197,6 @@ function JobsCard({ jobs }: { jobs: IJobStatus[] }) {
   );
 }
 
-/** Tab "Vận hành" của trang Hệ thống (chỉ admin): phiên bản, sao lưu, hàng đợi email, job nền. Tự làm mới mỗi phút. */
 export function OpsTab({ active }: { active: boolean }) {
   const { data, isLoading, error } = useOpsReport(active);
   if (isLoading) return <Spinner />;

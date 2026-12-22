@@ -13,9 +13,6 @@ using OfficeHub.BuildingBlocks.Storage;
 
 namespace OfficeHub.BuildingBlocks.Health;
 
-// Kiểm tra key trong .env có ĐÚNG không (không chỉ có hay không): thử kết nối thật tới từng dịch vụ.
-// Xem kết quả: GET /health/ready
-
 public sealed class PostgresCheck(IConfiguration cfg) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken ct = default)
@@ -54,7 +51,6 @@ public sealed class SmtpCheck(RuntimeConfig config) : IHealthCheck
 
 public static class HealthEndpoints
 {
-    /// <summary>/health: còn sống (cho Docker/Traefik). /health/ready: kiểm tra DB, S3, SMTP.</summary>
     public static void MapOfficeHubHealth(this WebApplication app)
     {
         app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
@@ -71,7 +67,6 @@ public static class HealthEndpoints
                     checks = report.Entries.ToDictionary(e => e.Key, e => new
                     {
                         status = e.Value.Status.ToString(),
-                        // Production không lộ chi tiết lỗi (có thể chứa host / user).
                         detail = showErrors ? e.Value.Exception?.Message ?? e.Value.Description : null,
                     }),
                 };

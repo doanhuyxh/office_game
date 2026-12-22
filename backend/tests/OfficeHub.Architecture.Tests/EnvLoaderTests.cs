@@ -2,7 +2,6 @@ using OfficeHub.BuildingBlocks.Configuration;
 
 namespace OfficeHub.Architecture.Tests;
 
-/// <summary>TEST-44: worktree nằm trong repo không được đọc .env của repo chính (DB production).</summary>
 public class EnvLoaderTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("envloader-").FullName;
@@ -30,7 +29,7 @@ public class EnvLoaderTests : IDisposable
         Dir("repo", ".git");
         File.WriteAllText(Path.Combine(_root, "repo", ".env"), "ConnectionStrings__Default=production");
         var wt = Dir("repo", ".officehub-runner", "worktrees", "NV018", "TEST-45");
-        File.WriteAllText(Path.Combine(wt, ".git"), "gitdir: ../../../../.git/worktrees/TEST-45"); // worktree: .git là FILE
+        File.WriteAllText(Path.Combine(wt, ".git"), "gitdir: ../../../../.git/worktrees/TEST-45");
         Assert.Null(EnvLoader.Find(Path.Combine(Dir("repo", ".officehub-runner", "worktrees", "NV018", "TEST-45", "backend"))));
     }
 
@@ -46,7 +45,7 @@ public class EnvLoaderTests : IDisposable
     }
 
     [Fact]
-    public void Without_git_keeps_walking_up_like_before() // container: /app không có .git
+    public void Without_git_keeps_walking_up_like_before()
     {
         File.WriteAllText(Path.Combine(_root, ".env"), "X=1");
         Assert.Equal(Path.Combine(_root, ".env"), EnvLoader.Find(Dir("app", "bin")));

@@ -6,11 +6,6 @@ using OfficeHub.Modules.Identity.Domain;
 
 namespace OfficeHub.Modules.Identity.Infrastructure;
 
-/// <summary>
-/// UserManager (scoped) áp chính sách mật khẩu + khoá đang có hiệu lực (Hệ thống → Cấu hình → Bảo mật → Mật khẩu, TEST-260):
-/// <c>IOptions&lt;IdentityOptions&gt;</c> là singleton cố định lúc khởi động, nên mỗi request dựng một bản <see cref="UserManager{TUser}.Options"/>
-/// riêng với Password / Lockout lấy từ <see cref="RuntimeConfig.Password"/>. PasswordValidator mặc định và AccessFailedAsync đọc Options của manager.
-/// </summary>
 public sealed class AppUserManager : UserManager<AppUser>
 {
     public AppUserManager(
@@ -21,7 +16,6 @@ public sealed class AppUserManager : UserManager<AppUser>
         : base(store, optionsAccessor, passwordHasher, userValidators, passwordValidators, keyNormalizer, errors, services, logger) =>
         Options = WithPolicy(optionsAccessor.Value, runtime.Password);
 
-    /// <summary>Bản sao nông của <paramref name="b"/> (giữ ClaimsIdentity, User, Tokens…) với Password / Lockout theo <paramref name="p"/>.</summary>
     public static IdentityOptions WithPolicy(IdentityOptions b, PasswordPolicySettings p)
     {
         var o = new IdentityOptions();
@@ -41,7 +35,6 @@ public sealed class AppUserManager : UserManager<AppUser>
     }
 }
 
-/// <summary>Thông báo lỗi mật khẩu tiếng Việt (mặc định của Identity là tiếng Anh).</summary>
 public sealed class ViIdentityErrorDescriber : IdentityErrorDescriber
 {
     public override IdentityError PasswordTooShort(int length) => new() { Code = nameof(PasswordTooShort), Description = $"Mật khẩu phải có ít nhất {length} ký tự" };

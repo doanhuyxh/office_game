@@ -24,13 +24,8 @@ public sealed record SignRequestDto(Guid Id, Guid ContractId, string ContractNum
     DateTimeOffset CreatedAt, string? CreatedByName, DateTimeOffset ExpiresAt, DateTimeOffset? OtpSentAt, DateTimeOffset? SignedAt,
     string OriginalSha256, string? SignedSha256, bool CanSign);
 public sealed record OtpSentDto(string SentTo, DateTimeOffset ExpiresAt);
-/// <summary>signature = data URL "data:image/png;base64,…" (vẽ trên canvas); agree phải true.</summary>
 public sealed record SignRequestBody(string Otp, string Signature, bool Agree);
 
-/// <summary>
-/// Ký điện tử hợp đồng (nội bộ + OTP email). HR gửi yêu cầu trên file PDF của hợp đồng → nhân viên xem, nhận OTP, vẽ chữ ký →
-/// server so SHA-256 bản gốc, đóng dấu (PdfSigner), lưu bản đã ký làm file chính thức của hợp đồng. Không có trong route token AI.
-/// </summary>
 internal static class SignEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -62,7 +57,6 @@ internal static class SignEndpoints
         return list;
     }
 
-    /// <summary>HR gửi yêu cầu ký cho file PDF hiện tại của hợp đồng. Mỗi hợp đồng một yêu cầu đang chờ.</summary>
     private static async Task<Results<Ok<SignRequestDto>, NotFound, ProblemHttpResult>> CreateAsync(Guid id, ClaimsPrincipal user, ContractsDbContext db,
         IEmployeeDirectory dir, IFileStorage storage, INotifier notifier, TimeProvider clock, CancellationToken ct)
     {
@@ -90,7 +84,6 @@ internal static class SignEndpoints
         return TypedResults.Ok((await ToDtosAsync([r], db, dir, user.GetUserId(), now, ct))[0]);
     }
 
-    /// <summary>HR: mọi yêu cầu (lọc contractId); nhân viên: của mình.</summary>
     private static async Task<Ok<List<SignRequestDto>>> ListAsync(Guid? contractId, ClaimsPrincipal user, ContractsDbContext db, IEmployeeDirectory dir,
         TimeProvider clock, CancellationToken ct)
     {
@@ -113,7 +106,6 @@ internal static class SignEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Link xem bản gốc (signed=false) hoặc bản đã ký. Người ký hoặc HR.</summary>
     private static async Task<Results<Ok<FileUrlDto>, NotFound>> DocumentAsync(Guid rid, bool? signed, ClaimsPrincipal user, ContractsDbContext db,
         IFileStorage storage, CancellationToken ct)
     {
@@ -134,7 +126,6 @@ internal static class SignEndpoints
         if (SignRules.CannotSendOtp(r, now) is { } why) return Problems.Conflict(why);
         var to = (await accounts.GetAsync(r.SignerUserId, ct))?.Email ?? (await dir.GetProfileAsync(r.EmployeeId, ct))?.Email;
         if (string.IsNullOrWhiteSpace(to)) return Problems.Conflict("Tài khoản chưa có email để nhận mã xác nhận — liên hệ HR");
-        // Hợp đồng đã xoá mềm (query filter) → 409 thay vì 500 (TEST-307; xoá hợp đồng đã huỷ yêu cầu, đây là phòng thủ).
         if (await db.Contracts.Where(c => c.Id == r.ContractId).Select(c => c.Number).FirstOrDefaultAsync(ct) is not { } number)
             return Problems.Conflict(SignRules.ContractDeleted);
 
@@ -211,7 +202,6 @@ internal static class SignEndpoints
         r.SignedFileKey = $"{folder}/hop-dong-da-ky.pdf";
         r.SignedSha256 = SignRules.Sha256(signed);
         r.OtpHash = null;
-        // Bản đã ký thành file chính thức của hợp đồng (bản gốc vẫn giữ trên S3, khoá lưu ở yêu cầu ký)
         c.File.Key = r.SignedFileKey;
         c.File.Name = $"{c.Number}-da-ky.pdf".Replace('/', '-');
         c.File.ContentType = "application/pdf";

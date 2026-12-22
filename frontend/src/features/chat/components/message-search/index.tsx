@@ -10,7 +10,6 @@ import { chatApi, chatKeys } from '../../api/chat.api';
 
 const MIN = 2;
 
-/** Tìm tin trong hội thoại đang mở (chứa chuỗi, không phân biệt hoa thường; tối đa 50 tin mới nhất khớp). */
 export function MessageSearch({ conversationId, onClose }: { conversationId: string; onClose: () => void }) {
   const [q, setQ] = useState('');
   const term = useDebounce(q.trim(), 300);

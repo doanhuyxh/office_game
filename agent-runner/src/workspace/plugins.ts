@@ -3,26 +3,15 @@ import { join } from 'node:path';
 import type { ProjectWorkspace } from '../config';
 import { type Git, sh } from './git';
 
-/**
- * Skill / subagent RIÊNG của từng dự án cho phiên claude (TEST-288). Runner chạy CLI với `--setting-sources user` (không nạp `.claude/` của repo:
- * settings.json có hook / luật "hỏi", bot tự sửa được) → mỗi job dựng một plugin cho mỗi repo của dự án từ `.claude/skills` + `.claude/agents`
- * (+ `.claude/commands` nếu bật) ở NHÁNH GỐC TRÊN ORIGIN (`git archive origin/<base>`) — không lấy thư mục bot đang sửa (skill / agent khai được
- * `hooks`). Plugin chỉ có `plugin.json` do runner ghi + các thư mục đó; không bao giờ chép hooks / `.mcp.json` của repo. CLI gắn tiền tố
- * `<tên repo>:` (vd `office_game:wiki-docs`) → dự án / repo khác nhau không đè nhau.
- */
 export interface ProjectPlugin {
-  /** Tên plugin = tên repo trong cấu hình (tiền tố của skill / agent). */
   name: string;
-  /** Thư mục plugin (truyền `--plugin-dir`). */
   dir: string;
-  /** Ref đã lấy, vd `origin/main`. */
   ref: string;
   skills: string[];
   agents: string[];
   commands: string[];
 }
 
-/** Kết quả dựng plugin cho các repo của một dự án: plugin dựng được + lý do bỏ qua từng repo (không có gì để nạp / lỗi git). */
 export interface ProjectPlugins {
   plugins: ProjectPlugin[];
   skipped: { repo: string; reason: string }[];
@@ -31,7 +20,6 @@ export interface ProjectPlugins {
 const KINDS = ['skills', 'agents', 'commands'] as const;
 type Kind = (typeof KINDS)[number];
 
-/** Tên mục trong một thư mục plugin: skills = thư mục con có SKILL.md; agents / commands = file `.md` (bỏ đuôi). */
 function entries(dir: string, kind: Kind): string[] {
   if (!existsSync(dir)) return [];
   const all = readdirSync(dir, { withFileTypes: true });
@@ -42,10 +30,6 @@ function entries(dir: string, kind: Kind): string[] {
   return names.sort();
 }
 
-/**
- * Dựng plugin của MỘT repo vào `<root>/<name>/`. Repo không có thư mục nào trong `.claude/` cần lấy → trả lý do (không phải lỗi).
- * Lỗi git (chưa có `origin/<base>`, archive hỏng) → ném.
- */
 export async function buildRepoPlugin(
   git: Git,
   repo: { name: string; path: string },
@@ -97,7 +81,6 @@ export async function buildRepoPlugin(
   };
 }
 
-/** Dựng plugin cho mọi repo của dự án vào `root` (thư mục của job). Một repo lỗi không chặn repo khác — ghi vào `skipped`. */
 export async function buildProjectPlugins(git: Git, place: ProjectWorkspace, root: string): Promise<ProjectPlugins> {
   const result: ProjectPlugins = { plugins: [], skipped: [] };
   for (const repo of place.repos) {
@@ -112,5 +95,4 @@ export async function buildProjectPlugins(git: Git, place: ProjectWorkspace, roo
   return result;
 }
 
-/** Tên có tiền tố như CLI hiển thị (`office_game:wiki-docs`). */
 export const pluginNames = (p: ProjectPlugin, kind: Kind) => p[kind].map((n) => `${p.name}:${n}`);

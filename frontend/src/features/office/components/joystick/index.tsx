@@ -1,11 +1,7 @@
 import { useRef, useState } from 'react';
 
-const R = 52; // bán kính vùng kéo (px)
+const R = 52;
 
-/**
- * Joystick ảo cho màn hình cảm ứng: kéo núm trong vòng tròn → onChange(x, y) với x phải +, y xuống +, độ lớn ≤ 1.
- * Thả tay → (0, 0). Dùng Pointer Events + setPointerCapture (kéo ra ngoài vòng vẫn theo ngón tay).
- */
 export function Joystick({ onChange }: { onChange: (x: number, y: number) => void }) {
   const base = useRef<HTMLDivElement>(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });

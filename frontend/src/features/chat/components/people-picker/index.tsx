@@ -8,7 +8,6 @@ import { cn } from '@/utils/cn';
 import { usePeople } from '../../hooks/useChatData';
 import type { IPerson } from '../../types/chat.types';
 
-/** Chọn nhiều đồng nghiệp (tạo nhóm / thêm thành viên). `exclude` = người đã ở trong nhóm. */
 export function PeoplePicker({ selected, onChange, exclude, enabled }: {
   selected: IPerson[];
   onChange: (people: IPerson[]) => void;

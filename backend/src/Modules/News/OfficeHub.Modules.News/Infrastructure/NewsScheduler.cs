@@ -8,10 +8,6 @@ using OfficeHub.Modules.News.Features;
 
 namespace OfficeHub.Modules.News.Infrastructure;
 
-/// <summary>
-/// Mỗi 30 giây đăng các bài hẹn giờ đã tới giờ (TEST-54). Đăng = Seq mới (bài nổi lên đầu feed + tính "bài mới"), CreatedAt = lúc đăng,
-/// rồi gửi email (nếu chọn) và chuông @nhắc như lúc đăng ngay. Chỉ chạy ở host Api, giả định một instance.
-/// </summary>
 internal sealed class NewsScheduler(IServiceScopeFactory scopes, ILogger<NewsScheduler> log, JobMonitor monitor) : BackgroundService
 {
     public static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
@@ -19,7 +15,7 @@ internal sealed class NewsScheduler(IServiceScopeFactory scopes, ILogger<NewsSch
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         var job = monitor.Register("news.scheduler", "Bảng tin: đăng bài hẹn giờ", Interval);
-        await Task.Delay(TimeSpan.FromSeconds(20), stop); // đợi migrate
+        await Task.Delay(TimeSpan.FromSeconds(20), stop);
         using var timer = new PeriodicTimer(Interval);
         do
         {
@@ -41,10 +37,6 @@ internal sealed class NewsScheduler(IServiceScopeFactory scopes, ILogger<NewsSch
                 log.LogInformation("Đã đăng bài hẹn giờ {Post}", id);
     }
 
-    /// <summary>
-    /// Đăng một bài hẹn giờ (job hoặc tác giả bấm "Đăng ngay"). Seq là identity ALWAYS → <c>SET "Seq" = DEFAULT</c> lấy số mới.
-    /// Điều kiện <c>PublishAt IS NOT NULL</c> chặn đăng hai lần (job + tác giả cùng lúc). False = bài đã đăng / không còn.
-    /// </summary>
     internal static async Task<bool> PublishAsync(NewsDbContext db, NewsStore store, Guid postId, DateTimeOffset now, CancellationToken ct)
     {
         var n = await db.Database.ExecuteSqlInterpolatedAsync(

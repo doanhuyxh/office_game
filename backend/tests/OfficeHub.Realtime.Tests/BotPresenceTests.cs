@@ -4,7 +4,6 @@ using OfficeHub.Realtime.Simulation;
 
 namespace OfficeHub.Realtime.Tests;
 
-/// <summary>Bot trong văn phòng 3D: xếp bàn theo khu phòng ban, giữ bàn ổn định, hết hạn sau 5 phút, đi bộ tới chỗ (go_to).</summary>
 public class BotPresenceTests
 {
     private static readonly OfficeMap Map = OfficeMap.Load(FindMap());
@@ -21,7 +20,6 @@ public class BotPresenceTests
     private static Seat SeatOf(Bot b) => Map.Seats.First(s => s.Id == b.Spot!.SpotKey);
     private static OfficePlace PlaceOf(string id) => OfficePlaces.List(Map, []).First(p => p.Id == id);
 
-    /// <summary>Cho bot đi tới khi tới nơi (tối đa 200 giây mô phỏng); mọi vị trí trên đường đều đứng được.</summary>
     private static bool WalkUntilArrived(BotPresence bots, Bot bot, out bool alwaysValid)
     {
         alwaysValid = true;
@@ -96,7 +94,7 @@ public class BotPresenceTests
     [Fact]
     public void Path_points_are_walkable_and_end_at_target()
     {
-        var cell = Map.Nav.NearestFree(26, 4)!.Value;          // ô đứng được trong phòng họp lớn
+        var cell = Map.Nav.NearestFree(26, 4)!.Value;
         var (tx, tz) = Map.Nav.Center(cell.I, cell.J);
         var path = Map.Nav.FindPath(Map.Spawn.X, Map.Spawn.Z, tx, tz);
         Assert.NotEmpty(path);
@@ -114,12 +112,12 @@ public class BotPresenceTests
         var start = (bot.X, bot.Z);
         Assert.Null(bots.GoTo(id, PlaceOf("meeting-small"), out var distance));
         Assert.True(distance > 1, $"quãng đường {distance}");
-        Assert.Equal(1, bot.Anim); // đang đi
+        Assert.Equal(1, bot.Anim);
         Assert.True(WalkUntilArrived(bots, bot, out _));
         var room = Map.Rooms.First(r => r.Id == "meeting-small");
         Assert.True(room.Contains(bot.X, bot.Z), $"bot ở ({bot.X}, {bot.Z})");
-        Assert.Equal(2, bot.Anim);                 // ngồi ghế phòng họp
-        Assert.Equal("meeting-small", bot.Spot!.RoomId); // → báo Api cấp kênh chat phòng
+        Assert.Equal(2, bot.Anim);
+        Assert.Equal("meeting-small", bot.Spot!.RoomId);
         Assert.NotEqual(start, (bot.X, bot.Z));
     }
 
@@ -133,11 +131,11 @@ public class BotPresenceTests
         bots.GoTo(id, PlaceOf("pantry"), out _);
         WalkUntilArrived(bots, bot, out _);
         var at = (bot.X, bot.Z);
-        var (_, placed) = bots.Record(Act(gid, "dept-kd"), T0.AddMinutes(1)); // đổi phòng ban → vẫn ở pantry
+        var (_, placed) = bots.Record(Act(gid, "dept-kd"), T0.AddMinutes(1));
         Assert.False(placed);
         Assert.Equal(at, (bot.X, bot.Z));
         bots.Expire(T0.AddMinutes(10));
-        var (again, placedAgain) = bots.Record(Act(gid, "dept-kd"), T0.AddMinutes(11)); // online lại → hiện ở pantry, không về bàn
+        var (again, placedAgain) = bots.Record(Act(gid, "dept-kd"), T0.AddMinutes(11));
         Assert.True(placedAgain);
         Assert.Equal(at, (again.X, again.Z));
     }
@@ -191,12 +189,9 @@ public class BotPresenceTests
         Assert.Empty(none);
     }
 
-    // ── Đang làm / rảnh (2026-11-13): đang làm → bàn, rảnh ≥ 60 s → Khu nghỉ ──
-
     private static BotActivity Work(Guid id, bool busy, string activity = "Việc của tôi", string? task = "WEB-12 · Sửa form", bool runner = false) =>
         new(id, "Bot", null, "dept-kd", activity, busy, busy ? task : null, runner);
 
-    /// <summary>Chỗ của bot nằm trong phòng nào (khu mở "open" phủ lên Khu nghỉ → ưu tiên phòng được hỏi).</summary>
     private static bool In(Bot b, string roomId) => Map.Rooms.Any(r => r.Id == roomId && r.Contains(b.Spot!.X, b.Spot.Z));
 
     [Fact]
@@ -223,18 +218,18 @@ public class BotPresenceTests
         var desk = bot.Spot!.SpotKey;
 
         bots.Record(Work(id, false), T0.AddSeconds(5));
-        Assert.Empty(bots.Settle(T0.AddSeconds(30)));               // chưa đủ 60 s → vẫn ở bàn
+        Assert.Empty(bots.Settle(T0.AddSeconds(30)));
         Assert.Equal(desk, bot.Spot!.SpotKey);
-        bots.Record(Work(id, true), T0.AddSeconds(40));               // có việc lại trước 60 s → không đi đâu
+        bots.Record(Work(id, true), T0.AddSeconds(40));
         Assert.Empty(bots.Settle(T0.AddSeconds(120)));
 
         bots.Record(Work(id, false), T0.AddSeconds(130));
         Assert.Single(bots.Settle(T0.AddSeconds(200)));
-        Assert.Equal(1, bot.Anim);                                    // đi bộ, không dịch chuyển
+        Assert.Equal(1, bot.Anim);
         Assert.True(WalkUntilArrived(bots, bot, out var valid));
         Assert.True(valid);
         Assert.True(In(bot, "lounge"));
-        Assert.Empty(bots.Settle(T0.AddSeconds(300)));                // đã ở chỗ nghỉ
+        Assert.Empty(bots.Settle(T0.AddSeconds(300)));
 
         var (_, placed) = bots.Record(Work(id, true), T0.AddSeconds(310));
         Assert.False(placed);
@@ -250,10 +245,10 @@ public class BotPresenceTests
         var id = Guid.NewGuid();
         var (bot, _) = bots.Record(Work(id, true, "Sửa code", runner: true), T0);
         Assert.Equal("🛠 WEB-12 · Sửa code", bot.Activity);
-        bots.Record(Work(id, false, "Thông báo của tôi"), T0.AddMinutes(1));     // bảng việc nói rảnh → bỏ qua
+        bots.Record(Work(id, false, "Thông báo của tôi"), T0.AddMinutes(1));
         Assert.True(bot.Busy);
         Assert.Equal("🛠 WEB-12 · Thông báo của tôi", bot.Activity);
-        bots.Record(Work(id, false, "Thông báo của tôi"), T0.AddMinutes(7));     // runner im > 5 phút → theo bảng việc
+        bots.Record(Work(id, false, "Thông báo của tôi"), T0.AddMinutes(7));
         Assert.False(bot.Busy);
         Assert.Equal(BotWork.IdleBubble, bot.Activity);
     }
@@ -266,7 +261,6 @@ public class BotPresenceTests
         bots.Record(Work(id, false), T0);
         Assert.Equal("💬 Chào mọi người", bots.Record(Work(id, false, "💬 Chào mọi người"), T0).Bot.Activity);
         Assert.Equal("Chuyển trạng thái việc · WEB-12", bots.Record(Work(id, true, "Chuyển trạng thái việc · WEB-12"), T0).Bot.Activity);
-        // Không rõ (Api lỗi) → giữ trạng thái cũ, bong bóng theo trạng thái đó
         Assert.Equal("🛠 WEB-12 · Đọc tài liệu", bots.Record(new BotActivity(id, "Bot", null, "dept-kd", "Đọc tài liệu"), T0).Bot.Activity);
     }
 
@@ -280,9 +274,9 @@ public class BotPresenceTests
         Assert.Null(bots.GoTo(id.ToString(), PlaceOf("meeting-small"), out _));
         WalkUntilArrived(bots, bot, out _);
         bots.Record(Work(id, true, "Trình bày"), T0.AddMinutes(1));
-        Assert.True(In(bot, "meeting-small"));                   // vẫn đang làm → ở lại
+        Assert.True(In(bot, "meeting-small"));
 
-        bots.Record(Work(id, false), T0.AddMinutes(2));               // xong việc → hết giữ chỗ, rảnh đủ lâu → Khu nghỉ
+        bots.Record(Work(id, false), T0.AddMinutes(2));
         Assert.False(bot.Explicit);
         Assert.Single(bots.Settle(T0.AddMinutes(4)));
         WalkUntilArrived(bots, bot, out _);
@@ -290,7 +284,7 @@ public class BotPresenceTests
 
         Assert.Null(bots.GoTo(id.ToString(), PlaceOf("meeting-small"), out _));
         WalkUntilArrived(bots, bot, out _);
-        bots.Record(Work(id, true), T0.AddMinutes(5));                // có việc mới → về bàn ngay
+        bots.Record(Work(id, true), T0.AddMinutes(5));
         WalkUntilArrived(bots, bot, out _);
         Assert.Equal(desk, bot.Spot!.SpotKey);
     }
@@ -306,13 +300,10 @@ public class BotPresenceTests
         Assert.Equal(seated.Count, seated.Distinct().Count());
     }
 
-    // ── Họp agent (TEST-76) ──
-
     private static AgentMeetingLive Meeting(Guid session, Guid? speaker, params Guid[] bots) =>
         new(session, "meeting-small", "Phòng họp nhỏ", "Kế hoạch quý", 3, 30, T0.AddMinutes(30), speaker,
             bots.Select((b, i) => new AgentMeetingLiveBot(b, $"Bot {i}")).ToList());
 
-    /// <summary>Cho mọi bot đi tới khi không còn ai đang đi (tối đa 200 giây mô phỏng).</summary>
     private static bool WalkAll(BotPresence bots)
     {
         for (var i = 0; i < 2000 && bots.All.Any(b => b.Path.Count > 0); i++) bots.Step(0.1);
@@ -335,22 +326,21 @@ public class BotPresenceTests
     {
         var bots = new BotPresence(Map, new Presence());
         var (a, b, session) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        var (busy, _) = bots.Record(Work(a, true), T0);               // a đang làm ở bàn, b chưa online
+        var (busy, _) = bots.Record(Work(a, true), T0);
         var desk = busy.Spot!.SpotKey;
 
         var (placed, status) = bots.SyncMeetings([Meeting(session, a, a, b)], T0);
         Assert.True(bots.TryGet(b.ToString(), out var offline));
-        Assert.Equal([offline], placed);                              // b hiện ở lối vào rồi đi vào
+        Assert.Equal([offline], placed);
         Assert.Equal(2, status.Count);
-        Assert.Equal(1, busy.Anim);                                   // đi bộ, không dịch chuyển
+        Assert.Equal(1, busy.Anim);
         Assert.Equal(1, offline.Anim);
         Assert.StartsWith("🚶", offline.Activity);
         Assert.True(WalkAll(bots));
         Assert.True(In(busy, "meeting-small") && In(offline, "meeting-small"));
-        Assert.NotEqual(busy.Spot!.SpotKey, offline.Spot!.SpotKey);    // mỗi bot một ghế
-        Assert.Equal("meeting-small", offline.Spot.RoomId);           // tới nơi → vào kênh chat phòng
+        Assert.NotEqual(busy.Spot!.SpotKey, offline.Spot!.SpotKey);
+        Assert.Equal("meeting-small", offline.Spot.RoomId);
 
-        // Trong phiên: đổi đang làm ↔ rảnh, tool khác, go_to, hết 5 phút không gọi tool → vẫn ở phòng họp
         bots.Record(Work(a, false), T0.AddMinutes(1));
         Assert.Empty(bots.Settle(T0.AddMinutes(5)));
         Assert.NotNull(bots.GoTo(a.ToString(), PlaceOf("lounge"), out _));
@@ -370,16 +360,16 @@ public class BotPresenceTests
         bots.TryGet(a.ToString(), out var chair);
         bots.TryGet(b.ToString(), out var other);
         Assert.True(WalkAll(bots));
-        bots.SyncMeetings([Meeting(session, a, a, b)], T0);           // vừa tới chỗ → bong bóng họp
+        bots.SyncMeetings([Meeting(session, a, a, b)], T0);
         Assert.Equal(BotPresence.SpeakingBubble, chair.Activity);
-        Assert.Equal(BotPresence.InMeetingBubble, other.Activity); // TEST-89: không ghi chủ đề
+        Assert.Equal(BotPresence.InMeetingBubble, other.Activity);
 
-        Assert.Equal(BotPresence.SpeakingBubble, bots.Record(Work(a, true, "Xem phiên họp"), T0).Bot.Activity); // tool khác không che dấu đang nói
+        Assert.Equal(BotPresence.SpeakingBubble, bots.Record(Work(a, true, "Xem phiên họp"), T0).Bot.Activity);
         Assert.Equal("💬 Đề xuất A", bots.Record(Work(a, true, "💬 Đề xuất A"), T0).Bot.Activity);
 
-        var (_, status) = bots.SyncMeetings([Meeting(session, b, a, b)], T0.AddSeconds(3)); // lượt sang b
+        var (_, status) = bots.SyncMeetings([Meeting(session, b, a, b)], T0.AddSeconds(3));
         Assert.Equal(2, status.Count);
-        Assert.Equal("💬 Đề xuất A", chair.Activity);                  // tin vừa nói vẫn hiện
+        Assert.Equal("💬 Đề xuất A", chair.Activity);
         Assert.Equal(BotPresence.SpeakingBubble, other.Activity);
     }
 
@@ -394,15 +384,15 @@ public class BotPresenceTests
         bots.SyncMeetings([Meeting(session, null, a, b)], T0);
         Assert.True(WalkAll(bots));
 
-        var (_, status) = bots.SyncMeetings([], T0.AddMinutes(10));    // dừng / hết trần
+        var (_, status) = bots.SyncMeetings([], T0.AddMinutes(10));
         Assert.Equal(2, status.Count);
         Assert.Null(busy.Meeting);
         Assert.StartsWith("🚶", busy.Activity);
         Assert.True(WalkAll(bots));
-        Assert.Equal(desk, busy.Spot!.SpotKey);                       // đang làm → về bàn
-        Assert.True(In(idle, "lounge"));                              // rảnh lâu → Khu nghỉ
-        Assert.Empty(bots.SyncMeetings([], T0.AddMinutes(11)).Status);  // không lặp lại
-        Assert.Null(bots.GoTo(a.ToString(), PlaceOf("meeting-small"), out _)); // hết họp → go_to lại được
+        Assert.Equal(desk, busy.Spot!.SpotKey);
+        Assert.True(In(idle, "lounge"));
+        Assert.Empty(bots.SyncMeetings([], T0.AddMinutes(11)).Status);
+        Assert.Null(bots.GoTo(a.ToString(), PlaceOf("meeting-small"), out _));
     }
 
     [Fact]
@@ -413,16 +403,13 @@ public class BotPresenceTests
         var (a, b, session) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         presence.Add(new Player { UserId = a.ToString(), Name = "Người thật", ConnectionId = "c1", Context = new FakeContext() });
         var (placed, _) = bots.SyncMeetings([Meeting(session, a, a, b)], T0);
-        Assert.False(bots.TryGet(a.ToString(), out _));               // không tạo avatar bot thứ hai
+        Assert.False(bots.TryGet(a.ToString(), out _));
         Assert.Single(placed);
         Assert.True(bots.TryGet(b.ToString(), out var other) && other.Meeting is not null);
     }
 
-    // ── Bot cần chú ý (TEST-120) ──
-
     private static readonly Guid ErrTask = Guid.NewGuid(), ErrProject = Guid.NewGuid();
 
-    /// <summary>Runner báo job lỗi (Mcp đã đổi thành rảnh + bong bóng "⚠ MÃ · lỗi" — TEST-118).</summary>
     private static BotActivity Fail(Guid id, string error = "Hết giờ") =>
         new(id, "Bot", null, "dept-kd", $"⚠ WEB-12 · {error}", false, null, true, new BotError(error, "WEB-12 · Sửa form", ErrTask, ErrProject));
 
@@ -443,10 +430,10 @@ public class BotPresenceTests
         Assert.True(bot.NeedsAttention);
         Assert.False(bot.Busy);
         Assert.Equal("⚠ WEB-12 · Hết giờ", bot.Activity);
-        Assert.Empty(bots.Settle(T0.AddMinutes(3)));                  // rảnh lâu vẫn ngồi bàn
+        Assert.Empty(bots.Settle(T0.AddMinutes(3)));
         Assert.Equal(desk, bot.Spot!.SpotKey);
 
-        bots.Record(Work(id, false, "Thông báo của tôi"), T0.AddMinutes(3)); // báo của Mcp (không phải runner) → không đụng lỗi
+        bots.Record(Work(id, false, "Thông báo của tôi"), T0.AddMinutes(3));
         Assert.NotNull(bot.Error);
         Assert.Equal("⚠ WEB-12 · Hết giờ", bot.Activity);
         var alert = OfficeRoomHub.AlertOf(bot)!;
@@ -456,7 +443,7 @@ public class BotPresenceTests
         Assert.Equal(("error", "WEB-12", "WEB-12 · Sửa form"), (item.Kind, item.Code, item.Title));
         Assert.Equal($"/projects/{ErrProject}?task={ErrTask}", item.Link);
 
-        bots.Record(Work(id, true, "Sửa code", "WEB-13 · Việc mới", runner: true), T0.AddMinutes(4)); // job kế → hết lỗi
+        bots.Record(Work(id, true, "Sửa code", "WEB-13 · Việc mới", runner: true), T0.AddMinutes(4));
         Assert.Null(bot.Error);
         Assert.Null(OfficeRoomHub.AlertOf(bot));
         Assert.Equal("🛠 WEB-13 · Sửa code", bot.Activity);
@@ -472,14 +459,14 @@ public class BotPresenceTests
 
         bots.Record(Fail(id), T0.AddSeconds(10));
         Assert.False(bot.AtRest);
-        Assert.Equal(1, bot.Anim);                                    // đi bộ về bàn
+        Assert.Equal(1, bot.Anim);
         Assert.True(WalkUntilArrived(bots, bot, out _));
         Assert.Equal("dept-kd", SeatOf(bot).Zone);
 
-        bots.Record(Work(id, false, runner: true), T0.AddMinutes(1)); // runner báo idle → hết lỗi
+        bots.Record(Work(id, false, runner: true), T0.AddMinutes(1));
         Assert.Null(bot.Error);
         Assert.Equal(BotWork.IdleBubble, bot.Activity);
-        Assert.True(bot.AtRest);                                      // rảnh đã lâu → đi ngay ra Khu nghỉ
+        Assert.True(bot.AtRest);
         Assert.True(WalkUntilArrived(bots, bot, out _));
         Assert.True(In(bot, "lounge"));
     }
@@ -497,8 +484,8 @@ public class BotPresenceTests
         Assert.False(bot.AtRest);
         Assert.True(WalkUntilArrived(bots, bot, out _));
         Assert.Equal("dept-kd", SeatOf(bot).Zone);
-        Assert.Empty(bots.SyncWaiting([Waits(id, [.. bot.Waiting])]));  // không đổi → không phát lại
-        Assert.Empty(bots.Settle(T0.AddMinutes(5)));                    // còn chờ người → không ra Khu nghỉ
+        Assert.Empty(bots.SyncWaiting([Waits(id, [.. bot.Waiting])]));
+        Assert.Empty(bots.Settle(T0.AddMinutes(5)));
 
         bots.SyncWaiting([Waits(id, WaitTask("WEB-12"), WaitTask("WEB-14", BotWaitingRoute.Reply))]);
         Assert.Equal("⏳ 2 việc chờ người", bot.Activity);
@@ -511,10 +498,10 @@ public class BotPresenceTests
         bots.SyncWaiting([Waits(id, WaitTask("WEB-16", BotWaitingRoute.Reply))]);
         Assert.Equal("⏳ WEB-16 · Chờ phản hồi", bot.Activity);
 
-        Assert.Single(bots.SyncWaiting([]));                            // không còn ai phải trả lời
+        Assert.Single(bots.SyncWaiting([]));
         Assert.Null(OfficeRoomHub.AlertOf(bot));
         Assert.Equal(BotWork.IdleBubble, bot.Activity);
-        Assert.Single(bots.Settle(T0.AddMinutes(6)));                   // rảnh > 60 s → Khu nghỉ như cũ
+        Assert.Single(bots.Settle(T0.AddMinutes(6)));
         Assert.True(WalkUntilArrived(bots, bot, out _));
         Assert.True(In(bot, "lounge"));
     }
@@ -524,18 +511,18 @@ public class BotPresenceTests
     {
         var bots = new BotPresence(Map, new Presence());
         var (id, other) = (Guid.NewGuid(), Guid.NewGuid());
-        var (bot, _) = bots.Record(Work(id, true), T0);                 // đang làm WEB-12
+        var (bot, _) = bots.Record(Work(id, true), T0);
         Assert.Empty(bots.SyncWaiting([Waits(id, WaitTask("WEB-12"))]));
         Assert.False(bot.NeedsAttention);
 
         bots.SyncWaiting([Waits(id, WaitTask("web-12"), WaitTask("WEB-13", BotWaitingRoute.Reply))]);
         Assert.Equal("WEB-13", Assert.Single(bot.Waiting).Code);
-        Assert.StartsWith("🛠 WEB-12", bot.Activity);                    // đang làm → bong bóng như cũ
+        Assert.StartsWith("🛠 WEB-12", bot.Activity);
 
         var (idle, _) = bots.Record(Work(other, false), T0);
-        bots.SyncWaiting([Waits(other, WaitTask("WEB-20"))]);           // bot id không có trong danh sách → hết chờ
+        bots.SyncWaiting([Waits(other, WaitTask("WEB-20"))]);
         Assert.Empty(bot.Waiting);
-        bots.SyncWaiting([], [id.ToString()]);                          // chỉ hỏi bot id → bot other giữ nguyên
+        bots.SyncWaiting([], [id.ToString()]);
         Assert.Single(idle.Waiting);
     }
 

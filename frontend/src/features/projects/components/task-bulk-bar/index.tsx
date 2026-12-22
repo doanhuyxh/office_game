@@ -12,11 +12,6 @@ const DONE: Record<BulkEditKind | 'delete', string> = {
   move: 'Chuyển trạng thái', assign: 'Giao việc', due: 'Đổi hạn', follow: 'Thêm người theo dõi', unfollow: 'Bỏ người theo dõi', delete: 'Xoá việc',
 };
 
-/**
- * Thanh thao tác hàng loạt (danh sách + kanban) dính đáy khung tab Công việc khi đã tích chọn việc: chuyển trạng thái, giao người, đổi hạn,
- * thêm / bỏ người theo dõi, xoá (gõ "delete" xác nhận). Thành công từng phần: việc đã làm được bỏ chọn, việc bị bỏ qua vẫn chọn + hiện lý do.
- * Chỉ web (back-end chặn token AI). Thông báo / lịch sử / đánh thức bot do từng việc tự xử lý như thao tác tay.
- */
 export function TaskBulkBar({ d, selected, onRemove, onClear }: {
   d: IProjectDetail; selected: ITask[]; onRemove: (ids: string[]) => void; onClear: () => void;
 }) {

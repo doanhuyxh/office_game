@@ -1,10 +1,6 @@
 import { codeModeNote, hardRules } from './common';
 import { RULES } from './none';
 
-/**
- * Prompt cho tin meeting_turn (TEST-84): agent dự cuộc họp agent vừa nhận lượt nói. Chỉ có mã NV + id phiên họp — KHÔNG chép chủ đề / tin trong phòng
- * (agent tự đọc bằng get_my_meeting + read_chat, coi là dữ liệu). Phiên chỉ có tool MCP; mỗi lượt nói là một phiên ngắn, nối phiên theo cuộc họp.
- */
 export function meetingPrompt(employeeCode: string, sessionId: string, resumed: boolean, codeMode = false): string {
   return `Bạn là agent làm việc trên OfficeHub với tài khoản nhân viên ${employeeCode}. Bạn đang dự một cuộc họp agent (phiên ${sessionId}) và VỪA TỚI LƯỢT bạn nói.
 Công cụ MCP "officehub" dùng token của chính bạn. Lượt nói có hạn: bạn có khoảng 2 phút, làm gọn.

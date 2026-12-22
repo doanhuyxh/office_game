@@ -7,18 +7,10 @@ import { fmtDate } from '@/features/finance';
 import { cn } from '@/utils/cn';
 import type { ITask } from '../../types/project.types';
 
-/**
- * Thẻ việc trên kanban. Dòng đầu: mã + BOT (chừa chỗ bên phải cho ô tích nên không nhảy bố cục); tên việc; dòng cuối: người làm (chip chữ cái đầu),
- * "Chờ N việc", rồi hạn / ước lượng / bình luận / ảnh dồn phải. Chọn nhiều việc (thao tác hàng loạt): ô tích nhỏ nằm TRONG thẻ (hiện khi rê chuột,
- * khi đang có việc được chọn, hoặc trên màn cảm ứng); thẻ đã chọn có nền nhạt + vạch dọc primary ở mép trái. Ô tích là phần tử anh em của nút thẻ
- * (không lồng nút trong nút).
- */
 export function KanbanTaskCard({ t, busy, dragging, flash, selected, selectable, selectionActive, draggable, onOpen, onHover, onDragStart, onDragEnd, onPick }: {
   t: ITask; busy: boolean; dragging: boolean; flash?: 'ok' | 'err'; selected: boolean; selectable: boolean;
-  /** Đang có ít nhất một việc được chọn (mọi ô tích hiện rõ). */
   selectionActive: boolean; draggable: boolean;
   onOpen: () => void;
-  /** Rê chuột / focus vào (true) hoặc rời (false) thẻ → tải trước chi tiết việc (TEST-242). */
   onHover?: (on: boolean) => void;
   onDragStart: (e: DragEvent) => void; onDragEnd: () => void; onPick: (on: boolean, shift: boolean) => void;
 }) {
@@ -57,7 +49,7 @@ export function KanbanTaskCard({ t, busy, dragging, flash, selected, selectable,
       {selectable && <Checkbox checked={selected} aria-label={`Chọn ${t.code}`} data-testid="task-check"
         className={cn('absolute top-2.5 right-2.5 size-4 border-muted-foreground/40 bg-card dark:bg-card data-[state=checked]:bg-primary dark:data-[state=checked]:bg-primary',
           !selected && !selectionActive && 'opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100')}
-        onCheckedChange={() => { /* xử lý ở onClick để biết phím Shift */ }}
+        onCheckedChange={() => { }}
         onClick={(e) => { e.stopPropagation(); onPick(!selected, e.shiftKey); }} />}
     </div>
   );

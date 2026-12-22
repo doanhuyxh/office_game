@@ -1,12 +1,10 @@
 namespace OfficeHub.Modules.Payroll.Domain;
 
-/// <summary>Kiểm một bộ thông số lương trước khi lưu (TEST-314: thêm ngày 1, số ngày không lương không âm, thuế suất 0–100).</summary>
 public static class PayrollSettingsRules
 {
     public const string LockedOverwriteMessage =
         "Bộ thông số này đã dùng cho kỳ lương đã chốt — không ghi đè được (để tái lập kỳ cũ). Tạo bản mới với ngày hiệu lực khác.";
 
-    /// <summary>Lỗi theo key (<c>effectiveFrom</c> / <c>rules</c>); rỗng = hợp lệ.</summary>
     public static IReadOnlyList<(string Key, string Message)> Errors(DateOnly effectiveFrom, PayrollRules r)
     {
         var e = new List<(string, string)>();

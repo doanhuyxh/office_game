@@ -4,14 +4,9 @@ using ClosedXML.Excel;
 
 namespace OfficeHub.Modules.Organization.Domain;
 
-/// <summary>Một dòng đọc từ file Excel (chưa tra phòng ban / chức vụ / quản lý). RowNumber = số dòng trong Excel.</summary>
 public sealed record ImportSheetRow(int RowNumber, string? Code, string? FullName, string? Email, string? Phone, DateOnly? DateOfBirth,
     string? Department, string? Position, string? JobTitle, string? ManagerCode, DateOnly? JoinedAt, string? Status, string? Note, List<string> Errors);
 
-/// <summary>
-/// Đọc / tạo file Excel nhập nhân viên. Cột nhận diện theo TIÊU ĐỀ dòng 1 (không phân biệt hoa thường, bỏ dấu, thứ tự tuỳ ý).
-/// Ngày: ô kiểu ngày của Excel hoặc chữ dd/MM/yyyy (yyyy-MM-dd cũng nhận). Hàm thuần — test ở tests/OfficeHub.Modules.Organization.Tests.
-/// </summary>
 public static class EmployeeImportSheet
 {
     public const int MaxRows = 500;
@@ -43,11 +38,6 @@ public static class EmployeeImportSheet
         return string.Join(' ', sb.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
     }
 
-    /// <summary>
-    /// Mã nằm trong vòng lặp quản lý giữa các dòng của file (A quản lý B và B quản lý A, hoặc chuỗi dài hơn).
-    /// Quản lý đã có trong hệ thống không tạo được vòng vì người mới nhập chưa quản lý ai.
-    /// </summary>
-    /// <param name="managerInFile">Mã (đã <see cref="Normalize"/>) → mã quản lý cũng nằm trong file (đã chuẩn hoá).</param>
     public static HashSet<string> CodesInManagerCycle(IReadOnlyDictionary<string, string> managerInFile)
     {
         var inCycle = new HashSet<string>(StringComparer.Ordinal);
@@ -60,11 +50,10 @@ public static class EmployeeImportSheet
         return inCycle;
     }
 
-    /// <summary>Đọc sheet đầu tiên. Lỗi cấu trúc (thiếu cột bắt buộc, quá nhiều dòng) → <paramref name="fileError"/>.</summary>
     public static List<ImportSheetRow> Read(Stream xlsx, out string? fileError)
     {
         fileError = null;
-        OfficeHub.BuildingBlocks.Documents.ZipGuard.Check(xlsx); // TEST-13: chống zip bomb trước khi ClosedXML giải nén
+        OfficeHub.BuildingBlocks.Documents.ZipGuard.Check(xlsx);
         using var wb = new XLWorkbook(xlsx);
         var ws = wb.Worksheets.First();
         var headerRow = ws.FirstRowUsed();
@@ -99,7 +88,6 @@ public static class EmployeeImportSheet
             var row = new ImportSheetRow(r.RowNumber(), Text("code")?.ToUpperInvariant(), Text("fullName"), Text("email"), Text("phone"),
                 Date("dateOfBirth", "Ngày sinh"), Text("department"), Text("position"), Text("jobTitle"), Text("managerCode")?.ToUpperInvariant(),
                 Date("joinedAt", "Ngày vào làm"), Text("status"), Text("note"), errors);
-            // Dòng hoàn toàn trống (chỉ có định dạng) → bỏ qua
             if (row is { Code: null, FullName: null, Email: null, Phone: null, Department: null, Position: null, JoinedAt: null } && errors.Count == 0) continue;
             rows.Add(row);
         }
@@ -108,7 +96,6 @@ public static class EmployeeImportSheet
         return rows;
     }
 
-    /// <summary>"Thử việc" / "Chính thức" / tên enum → EmployeeStatus; trống → Thử việc; sai → null.</summary>
     public static EmployeeStatus? ParseStatus(string? s)
     {
         if (string.IsNullOrWhiteSpace(s)) return EmployeeStatus.Probation;
@@ -120,7 +107,6 @@ public static class EmployeeImportSheet
         };
     }
 
-    /// <summary>File mẫu: sheet "Nhân viên" (tiêu đề + 1 dòng ví dụ) và sheet "Hướng dẫn" (giải thích cột, danh sách phòng ban / chức vụ hiện có).</summary>
     public static byte[] Template(IEnumerable<string> departments, IEnumerable<string> positions)
     {
         using var wb = new XLWorkbook();
@@ -133,9 +119,8 @@ public static class EmployeeImportSheet
             if (Columns[i].Hint.Length > 0) c.CreateComment().AddText(Columns[i].Hint);
         }
         object[] sample = ["", "Nguyễn Văn An", "an.nguyen@congty.vn", "0901234567", "15/08/1995", departments.FirstOrDefault() ?? "", positions.FirstOrDefault() ?? "", "Lập trình viên", "", "01/12/2026", "Thử việc", "Dòng ví dụ — xoá trước khi nhập"];
-        // phải khớp thứ tự Columns (test Template_round_trips_through_reader)
         for (var i = 0; i < sample.Length; i++) { ws.Cell(2, i + 1).Value = sample[i]?.ToString(); ws.Cell(2, i + 1).Style.Font.Italic = true; }
-        ws.Range(2, 1, MaxRows + 1, Columns.Length).Style.NumberFormat.Format = "@"; // giữ nguyên chữ (mã, SĐT có số 0 đầu, ngày dd/MM/yyyy)
+        ws.Range(2, 1, MaxRows + 1, Columns.Length).Style.NumberFormat.Format = "@";
         ws.Columns(1, Columns.Length).Width = 18;
         ws.SheetView.Freeze(1, 0);
 

@@ -15,19 +15,13 @@ import { useFacebookMutation } from '../../hooks/useFacebook';
 import type { IFacebookMedia, IFacebookPage, IFacebookPost, IFacebookPostRequest } from '../../types/facebook.types';
 import { FacebookMediaThumb } from '../facebook-media-thumb';
 
-/** Tệp trong khung soạn: tệp mới chọn (`file`) hoặc tệp đã gắn bài khi sửa (`file` null, `media` có sẵn). */
 interface Upload { key: string; file: File | null; preview: string | null; media: IFacebookMedia | null; error: string | null }
 
 const MAX_IMAGES = 10;
 
-/**
- * Soạn bài: chọn Fanpage Facebook (nhóm theo BM, ghi chú các nền tảng chưa hỗ trợ), nội dung, link hoặc ảnh / video (tải thẳng lên S3), đăng ngay hoặc hẹn giờ.
- * Có `post` → chế độ sửa bài đã hẹn (TEST-208): điền sẵn trang đang chờ, nội dung, link, ảnh / video (đổi thứ tự được), giờ hẹn; lưu bằng PUT.
- * 409 (bài vừa được gửi đi) → báo lý do, làm mới danh sách và gọi `onDone`.
- */
 export function FacebookPostComposer({ pages, post, onDone }: { pages: IFacebookPage[]; post?: IFacebookPost; onDone?: () => void }) {
   const editing = !!post;
-  const ids = post ? `sp-edit-${post.id.slice(0, 8)}` : 'sp'; // khung sửa mở cùng trang với khung soạn → id riêng cho nhãn
+  const ids = post ? `sp-edit-${post.id.slice(0, 8)}` : 'sp';
   const [selected, setSelected] = useState<string[]>(() => post
     ? [...new Set(post.targets.filter((t) => t.status === 'Pending').map((t) => t.pageId))]
     : (pages.length === 1 && pages[0].canPost ? [pages[0].id] : []));
@@ -42,7 +36,6 @@ export function FacebookPostComposer({ pages, post, onDone }: { pages: IFacebook
   const create = useFacebookMutation((b: IFacebookPostRequest) => (post ? facebookApi.update(post.id, b) : facebookApi.create(b)));
   const errors = fieldErrors(create.error);
 
-  // Sửa bài: trang đang chờ mà người sửa không còn thấy (mất quyền) vẫn hiện để bỏ chọn
   const missing: IFacebookPage[] = (post?.targets ?? [])
     .filter((t) => t.status === 'Pending' && !pages.some((p) => p.id === t.pageId))
     .map((t) => ({ id: t.pageId, accountId: '', accountName: 'Không còn quyền đăng', externalId: '', name: t.pageName, category: null, link: null,
@@ -113,7 +106,6 @@ export function FacebookPostComposer({ pages, post, onDone }: { pages: IFacebook
         },
         onError: (x) => {
           toast.error(errorMessage(x));
-          // Bài vừa được gửi đi / mất quyền → không sửa được nữa: làm mới danh sách và đóng khung sửa
           if (editing && x instanceof ApiError && [403, 404, 409].includes(x.status)) {
             void qc.invalidateQueries({ queryKey: facebookKeys.all });
             onDone?.();

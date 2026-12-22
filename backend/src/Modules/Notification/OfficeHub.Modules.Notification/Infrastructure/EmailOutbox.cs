@@ -4,7 +4,6 @@ using OfficeHub.Modules.Notification.Domain;
 
 namespace OfficeHub.Modules.Notification.Infrastructure;
 
-/// <summary>Thống kê + gửi lại hàng đợi email (cột Email* của bảng notifications).</summary>
 internal sealed class EmailOutbox(NotificationDbContext db, TimeProvider clock) : IEmailOutbox
 {
     public async Task<EmailQueueStats> StatsAsync(CancellationToken ct = default)

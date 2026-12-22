@@ -7,15 +7,8 @@ using OfficeHub.Modules.Projects.Infrastructure;
 
 namespace OfficeHub.Modules.Projects.Features;
 
-/// <summary>
-/// Rào chắn "chuỗi bot ≤ M" (<see cref="AgentTeamRules"/>) dùng chung cho chuyển cột / giao người / bình luận / việc chờ / người theo dõi.
-/// Bot bị chặn → chuông in-app cho quản lý dự án (TEST-182), một lần cho mỗi lần chạm trần: ghi lịch sử
-/// <see cref="TaskActivityKind.StreakBlocked"/> làm dấu "đã báo", người thật thao tác (chuỗi về 0) thì lần chạm trần sau báo lại.
-/// Nơi gọi phải chưa sửa dữ liệu nào trên <see cref="ProjectsDbContext"/> (dấu được lưu ngay, rồi nơi gọi trả 409).
-/// </summary>
 internal sealed class BotStreakGuard(ProjectsDbContext db, ProjectAccess access, IAccountService accounts, INotifier notifier, ProjectClock clock)
 {
-    /// <summary>Thông điệp 409 khi bot (token AI) đã chạm trần chuỗi trên việc, null = được làm.</summary>
     public async Task<string?> ErrorAsync(bool byBot, TaskItem t, Project p, ProjectViewer v, CancellationToken ct)
     {
         if (!byBot) return null;
@@ -25,7 +18,7 @@ internal sealed class BotStreakGuard(ProjectsDbContext db, ProjectAccess access,
             .Select(c => new { c.CreatedAt, c.ByBot }).ToListAsync(ct);
         var events = acts.Select(a => new TaskEvent(a.At, a.ByBot, a.Kind is TaskActivityKind.Moved or TaskActivityKind.Assigned,
                 a.Kind == TaskActivityKind.StreakBlocked))
-            .Concat(comments.Select(c => new TaskEvent(c.CreatedAt, c.ByBot, true))) // bình luận bot cũng tính: chặn hai bot @nhắc nhau qua lại
+            .Concat(comments.Select(c => new TaskEvent(c.CreatedAt, c.ByBot, true)))
             .ToList();
         var limit = (await db.AgentLimitsAsync(ct)).Streak;
         if (AgentTeamRules.StreakAllows(AgentTeamRules.BotStreak(events), limit)) return null;

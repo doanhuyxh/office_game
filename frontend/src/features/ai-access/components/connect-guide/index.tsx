@@ -4,7 +4,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/common/ta
 import { CLIENT_GUIDES, type ConnectMode, EXAMPLE_PROMPTS, mcpUrl, tokenOrPlaceholder } from '../../utils/labels';
 import { CopyBlock } from '../copy-block';
 
-/** Hướng dẫn kết nối từng ứng dụng: "Đăng nhập" (OAuth, khuyên dùng) hoặc "Token" (dán token cá nhân). */
 export function ConnectGuide({ newToken }: { newToken: string | null }) {
   const url = mcpUrl();
   const [mode, setMode] = useState<ConnectMode>(newToken ? 'token' : 'oauth');

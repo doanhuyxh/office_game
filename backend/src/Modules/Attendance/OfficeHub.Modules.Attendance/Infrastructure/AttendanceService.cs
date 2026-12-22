@@ -8,13 +8,11 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Attendance.Infrastructure;
 
-/// <summary>Tra ca theo lịch + tính bảng công cho một khoảng ngày (tính trực tiếp từ sự kiện, không lưu sẵn).</summary>
 internal sealed class AttendanceService(AttendanceDbContext db, IOptions<OfficeSettings> office, TimeProvider clock, ILeaveCalendar leaves,
     AttendanceCalendar calendar)
 {
     public TimeZoneInfo Tz { get; } = TimeZoneInfo.FindSystemTimeZoneById(office.Value.TimeZone);
 
-    /// <summary>Ca / lịch / ngày lễ trong RAM (TEST-245).</summary>
     public AttendanceCalendar Calendar => calendar;
 
     public DateTimeOffset Now => clock.GetUtcNow();
@@ -23,23 +21,19 @@ internal sealed class AttendanceService(AttendanceDbContext db, IOptions<OfficeS
 
     public sealed record ComputedDay(DayResult Result, Shift? Shift, string? HolidayName, DayLeave? Leave = null);
 
-    /// <summary>Bảng công từng ngày [from, to] cho danh sách nhân viên. Ngày ngoài thời gian làm việc → NotEmployed.</summary>
     public async Task<Dictionary<Guid, List<ComputedDay>>> ComputeAsync(IReadOnlyCollection<EmployeeRef> employees, DateOnly from, DateOnly to, CancellationToken ct)
     {
         var employeeIds = employees.Select(e => e.Id).ToList();
         var employment = employees.ToDictionary(e => e.Id, e => (e.JoinedAt, e.LeftAt));
-        // Ca / lịch / ngày lễ: ảnh chụp trong RAM (TEST-245), bản sao cho lần tính này.
         var cal = await calendar.GetAsync(ct);
         var shifts = cal.ShiftCopies();
         var schedules = cal.SchedulesFor(employeeIds);
         var holidays = cal.HolidaysIn(from, to);
-        // Nghỉ phép đã duyệt (module Leave). Sáng + chiều cùng ngày (2 đơn nửa ngày) → cộng thành cả ngày.
         var leaveByDay = (await leaves.GetApprovedAsync(employeeIds, from, to, ct))
             .GroupBy(l => (l.EmployeeId, l.Date))
             .ToDictionary(g => g.Key, g => new DayLeave(Math.Min(1m, g.Sum(x => x.Fraction)),
                 Morning: g.Any(x => x.Half == LeaveHalf.Morning), Afternoon: g.Any(x => x.Half == LeaveHalf.Afternoon),
                 Name: string.Join(" + ", g.Select(x => x.TypeName).Distinct())));
-        // Tăng ca đã duyệt: cộng phút theo ngày (một ngày có thể nhiều đơn).
         var overtime = (await db.Overtime.AsNoTracking()
                 .Where(o => employeeIds.Contains(o.EmployeeId) && o.WorkDate >= from && o.WorkDate <= to && o.Status == OvertimeStatus.Approved)
                 .Select(o => new { o.EmployeeId, o.WorkDate, o.Minutes }).ToListAsync(ct))
@@ -79,7 +73,6 @@ internal sealed class AttendanceService(AttendanceDbContext db, IOptions<OfficeS
         return ShiftIdFor(cal.SchedulesFor(employeeId), employeeId, date) is { } id ? cal.Shift(id) : null;
     }
 
-    /// <summary>Lịch riêng của nhân viên (bộ mới nhất đã hiệu lực) → nếu không có thì lịch công ty.</summary>
     internal static Guid? ShiftIdForDate(List<ScheduleEntry> all, Guid employeeId, DateOnly date) => ShiftIdFor(all, employeeId, date);
 
     private static Guid? ShiftIdFor(List<ScheduleEntry> all, Guid employeeId, DateOnly date)
@@ -98,7 +91,6 @@ internal sealed class AttendanceService(AttendanceDbContext db, IOptions<OfficeS
     }
 }
 
-/// <summary>Leave dùng để đếm số ngày nghỉ: chỉ những ngày có ca và không phải ngày lễ.</summary>
 internal sealed class WorkCalendar(AttendanceCalendar calendar) : IWorkCalendar
 {
     public async Task<IReadOnlyList<DateOnly>> WorkingDaysAsync(Guid employeeId, DateOnly from, DateOnly to, CancellationToken ct = default)

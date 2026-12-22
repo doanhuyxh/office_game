@@ -18,10 +18,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.News.Features;
 
-/// <summary>
-/// Bảng tin: feed, đăng / sửa / xoá bài, cảm xúc. Mọi đường đọc đều qua <see cref="NewsStore.Visible"/> — bài ngoài phạm vi trả 404 (không lộ là có bài).
-/// Gọi bằng token AI (MCP) chỉ trả chữ thuần, không trả HTML và không có link tệp.
-/// </summary>
 public static class PostEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -43,8 +39,6 @@ public static class PostEndpoints
     internal static Guid Me(ClaimsPrincipal user) => user.GetUserId() ?? throw new InvalidOperationException("Thiếu tài khoản");
 
     internal static ProblemHttpResult NoPost() => Problems.NotFound("bài viết");
-
-    // ---------------- Đọc ----------------
 
     private static async Task<Ok<FeedDto>> FeedAsync(long? cursor, int? take, Guid? authorId, bool? mine, ClaimsPrincipal user, NewsDbContext db,
         NewsStore store, TimeProvider clock, CancellationToken ct)
@@ -78,15 +72,11 @@ public static class PostEndpoints
         return p is null ? NoPost() : TypedResults.Ok((await store.ToDtosAsync([p], v, user.IsAccessToken(), ct))[0]);
     }
 
-    // ---------------- Đăng / sửa / xoá ----------------
-
     private static async Task<Results<Ok<PostDto>, ProblemHttpResult, ValidationProblem>> CreateAsync(PostRequest req, ClaimsPrincipal user, NewsDbContext db,
         NewsStore store, HtmlCleaner cleaner, NewsThrottle throttle, IFileStorage files, IAccountService accounts, IEmployeeDirectory dir,
         IOptions<OfficeSettings> office, TimeProvider clock, CancellationToken ct)
     {
         var me = Me(user);
-        // Qua trợ lý AI (MCP) chỉ admin / HR hoặc chức vụ có cờ "Đăng bảng tin qua AI" được đăng (TEST-265); người khác đăng trên web.
-        // Token AI không tải tệp được → không đính kèm.
         var forAi = user.IsAccessToken();
         if (forAi && !NewsRules.CanPostViaAi(user.IsHr(), await PositionAllowsAiPostAsync(me, dir, ct)))
             return TypedResults.Problem("Chỉ quản trị viên / HR hoặc chức vụ được bật \"Đăng bảng tin qua AI\" mới đăng bài qua trợ lý AI — hãy đăng trên web",
@@ -102,7 +92,6 @@ public static class PostEndpoints
         var v = await store.ViewerAsync(me, user.IsHr(), ct);
         if (forAi && uploadIds.Count > 0) val.Add("uploadIds", "Đăng qua trợ lý AI không đính kèm tệp được — thêm tệp bằng cách sửa bài trên web");
         if (forAi && (req.PublishAt is not null || req.SharedPostId is not null)) val.Add("publishAt", "Hẹn giờ / chia sẻ bài chỉ làm trên web");
-        // Chia sẻ: bài gốc phải xem được, đã đăng, không bị ẩn; chia sẻ bài chia sẻ → trỏ bài gốc của nó
         Guid? sharedId = null;
         if (req.SharedPostId is { } sp && !forAi)
         {
@@ -113,7 +102,6 @@ public static class PostEndpoints
             sharedId = rootId;
         }
         if (req.PublishAt is { } at && !forAi && NewsRules.ValidateSchedule(at, now) is { } badTime) val.Add("publishAt", badTime);
-        // Bài chia sẻ được để trống nội dung (bài gốc là phần chính)
         foreach (var (f, m) in NewsRules.ValidatePost(plain, html.Length, uploadIds.Count + (sharedId is null ? 0 : 1), req.Audience, targets.Count))
             if (!(sharedId is not null && f == "uploadIds" && uploadIds.Count <= NewsRules.MaxMedia)) val.Add(f, m);
         if (req.SendEmail && req.Audience == PostAudience.Private) val.Add("sendEmail", "Bài chỉ mình bạn xem thì không gửi email được");
@@ -145,7 +133,6 @@ public static class PostEndpoints
         var mentions = NewsRules.ExtractMentions(html).Where(u => u != me).Take(20).ToList();
         await db.SaveChangesAsync(ct);
 
-        // Bài hẹn giờ: email / @nhắc gửi lúc job đăng (NewsScheduler)
         if (post.PublishAt is null) await NotifyNewPostAsync(post, mentions, store, ct);
         return TypedResults.Ok((await store.ToDtosAsync([post], v, forAi, ct))[0]);
     }
@@ -183,7 +170,7 @@ public static class PostEndpoints
         post.Audience = req.Audience;
         post.CommentsDisabled = req.CommentsDisabled;
         if (req.Audience != PostAudience.Company) post.PinnedUntil = null;
-        if (scheduled) { if (!req.PublishNow && req.PublishAt is { } newAt) post.PublishAt = newAt; } // chưa đăng → không tính "đã sửa"
+        if (scheduled) { if (!req.PublishNow && req.PublishAt is { } newAt) post.PublishAt = newAt; }
         else post.EditedAt = now;
 
         db.Targets.RemoveRange(post.Targets);
@@ -193,7 +180,6 @@ public static class PostEndpoints
         var attach = await AttachAsync(post, uploadIds, me, db, files, ct, startOrder: post.Media.Count == 0 ? 0 : post.Media.Max(m => m.Order) + 1);
         if (attach is not null) return attach;
         await db.SaveChangesAsync(ct);
-        // Tệp gỡ khỏi bài không còn ai tham chiếu → xoá trên S3 (lỗi chỉ ghi log, bài đã lưu)
         foreach (var m in removed)
             try { await files.DeleteAsync(m.FileKey, ct); }
             catch (Exception ex) { log.LogWarning(ex, "Không xoá được tệp {Key} đã gỡ khỏi bài", m.FileKey); }
@@ -227,8 +213,6 @@ public static class PostEndpoints
         return TypedResults.NoContent();
     }
 
-    // ---------------- Cảm xúc ----------------
-
     private static async Task<Results<Ok<ReactionSummary>, ProblemHttpResult>> ReactAsync(Guid id, ReactionRequest req, ClaimsPrincipal user, NewsDbContext db,
         NewsStore store, TimeProvider clock, CancellationToken ct)
     {
@@ -258,12 +242,6 @@ public static class PostEndpoints
         return TypedResults.Ok(await CommentEndpoints.ReactorsOfAsync(db, accounts, TargetType.Post, id, ct));
     }
 
-    // ---------------- Đã xem ----------------
-
-    /// <summary>
-    /// FE báo các bài đã hiện trên màn hình (≥ 1 giây). Ghi lần xem đầu tiên của bài xem được, đã đăng, không phải của mình; bài không xem được
-    /// bị bỏ qua (không lộ là có bài). Token AI không gọi được (không có trong danh sách route token).
-    /// </summary>
     private static async Task<Results<NoContent, ValidationProblem>> ViewsAsync(ViewsRequest req, ClaimsPrincipal user, NewsDbContext db, NewsStore store,
         TimeProvider clock, CancellationToken ct)
     {
@@ -280,10 +258,6 @@ public static class PostEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>
-    /// Ai đã xem bài: chỉ tác giả + HR (chủ dự án chốt 2026-11-12); người khác (kể cả xem được bài) → 404. Chỉ trên web: token AI được GET
-    /// <c>/api/news/posts/*</c> nhưng danh sách người đọc không đi ra trợ lý AI → 403.
-    /// </summary>
     private static async Task<Results<Ok<ViewersDto>, ProblemHttpResult>> ViewersAsync(Guid id, ClaimsPrincipal user, NewsDbContext db, NewsStore store,
         IEmployeeDirectory dir, IAccountService accounts, CancellationToken ct)
     {
@@ -305,13 +279,11 @@ public static class PostEndpoints
         return TypedResults.Ok(new ViewersDto(rows.Count, audience, items));
     }
 
-    // ---------------- Badge "bài mới" ----------------
-
     private static async Task<Ok<CountDto>> UnseenAsync(ClaimsPrincipal user, NewsDbContext db, NewsStore store, TimeProvider clock, CancellationToken ct)
     {
         var me = Me(user);
         var state = await db.FeedStates.AsNoTracking().FirstOrDefaultAsync(s => s.UserId == me, ct);
-        if (state is null) // lần đầu: coi như đã xem hết bài hiện có (không báo "hàng trăm bài mới")
+        if (state is null)
         {
             await MarkSeenAsync(db, me, clock, ct);
             return TypedResults.Ok(new CountDto(0));
@@ -342,9 +314,6 @@ public static class PostEndpoints
         }
     }
 
-    // ---------------- Dùng chung ----------------
-
-    /// <summary>Chức vụ hiện tại của người gọi có cờ "Đăng bảng tin qua AI" không (tài khoản chưa gắn hồ sơ / đã nghỉ → không).</summary>
     private static async Task<bool> PositionAllowsAiPostAsync(Guid userId, IEmployeeDirectory dir, CancellationToken ct) =>
         await dir.GetByUserIdAsync(userId, ct) is { IsActive: true } emp && (await dir.GetPositionAsync(emp.Id, ct))?.PostNewsViaAi == true;
 
@@ -364,7 +333,6 @@ public static class PostEndpoints
         }
     }
 
-    /// <summary>Gắn tệp từ vé tải lên vào bài: kiểm tra chủ vé, đã lên S3 đủ dung lượng; trả lỗi (hoặc null nếu ổn).</summary>
     private static async Task<Results<Ok<PostDto>, ProblemHttpResult, ValidationProblem>?> AttachAsync(Post post, List<Guid> uploadIds, Guid me, NewsDbContext db,
         IFileStorage files, CancellationToken ct, int startOrder = 0)
     {
@@ -376,7 +344,6 @@ public static class PostEndpoints
         foreach (var id in uploadIds)
         {
             var t = tickets.First(x => x.Id == id);
-            // TEST-13: chép key tạm → key chính + kiểm chữ ký đầu file trên bản đã chép
             var check = await files.PromoteUploadAsync(t.FileKey, t.FileName, ct);
             if (check.Error is { } bad) return new Validation().Add("uploadIds", $"Tệp \"{t.FileName}\": {bad}").Problem();
             var size = check.Size;
@@ -413,5 +380,4 @@ public static class PostEndpoints
     }
 }
 
-/// <summary>Số cảm xúc theo loại + cảm xúc của tôi sau khi thả / gỡ.</summary>
 public sealed record ReactionSummary(int Total, IReadOnlyDictionary<ReactionType, int> Counts, ReactionType? Mine);

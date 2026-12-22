@@ -16,7 +16,7 @@ public class EffortRulesTests
     public void Explicit_percent_wins_over_default()
     {
         Assert.Equal(30, Percent(30, 1));
-        Assert.Equal(0, Percent(0, 1));      // đặt 0 % = không tính công cho dự án này
+        Assert.Equal(0, Percent(0, 1));
         Assert.Equal(50, Percent(null, 2));
     }
 
@@ -27,10 +27,10 @@ public class EffortRulesTests
     public void Active_in_month_respects_start_end_and_close()
     {
         var nov = new DateOnly(2026, 11, 1);
-        Assert.True(ActiveIn(nov, new DateOnly(2026, 11, 30), null, null));          // bắt đầu cuối tháng
+        Assert.True(ActiveIn(nov, new DateOnly(2026, 11, 30), null, null));
         Assert.False(ActiveIn(nov, new DateOnly(2026, 12, 1), null, null));
         Assert.False(ActiveIn(nov, new DateOnly(2026, 1, 1), new DateOnly(2026, 10, 31), null));
-        Assert.True(ActiveIn(nov, new DateOnly(2026, 1, 1), null, new DateOnly(2026, 11, 1)));  // đóng ngày 1 vẫn tính tháng đó
+        Assert.True(ActiveIn(nov, new DateOnly(2026, 1, 1), null, new DateOnly(2026, 11, 1)));
         Assert.False(ActiveIn(nov, new DateOnly(2026, 1, 1), new DateOnly(2027, 1, 1), new DateOnly(2026, 10, 15)));
     }
 

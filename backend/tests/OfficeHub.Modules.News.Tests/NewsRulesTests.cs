@@ -8,10 +8,10 @@ public class NewsRulesTests
     private static readonly Guid Author = Guid.NewGuid(), Viewer = Guid.NewGuid(), Dept = Guid.NewGuid(), Parent = Guid.NewGuid(), Other = Guid.NewGuid();
 
     [Theory]
-    [InlineData(true, false, true)]   // admin / HR
-    [InlineData(false, true, true)]   // chức vụ có cờ "Đăng bảng tin qua AI" (TEST-265)
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
     [InlineData(true, true, true)]
-    [InlineData(false, false, false)] // nhân viên thường → đăng trên web
+    [InlineData(false, false, false)]
     public void Ai_posting_allowed_for_hr_or_flagged_position(bool isHr, bool positionAllows, bool expected) =>
         Assert.Equal(expected, NewsRules.CanPostViaAi(isHr, positionAllows));
 
@@ -31,11 +31,10 @@ public class NewsRulesTests
     public void Department_audience_matches_viewer_chain_including_parent()
     {
         var targets = new[] { (TargetKind.Department, Parent) };
-        // Viewer ở phòng con: chuỗi gồm cả phòng cha → thấy bài gửi cho phòng cha
         var chain = NewsRules.DepartmentChain(Dept, new Dictionary<Guid, Guid?> { [Dept] = Parent, [Parent] = null });
         Assert.True(NewsRules.CanView(PostAudience.Departments, Author, Viewer, chain, targets));
         Assert.False(NewsRules.CanView(PostAudience.Departments, Author, Viewer, new HashSet<Guid> { Other }, targets));
-        Assert.False(NewsRules.CanView(PostAudience.Departments, Author, Viewer, new HashSet<Guid>(), targets)); // admin chưa có phòng
+        Assert.False(NewsRules.CanView(PostAudience.Departments, Author, Viewer, new HashSet<Guid>(), targets));
     }
 
     [Fact]
@@ -44,7 +43,6 @@ public class NewsRulesTests
         var targets = new[] { (TargetKind.User, Viewer) };
         Assert.True(NewsRules.CanView(PostAudience.Custom, Author, Viewer, new HashSet<Guid>(), targets));
         Assert.False(NewsRules.CanView(PostAudience.Custom, Author, Other, new HashSet<Guid>(), targets));
-        // Id phòng ban trùng id người không được coi là người
         Assert.False(NewsRules.CanView(PostAudience.Custom, Author, Other, new HashSet<Guid>(), new[] { (TargetKind.Department, Other) }));
     }
 
@@ -110,7 +108,7 @@ public class NewsRulesTests
     [InlineData("x.exe", "application/octet-stream", 100, false, 1)]
     [InlineData("x.html", "text/html", 100, false, 1)]
     [InlineData("x.svg", "image/svg+xml", 100, false, 1)]
-    [InlineData("v.mp4", "video/mp4", 100, true, 1)]   // bình luận chỉ nhận ảnh
+    [InlineData("v.mp4", "video/mp4", 100, true, 1)]
     [InlineData("a.png", "image/png", 0, false, 1)]
     public void Upload_rules(string name, string type, long size, bool imageOnly, int errors) =>
         Assert.Equal(errors, NewsRules.ValidateUpload(name, type, size, imageOnly).Count);
@@ -127,7 +125,6 @@ public class NewsRulesTests
     public void Start_of_day_uses_office_timezone()
     {
         var tz = TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh");
-        // 2026-11-07 20:00 UTC = 03:00 ngày 08/11 giờ VN → đầu ngày VN = 2026-11-07 17:00 UTC
         var start = NewsRules.StartOfDay(new DateTimeOffset(2026, 11, 7, 20, 0, 0, TimeSpan.Zero), tz);
         Assert.Equal(new DateTimeOffset(2026, 11, 7, 17, 0, 0, TimeSpan.Zero), start);
     }

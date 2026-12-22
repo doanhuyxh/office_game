@@ -15,13 +15,11 @@ import { MAX_TEXT, formatBytes, isSystemMessage } from '../../utils/labels';
 import { EmojiDialog, QUICK_EMOJIS } from '../emoji-dialog';
 import { ReactionBar } from '../reaction-bar';
 
-/** Cùng quy tắc server: chỉ sửa trong 24 giờ sau khi gửi. */
 const EDIT_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const canEdit = (m: IMessage) => Date.now() - new Date(m.createdAt).getTime() <= EDIT_WINDOW_MS;
 
 const URL_RE = /(https?:\/\/[^\s<>"']+)/g;
 
-/** Văn bản thuần: tự biến đường dẫn http(s) thành liên kết (React tự escape, không chèn HTML). */
 function Linkified({ text }: { text: string }) {
   return (
     <>
@@ -35,7 +33,6 @@ function Linkified({ text }: { text: string }) {
   );
 }
 
-/** Chữ của tin: "@mã" của người được nhắc (server trả `mentions`) → "@Họ tên" tô nổi (hover: mã); phần còn lại tự nhận link. */
 function MessageText({ text, mentions, mine }: { text: string; mentions?: IMention[]; mine: boolean }) {
   const names = useMemo(() => new Map((mentions ?? []).map((x) => [x.code.toUpperCase(), x.name])), [mentions]);
   if (names.size === 0) return <Linkified text={text} />;
@@ -49,7 +46,6 @@ function MessageText({ text, mentions, mine }: { text: string; mentions?: IMenti
   );
 }
 
-/** Ảnh đính kèm: hiện thẳng (bo góc), KHÔNG nằm trong bong bóng có nền (TEST-146). `className` = viền trạng thái của tin. */
 function ImageAttachments({ items, onPreview, className }: { items: IAttachment[]; onPreview: (a: IAttachment) => void; className?: string }) {
   if (items.length === 0) return null;
   return (
@@ -63,7 +59,6 @@ function ImageAttachments({ items, onPreview, className }: { items: IAttachment[
   );
 }
 
-/** Tệp không phải ảnh: nút tải, nằm trong bong bóng. */
 function FileAttachments({ items, local }: { items: IAttachment[]; local: boolean }) {
   if (items.length === 0) return null;
   return (
@@ -88,7 +83,6 @@ function FileAttachments({ items, local }: { items: IAttachment[]; local: boolea
   );
 }
 
-/** Ô sửa nội dung ngay trong bong bóng: Enter lưu, Shift+Enter xuống dòng, Esc huỷ. */
 function EditBox({ m, onSave, onCancel }: { m: IMessage; onSave: (text: string) => Promise<boolean>; onCancel: () => void }) {
   const [text, setText] = useState(m.text ?? '');
   const [saving, setSaving] = useState(false);
@@ -119,7 +113,6 @@ function EditBox({ m, onSave, onCancel }: { m: IMessage; onSave: (text: string) 
   );
 }
 
-/** Một tin nhắn: bong bóng (của tôi bên phải), tệp / ảnh, cảm xúc, trạng thái gửi, menu (cảm xúc, sửa, thu hồi). */
 export function MessageItem({ m, mine, meId, showHeader, onRecall, onEdit, onReact, onRetry, onDiscard, onPreview }: {
   m: IMessage;
   mine: boolean;
@@ -138,10 +131,8 @@ export function MessageItem({ m, mine, meId, showHeader, onRecall, onEdit, onRea
   const mentionsMe = !mine && !m.deleted && mentionsUser(m, meId);
   const images = m.attachments.filter(isImage);
   const files = m.attachments.filter((a) => !isImage(a));
-  // Bong bóng chỉ khi có chữ hoặc tệp thường — tin chỉ có ảnh không có nền / padding
   const hasBubble = !!m.text || files.length > 0;
   const edited = <span className="text-[10px] opacity-70" title={m.editedAt ? `Sửa lúc ${formatTime(m.editedAt)}` : undefined} data-testid="chat-edited">(đã sửa)</span>;
-  // Tin hệ thống (mở / kết thúc họp với AI — người gửi OfficeHub, senderId rỗng): dòng giữa khung, không bong bóng, không menu
   if (isSystemMessage(m)) return (
     <div className="my-2 flex justify-center" data-testid="chat-system-message">
       <div className="max-w-[90%] rounded-full bg-info/10 px-3 py-1 text-center text-xs text-muted-foreground">
@@ -182,7 +173,6 @@ export function MessageItem({ m, mine, meId, showHeader, onRecall, onEdit, onRea
                   <FileAttachments items={files} local={!!local} />
                 </div>
               )}
-              {/* Ảnh tách khỏi bong bóng, không nền; tin chỉ có ảnh thì viền trạng thái (@nhắc tôi / gửi lỗi) nằm trên ảnh */}
               <ImageAttachments items={images} onPreview={onPreview}
                 className={cn(!hasBubble && mentionsMe && 'ring-2 ring-warning/70', !hasBubble && local?.status === 'failed' && 'ring-2 ring-destructive')} />
               {!hasBubble && m.editedAt && <span className="px-1 text-muted-foreground">{edited}</span>}

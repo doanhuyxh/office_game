@@ -1,11 +1,9 @@
 import type { StatusTone } from '@/components/common/StatusBadge';
 import type { AcquisitionChannel, ActivityKind, BillingKind, ContractStatus, CustomerKind, InstallmentState, OpportunityStage, QuoteStatus } from '../types/sales.types';
 
-/** Kênh khách đến (TEST-321). */
 export const CHANNEL: Record<AcquisitionChannel, string> = {
   Organic: 'Website tự nhiên', PaidAds: 'Quảng cáo trả phí', Social: 'Mạng xã hội', Referral: 'Giới thiệu', Event: 'Sự kiện / hội chợ', Outbound: 'Chủ động tìm (outbound)', Other: 'Khác',
 };
-/** Nền tảng — khớp `AttributionRules.Platforms` ở BE. */
 export const PLATFORM: Record<string, string> = {
   facebook: 'Facebook', google: 'Google', tiktok: 'TikTok', zalo: 'Zalo', youtube: 'YouTube', linkedin: 'LinkedIn', website: 'Website', other: 'Khác',
 };
@@ -21,7 +19,6 @@ export const STAGE: Record<OpportunityStage, { label: string; tone: StatusTone }
   Lost: { label: 'Thua', tone: 'danger' },
 };
 export const BILLING: Record<BillingKind, string> = { Milestone: 'Theo mốc', Monthly: 'Hằng tháng', OneTime: 'Một lần' };
-/** Trạng thái chọn được từ trạng thái hiện tại — khớp `SalesRules.CanChangeStatus` ở BE (huỷ là cuối, hoàn thành mở lại được). */
 export const CONTRACT_NEXT_STATUS: Record<ContractStatus, ContractStatus[]> = {
   Active: ['Active', 'Completed', 'Cancelled'],
   Completed: ['Completed', 'Active'],
@@ -42,7 +39,6 @@ export const INSTALLMENT_STATE: Record<InstallmentState, { label: string; tone: 
   Cancelled: { label: 'Đã huỷ', tone: 'faint' },
 };
 export const VAT_RATES = [0, 5, 8, 10];
-/** Tổng sau thuế — khớp SalesRules.Total ở back-end (làm tròn nửa lên). */
 export const totalWithVat = (beforeTax: number, vat: number) => beforeTax + Math.round((beforeTax * vat) / 100);
 export const QUOTE_STATUS: Record<QuoteStatus, { label: string; tone: StatusTone }> = {
   Draft: { label: 'Nháp', tone: 'muted' },
@@ -54,8 +50,6 @@ export const QUOTE_STATUS: Record<QuoteStatus, { label: string; tone: StatusTone
   Superseded: { label: 'Đã thay bằng bản mới', tone: 'muted' },
   Cancelled: { label: 'Đã huỷ', tone: 'muted' },
 };
-/** Tổng báo giá — khớp QuoteRules.Totals (làm tròn từng dòng, chiết khấu trên tổng, VAT sau chiết khấu). */
-/** Hiển thị tạm trong form (BE tính lại khi lưu). Không có hạng mục → Cộng = `manualSubtotal`. */
 export function quoteTotals(lines: { quantity: number; unitPrice: number }[], discountPercent: number, vatRate: number, manualSubtotal?: number | null) {
   const subtotal = lines.length === 0 ? (manualSubtotal ?? 0) : lines.reduce((t, l) => t + Math.round(l.quantity * l.unitPrice), 0);
   const discount = Math.round((subtotal * discountPercent) / 100);

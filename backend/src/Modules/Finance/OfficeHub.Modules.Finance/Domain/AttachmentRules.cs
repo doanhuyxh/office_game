@@ -1,6 +1,5 @@
 namespace OfficeHub.Modules.Finance.Domain;
 
-/// <summary>Chứng từ tài chính — hàm thuần (test: tests/OfficeHub.Modules.Finance.Tests).</summary>
 public static class AttachmentRules
 {
     public const long MaxBytes = 20 * 1024 * 1024;
@@ -10,7 +9,6 @@ public static class AttachmentRules
     private static readonly HashSet<string> Allowed =
         [".pdf", ".png", ".jpg", ".jpeg", ".webp", ".heic", ".xlsx", ".xls", ".csv", ".docx", ".doc", ".xml", ".zip", ".txt"];
 
-    /// <summary>Tên hiển thị: bỏ đường dẫn + ký tự điều khiển, tối đa 200 ký tự (giữ đuôi).</summary>
     public static string CleanFileName(string? name)
     {
         var n = new string((Path.GetFileName(name?.Replace('\\', '/') ?? "") ?? "").Where(c => !char.IsControl(c)).ToArray()).Trim();
@@ -20,7 +18,6 @@ public static class AttachmentRules
     }
 
 
-    /// <summary>Chỉ nhận chứng từ văn phòng: PDF, ảnh, Excel / Word, XML (hoá đơn điện tử), zip, txt — tối đa 20 MB.</summary>
     public static List<(string Field, string Message)> Validate(string fileName, long size)
     {
         var e = new List<(string, string)>();
@@ -32,7 +29,6 @@ public static class AttachmentRules
         return e;
     }
 
-    /// <summary>finance/{yyyy}/{MM}/{id}/{tên an toàn}.</summary>
     public static string FileKey(DateTimeOffset now, Guid id, string fileName)
     {
         var safe = new string(fileName.Select(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_' ? c : '_').ToArray());

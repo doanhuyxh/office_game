@@ -30,7 +30,6 @@ const fmtTime = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZon
 
 const fmtDay = (d: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : 'không có');
 
-/** Một dòng lịch sử: "Nguyễn A [BOT] chuyển trạng thái Đang làm → Chờ review · 10/11 09:30" (+ lý do). */
 function ActivityLine({ a }: { a: ITaskActivity }) {
   const change = a.kind === 'Moved' ? `${stateLabel(a.from) || '—'} → ${stateLabel(a.to) || '—'}`
     : a.kind === 'Created' ? `(${stateLabel(a.to)})`
@@ -51,7 +50,6 @@ function ActivityLine({ a }: { a: ITaskActivity }) {
 
 const bar = 'bg-foreground/10';
 
-/** Khung xương ô "Nội dung": cao ≈ ô Markdown 10 dòng (min-h-60) để hộp thoại không co rồi giãn khi mô tả về (TEST-242). */
 function DescriptionSkeleton() {
   return (
     <div className="grid grid-cols-1 gap-2" aria-hidden data-testid="task-desc-skeleton">
@@ -67,7 +65,6 @@ function DescriptionSkeleton() {
   );
 }
 
-/** Khung xương một khối bên phải (người theo dõi / việc phải chờ): tiêu đề + `rows` dòng (hoặc chip) + ô chọn nếu sửa được. */
 function SideSkeleton({ testId, rows, chips, input }: { testId: string; rows: number; chips?: boolean; input: boolean }) {
   return (
     <div className="grid gap-2 border-t pt-3" aria-hidden data-testid={testId}>
@@ -79,22 +76,11 @@ function SideSkeleton({ testId, rows, chips, input }: { testId: string; rows: nu
   );
 }
 
-/**
- * Thêm / sửa việc + bình luận + lịch sử. `task`: undefined = đóng, null = thêm mới (cột `initialColumnId`).
- * `sequential`: dự án đi lần lượt → việc mới chỉ ở các cột trước cột cần duyệt / hoàn thành; lưu với trạng thái lùi → hỏi lý do.
- * `focusCommentId` (link chuông bình luận / @nhắc): cuộn tới bình luận đó và tô sáng.
- * TEST-242: việc có sẵn mà chi tiết (`useTaskDetail`) chưa về → phần có từ danh sách (tên, trạng thái, người làm, hạn…) hiện ngay, phần cần chi tiết
- * (mô tả, media, người theo dõi, việc phải chờ, lịch sử) là khung xương cùng cỡ; chi tiết về → form được điền ngay trong lần render đó (đặt state khi render,
- * không qua effect) nên không có khung hình mô tả rỗng / đổi chế độ xem–sửa. Đã có cache (mở lại, rê chuột tải trước) → hiện ngay. Lỗi → Thử lại.
- */
 export function TaskDialog({ projectId, task, initialColumnId, columns, members, milestones, canWork, canComment, uploadLinks = true, canDelete, sequential = false, focusCommentId,
   onClose }: {
   projectId: string; task: ITask | null | undefined; initialColumnId?: string; columns: ITaskColumn[]; members: IMember[]; milestones: IMilestone[]; canWork: boolean;
-  /** Bình luận (kèm tệp) — dự án đã đóng thành viên thường vẫn bình luận được dù canWork = false (TEST-213). */
   canComment: boolean;
-  /** Link tải lên từ thiết bị khác — chỉ dự án đang chạy. */
   uploadLinks?: boolean;
-  /** Quản lý dự án / HR: xoá việc, tạo việc ở cột cần người duyệt. */
   canDelete: boolean;
   sequential?: boolean; focusCommentId?: string; onClose: () => void;
 }) {
@@ -107,7 +93,6 @@ export function TaskDialog({ projectId, task, initialColumnId, columns, members,
   const [links, setLinks] = useState<string[]>([]);
   const save = useProjectMutation((b: ITaskRequest): Promise<unknown> => (task ? projectApi.updateTask(task.id, b) : projectApi.createTask(projectId, b)));
   const remove = useProjectMutation(projectApi.deleteTask);
-  // Gửi bình luận = tải từng tệp đính kèm (xin vé → PUT lên S3) rồi đăng; isPending bao cả hai bước (nút gửi xoay suốt).
   const addComment = useProjectMutation(async ({ content, files }: { content: string; files: File[] }) => {
     const ids: string[] = [];
     for (const file of files) {
@@ -120,16 +105,12 @@ export function TaskDialog({ projectId, task, initialColumnId, columns, members,
   const detailQuery = useTaskDetail(task?.id ?? null);
   const detail = task && detailQuery.data?.task.id === task.id ? detailQuery.data : undefined;
   const activities = detail?.activities ?? [];
-  // TEST-240: danh sách việc là bản gọn (không mô tả / media) → mô tả + link lấy từ chi tiết; chưa tải xong thì khoá sửa + nút Lưu (tránh ghi đè mô tả thành rỗng).
   const full = detail?.task ?? null;
   const loaded = !task || !!full;
   const detailFailed = !!task && !full && detailQuery.isError;
   const [showHistory, setShowHistory] = useState(false);
-  // @mã thành viên trong bình luận → hiện họ tên nổi bật (mã HOA → họ tên)
   const mentionNames = useMemo(() => new Map(members.filter((m) => m.code).map((m) => [m.code!.toUpperCase(), m.fullName])), [members]);
   const createCols = createColumns(columns, sequential, canDelete);
-  // TEST-242: khởi tạo form khi mở + điền mô tả / link khi chi tiết về đều đặt state NGAY KHI RENDER (mẫu "điều chỉnh state khi prop đổi" của React):
-  // React render lại trước khi vẽ nên màn hình không bao giờ thấy form của việc trước / mô tả rỗng rồi mới điền như khi dùng useEffect.
   const openKey = open ? (task?.id ?? 'new') : null;
   const [initKey, setInitKey] = useState<string | null>(null);
   const [filledFor, setFilledFor] = useState<string | null>(null);
@@ -137,21 +118,19 @@ export function TaskDialog({ projectId, task, initialColumnId, columns, members,
     setInitKey(openKey); setFilledFor(null);
     if (open) {
       setComment(''); setCommentFiles([]); setShowHistory(false); setUploadLinkOpen(false);
-      setPreview(!!task); setLinks([]); // việc có sẵn mở ở chế độ xem; mô tả / link điền khi chi tiết tải xong (dưới)
+      setPreview(!!task); setLinks([]);
       setF(task ? { title: task.title, description: '', columnId: task.columnId, assigneeEmployeeId: task.assigneeEmployeeId, milestoneId: task.milestoneId,
         dueOn: task.dueOn ?? '', estimateDays: task.estimateDays } : { title: '', description: '', columnId: createCols.find((c) => c.id === initialColumnId)?.id ?? createCols[0]?.id ?? null, assigneeEmployeeId: null, milestoneId: null, dueOn: '', estimateDays: null });
     }
   }
-  // Chi tiết tải xong (một lần mỗi lần mở) → điền mô tả + link; refetch sau đó (bình luận mới…) không ghi đè thứ người dùng đang sửa (vd tên việc gõ lúc chờ).
   if (open && full && filledFor !== full.id) {
     setFilledFor(full.id);
-    setPreview(!!full.description); // việc đã có mô tả → mở ở chế độ xem Markdown
+    setPreview(!!full.description);
     setLinks(full.mediaLinks.length ? [...full.mediaLinks] : []);
     setF((x) => ({ ...x, description: full.description ?? '' }));
   }
   useEffect(() => {
     if (openKey) save.reset();
-    /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [openKey]);
   const errors = fieldErrors(save.error);
   const set = <K extends keyof ITaskRequest>(k: K, v: ITaskRequest[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -193,7 +172,6 @@ export function TaskDialog({ projectId, task, initialColumnId, columns, members,
           <DialogHeader className="shrink-0 border-b py-4 pr-12 pl-6 text-left">
             <DialogTitle className="leading-snug">{task ? `${task.code} · ${task.title}` : 'Thêm việc'}</DialogTitle>
           </DialogHeader>
-          {/* Mobile: 1 cột, cả vùng cuộn chung; từ lg: 2 cột cuộn độc lập */}
           <div className="grid min-h-0 flex-1 grid-cols-1 content-start overflow-y-auto lg:grid-cols-[minmax(0,1fr)_380px] lg:content-stretch lg:overflow-hidden">
             <div className="flex flex-col gap-3 px-6 py-4 lg:min-h-0 lg:overflow-y-auto">
               <fieldset disabled={!canWork} className="grid min-w-0 grid-cols-1 gap-3">
@@ -254,12 +232,10 @@ export function TaskDialog({ projectId, task, initialColumnId, columns, members,
                   options={(task ? columns : createCols).map((c) => ({ value: c.id, label: c.name }))} />
                 <SelectField id="tk-who" label="Người làm" allowEmpty emptyLabel="— Chưa giao —" value={f.assigneeEmployeeId ?? null} onChange={(v) => set('assigneeEmployeeId', v)}
                   options={members.filter((m) => m.isActive).map((m) => ({ value: m.employeeId, label: m.fullName }))} error={errors.assigneeEmployeeId} />
-                {/* Không chọn ngày đã qua (back-end cũng chặn; giữ nguyên hạn cũ đã qua khi sửa vẫn được) */}
                 <FormField id="tk-due" label="Hạn" type="date" min={todayVn()} value={f.dueOn ?? ''} onChange={(e) => set('dueOn', e.target.value)} error={errors.dueOn} />
                 <FormField id="tk-est" label="Ước lượng (ngày)" type="number" min={0} step="0.5" value={f.estimateDays ?? ''} onChange={(e) => set('estimateDays', e.target.value === '' ? null : Number(e.target.value))} error={errors.estimateDays} />
                 <SelectField id="tk-ms" label="Mốc" allowEmpty value={f.milestoneId ?? null} onChange={(v) => set('milestoneId', v)} options={milestones.map((m) => ({ value: m.id, label: m.title }))} />
               </fieldset>
-              {/* TEST-172: Người theo dõi ngay sau Mốc, trước Phải chờ việc */}
               {task && !detail && !detailFailed && (canWork || (task.followerCount ?? 0) > 0) && <SideSkeleton testId="task-followers-skeleton" rows={Math.max(1, Math.min(task.followerCount ?? 0, 3))} chips input={canWork} />}
               {task && !detail && !detailFailed && (canWork || (task.waitingOn ?? 0) > 0) && <SideSkeleton testId="task-dependencies-skeleton" rows={Math.max(1, Math.min(task.waitingOn ?? 0, 3))} input={canWork} />}
               {task && detail && <TaskFollowers taskId={task.id} followers={detail.followers ?? []} members={members} canWork={canWork} />}

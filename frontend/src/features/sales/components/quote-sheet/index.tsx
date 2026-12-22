@@ -22,10 +22,6 @@ import { QuoteLinks } from '../quote-links';
 
 const onErr = (err: unknown) => toast.error(errorMessage(err));
 
-/**
- * Chi tiết báo giá: link tài liệu (Google Docs / Sheets), hạng mục (không có khi soạn ở link), tổng, phiên bản; hành động theo trạng thái (sửa nháp → chốt / gửi duyệt chiết khấu → đã gửi → khách đồng ý / từ chối,
- * phiên bản mới, huỷ), tải Word theo mẫu / Excel (bố cục mẫu công ty, mục theo nhóm), lập hợp đồng bán từ báo giá đã được đồng ý.
- */
 export function QuoteSheet({ id, onClose, onOpen, onOpenContract }: { id: string | null; onClose: () => void; onOpen: (id: string) => void; onOpenContract: (id: string) => void }) {
   const { data, isLoading, error } = useQuote(id);
   return (

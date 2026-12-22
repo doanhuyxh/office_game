@@ -5,10 +5,8 @@ using OfficeHub.Modules.Audit.Domain;
 
 namespace OfficeHub.Modules.Audit.Infrastructure;
 
-/// <summary>Ghi mức dùng AI theo phiên (TEST-134): upsert theo (UserId, SourceId), không xoá phiên.</summary>
 internal static class AiSessionUsageStore
 {
-    /// <summary>Lô đã qua <see cref="AiUsageRoute.Validate"/>. Hai lô cùng SourceId gửi đồng thời → trùng khoá → thử lại một lần (thành cập nhật).</summary>
     public static async Task<AiUsageAccepted> UpsertAsync(AuditDbContext db, Guid userId, IReadOnlyList<AiUsageSession> sessions, DateTimeOffset now,
         CancellationToken ct)
     {
@@ -60,7 +58,6 @@ internal static class AiSessionUsageStore
         return new AiUsageAccepted(items.Count, created, updated);
     }
 
-    /// <summary>Cập nhật tại chỗ theo tên model (không xoá rồi thêm lại — tránh đụng khoá duy nhất (SessionId, Model) trong cùng lô lệnh).</summary>
     private static void MergeModels(AiSessionUsage row, IReadOnlyList<AiSessionModel> models)
     {
         var names = models.Select(m => m.Model).ToHashSet(StringComparer.Ordinal);

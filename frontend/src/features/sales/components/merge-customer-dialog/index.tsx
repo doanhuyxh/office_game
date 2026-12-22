@@ -9,10 +9,6 @@ import { salesApi } from '../../api/sales.api';
 import { useCustomers, useSalesMutation } from '../../hooks/useSales';
 import type { ICustomer, IMergeRequest } from '../../types/sales.types';
 
-/**
- * Gộp khách này vào khách khác (TEST-324): chuyển liên hệ, chăm sóc, lượt đến, cơ hội, báo giá, hợp đồng (kèm công nợ) sang khách giữ lại; khách này ngừng.
- * Không gộp ngược. Gợi ý tìm sẵn theo SĐT / email của khách.
- */
 export function MergeCustomerDialog({ open, customer, onClose, onMerged }: { open: boolean; customer: ICustomer; onClose: () => void; onMerged: (targetId: string) => void }) {
   const [search, setSearch] = useState('');
   const [target, setTarget] = useState<ICustomer | null>(null);
@@ -25,7 +21,6 @@ export function MergeCustomerDialog({ open, customer, onClose, onMerged }: { ope
     setSearch(customer.phone ?? customer.email ?? '');
     setTarget(null);
     setReason('');
-    /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [open, customer.id]);
   const errors = fieldErrors(merge.error);
   return (

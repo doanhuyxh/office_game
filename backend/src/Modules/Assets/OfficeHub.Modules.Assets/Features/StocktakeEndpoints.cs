@@ -13,7 +13,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Assets.Features;
 
-/// <summary>Kiểm kê thiết bị (HR): chụp danh sách → đánh dấu Thấy / Không thấy → đóng đợt (tuỳ chọn chuyển thiết bị không thấy sang Mất).</summary>
 internal static class StocktakeEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -90,10 +89,6 @@ internal static class StocktakeEndpoints
         return TypedResults.Ok(ToDto(item, await access.EmployeesAsync(ct)));
     }
 
-    /// <summary>
-    /// Đóng đợt. Mục chưa kiểm được ghi nhận là "Không thấy". <c>MarkMissingAsLost</c> chỉ cho phép khi đã kiểm hết (tránh chuyển nhầm
-    /// thiết bị chưa kiểm sang Mất).
-    /// </summary>
     private static async Task<Results<Ok<StocktakeDto>, ProblemHttpResult>> CloseAsync(Guid id, StocktakeCloseRequest req, ClaimsPrincipal user,
         AssetsDbContext db, AssetAccess access, AssetOps ops, AssetClock clock, CancellationToken ct)
     {

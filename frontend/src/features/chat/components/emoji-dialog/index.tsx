@@ -3,10 +3,8 @@ import { Button } from '@/components/common/button';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { Input } from '@/components/common/input';
 
-/** Emoji gợi ý trong menu tin nhắn; emoji khác gõ tự do qua hộp thoại (server kiểm tra đúng một emoji). */
 export const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
-/** Nhập một emoji bất kỳ (bàn phím emoji của máy) để thả vào tin. */
 export function EmojiDialog({ open, onOpenChange, onPick }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;

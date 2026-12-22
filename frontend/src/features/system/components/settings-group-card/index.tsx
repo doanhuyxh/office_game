@@ -10,7 +10,6 @@ import { Textarea } from '@/components/common/textarea';
 import { SettingsCardShell } from '../settings-card-shell';
 import type { ISettingsGroup, SettingsValue } from '../../types/system.types';
 
-/** Một ô của nhóm cấu hình. secret / secret-json: không bao giờ hiện giá trị, để trống = giữ nguyên; clearable = cho xoá hẳn. */
 export interface ISettingsField {
   key: string;
   label: string;
@@ -18,13 +17,11 @@ export interface ISettingsField {
   hint?: string;
   placeholder?: string;
   clearable?: boolean;
-  /** Chưa lưu trên trang thì phải gõ giá trị (back-end không chép ngầm giá trị .env vào DB — YouTube, TEST-298). */
   typeOnFirstSave?: boolean;
   min?: number;
   max?: number;
 }
 
-/** Card cấu hình dạng danh sách ô (S3, SMTP, FCM) — sinh form từ `fields`. */
 export function SettingsGroupCard({ group, icon, description, fields, testLabel }: {
   group: ISettingsGroup; icon: LucideIcon; description: ReactNode; fields: ISettingsField[]; testLabel?: string;
 }) {

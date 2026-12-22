@@ -6,7 +6,6 @@ import type { IDashboardMonth } from '../../types/finance.types';
 import { fmtMonth } from '../../utils/labels';
 import { BlockCard } from '../block-card';
 
-/** Thu / chi / lãi từng mảng kinh doanh của một tháng (chọn tháng, mặc định tháng này) — số của `/finance/dashboard`. */
 export function LineMonthCard({ months }: { months: IDashboardMonth[] }) {
   const [picked, setPicked] = useState<string | null>(null);
   const month = months.find((m) => m.month === picked) ?? months[months.length - 1];

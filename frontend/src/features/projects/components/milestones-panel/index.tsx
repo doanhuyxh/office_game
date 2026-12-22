@@ -19,14 +19,12 @@ import { MilestoneFilePicker } from '../milestone-file-picker';
 
 const onErr = (err: unknown) => !Object.keys(fieldErrors(err)).length && toast.error(errorMessage(err));
 
-/** Mốc nghiệm thu. Dự án làm cho khách: gắn đợt thu của hợp đồng → nghiệm thu xong thì đợt thu đến hạn (kế toán + người phụ trách HĐ được báo). */
 export function MilestonesPanel({ d }: { d: IProjectDetail }) {
   const p = d.project;
   const [edit, setEdit] = useState<IMilestone | null | undefined>(undefined);
   const [accepting, setAccepting] = useState<IMilestone | null>(null);
   const remove = useProjectMutation(projectApi.deleteMilestone);
   const unaccept = useProjectMutation((a: { id: string; reason: string }) => projectApi.unacceptMilestone(a.id, a.reason));
-  // TEST-278: lỗi (409 đợt thu đã có tiền thu, dự án đóng…) → promptDialog toast thông điệp server, hộp vẫn mở.
   const askUnaccept = (m: IMilestone) => promptDialog({
     title: `Huỷ nghiệm thu "${m.title}"?`,
     description: `Mốc về "Chưa nghiệm thu", lý do được nối vào ghi chú; tệp biên bản giữ nguyên.${m.installmentTitle
@@ -77,7 +75,7 @@ function MilestoneDialog({ projectId, contracts, milestone, used, onClose }: { p
   const [f, setF] = useState<IMilestoneRequest>({ title: '' });
   const save = useProjectMutation((b: IMilestoneRequest): Promise<unknown> => (milestone ? projectApi.updateMilestone(milestone.id, b) : projectApi.addMilestone(projectId, b)));
   useEffect(() => { if (open) { save.reset(); setF(milestone ? { title: milestone.title, dueOn: milestone.dueOn ?? '', installmentId: milestone.installmentId, note: milestone.note ?? '' } : { title: '', dueOn: '', installmentId: null, note: '' }); }
-    /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open, milestone?.id]);
+    }, [open, milestone?.id]);
   const errors = fieldErrors(save.error);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -98,7 +96,6 @@ function MilestoneDialog({ projectId, contracts, milestone, used, onClose }: { p
   );
 }
 
-/** 409 "Mốc còn N việc chưa xong" (TEST-276): server trả `openTasks` + `tasks` (≤ 10 việc đầu). */
 function openTasksConflict(err: unknown): { openTasks: number; tasks: IMilestoneOpenTask[] } | null {
   if (!(err instanceof ApiError) || err.status !== 409) return null;
   const x = err.problem as { openTasks?: number; tasks?: IMilestoneOpenTask[] };
@@ -109,12 +106,10 @@ function AcceptDialog({ projectId, milestone, onClose }: { projectId: string; mi
   const [date, setDate] = useState(todayVn());
   const [note, setNote] = useState('');
   const [files, setFiles] = useState<File[]>([]);
-  // Tệp biên bản / ảnh (TEST-277): tải lên khi bấm nghiệm thu (vé + PUT S3) rồi gửi uploadIds cùng lệnh nghiệm thu; bấm lại sau 409 thì tải lại (vé cũ tự dọn sau 24 giờ).
   const run = useProjectMutation(async (a: { id: string; force: boolean }) =>
     projectApi.acceptMilestone(a.id, date, note || null, a.force, await uploadAll(files, (f) => projectApi.createMilestoneUpload(a.id, f))));
-  useEffect(() => { if (milestone) { run.reset(); setDate(todayVn()); setNote(''); setFiles([]); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [milestone?.id]);
+  useEffect(() => { if (milestone) { run.reset(); setDate(todayVn()); setNote(''); setFiles([]); } }, [milestone?.id]);
   const errors = fieldErrors(run.error);
-  // Cảnh báo việc còn mở: danh sách lấy từ việc của dự án (đã có cache ở trang dự án); server trả 409 (dữ liệu đã đổi) → dùng danh sách của server.
   const tasks = useTasks(projectId, !!milestone && milestone.tasksOpen > 0).data;
   const conflict = openTasksConflict(run.error);
   const openList = conflict?.tasks ?? (tasks ?? []).filter((t) => t.milestoneId === milestone?.id && !t.done).map((t) => ({ code: t.code, title: t.title }));

@@ -20,7 +20,6 @@ import { useAgentTranscripts, useDownloadAgentTranscript } from '../../hooks/use
 import type { AgentTranscriptKind, IAgentTranscript, IAgentTranscriptFilter } from '../../types/agentTranscript.types';
 import { formatBytes, summaryPreview, TRANSCRIPT_KIND_LABEL } from '../../utils/agentTranscript';
 
-// Bảng xem nội dung (TEST-197) tải lười: chỉ khi bấm "Xem".
 const AgentTranscriptViewer = lazy(() => import('../agent-transcript-viewer'));
 
 const KINDS: AgentTranscriptKind[] = ['task', 'chat', 'meeting'];
@@ -39,7 +38,6 @@ const COLUMNS: ColumnDef[] = [
 
 interface TranscriptSearch { bot?: string; tkind?: string }
 
-/** Bộ lọc trên URL (`?tab=transcripts&bot=<userId>&tkind=task`) — tên riêng để không lẫn với bộ lọc tab "Mức dùng AI". */
 function useTranscriptFilter() {
   const search = useSearch({ strict: false }) as TranscriptSearch;
   const navigate = useNavigate();
@@ -60,7 +58,6 @@ function useTranscriptFilter() {
   return { filter, set };
 }
 
-/** Ô chọn bot: chỉ tài khoản bot trong danh bạ; "Tất cả" = mọi bot. */
 function BotPicker({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
   const employees = useEmployees();
   const options = useMemo<SearchOption[]>(() => [
@@ -82,10 +79,6 @@ function downloadError(err: unknown) {
   return errorMessage(err, 'Không tải được transcript');
 }
 
-/**
- * Kết nối AI → tab "Transcript agent" (TEST-145, chỉ admin / HR): transcript phiên agent lưu trên cloud (TEST-144, 90 ngày),
- * lọc theo bot + loại (lưu trên URL), BE phân trang; xem đủ bản bàn giao; tải về `.jsonl.gz`. Quyền thật ở back-end.
- */
 export function AgentTranscriptTab() {
   const { filter, set } = useTranscriptFilter();
   const pg = usePageState('agent-transcripts', JSON.stringify(filter));
@@ -96,7 +89,6 @@ export function AgentTranscriptTab() {
   const [viewing, setViewing] = useState<IAgentTranscript | null>(null);
   const v = cols.show;
   const span = cols.span(1);
-  // Lỗi (cả khi đổi bộ lọc mà còn dữ liệu cũ giữ chỗ) → báo lỗi thay vì để người xem tưởng danh sách cũ là kết quả mới.
   const rows = list.isError ? [] : (list.data?.items ?? []);
   const filtered = !!(filter.userId || filter.kind);
 

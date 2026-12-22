@@ -2,18 +2,16 @@ using OfficeHub.Modules.Projects.Domain;
 
 namespace OfficeHub.Modules.Projects.Tests;
 
-/// <summary>Chia sẻ công khai trang sổ tay có thời hạn (TEST-228) + phạm vi toàn bộ sổ tay / chọn nhiều trang (TEST-230).</summary>
 public class WikiShareRulesTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 25, 3, 0, 0, TimeSpan.Zero);
-    // Hết ngày giờ Việt Nam (UTC+7) = 0 giờ hôm sau giờ VN
     private static DateTimeOffset EndOfDay(DateOnly d) => new DateTimeOffset(d.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(7)).ToUniversalTime();
 
     [Theory]
     [InlineData(false, true, null)]
-    [InlineData(true, true, 403)]   // token AI dù là quản lý
+    [InlineData(true, true, 403)]
     [InlineData(true, false, 403)]
-    [InlineData(false, false, 403)] // thành viên thường
+    [InlineData(false, false, 403)]
     public void ManageDenial(bool byToken, bool canManage, int? status) =>
         Assert.Equal(status, WikiShareRules.ManageDenial(canManage, byToken)?.Status);
 
@@ -23,9 +21,9 @@ public class WikiShareRulesTests
 
     [Theory]
     [InlineData(true, false, false, true)]
-    [InlineData(false, true, false, true)]  // người tạo (đã không còn là quản lý) vẫn xem nhật ký
+    [InlineData(false, true, false, true)]
     [InlineData(false, false, false, false)]
-    [InlineData(true, true, true, false)]   // token AI
+    [InlineData(true, true, true, false)]
     public void CanSeeViews(bool canManage, bool isCreator, bool byToken, bool expected) =>
         Assert.Equal(expected, WikiShareRules.CanSeeViews(canManage, isCreator, byToken));
 
@@ -58,20 +56,19 @@ public class WikiShareRulesTests
     {
         var (at, err) = WikiShareRules.ExpiresAt(null, new DateOnly(2026, 12, 1), Now, EndOfDay);
         Assert.Null(err);
-        Assert.Equal(new DateTimeOffset(2026, 12, 1, 17, 0, 0, TimeSpan.Zero), at); // 0 giờ 2/12 giờ VN
+        Assert.Equal(new DateTimeOffset(2026, 12, 1, 17, 0, 0, TimeSpan.Zero), at);
     }
 
     [Fact]
     public void ExpiresAt_today_allowed_past_not()
     {
-        Assert.NotNull(WikiShareRules.ExpiresAt(null, new DateOnly(2026, 11, 25), Now, EndOfDay).At); // hết hôm nay vẫn sau now
+        Assert.NotNull(WikiShareRules.ExpiresAt(null, new DateOnly(2026, 11, 25), Now, EndOfDay).At);
         Assert.NotNull(WikiShareRules.ExpiresAt(null, new DateOnly(2026, 11, 24), Now, EndOfDay).Error);
     }
 
     [Fact]
     public void ExpiresAt_max_90_days()
     {
-        // now = 10 giờ 25/11 giờ VN; now + 90 ngày = 10 giờ 23/2. Hết ngày 22/2 (0 giờ 23/2) → được; hết ngày 23/2 → quá
         Assert.Null(WikiShareRules.ExpiresAt(null, new DateOnly(2027, 2, 22), Now, EndOfDay).Error);
         Assert.Equal("Hạn tối đa 90 ngày", WikiShareRules.ExpiresAt(null, new DateOnly(2027, 2, 23), Now, EndOfDay).Error);
     }
@@ -92,11 +89,11 @@ public class WikiShareRulesTests
 
     [Theory]
     [InlineData(1, false, true, true, WikiShareState.Active)]
-    [InlineData(-1, false, true, true, WikiShareState.Gone)]  // hết hạn
-    [InlineData(0, false, true, true, WikiShareState.Gone)]   // đúng lúc hết hạn
-    [InlineData(1, true, true, true, WikiShareState.Gone)]    // thu hồi
-    [InlineData(1, false, false, true, WikiShareState.Gone)]  // dự án đóng
-    [InlineData(1, false, true, false, WikiShareState.Gone)]  // mọi trang được chọn đã xoá
+    [InlineData(-1, false, true, true, WikiShareState.Gone)]
+    [InlineData(0, false, true, true, WikiShareState.Gone)]
+    [InlineData(1, true, true, true, WikiShareState.Gone)]
+    [InlineData(1, false, false, true, WikiShareState.Gone)]
+    [InlineData(1, false, true, false, WikiShareState.Gone)]
     public void State(int hours, bool revoked, bool active, bool root, WikiShareState expected) =>
         Assert.Equal(expected, WikiShareRules.State(Now.AddHours(hours), revoked ? Now : null, Now, active, root));
 
@@ -115,11 +112,11 @@ public class WikiShareRulesTests
     public void UnlockBlocked(int ip, int link, bool expected) => Assert.Equal(expected, WikiShareRules.UnlockBlocked(ip, link));
 
     [Theory]
-    [InlineData(true, false, null, true)]       // mở lần đầu
-    [InlineData(false, true, null, true)]       // thiết bị mới
-    [InlineData(false, false, null, false)]     // thiết bị cũ
-    [InlineData(false, true, -30, false)]       // thiết bị mới nhưng vừa báo 30 phút trước
-    [InlineData(false, true, -60, true)]        // đủ 1 giờ
+    [InlineData(true, false, null, true)]
+    [InlineData(false, true, null, true)]
+    [InlineData(false, false, null, false)]
+    [InlineData(false, true, -30, false)]
+    [InlineData(false, true, -60, true)]
     public void ShouldNotify(bool first, bool newDevice, int? notifiedMinutesAgo, bool expected) =>
         Assert.Equal(expected, WikiShareRules.ShouldNotify(first, newDevice, notifiedMinutesAgo is { } m ? Now.AddMinutes(m) : null, Now));
 
@@ -150,13 +147,12 @@ public class WikiShareRulesTests
     {
         var r = WikiShareRules.SharedPages(WikiShareRules.ScopePages, Sel((Root, true)), Tree);
         Assert.Equal([Root, A, A1, B], Ids(r));
-        Assert.Null(r[0].ParentId); // trang chọn đứng ở gốc của bản chia sẻ
+        Assert.Null(r[0].ParentId);
         Assert.Equal(Root, r.Single(x => x.Id == A).ParentId);
     }
 
     [Fact]
     public void SharedPages_deleted_parent_hides_subtree() =>
-        // A đã xoá mềm → không có trong danh sách → A1 cũng ẩn
         Assert.Equal([Root, B], Ids(WikiShareRules.SharedPages(WikiShareRules.ScopePages, Sel((Root, true)), Tree.Where(x => x.Id != A).ToList())));
 
     [Fact]
@@ -178,7 +174,6 @@ public class WikiShareRulesTests
     [Fact]
     public void SharedPages_scattered_pages_attach_to_nearest_shared_ancestor()
     {
-        // Chọn Root (không kèm con), A1 (cháu, A không chọn) và Other ở nhánh khác → A1 nối thẳng vào Root, Other đứng ở gốc.
         var r = WikiShareRules.SharedPages(WikiShareRules.ScopePages, Sel((A1, false), (Other, false), (Root, false)), Tree);
         Assert.Equal([Other, Root, A1], Ids(r));
         Assert.Null(r.Single(x => x.Id == Other).ParentId);
@@ -202,19 +197,17 @@ public class WikiShareRulesTests
         var withKids = WikiShareRules.SharedPages(WikiShareRules.ScopePages, Sel((A, true)), later);
         Assert.Equal([A, A1, c], Ids(withKids));
         Assert.Equal(A1, withKids.Single(x => x.Id == c).ParentId);
-        // Không kèm con → trang con mới không hiện
         Assert.Equal([A], Ids(WikiShareRules.SharedPages(WikiShareRules.ScopePages, Sel((A, false)), later)));
     }
 
     [Fact]
     public void SharedPages_selected_page_under_deleted_ancestor_hidden() =>
-        // A1 được chọn nhưng A (cha) đã xoá mềm → A1 không còn trong sổ tay → không hiện
         Assert.Equal([B], Ids(WikiShareRules.SharedPages(WikiShareRules.ScopePages, Sel((A1, true), (B, false)), Tree.Where(x => x.Id != A).ToList())));
 
     [Theory]
-    [InlineData("pages", 0, false)] // mọi trang chọn đã xoá → 410
+    [InlineData("pages", 0, false)]
     [InlineData("pages", 2, true)]
-    [InlineData("all", 0, true)]    // sổ tay trống: cây rỗng, không 410
+    [InlineData("all", 0, true)]
     public void HasContent(string scope, int count, bool expected) => Assert.Equal(expected, WikiShareRules.HasContent(scope, count));
 
     [Fact]

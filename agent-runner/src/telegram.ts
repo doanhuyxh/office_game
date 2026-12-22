@@ -1,4 +1,4 @@
-/** Telegram Bot API tối thiểu (fetch): getMe, getUpdates (long polling), sendMessage. URL có token → không bao giờ log URL. */
+/* URL của Telegram Bot API chứa token → không bao giờ log URL. */
 export interface TgMessage {
   message_id: number;
   chat: { id: number; type: string };
@@ -39,7 +39,6 @@ export class TelegramClient {
     return this.call<{ id: number; username: string; is_bot: boolean }>('getMe', {});
   }
 
-  /** Long polling 50 giây; chỉ nhận message. */
   getUpdates(offset: number) {
     return this.call<TgUpdate[]>('getUpdates', { offset, timeout: 50, allowed_updates: ['message'] }, 65_000);
   }

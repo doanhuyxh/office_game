@@ -19,11 +19,6 @@ public sealed record AttachmentUploadRequest(AttachmentOwner OwnerType, Guid Own
 public sealed record AttachmentUploadDto(Guid Id, string UploadUrl, string ContentType, DateTimeOffset ExpiresAt);
 public sealed record AttachmentUrlDto(string Url);
 
-/// <summary>
-/// Chứng từ của dòng sổ / đề nghị chi: xin link (presigned PUT, S3 <c>finance/</c>) → trình duyệt tải thẳng → xác nhận (HEAD kiểm tra kích thước).
-/// Dòng sổ: Xem tài chính đọc, Ghi sổ thêm / xoá (dòng còn hiệu lực; kỳ đã khoá thì không xoá). Đề nghị chi: người gửi + quản lý trực tiếp + Xem tài chính đọc;
-/// người gửi thêm / xoá khi chưa chi, Ghi sổ luôn được. Dòng sổ sinh từ đề nghị chi hiện cả chứng từ của đề nghị (chỉ đọc ở đó).
-/// </summary>
 internal static class AttachmentEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -35,7 +30,6 @@ internal static class AttachmentEndpoints
         g.MapDelete("/attachments/{id:guid}", DeleteAsync);
     }
 
-    /// <param name="Locked">Dòng sổ trong kỳ đã khoá: vẫn thêm được chứng từ, không xoá.</param>
     private sealed record Access(bool Found, bool Read, bool Write, string? WhyNot, bool Locked = false);
 
     private static async Task<Access> AccessAsync(AttachmentOwner type, Guid ownerId, ClaimsPrincipal user, FinanceDbContext db, IFinanceAccess finance,
@@ -66,7 +60,6 @@ internal static class AttachmentEndpoints
     private static AttachmentDto ToDto(FinanceAttachment a, bool canDelete) =>
         new(a.Id, a.OwnerType, a.OwnerId, a.FileName, a.ContentType, a.Size, a.CreatedAt, a.CreatedByName, canDelete);
 
-    /// <summary>Chứng từ của một dòng sổ / đề nghị chi. Dòng sổ chi theo đề nghị → kèm chứng từ của đề nghị (không xoá được từ đây).</summary>
     private static async Task<Results<Ok<List<AttachmentDto>>, NotFound>> ListAsync(AttachmentOwner ownerType, Guid ownerId, ClaimsPrincipal user, FinanceDbContext db,
         IFinanceAccess finance, IEmployeeDirectory dir, CancellationToken ct)
     {
@@ -96,9 +89,8 @@ internal static class AttachmentEndpoints
             val.Add("fileName", $"Tối đa {AttachmentRules.MaxPerOwner} chứng từ");
         if (val.Failed) return val.Problem();
         var now = clock.Now;
-        // Dọn link bỏ dở (> 1 ngày chưa xác nhận) — chỉ xoá dòng, file mồ côi (nếu có) để lại.
         await db.Attachments.Where(a => !a.Ready && a.CreatedAt < now.AddDays(-1)).ExecuteDeleteAsync(ct);
-        var contentType = FileTypes.ContentTypeFor(name); // TEST-13: theo đuôi, không tin trình duyệt
+        var contentType = FileTypes.ContentTypeFor(name);
         var a = new FinanceAttachment
         {
             OwnerType = r.OwnerType, OwnerId = r.OwnerId, FileName = name, ContentType = contentType, Size = r.Size, CreatedAt = now,
@@ -111,14 +103,12 @@ internal static class AttachmentEndpoints
             now + AttachmentRules.UploadUrlTtl));
     }
 
-    /// <summary>Trình duyệt đã PUT xong → kiểm tra file có thật trên S3 và không vượt 20 MB.</summary>
     private static async Task<Results<Ok<AttachmentDto>, NotFound, ValidationProblem, ProblemHttpResult>> ConfirmAsync(Guid id, ClaimsPrincipal user, FinanceDbContext db,
         IFileStorage files, CancellationToken ct)
     {
         var a = await db.Attachments.FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt == null, ct);
         if (a is null || a.CreatedByUserId != user.GetUserId()) return TypedResults.NotFound();
         if (a.Ready) return TypedResults.Ok(ToDto(a, true));
-        // TEST-13: chép key tạm → key chính rồi kiểm cỡ + chữ ký trên bản đã chép (link PUT còn hạn không thay được chứng từ đã xác nhận)
         var check = await files.PromoteUploadAsync(a.FileKey, a.FileName, ct);
         if (check.Error is { } bad)
         {
@@ -147,7 +137,6 @@ internal static class AttachmentEndpoints
         var a = await db.Attachments.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.Ready && x.DeletedAt == null, ct);
         if (a is null) return TypedResults.NotFound();
         var acc = await AccessAsync(a.OwnerType, a.OwnerId, user, db, finance, dir, ct);
-        // Chứng từ của đề nghị chi cũng đọc được qua dòng sổ đã chi → người có quyền Xem tài chính đã được tính trong AccessAsync(Expense).
         if (!acc.Read) return TypedResults.NotFound();
         return TypedResults.Ok(new AttachmentUrlDto(await files.GetDownloadUrlAsync(a.FileKey, a.FileName, download != true && AttachmentRules.IsInline(a.ContentType),
             TimeSpan.FromMinutes(10))));
@@ -168,7 +157,6 @@ internal static class AttachmentEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Số chứng từ (đã xác nhận, chưa xoá) theo chủ sở hữu — cho cột đếm ở danh sách.</summary>
     internal static async Task<Dictionary<Guid, int>> CountsAsync(FinanceDbContext db, IReadOnlyCollection<Guid> ownerIds, CancellationToken ct) =>
         ownerIds.Count == 0 ? [] : await db.Attachments.AsNoTracking().Where(a => ownerIds.Contains(a.OwnerId) && a.Ready && a.DeletedAt == null)
             .GroupBy(a => a.OwnerId).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, ct);

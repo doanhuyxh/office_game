@@ -1,4 +1,3 @@
-/** Thời gian còn lại dạng "23:59:05" / "14:05" (≤ 0 → "0:00"). */
 export function formatRemaining(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(total / 3600);

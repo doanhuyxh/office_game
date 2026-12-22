@@ -21,19 +21,14 @@ internal sealed class SalesClock(TimeProvider clock, IOptions<OfficeSettings> of
     public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), _tz).DateTime);
 }
 
-/// <param name="Employee">null = tài khoản không có hồ sơ / đã nghỉ (chỉ thấy gì nếu có quyền Xem tài chính — thực tế không có).</param>
-/// <param name="Owners">Người phụ trách mà người này được thấy: bản thân + cấp dưới (trực tiếp / gián tiếp). Bỏ qua khi <see cref="SeeAll"/>.</param>
 internal sealed record SalesViewer(Guid UserId, string Name, EmployeeRef? Employee, FinancePermission Finance, IReadOnlySet<Guid> Owners)
 {
-    /// <summary>Người có quyền Xem tài chính (giám đốc, kế toán) thấy mọi khách / hợp đồng / công nợ.</summary>
     public bool SeeAll => Finance.Has(FinancePermission.View);
     public bool CanSee(Guid ownerEmployeeId) => SeeAll || Owners.Contains(ownerEmployeeId);
-    /// <summary>Sửa: người phụ trách, quản lý (trực tiếp / gián tiếp) của họ, hoặc Quản trị tài chính.</summary>
     public bool CanEdit(Guid ownerEmployeeId) => Owners.Contains(ownerEmployeeId) || Finance.Has(FinancePermission.Admin);
     public bool CanCollect => Finance.Has(FinancePermission.Record);
 }
 
-/// <summary>Phân quyền module Sales — MỌI kiểm tra đi qua đây. Không theo vai trò admin / hr (chủ dự án: tiền chỉ giám đốc + kế toán + người phụ trách).</summary>
 internal sealed class SalesAccess(IEmployeeDirectory dir, IFinanceAccess finance)
 {
     private SalesViewer? _viewer;
@@ -54,7 +49,6 @@ internal sealed class SalesAccess(IEmployeeDirectory dir, IFinanceAccess finance
         return _viewer = new SalesViewer(uid, user.FindFirstValue(ClaimNames.FullName) ?? user.Identity?.Name ?? "?", emp, await finance.GetAsync(uid, ct), owners);
     }
 
-    /// <summary>Mọi nhân viên (cả đã nghỉ) theo Id — gắn tên người phụ trách.</summary>
     public async Task<IReadOnlyDictionary<Guid, EmployeeRef>> EmployeesAsync(CancellationToken ct) =>
         _employees ??= (await dir.ListEmployedAsync(new DateOnly(2000, 1, 1), new DateOnly(2200, 1, 1), ct)).DistinctBy(e => e.Id).ToDictionary(e => e.Id);
 
@@ -62,7 +56,6 @@ internal sealed class SalesAccess(IEmployeeDirectory dir, IFinanceAccess finance
         (await EmployeesAsync(ct)).TryGetValue(employeeId, out var e) ? e.FullName : "(không rõ)";
 }
 
-/// <summary>Số đã thu của đợt = tổng các lần thu mà dòng sổ Finance còn hiệu lực (kế toán huỷ dòng sổ → tự trừ, không cần sự kiện).</summary>
 internal sealed class CollectedCalculator(IFinanceLedger ledger)
 {
     public const string SourceType = "sales_collection";
@@ -78,10 +71,6 @@ internal sealed class CollectedCalculator(IFinanceLedger ledger)
         [.. (await ledger.ActiveSourcesAsync(SourceType, cols.Select(c => c.Id).ToList(), ct)).Keys];
 }
 
-/// <summary>
-/// Mỗi giờ (host Api, một instance): nhắc đợt thu sắp đến hạn (≤ 7 ngày, một lần) / đến hạn hôm nay (một lần) / quá hạn (mỗi thứ Hai)
-/// → người phụ trách hợp đồng + người có quyền Ghi sổ; nhắc việc chăm sóc khách đến hẹn hôm nay → người tạo.
-/// </summary>
 internal sealed class SalesReminderJob(IServiceScopeFactory scopes, ILogger<SalesReminderJob> log, JobMonitor monitor) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
@@ -144,7 +133,6 @@ internal sealed class SalesReminderJob(IServiceScopeFactory scopes, ILogger<Sale
             await db.SaveChangesAsync(ct);
         }
 
-        // Việc chăm sóc khách đến hẹn hôm nay (hoặc đã quá mà chưa nhắc).
         var follow = await db.Activities.Where(a => a.NextActionOn != null && a.NextActionOn <= today && a.NextActionRemindedAt == null).OrderBy(a => a.NextActionOn).ThenBy(a => a.Id).Take(500).ToListAsync(ct);
         var custNames = await db.Customers.AsNoTracking().Where(c => follow.Select(f => f.CustomerId).Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Name, ct);
         foreach (var a in follow)

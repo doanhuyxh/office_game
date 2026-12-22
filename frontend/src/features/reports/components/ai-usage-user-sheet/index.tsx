@@ -10,7 +10,6 @@ import { AiUsageStats } from '../ai-usage-stats';
 
 export interface AiUsagePerson { userId: string; name: string; departmentName: string | null }
 
-/** Chi tiết sử dụng AI của một người trong kỳ: số liệu, theo ngày, tool, ứng dụng, IP + nhật ký từng request. */
 export function AiUsageUserSheet({ person, filter, onClose }: { person: AiUsagePerson | null; filter: IAiUsageFilter; onClose: () => void }) {
   const { data, isLoading } = useAiUsage(filter, person?.userId ?? null, !!person);
   return (

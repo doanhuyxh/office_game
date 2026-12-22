@@ -4,10 +4,6 @@ using OfficeHub.Mcp.Infrastructure;
 
 namespace OfficeHub.Mcp.Tests;
 
-/// <summary>
-/// Bot không chạy qua agent-runner tự phát sự kiện "tool" + session_start / session_end vào luồng hoạt động (TEST-96);
-/// runner đang hoạt động (presence / /mcp/activity trong 5 phút) → không phát.
-/// </summary>
 public class BotToolFeedTests
 {
     private sealed class FakeTimeProvider(DateTimeOffset now) : TimeProvider
@@ -33,7 +29,6 @@ public class BotToolFeedTests
         Assert.Equal("Chi tiết việc", first[1].Title);
         Assert.Equal("get_task TEST-5", first[1].Text);
         Assert.True(first[1].Ok);
-        // Không gửi gì ngoài tiêu đề + tên tool + mã việc
         Assert.Null(first[1].Path);
         Assert.Null(first[1].Diff);
         Assert.Null(first[1].Output);
@@ -52,14 +47,13 @@ public class BotToolFeedTests
     {
         var clock = new FakeTimeProvider(T0);
         var feed = new BotToolFeed(clock);
-        Assert.NotNull(feed.OnToolCall(Bot, "get_task", "Chi tiết việc", null, null, ok: true)); // phiên tự mở
+        Assert.NotNull(feed.OnToolCall(Bot, "get_task", "Chi tiết việc", null, null, ok: true));
 
-        feed.RunnerSeen(Bot); // runner báo presence / gửi /mcp/activity
+        feed.RunnerSeen(Bot);
         Assert.Null(feed.OnToolCall(Bot, "get_task", "Chi tiết việc", null, null, ok: true));
         clock.Now = T0.AddMinutes(BotWork.TaskWindowMinutes + 1);
-        Assert.Empty(feed.Sweep()); // phiên tự mở đã bị bỏ khi runner xuất hiện → không có session_end đè lên đệm của runner
+        Assert.Empty(feed.Sweep());
 
-        // Hết hiệu lực 5 phút (tính từ lần runner báo) → tự phát lại, mở phiên mới
         clock.Now = T0.AddMinutes(BotActivityRoute.OnlineMinutes + BotWork.TaskWindowMinutes + 2);
         var events = feed.OnToolCall(Bot, "get_task", "Chi tiết việc", null, null, ok: true);
         Assert.NotNull(events);
@@ -74,17 +68,16 @@ public class BotToolFeedTests
         feed.OnToolCall(Bot, "get_task", "Chi tiết việc", "TEST-5 · Sửa lỗi", "TEST-5", ok: true);
 
         clock.Now = T0.AddMinutes(BotWork.TaskWindowMinutes - 1);
-        Assert.Empty(feed.Sweep()); // chưa hết cửa sổ
-        feed.OnToolCall(Bot, "list_my_tasks", "Việc của tôi", null, null, ok: true); // đụng tool → tính lại
+        Assert.Empty(feed.Sweep());
+        feed.OnToolCall(Bot, "list_my_tasks", "Việc của tôi", null, null, ok: true);
 
         clock.Now = clock.Now.AddMinutes(BotWork.TaskWindowMinutes);
         var ended = Assert.Single(feed.Sweep());
         Assert.Equal(Bot, ended.UserId);
         Assert.Equal(BotActivityFeedRoute.SessionEnd, ended.Event.Kind);
-        Assert.Equal("TEST-5 · Sửa lỗi", ended.Event.Task); // giữ việc gần nhất đã biết
-        Assert.Empty(feed.Sweep()); // đã quên phiên
+        Assert.Equal("TEST-5 · Sửa lỗi", ended.Event.Task);
+        Assert.Empty(feed.Sweep());
 
-        // Lần gọi tool sau đó mở phiên mới
         var events = feed.OnToolCall(Bot, "get_task", "Chi tiết việc", null, null, ok: true);
         Assert.NotNull(events);
         Assert.Equal(BotActivityFeedRoute.SessionStart, events[0].Kind);
@@ -106,12 +99,10 @@ public class BotToolFeedTests
     public void Task_code_comes_only_from_task_argument()
     {
         Assert.Equal("TEST-5", BotPresenceReporter.TaskCodeOf("get_task", Args("task", " test-5 "), null));
-        // Tham số là id → lấy mã từ nhãn đã biết; nhãn mặc định "Việc" / chưa biết → bỏ
         var id = Guid.NewGuid().ToString();
         Assert.Equal("TEST-5", BotPresenceReporter.TaskCodeOf("get_task", Args("task", id), "TEST-5 · Sửa lỗi"));
         Assert.Null(BotPresenceReporter.TaskCodeOf("get_task", Args("task", id), "Việc"));
         Assert.Null(BotPresenceReporter.TaskCodeOf("get_task", Args("task", id), null));
-        // Tool không thao tác trên việc / không có tham số task → không có mã
         Assert.Null(BotPresenceReporter.TaskCodeOf("get_project", Args("project", "TEST"), null));
         Assert.Null(BotPresenceReporter.TaskCodeOf("list_my_tasks", null, "TEST-5 · Sửa lỗi"));
     }

@@ -13,10 +13,6 @@ import { fmtDate } from '../../utils/labels';
 
 const size = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
-/**
- * Chứng từ của dòng sổ / đề nghị chi: xem, tải, thêm (PDF, ảnh, Excel, Word, XML hoá đơn điện tử, zip — ≤ 20 MB), xoá (ẩn, file giữ lại).
- * Quyền do back-end quyết; <paramref name="canUpload"/> chỉ để ẩn nút.
- */
 export function AttachmentsDialog({ owner, title, canUpload, onClose }: {
   owner: { type: AttachmentOwner; id: string } | null; title: string; canUpload: boolean; onClose: () => void;
 }) {

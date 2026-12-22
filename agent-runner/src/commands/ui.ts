@@ -7,13 +7,11 @@ import { Store } from '../store';
 import { DEFAULT_UI_PORT, UiServer } from '../ui/server';
 import type { CliFlags, Command } from './context';
 
-/** Cổng giao diện web từ `--port` (mặc định {@link DEFAULT_UI_PORT}); sai → undefined. */
 export function uiPort(flags: CliFlags): number | undefined {
   const port = flags.port === undefined ? DEFAULT_UI_PORT : Number(flags.port);
   return Number.isInteger(port) && port > 0 && port < 65536 ? port : undefined;
 }
 
-/** Nối log runner vào luồng trực tiếp của giao diện web (một lần cho cả tiến trình). */
 let sinkAdded = false;
 export function feedLogsToUi() {
   if (sinkAdded) return;
@@ -21,10 +19,6 @@ export function feedLogsToUi() {
   addLogSink((level, msg, fields) => live.log(level, msg, fields));
 }
 
-/**
- * `ui [--port 7420]` (TEST-296): giao diện web khi runner TẮT — xem / sửa `agents.yaml`, doctor, lịch sử job, chi phí, dọn dẹp. Không nghe
- * Telegram, không chạy job. Lưu cấu hình → đọc lại ngay. Dừng bằng Ctrl+C.
- */
 export const ui: Command = async ({ config, store, runner, flags, configPath }) => {
   const port = uiPort(flags);
   if (!port) {

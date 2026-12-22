@@ -22,10 +22,6 @@ const STATUS: Record<string, { label: string; tone: StatusTone }> = {
 };
 const EVENT: Record<string, string> = { notification: 'Thông báo', 'chat.message': 'Tin nhắn 1-1', ping: 'Gửi thử' };
 
-/**
- * Webhook cá nhân ("đánh thức agent"): có thông báo mới hoặc tin nhắn 1-1 → OfficeHub POST JSON tới URL này, ký HMAC-SHA256.
- * Khoá ký chỉ hiện một lần lúc tạo / đổi khoá. Dùng cho tài khoản bot để agent khỏi phải hỏi định kỳ.
- */
 export function WebhookCard() {
   const qc = useQueryClient();
   const { data, isLoading } = useWebhook();

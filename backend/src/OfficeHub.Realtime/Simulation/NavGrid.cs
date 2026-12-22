@@ -1,10 +1,5 @@
 namespace OfficeHub.Realtime.Simulation;
 
-/// <summary>
-/// Lưới va chạm của văn phòng — PORT GIỐNG HỆT frontend/src/features/office/engine/navGrid.ts (phần dựng lưới + walkable).
-/// Test tests/OfficeHub.Realtime.Tests so sánh <see cref="ToText"/> với shared/office-map.grid.txt (do bản TS ghi ra).
-/// Dùng double (như số JS) để kết quả làm tròn trùng khớp.
-/// </summary>
 public sealed class NavGrid
 {
     public const double WallHalf = 0.05;
@@ -83,11 +78,9 @@ public sealed class NavGrid
     public (int I, int J) CellOf(double x, double z) => ((int)Math.Floor((x - _floor.X0) / G), (int)Math.Floor((z - _floor.Z0) / G));
     public (double X, double Z) Center(int i, int j) => (_floor.X0 + (i + 0.5) * G, _floor.Z0 + (j + 0.5) * G);
 
-    /// <summary>Hình tròn bán kính r đứng được không (tâm + 4 góc) — như fits() ở FE.</summary>
     public bool Fits(double x, double z, double r) =>
         Walkable(x, z) && Walkable(x - r, z - r) && Walkable(x + r, z - r) && Walkable(x - r, z + r) && Walkable(x + r, z + r);
 
-    /// <summary>Ô trống gần (x, z) nhất (loang theo vòng vuông) — như nearestFree() ở FE.</summary>
     public (int I, int J)? NearestFree(double x, double z)
     {
         var (si, sj) = CellOf(x, z);
@@ -98,7 +91,6 @@ public sealed class NavGrid
         return null;
     }
 
-    /// <summary>Đi thẳng a → b (hình tròn bán kính r) không vướng.</summary>
     public bool ClearLine((double X, double Z) a, (double X, double Z) b, double r)
     {
         var len = Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Z - a.Z) * (b.Z - a.Z));
@@ -111,10 +103,6 @@ public sealed class NavGrid
         return true;
     }
 
-    /// <summary>
-    /// A* 8 hướng (không cắt góc tường) → các điểm đi qua đã làm mượt; rỗng nếu không tới được. PORT GIỐNG findPath() ở
-    /// frontend/src/features/office/engine/navGrid.ts (bot đi bộ trên server — 2026-11-11).
-    /// </summary>
     public List<(double X, double Z)> FindPath(double fromX, double fromZ, double toX, double toZ, double radius = 0.22)
     {
         (int I, int J)? start = Walkable(fromX, fromZ) ? CellOf(fromX, fromZ) : NearestFree(fromX, fromZ);
@@ -145,7 +133,7 @@ public sealed class NavGrid
                     if (di == 0 && dj == 0) continue;
                     int ni = ci + di, nj = cj + dj;
                     if (!FreeCell(ni, nj)) continue;
-                    if (di != 0 && dj != 0 && (!FreeCell(ci + di, cj) || !FreeCell(ci, cj + dj))) continue; // không cắt góc
+                    if (di != 0 && dj != 0 && (!FreeCell(ci + di, cj) || !FreeCell(ci, cj + dj))) continue;
                     var next = Idx(ni, nj);
                     var tentative = gScore[cur] + (di != 0 && dj != 0 ? Math.Sqrt(2) : 1);
                     if (tentative < gScore[next]) { gScore[next] = tentative; came[next] = cur; open.Enqueue(next, tentative + H(ni, nj)); }
@@ -171,7 +159,6 @@ public sealed class NavGrid
         return path;
     }
 
-    /// <summary>'#' = chặn, '.' = trống, mỗi dòng một hàng z (giống NavGrid.toText ở FE).</summary>
     public string ToText()
     {
         var sb = new System.Text.StringBuilder();

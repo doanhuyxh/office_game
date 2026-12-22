@@ -16,7 +16,6 @@ using OfficeHub.Modules.Sales.Infrastructure;
 namespace OfficeHub.Modules.Sales.Features;
 
 public sealed record QuoteLineDto(Guid Id, int Order, string Description, string? Unit, decimal Quantity, long UnitPrice, long Amount, string? Group, string? Detail);
-/// <summary>Link tài liệu báo giá; <c>Kind</c> = doc / sheet / slide / other (<see cref="QuoteRules.LinkKind"/>).</summary>
 public sealed record QuoteLinkDto(string Url, string? Title, string Kind);
 public sealed record QuoteDto(Guid Id, string Code, long Number, int Version, Guid CustomerId, string CustomerName, Guid? OpportunityId, string Title, DateOnly IssuedOn,
     DateOnly ValidUntil, int VatRate, decimal DiscountPercent, long Subtotal, long Discount, long BeforeTax, long Vat, long Total, QuoteStatus Status, bool Expired,
@@ -24,7 +23,6 @@ public sealed record QuoteDto(Guid Id, string Code, long Number, int Version, Gu
 public sealed record QuoteVersionRef(Guid Id, int Version, QuoteStatus Status, long Total, DateTimeOffset CreatedAt);
 public sealed record QuoteDetail(QuoteDto Quote, List<QuoteLineDto> Lines, string? Terms, string? Note, Guid? BusinessLineId, Guid? ApprovalRequestId, string? ApprovalComment,
     DateTimeOffset? SentAt, DateOnly? DecidedOn, string? DecisionNote, bool CanEdit, bool NeedsApproval, decimal DiscountLimitPercent, List<QuoteVersionRef> Versions);
-/// <summary><c>Lines</c> rỗng → bắt buộc <c>Links</c> + <c>Subtotal</c> (Cộng nhập tay); có hạng mục thì <c>Subtotal</c> bị bỏ qua.</summary>
 public sealed record UpsertQuote(Guid CustomerId, string Title, DateOnly ValidUntil, int VatRate, List<QuoteLineInput> Lines, decimal DiscountPercent = 0,
     DateOnly? IssuedOn = null, Guid? OpportunityId = null, Guid? BusinessLineId = null, string? Terms = null, string? Note = null, List<QuoteLink>? Links = null,
     long? Subtotal = null);
@@ -33,11 +31,6 @@ public sealed record SalesSettingsDto(decimal QuoteDiscountLimitPercent, string?
     string? UpdatedByName);
 public sealed record SaveSalesSettings(decimal QuoteDiscountLimitPercent);
 
-/// <summary>
-/// Báo giá (giai đoạn 1): hạng mục × đơn giá, chiết khấu %, VAT, hiệu lực, phiên bản, xuất Word theo mẫu. Chiết khấu VƯỢT ngưỡng
-/// (<see cref="SalesSettings.QuoteDiscountLimitPercent"/>, Quản trị tài chính đặt, mặc định 15 %) → đơn <c>quote_discount</c> [Duyệt chi].
-/// Thấy / sửa như khách hàng (người phụ trách khách + quản lý của họ; Xem tài chính thấy hết). Không PDF (chỉ .docx / .xlsx).
-/// </summary>
 internal static class QuoteEndpoints
 {
     private const string DocxType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -166,7 +159,7 @@ internal static class QuoteEndpoints
             Apply(q, r, issued);
             db.Quotes.Add(q);
             try { await db.SaveChangesAsync(ct); }
-            catch (DbUpdateException) when (attempt < 3) { db.Quotes.Remove(q); continue; } // tạo đồng thời → số trùng
+            catch (DbUpdateException) when (attempt < 3) { db.Quotes.Remove(q); continue; }
             return TypedResults.Created($"/api/sales/quotes/{q.Id}", q.Id);
         }
     }
@@ -190,7 +183,6 @@ internal static class QuoteEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Chốt nháp: chiết khấu trong ngưỡng → Sẵn sàng; vượt ngưỡng → gửi duyệt [Duyệt chi] (người gửi phải có hồ sơ nhân viên).</summary>
     private static async Task<Results<Ok<QuoteDto>, NotFound, ProblemHttpResult>> SubmitAsync(Guid id, ClaimsPrincipal user, SalesDbContext db, SalesAccess access,
         IApprovalService approvals, SalesClock clock, CancellationToken ct)
     {
@@ -239,7 +231,6 @@ internal static class QuoteEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Khách đồng ý / từ chối. Đồng ý → lập hợp đồng bán từ báo giá (POST /contracts với quoteId).</summary>
     private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> ResultAsync(Guid id, QuoteResult r, ClaimsPrincipal user,
         SalesDbContext db, SalesAccess access, SalesClock clock, CancellationToken ct)
     {
@@ -256,7 +247,6 @@ internal static class QuoteEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Phiên bản mới: chép thành Nháp (số giữ nguyên, phiên bản + 1); bản cũ → "Đã thay".</summary>
     private static async Task<Results<Created<Guid>, NotFound, ProblemHttpResult>> ReviseAsync(Guid id, ClaimsPrincipal user, SalesDbContext db, SalesAccess access,
         SalesClock clock, CancellationToken ct)
     {
@@ -296,7 +286,6 @@ internal static class QuoteEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>File Word theo mẫu công ty (nếu có) hoặc mẫu mặc định. Người liên hệ = liên hệ chính của khách.</summary>
     private static async Task<Results<FileContentHttpResult, NotFound, ProblemHttpResult>> ExportAsync(Guid id, ClaimsPrincipal user, SalesDbContext db, SalesAccess access,
         IFileStorage storage, CancellationToken ct)
     {
@@ -321,7 +310,6 @@ internal static class QuoteEndpoints
         }
     }
 
-    /// <summary>File Excel bố cục cố định theo mẫu báo giá công ty (<see cref="QuoteWorkbook"/>): mục A, B… theo nhóm, công thức tự tính, sheet Điều khoản.</summary>
     private static async Task<Results<FileContentHttpResult, NotFound, ProblemHttpResult>> ExportExcelAsync(Guid id, ClaimsPrincipal user, SalesDbContext db,
         SalesAccess access, CancellationToken ct)
     {
@@ -334,7 +322,6 @@ internal static class QuoteEndpoints
         return TypedResults.File(bytes, XlsxType, $"{QuoteRules.Code(q.Number, q.Version)}.xlsx");
     }
 
-    /// <summary>Báo giá soạn ở Google Docs / Sheets (không có hạng mục) — không sinh Word / Excel, tài liệu nằm ở link.</summary>
     private static ProblemHttpResult NoLinesProblem() => Problems.Conflict("Báo giá không có hạng mục — mở tài liệu báo giá ở link đính kèm");
 
     private static async Task<Ok<SalesSettingsDto>> SettingsAsync(ClaimsPrincipal user, SalesDbContext db, SalesAccess access, CancellationToken ct)
@@ -365,7 +352,6 @@ internal static class QuoteEndpoints
         return s;
     }
 
-    /// <summary>Mẫu Word riêng của công ty (HR hoặc Quản trị tài chính). Kiểm tra mở được + có ít nhất một trường.</summary>
     private static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> UploadTemplateAsync(IFormFile file, ClaimsPrincipal user, SalesDbContext db,
         SalesAccess access, IFileStorage storage, SalesClock clock, CancellationToken ct)
     {
@@ -397,7 +383,7 @@ internal static class QuoteEndpoints
         var v = await access.ViewerAsync(user, ct);
         if (!user.IsHr() && !v.Finance.Has(FinancePermission.Admin)) return CustomerEndpoints.Forbidden("Chỉ HR hoặc Quản trị tài chính đổi mẫu báo giá");
         var s = await RowForWriteAsync(db, ct);
-        s.QuoteTemplateKey = null; s.QuoteTemplateName = null; s.UpdatedAt = clock.Now; s.UpdatedByName = v.Name; // file cũ giữ trên S3
+        s.QuoteTemplateKey = null; s.QuoteTemplateName = null; s.UpdatedAt = clock.Now; s.UpdatedByName = v.Name;
         await db.SaveChangesAsync(ct);
         return TypedResults.NoContent();
     }

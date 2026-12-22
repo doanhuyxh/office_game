@@ -4,7 +4,6 @@ using OfficeHub.Mcp.Tools;
 
 namespace OfficeHub.Mcp.Tests;
 
-/// <summary>update_department_guide / update_position_guide: ghép nội dung (null = giữ, "none" = xoá), giới hạn độ dài, tìm chức vụ.</summary>
 public class OrgGuideToolsTests
 {
     [Fact]
@@ -24,7 +23,7 @@ public class OrgGuideToolsTests
     }
 
     [Fact]
-    public void Guide_note_depends_on_bot_account() // TEST-179: bot làm theo hướng dẫn vai trò, người thật giữ ghi chú "tham khảo"
+    public void Guide_note_depends_on_bot_account()
     {
         Assert.Equal(DirectoryTools.GuideNote, (string?)DirectoryTools.WithNote(new JsonObject(), isBot: false)!["_note"]);
         var bot = (string?)DirectoryTools.WithNote(new JsonObject(), isBot: true)!["_note"];
@@ -35,7 +34,7 @@ public class OrgGuideToolsTests
     }
 
     [Fact]
-    public void Limits_pinned() // Mcp không tham chiếu module Organization: OrgGuideTests khoá OrgGuide ở cùng giá trị
+    public void Limits_pinned()
         => Assert.Equal((2_000, 40_000), (OrgGuideTools.DescriptionMax, OrgGuideTools.GuideMax));
 
     [Fact]

@@ -5,7 +5,6 @@ using Microsoft.Extensions.Hosting;
 
 namespace OfficeHub.Modules.LaborContracts.Infrastructure;
 
-/// <summary>Chạy migration schema "contracts" khi khởi động (nếu Database__MigrateOnStartup=true).</summary>
 internal sealed class ContractsMigrator(IServiceProvider sp, IConfiguration config) : IHostedService
 {
     public async Task StartAsync(CancellationToken ct)

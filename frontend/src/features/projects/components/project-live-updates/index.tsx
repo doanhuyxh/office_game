@@ -7,10 +7,8 @@ import type { IProjectActivity, ITaskDetail } from '../../types/project.types';
 import { stateLabel } from '../../utils/labels';
 
 const INTERVAL = 5000;
-/** Quá từng này thay đổi của một dự án trong một lần hỏi → gộp thành một toast. */
 const GROUP_AFTER = 2;
 
-/** "🤖 Bot Thợ chuyển TEST-1 → Đang làm". */
 export function describeActivity(a: IProjectActivity): string {
   const who = `${a.byBot ? '🤖 ' : ''}${a.actorName}`;
   switch (a.kind) {
@@ -29,11 +27,6 @@ export function describeActivity(a: IProjectActivity): string {
   }
 }
 
-/**
- * Khoá cần làm mới khi có hoạt động mới (TEST-241 — thay cho invalidate cả tiền tố ['projects'], vốn tải lại mọi query dự án đang mở:
- * sổ tay, ngày công, tài chính, phụ lục…): mỗi dự án có hoạt động → chi tiết (đếm / tiến độ) + danh sách việc; mỗi việc → chi tiết việc + bình luận
- * (hộp thoại đang mở); thêm "việc của tôi" + danh sách dự án (đếm việc, tiến độ). Invalidate chỉ gọi lại query đang có người dùng, còn lại chỉ đánh dấu cũ.
- */
 export function liveUpdateKeys(items: Pick<IProjectActivity, 'projectId' | 'taskId'>[]): QueryKey[] {
   const projects = [...new Set(items.map((a) => a.projectId))];
   const tasks = [...new Set(items.map((a) => a.taskId).filter(Boolean))];
@@ -45,17 +38,11 @@ export function liveUpdateKeys(items: Pick<IProjectActivity, 'projectId' | 'task
   ];
 }
 
-/** Hộp thoại việc ĐANG MỞ của một dự án có hoạt động (vd việc nó chờ vừa xong / đổi phụ thuộc) — cũng làm mới phần "phải chờ" / "đang chờ việc này". */
 const openTaskOf = (projects: Set<string>) => ({
   predicate: (q: Query) => q.queryKey[0] === 'projects' && q.queryKey[1] === 'task' && q.getObserversCount() > 0
     && projects.has((q.state.data as ITaskDetail | undefined)?.task.projectId ?? ''),
 });
 
-/**
- * Theo dõi thay đổi ở các dự án (hỏi /api/projects/activity mỗi 5 giây khi tab đang mở, con trỏ thời gian, bỏ trùng theo id):
- * có thay đổi → làm mới đúng dữ liệu liên quan (`liveUpdateKeys`: bảng việc, chi tiết dự án, hộp thoại việc + bình luận, việc của tôi);
- * toast chỉ khi KHÔNG đang xem đúng dự án đó (ở trang khác / dự án khác) và mình là thành viên. Gắn một lần ở Header, không vẽ gì.
- */
 export function ProjectLiveUpdates() {
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -103,7 +90,6 @@ export function ProjectLiveUpdates() {
           }
         }
       } catch {
-        // mất mạng / hết phiên: thử lại lần sau
       } finally {
         running = false;
         if (!stopped) timer = setTimeout(() => void tick(), INTERVAL);

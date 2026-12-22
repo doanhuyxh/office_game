@@ -30,7 +30,6 @@ async function openDocument(rid: string, signed: boolean) {
   }
 }
 
-/** Ô vẽ chữ ký (chuột / cảm ứng / bút). Trả data URL PNG nền trong suốt, null khi chưa vẽ. */
 function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
@@ -46,7 +45,7 @@ function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) => void
     ctx.lineWidth = 2.2;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#1e3a8a'; // mực xanh — PNG in lên PDF nền trắng, không theo theme
+    ctx.strokeStyle = '#1e3a8a';
   }, []);
 
   const pos = (e: React.PointerEvent) => {
@@ -85,7 +84,6 @@ function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) => void
 
   return (
     <div className="grid gap-1">
-      {/* Màu cứng có chủ đích (TEST-318): vùng ký nền trắng + chữ xám đậm cố định — chữ ký in lên PDF nền trắng, cần tương phản như bản in. */}
       <div className="relative rounded-md border border-dashed bg-white">
         <canvas ref={canvas} className="h-40 w-full touch-none" data-testid="signature-pad"
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up} />
@@ -96,7 +94,6 @@ function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) => void
   );
 }
 
-/** Nhân viên ký: xem bản gốc → nhận OTP qua email → nhập OTP + vẽ chữ ký + đồng ý → ký. */
 export function SignDialog({ request, onClose }: { request: ISignRequest | null; onClose: () => void }) {
   const sendOtp = useSendOtp();
   const sign = useSignContract();
@@ -108,7 +105,7 @@ export function SignDialog({ request, onClose }: { request: ISignRequest | null;
 
   useEffect(() => {
     if (!request) { setOtp(''); setSignature(null); setAgree(false); setViewed(false); sendOtp.reset(); sign.reset(); }
-  }, [request]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [request]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -170,7 +167,6 @@ export function SignDialog({ request, onClose }: { request: ISignRequest | null;
   );
 }
 
-/** Banner cho nhân viên: hợp đồng đang chờ mình ký. */
 export function PendingSignBanner() {
   const { data = [] } = useSignRequests();
   const [open, setOpen] = useState<ISignRequest | null>(null);
@@ -190,7 +186,6 @@ export function PendingSignBanner() {
   );
 }
 
-/** Lịch sử yêu cầu ký của một hợp đồng (HR có thể huỷ yêu cầu đang chờ). */
 export function SignRequestList({ contractId, isHr }: { contractId: string; isHr: boolean }) {
   const { data = [] } = useSignRequests();
   const cancel = useCancelSignRequest();

@@ -24,7 +24,6 @@ import { formatSize, KIND, STATUS } from '../../utils/labels';
 import { uploadNewVersion } from '../../utils/upload';
 import { PromptDialog, type PromptSpec } from '../prompt-dialog';
 
-/** Đường dẫn đầy đủ của thư mục: "Hợp đồng / 2026". */
 export function folderOptions(folders: IFolder[]) {
   const byId = new Map(folders.map((f) => [f.id, f]));
   const path = (f: IFolder) => {
@@ -35,8 +34,6 @@ export function folderOptions(folders: IFolder[]) {
   return folders.map((f) => ({ value: f.id, label: path(f) })).sort((a, b) => a.label.localeCompare(b.label, 'vi'));
 }
 
-/** Chi tiết tài liệu (sheet bên phải): xem trước, tải về, sửa thông tin, phiên bản, vòng đời, nhật ký truy cập. */
-/** `onPresent` (văn phòng 3D, đang ở phòng có màn hình) → thêm nút "Chiếu lên màn hình phòng". */
 export function AssetSheet({ id, onClose, onPresent }: { id: string | null; onClose: () => void; onPresent?: (assetId: string) => void }) {
   const { data, isLoading, error } = useAsset(id);
   return (
@@ -50,7 +47,6 @@ export function AssetSheet({ id, onClose, onPresent }: { id: string | null; onCl
   );
 }
 
-/** Link mở chi tiết tài liệu trong app (`/documents?asset=<id>`) — người nhận vẫn phải đăng nhập + có quyền xem (kiểm ở back-end). */
 const copyLink = (assetId: string) =>
   navigator.clipboard.writeText(`${window.location.origin}${PATHS.documents}?asset=${assetId}`)
     .then(() => toast.success('Đã sao chép link tài liệu'), () => toast.error('Không sao chép được — thử lại'));
@@ -167,7 +163,6 @@ function Detail({ d, onClose, onPresent }: { d: IAssetDetail; onClose: () => voi
   );
 }
 
-/** Ai duyệt ban hành: trước khi gửi (theo người đang xem) hoặc đang chờ (theo người đã gửi) — để người tải lên biết cần nhắc ai. */
 function Approvers({ data }: { data: IApprovers }) {
   if (data.step === 'Self') return <p className="rounded-md border border-success/40 bg-success/5 p-3 text-sm" data-testid="asset-approvers">✅ {data.note}</p>;
   if (data.step === 'None') return <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground">{data.note}</p>;
@@ -194,7 +189,6 @@ function Approvers({ data }: { data: IApprovers }) {
   );
 }
 
-/** Xem trước ngay trong trang (ảnh, video, âm thanh, PDF, HTML dựng thật trong sandbox, văn bản thuần); loại khác chỉ tải về. Mỗi lần mở = 1 dòng "Xem" trong nhật ký. */
 function Preview({ assetId, version, protectedDoc }: { assetId: string; version: number; protectedDoc: boolean }) {
   const [file, setFile] = useState<IFileUrl | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -220,13 +214,8 @@ function Preview({ assetId, version, protectedDoc }: { assetId: string; version:
   return <div className="grid gap-1">{note}<iframe src={file.url} title={file.fileName} className={`${box} h-[60vh]`} /></div>;
 }
 
-/** Link bản xem HTML dựng thật do Api trả (FileAsync) — khác link S3 text/plain (HTML quá 20 MB / trợ lý AI). */
 const isHtmlPreview = (f: IFileUrl) => /^\/api\/documents\/assets\/[^/]+\/html\?/.test(f.url);
 
-/**
- * HTML dựng thật: Api gắn CSP sandbox (origin rỗng — script không đọc được cookie / dữ liệu app, chặn fetch ra ngoài, gửi form);
- * iframe sandbox là lớp hai. Màu nền trắng cố ý: trang HTML tự lo giao diện.
- */
 function HtmlPreview({ file, note, box }: { file: IFileUrl; note: React.ReactNode; box: string }) {
   return (
     <div className="grid gap-1">

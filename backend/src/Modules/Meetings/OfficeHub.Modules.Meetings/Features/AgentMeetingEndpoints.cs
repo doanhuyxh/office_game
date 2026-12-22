@@ -16,34 +16,21 @@ namespace OfficeHub.Modules.Meetings.Features;
 
 public sealed record OpenAgentMeetingRequest(string RoomId, string Topic, Guid ChairEmployeeId, Guid[]? BotIds);
 public sealed record AssignTurnRequest(Guid EmployeeId);
-/// <param name="IsSpeaking">Đang giữ lượt nói.</param>
-/// <param name="QueuePosition">Thứ tự trong hàng chờ lượt (1 = kế tiếp), null = không chờ.</param>
 public sealed record AgentMeetingBotDto(Guid EmployeeId, string Name, bool IsChair, bool IsSpeaking = false, int? QueuePosition = null);
-/// <param name="CurrentSpeakerEmployeeId">Bot đang giữ lượt (TEST-75); <paramref name="TurnDeadline"/> = quá giờ này chưa nói → coi như bỏ lượt.</param>
-/// <param name="IsMyTurn">Người gọi (token bot) đang giữ lượt.</param>
 public sealed record AgentMeetingDto(Guid Id, string RoomId, string RoomName, string Topic, AgentMeetingStatus Status, AgentMeetingEndReason? EndReason,
     Guid OpenedByEmployeeId, string OpenedByName, Guid ChairEmployeeId, IReadOnlyList<AgentMeetingBotDto> Bots, int TurnsUsed, int MaxTurns, int MaxMinutes,
     DateTimeOffset StartedAt, DateTimeOffset ExpiresAt, DateTimeOffset? EndedAt, string? EndedByName, bool CanStop,
     Guid? CurrentSpeakerEmployeeId = null, DateTimeOffset? TurnDeadline = null, bool IsMyTurn = false);
 
-/// <summary>Bot dự họp kèm mã / phòng ban / chức vụ — cho bot biết ai đang ngồi cùng (TEST-82, tool get_my_meeting).</summary>
 public sealed record AgentMeetingAttendeeDto(Guid EmployeeId, string Code, string Name, string? DepartmentName, string? PositionName, bool IsChair,
     bool IsSpeaking, int? QueuePosition);
-/// <summary>Phiên đang họp mà bot gọi đang dự (TEST-82). <paramref name="Session"/> null = không trong cuộc họp nào.</summary>
-/// <param name="ConversationId">Kênh chat của phòng họp (nơi phát biểu, read_chat); null = phòng chưa có kênh.</param>
 public sealed record MyAgentMeetingDto(AgentMeetingDto? Session, Guid? ConversationId, bool IsChair, IReadOnlyList<AgentMeetingAttendeeDto> Attendees);
 
-/// <param name="IsDefault">Chưa ai chỉnh — đang dùng giá trị mặc định.</param>
 public sealed record AgentMeetingSettingsDto(int MaxTurns, int MaxMinutes, bool IsDefault, DateTimeOffset? UpdatedAt, string? UpdatedByName,
     int DefaultMaxTurns, int DefaultMaxMinutes, int TurnsMin, int TurnsMax, int MinutesMin, int MinutesMax);
 public sealed record UpdateAgentMeetingSettings(int MaxTurns, int MaxMinutes);
-/// <summary>Tài khoản bot chọn được khi mở họp (TEST-83): nhân viên còn làm, tài khoản đang hoạt động gắn cờ bot.</summary>
 public sealed record AgentMeetingBotOptionDto(Guid EmployeeId, string Code, string Name, string? DepartmentName, string? PositionName, string? AvatarUrl);
 
-/// <summary>
-/// Phiên họp agent (TEST-74): người thật mở / dừng, bot chỉ xem phiên mình dự. Mở / dừng / cài đặt KHÔNG nằm trong allowlist token AI
-/// (<c>AccessTokenAuth</c>) và còn tự trả 403 cho token AI — bot không tự mở họp hay nới trần.
-/// </summary>
 internal static class AgentMeetingEndpoints
 {
     private const string AiForbidden = "Chỉ người thật mở / dừng cuộc họp agent trên web";
@@ -53,13 +40,13 @@ internal static class AgentMeetingEndpoints
     {
         var s = g.MapGroup("/sessions");
         s.MapGet("", ListAsync);
-        s.MapGet("/mine", MineAsync);                // TEST-82: phiên bot đang dự (tool MCP get_my_meeting)
+        s.MapGet("/mine", MineAsync);
         s.MapGet("/{id:guid}", GetAsync);
         s.MapPost("", OpenAsync);
         s.MapPost("/{id:guid}/stop", StopAsync);
-        s.MapPost("/{id:guid}/pass", PassAsync);     // TEST-75: bot giữ lượt bỏ lượt
-        s.MapPost("/{id:guid}/assign", AssignAsync); // TEST-75: bot chủ trì (đang giữ lượt) chỉ định người nói kế
-        g.MapGet("/agent-bots", BotOptionsAsync);    // TEST-83: danh sách bot cho hộp thoại "Họp với AI" (ngoài allowlist token AI)
+        s.MapPost("/{id:guid}/pass", PassAsync);
+        s.MapPost("/{id:guid}/assign", AssignAsync);
+        g.MapGet("/agent-bots", BotOptionsAsync);
 
         var cfg = g.MapGroup("/agent-settings").RequireAuthorization(AuthPolicies.Admin);
         cfg.MapGet("", GetSettingsAsync);
@@ -80,7 +67,6 @@ internal static class AgentMeetingEndpoints
             m.CurrentSpeakerEmployeeId, m.TurnDeadline,
             IsMyTurn: meEmployeeId is { } me && m.CurrentSpeakerEmployeeId == me);
 
-    /// <summary>Token AI chỉ thấy phiên mình là bot dự; người thật (cookie) thấy mọi phiên.</summary>
     private static IQueryable<AgentMeeting> Visible(IQueryable<AgentMeeting> q, ClaimsPrincipal user)
     {
         if (!user.IsAccessToken()) return q;
@@ -88,7 +74,6 @@ internal static class AgentMeetingEndpoints
         return q.Where(m => m.Bots.Any(b => b.UserId == uid));
     }
 
-    /// <summary>roomId, active=true để lọc; mới nhất trước, tối đa 50.</summary>
     private static async Task<Ok<List<AgentMeetingDto>>> ListAsync(string? roomId, bool? active, ClaimsPrincipal user, MeetingsDbContext db,
         MeetingRooms rooms, IEmployeeDirectory dir, CancellationToken ct)
     {
@@ -109,10 +94,6 @@ internal static class AgentMeetingEndpoints
         return TypedResults.Ok(ToDto(m, rooms, me?.Id, user));
     }
 
-    /// <summary>
-    /// Phiên ĐANG HỌP mà tài khoản bot gọi đang dự (TEST-82): phiên + id kênh phòng + bot dự họp (mã, phòng ban, chức vụ). Không dự phiên nào →
-    /// <c>session = null</c>. Tài khoản không phải bot → 403.
-    /// </summary>
     private static async Task<Results<Ok<MyAgentMeetingDto>, ProblemHttpResult>> MineAsync(ClaimsPrincipal user, MeetingsDbContext db, MeetingRooms rooms,
         IEmployeeDirectory dir, IAccountService accounts, IMeetingRoomChannel channel, CancellationToken ct)
     {
@@ -134,10 +115,6 @@ internal static class AgentMeetingEndpoints
         return TypedResults.Ok(new MyAgentMeetingDto(dto, await channel.ConversationIdAsync(m.RoomId, ct), me.EmployeeId == m.ChairEmployeeId, attendees));
     }
 
-    /// <summary>
-    /// Bot chọn được khi mở họp (TEST-83): nhân viên còn làm + tài khoản đang hoạt động gắn cờ bot, kèm phòng ban / chức vụ. Như mở họp: chỉ người thật
-    /// trên web (token AI → 403; route cũng ngoài allowlist). Kiểm tra lại đầy đủ khi mở (<see cref="AgentMeetingRules.ValidateOpen"/>).
-    /// </summary>
     private static async Task<Results<Ok<List<AgentMeetingBotOptionDto>>, ProblemHttpResult>> BotOptionsAsync(ClaimsPrincipal user,
         IEmployeeDirectory dir, IAccountService accounts, CancellationToken ct)
     {
@@ -150,7 +127,6 @@ internal static class AgentMeetingEndpoints
         return TypedResults.Ok(list);
     }
 
-    /// <summary>Lượt nói chỉ dành cho tài khoản bot: người thật (token AI hay cookie) → 403, không lộ phiên.</summary>
     private static async Task<ProblemHttpResult?> BotGuardAsync(ClaimsPrincipal user, IAccountService accounts, CancellationToken ct) =>
         user.GetUserId() is { } uid && (await accounts.GetAsync(uid, ct))?.IsBot == true
             ? null : TypedResults.Problem(BotOnly, statusCode: StatusCodes.Status403Forbidden);
@@ -199,16 +175,15 @@ internal static class AgentMeetingEndpoints
             StartedAt = now,
             Bots = botIds.Select(id => lookup[id]).Select(c => new AgentMeetingBot { EmployeeId = c.EmployeeId, UserId = c.UserId!.Value, Name = c.Name }).ToList(),
         };
-        AgentMeetingTurnRules.Start(meeting, now); // lượt đầu thuộc bot chủ trì
+        AgentMeetingTurnRules.Start(meeting, now);
         AgentMeeting? stale = null;
 
-        // Khoá theo phòng: hai người mở cùng lúc không cùng lọt qua bước kiểm tra (index unique một phần là chốt chặn cuối).
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             await AgentMeetingTurnService.LockRoomAsync(db, room.Id, ct);
             var running = await db.AgentMeetings.Where(m => m.RoomId == room.Id && m.Status == AgentMeetingStatus.Active).FirstOrDefaultAsync(ct);
             if (running is not null && AgentMeetingRules.LimitReached(running, now) is { } reason)
-                (stale = running).End(reason, now); // phiên quá hạn job chưa kịp đóng → đóng luôn rồi mở phiên mới
+                (stale = running).End(reason, now);
             else if (running is not null)
                 return TypedResults.Problem($"{room.Name} đang có cuộc họp agent \"{running.Topic}\" do {running.OpenedByName} mở",
                     statusCode: StatusCodes.Status409Conflict);
@@ -217,11 +192,10 @@ internal static class AgentMeetingEndpoints
             await tx.CommitAsync(ct);
         }
         if (stale is not null) await turns.AnnounceEndAsync(stale, ct);
-        await turns.OpenedAsync(meeting, ct); // bot dự họp vào kênh phòng + đánh thức bot chủ trì (meeting_turn)
+        await turns.OpenedAsync(meeting, ct);
         return TypedResults.Ok(ToDto(meeting, rooms, me.Id, user));
     }
 
-    /// <summary>Người mở hoặc HR / admin; phiên đã kết thúc → 409.</summary>
     private static async Task<Results<Ok<AgentMeetingDto>, NotFound, ProblemHttpResult>> StopAsync(Guid id, ClaimsPrincipal user, MeetingsDbContext db,
         MeetingRooms rooms, IEmployeeDirectory dir, AgentMeetingTurnService turns, TimeProvider clock, CancellationToken ct)
     {
@@ -236,14 +210,12 @@ internal static class AgentMeetingEndpoints
         var (ended, change) = await turns.ApplyAsync(m.Id, (x, now) =>
         {
             x.End(AgentMeetingEndReason.Stopped, now, byName);
-            return new TurnChange(null, AgentMeetingEndReason.Stopped); // → tin hệ thống trong kênh phòng
+            return new TurnChange(null, AgentMeetingEndReason.Stopped);
         }, ct);
-        // Vừa hết trần / hết lượt cùng lúc → ApplyAsync không chạy (phiên đã kết thúc)
         if (ended is null || change.Ended is null) return TypedResults.Problem("Cuộc họp đã kết thúc", statusCode: StatusCodes.Status409Conflict);
         return TypedResults.Ok(ToDto(ended, rooms, me?.Id, user));
     }
 
-    /// <summary>Bot dự họp của người gọi (theo tài khoản) trong phiên — null = không dự (404, không lộ phiên).</summary>
     private static async Task<(AgentMeeting? M, AgentMeetingBot? Me)> MySessionAsync(Guid id, ClaimsPrincipal user, MeetingsDbContext db, CancellationToken ct)
     {
         var uid = user.GetUserId() ?? Guid.Empty;
@@ -251,17 +223,13 @@ internal static class AgentMeetingEndpoints
         return (m, m?.Bots.FirstOrDefault(b => b.UserId == uid));
     }
 
-    /// <summary>
-    /// Bot giữ lượt bỏ lượt (TEST-75): lượt sang bot kế trong hàng chờ, hết hàng → bot chủ trì; bot chủ trì bỏ lượt khi không còn ai chờ → kết thúc (AllPassed).
-    /// Không giữ lượt → 409. Tính 1 lượt.
-    /// </summary>
     private static async Task<Results<Ok<AgentMeetingDto>, NotFound, ProblemHttpResult>> PassAsync(Guid id, ClaimsPrincipal user, MeetingsDbContext db,
         MeetingRooms rooms, IAccountService accounts, AgentMeetingTurnService turns, CancellationToken ct)
     {
         if (await BotGuardAsync(user, accounts, ct) is { } denied) return denied;
         var (m, bot) = await MySessionAsync(id, user, db, ct);
         if (m is null || bot is null) return TypedResults.NotFound();
-        string? error = "Cuộc họp đã kết thúc"; // ApplyAsync không gọi hàm khi phiên đã kết thúc
+        string? error = "Cuộc họp đã kết thúc";
         var (after, _) = await turns.ApplyAsync(id, (x, now) =>
             (error = AgentMeetingTurnRules.CanAct(x, bot.EmployeeId)) is null ? AgentMeetingTurnRules.Passed(x, bot.EmployeeId, now) : TurnChange.None, ct);
         if (after is null) return TypedResults.NotFound();
@@ -269,7 +237,6 @@ internal static class AgentMeetingEndpoints
         return TypedResults.Ok(ToDto(after, rooms, bot.EmployeeId, user));
     }
 
-    /// <summary>Bot chủ trì đang giữ lượt chỉ định bot dự họp khác nói kế (TEST-75) — như @nhắc trong tin nhưng không cần nói. Tính 1 lượt.</summary>
     private static async Task<Results<Ok<AgentMeetingDto>, NotFound, ProblemHttpResult>> AssignAsync(Guid id, AssignTurnRequest req, ClaimsPrincipal user,
         MeetingsDbContext db, MeetingRooms rooms, IAccountService accounts, AgentMeetingTurnService turns, CancellationToken ct)
     {
@@ -292,7 +259,6 @@ internal static class AgentMeetingEndpoints
     private static async Task<Ok<AgentMeetingSettingsDto>> GetSettingsAsync(MeetingsDbContext db, CancellationToken ct) =>
         TypedResults.Ok(SettingsDto(await db.AgentMeetingSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Id == AgentMeetingSettings.SingletonId, ct)));
 
-    /// <summary>Áp dụng cho phiên mở sau đó; phiên đang họp giữ trần đã chụp lúc mở.</summary>
     private static async Task<Results<Ok<AgentMeetingSettingsDto>, ValidationProblem>> UpdateSettingsAsync(UpdateAgentMeetingSettings r,
         ClaimsPrincipal user, MeetingsDbContext db, TimeProvider clock, CancellationToken ct)
     {

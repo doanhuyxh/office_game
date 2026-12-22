@@ -1,7 +1,5 @@
 import { repoList } from './worktree';
 
-/** Mode in_place: làm ngay trong workspace thật, trên nhánh đang checkout; agent chỉ commit, bộ điều phối push nhánh đó sau phiên — không PR. */
-
 export function workStep(branch: string): string {
   return `5. Làm việc trong thư mục hiện tại: đây là workspace THẬT của máy, đang ở nhánh ${branch} (không có worktree riêng). Đọc AGENTS.md của repo
    và làm đúng luật trong đó (build / test phải pass).
@@ -12,7 +10,6 @@ export function workStep(branch: string): string {
 `;
 }
 
-/** Dự án nhiều repo (TEST-270): thư mục hiện tại là thư mục cha chung của các repo thật, mọi repo đang ở cùng nhánh. */
 export function multiRepoStep(branch: string, repos: string[]): string {
   return `5. Thư mục hiện tại KHÔNG phải repo: là thư mục cha chung của ${repos.length} repo THẬT của máy (không có worktree riêng) — ${repoList(repos)}.
    Mọi repo đang ở cùng nhánh ${branch}. Tự xem việc cần sửa repo nào; repo không cần đổi thì để nguyên.

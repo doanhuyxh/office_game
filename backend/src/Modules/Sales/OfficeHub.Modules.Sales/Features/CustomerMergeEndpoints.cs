@@ -14,11 +14,6 @@ namespace OfficeHub.Modules.Sales.Features;
 public sealed record MergeCustomer(Guid TargetId, string? Reason = null);
 public sealed record MergeResult(Guid TargetId, string TargetCode, MergeCounts Moved);
 
-/// <summary>
-/// Gộp khách trùng (TEST-324): <c>POST /customers/{id}/merge</c> chuyển liên hệ, chăm sóc, lượt đến, cơ hội, báo giá, hợp đồng bán (kèm đợt thu / công nợ)
-/// của khách <c>{id}</c> sang khách giữ lại; khách bị gộp ngừng + trỏ <c>MergedIntoId</c>. Chỉ Quản trị tài chính và phải xem được cả hai khách.
-/// Không sửa sổ Finance (dòng thu ghi tên khách lúc thu). Không gộp ngược.
-/// </summary>
 internal static class CustomerMergeEndpoints
 {
     public static void Map(RouteGroupBuilder g) => g.MapPost("/customers/{id:guid}/merge", MergeAsync);
@@ -56,7 +51,6 @@ internal static class CustomerMergeEndpoints
         var sourceTax = source.TaxCode;
         var taken = CustomerMergeRules.FillBlanks(source, target);
         var movedTax = taken.Contains("MST");
-        // MST unique: lưu lần 1 bỏ MST ở cả hai, lần 2 (cùng giao dịch) gán MST cho khách giữ lại
         if (movedTax) { source.TaxCode = null; target.TaxCode = null; }
         source.IsActive = false;
         source.MergedIntoId = target.Id;

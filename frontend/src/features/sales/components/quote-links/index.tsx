@@ -9,14 +9,12 @@ const KIND: Record<QuoteLinkKind, { icon: LucideIcon; label: string; className: 
   other: { icon: Link2, label: 'Link', className: 'text-muted-foreground' },
 };
 
-/** Icon theo loại link báo giá (Docs / Sheets / Slides / link khác). */
 export function QuoteLinkIcon({ kind, className = 'size-4' }: { kind: QuoteLinkKind; className?: string }) {
   const k = KIND[kind] ?? KIND.other;
   const Icon = k.icon;
   return <Icon className={`${className} ${k.className}`} aria-label={k.label} />;
 }
 
-/** Link tài liệu báo giá thành nút mở tab mới; tên trống → hiện loại (Google Docs / Sheets…). */
 export function QuoteLinks({ links }: { links: IQuoteLink[] }) {
   if (links.length === 0) return null;
   return (

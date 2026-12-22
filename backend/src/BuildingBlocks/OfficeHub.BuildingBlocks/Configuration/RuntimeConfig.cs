@@ -8,32 +8,22 @@ using Microsoft.Extensions.Options;
 
 namespace OfficeHub.BuildingBlocks.Configuration;
 
-/// <summary>Nhóm cấu hình hệ thống admin sửa được trên trang Hệ thống → Cấu hình (TEST-41). Tên = khoá dòng trong <c>settings.system_settings</c>.</summary>
 public static class SettingsGroups
 {
     public const string S3 = "s3", Smtp = "smtp", Fcm = "fcm", OfficeIps = "office_ips", Telegram = "telegram";
-    /// <summary>Khoá YouTube Data API (TEST-298): bí mật <c>apiKey</c>; chưa lưu → <c>YouTube__ApiKey</c> trong .env.</summary>
     public const string YouTube = "youtube";
-    /// <summary>Bảo mật (TEST-258…): không có biến .env — chưa lưu = giá trị mặc định trong code.</summary>
     public const string TwoFactor = "two_factor", Session = "session", Password = "password", Company = "company";
     public static readonly string[] All = [S3, Smtp, Fcm, OfficeIps, Telegram, YouTube, TwoFactor, Session, Password, Company];
-    /// <summary>Nhóm không đọc .env: chưa lưu = mặc định (FE ghi "Mặc định", nút xoá = "Về mặc định").</summary>
     public static readonly string[] DefaultsOnly = [TwoFactor, Session, Password, Company];
 }
 
-/// <summary>
-/// Một nhóm cấu hình đã lưu trong DB. <paramref name="Values"/> = các trường thường (JSON object, khoá camelCase);
-/// <paramref name="Secrets"/> = trường bí mật ĐÃ GIẢI MÃ (chỉ dùng trong process, không bao giờ trả ra API).
-/// </summary>
 public sealed record StoredSettingsGroup(string Group, JsonObject Values, IReadOnlyDictionary<string, string> Secrets, DateTimeOffset UpdatedAt, string? UpdatedBy);
 
-/// <summary>Nguồn cấu hình trong DB — module Settings cài đặt (scoped). Host không có module (Realtime / Mcp) → chỉ đọc .env.</summary>
 public interface ISystemSettingsStore
 {
     IReadOnlyList<StoredSettingsGroup> LoadAll();
 }
 
-/// <summary>FCM: từ DB (service account JSON + project id) hoặc .env (<c>Firebase__CredentialsPath</c>, đường dẫn đã giải).</summary>
 public sealed class FcmSettings
 {
     public string? ProjectId { get; init; }
@@ -44,23 +34,19 @@ public sealed class FcmSettings
 
 public sealed record OfficeIpRange(string Cidr, string? Note);
 
-/// <summary>Kênh Telegram đánh thức agent (TEST-42) — chỉ cấu hình trên trang (không có biến .env).</summary>
 public sealed class TelegramSettings
 {
     public bool Enabled { get; init; }
     public string? ChatId { get; init; }
     public string? BotToken { get; init; }
-    /// <summary>Đủ để gửi: bật + có chat id + có token.</summary>
     public bool Ready => Enabled && !string.IsNullOrWhiteSpace(ChatId) && !string.IsNullOrWhiteSpace(BotToken);
 }
 
-/// <summary>Dải IP văn phòng đã phân tích (một đối tượng mới mỗi khi cấu hình đổi).</summary>
 public sealed class OfficeIpSettings(IReadOnlyList<OfficeIpRange> ranges)
 {
     public IReadOnlyList<OfficeIpRange> Ranges { get; } = ranges;
     public IReadOnlyList<IPNetwork> Networks { get; } = [.. ranges.Select(r => TryParse(r.Cidr)).OfType<IPNetwork>()];
 
-    /// <summary>Nhận CIDR ("1.2.3.0/24") hoặc một IP ("1.2.3.4" → /32, IPv6 → /128). Sai / bit host khác 0 → null.</summary>
     public static IPNetwork? TryParse(string? value)
     {
         var v = value?.Trim();
@@ -70,7 +56,6 @@ public sealed class OfficeIpSettings(IReadOnlyList<OfficeIpRange> ranges)
         var max = ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork ? 32 : 128;
         var prefix = max;
         if (slash >= 0 && (!int.TryParse(v[(slash + 1)..], out prefix) || prefix < 0 || prefix > max)) return null;
-        // Chặt: "10.0.0.1/8" (bit host khác 0) bị từ chối — dễ là gõ nhầm, phải ghi 10.0.0.0/8.
         var bytes = ip.GetAddressBytes();
         for (var bit = prefix; bit < max; bit++)
             if ((bytes[bit / 8] & (0x80 >> (bit % 8))) != 0) return null;
@@ -78,11 +63,6 @@ public sealed class OfficeIpSettings(IReadOnlyList<OfficeIpRange> ranges)
     }
 }
 
-/// <summary>
-/// Cấu hình S3 / SMTP / FCM / IP văn phòng / Telegram / YouTube / bảo mật đang có hiệu lực (TEST-41): nhóm có dòng trong DB → dùng DB, chưa có → .env như cũ.
-/// Cache <see cref="CacheFor"/>; lưu trên trang Hệ thống gọi <see cref="Invalidate"/> → lần đọc kế tiếp nạp lại (không cần khởi động lại).
-/// Đối tượng cấu hình chỉ đổi (khác tham chiếu) khi nhóm đổi → client S3 / Firebase so tham chiếu để biết lúc tạo lại.
-/// </summary>
 public sealed class RuntimeConfig(IServiceScopeFactory scopes, IOptions<S3Settings> s3Env, IOptions<SmtpSettings> smtpEnv, IOptions<OfficeSettings> officeEnv,
     IOptions<AppSettings> appEnv, IConfiguration config, IHostEnvironment env, TimeProvider clock, ILogger<RuntimeConfig> log)
 {
@@ -93,7 +73,7 @@ public sealed class RuntimeConfig(IServiceScopeFactory scopes, IOptions<S3Settin
 
     private readonly Lock _gate = new();
     private Snapshot? _snap;
-    private long _loadedAt; // UtcTicks — đọc ngoài lock bằng Volatile
+    private long _loadedAt;
     private volatile bool _dirty = true;
     private bool _warned;
 
@@ -107,19 +87,12 @@ public sealed class RuntimeConfig(IServiceScopeFactory scopes, IOptions<S3Settin
     public PasswordPolicySettings Password => Current.Password;
     public CompanySettings Company => Current.Company;
 
-    /// <summary>
-    /// Khoá YouTube Data API đang có hiệu lực (TEST-298): lưu trên trang (DB) trước, chưa lưu → <c>YouTube__ApiKey</c> (.env); null = chưa cấu hình.
-    /// Đọc mỗi lần dùng → lưu / xoá trên trang có hiệu lực ngay (sau <see cref="Invalidate"/>). Bí mật: không trả ra API / log.
-    /// </summary>
     public string? YouTubeApiKey => Stored(SettingsGroups.YouTube) is { } g ? NullIfBlank(g.Secrets.GetValueOrDefault("apiKey")) : NullIfBlank(config["YouTube:ApiKey"]);
 
-    /// <summary>Nhóm đang lấy từ DB (null = .env).</summary>
     public StoredSettingsGroup? Stored(string group) => Current.Groups.GetValueOrDefault(group);
 
-    /// <summary>Xoá cache — gọi sau khi lưu / xoá cấu hình, hoặc khi migration xong.</summary>
     public void Invalidate() => _dirty = true;
 
-    /// <summary>Giá trị .env của một nhóm, cùng dạng với cấu hình DB (để hiển thị khi nhóm chưa lưu vào DB).</summary>
     public JsonObject EnvValues(string group) => group switch
     {
         SettingsGroups.S3 => S3Values(s3Env.Value),
@@ -135,7 +108,6 @@ public sealed class RuntimeConfig(IServiceScopeFactory scopes, IOptions<S3Settin
         _ => [],
     };
 
-    /// <summary>Bí mật đang có hiệu lực (DB, không có thì .env) — module Settings dùng để giữ giá trị cũ khi ô bí mật để trống.</summary>
     public string? CurrentSecret(string group, string key)
     {
         if (Stored(group) is { } g) return g.Secrets.GetValueOrDefault(key);
@@ -168,7 +140,6 @@ public sealed class RuntimeConfig(IServiceScopeFactory scopes, IOptions<S3Settin
                 }
                 catch (Exception ex)
                 {
-                    // Bảng chưa có (migration chưa chạy) / DB tạm lỗi → giữ bản cũ, thử lại sau CacheFor.
                     if (!_warned) log.LogWarning(ex, "Không đọc được cấu hình hệ thống trong DB — tạm dùng bản trước / .env");
                     _warned = true;
                     if (_snap is not null) return _snap;
@@ -183,7 +154,6 @@ public sealed class RuntimeConfig(IServiceScopeFactory scopes, IOptions<S3Settin
 
     private Snapshot Build(Dictionary<string, StoredSettingsGroup> groups, Snapshot? prev)
     {
-        // Giữ nguyên đối tượng cũ khi nhóm không đổi (cùng nguồn + cùng thời điểm lưu) → client S3 / Firebase không bị tạo lại vô cớ.
         bool Same(string g) => prev is not null && prev.Groups.GetValueOrDefault(g)?.UpdatedAt == groups.GetValueOrDefault(g)?.UpdatedAt;
         var s3 = Same(SettingsGroups.S3) ? prev!.S3 : groups.TryGetValue(SettingsGroups.S3, out var a) ? S3From(a) : s3Env.Value;
         var smtp = Same(SettingsGroups.Smtp) ? prev!.Smtp : groups.TryGetValue(SettingsGroups.Smtp, out var b) ? SmtpFrom(b) : smtpEnv.Value;

@@ -28,7 +28,6 @@ public class AdminProtectionTests
     [Fact]
     public void Cannot_resign_the_last_active_admins()
     {
-        // Admin1 (seed, không có hồ sơ) đã bị khoá → chỉ còn Admin2
         Assert.Equal(LastAdminMessage, CanResign(Admin1, true, [new(Admin2, true)], [Admin2]).Conflict);
     }
 

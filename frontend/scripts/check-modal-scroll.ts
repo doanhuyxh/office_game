@@ -1,14 +1,3 @@
-/**
- * Chặn tái phạm: modal cố định header + footer, chỉ phần nội dung cuộn (DialogBody / SheetBody — components/common).
- * Báo lỗi khi file .tsx (ngoài components/common):
- *   - có `<DialogFooter` mà không có `<DialogBody` (nội dung dài đẩy footer khỏi màn hình);
- *   - có `<SheetHeader` mà không có `<SheetBody` (header cuộn mất theo nội dung);
- *   - đặt `overflow-y-auto` lên `<DialogContent` / `<SheetContent` (cả khung cuộn, header / footer trôi theo).
- * Ngoại lệ có chủ đích (khung tự chia vùng cuộn riêng): thêm comment `modal-scroll-ok: <lý do>` trong file.
- * Chạy trong `bun run build` — xem .claude/architecture/frontend-ui-modal-theme.md.
- *   bun scripts/check-modal-scroll.ts            # quét src/
- *   bun scripts/check-modal-scroll.ts <file…>    # quét file chỉ định
- */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 

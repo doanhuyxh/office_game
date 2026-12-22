@@ -9,7 +9,6 @@ import type { IProjectDetail } from '../../types/project.types';
 import { PROJECT_HEALTH, PROJECT_KIND } from '../../utils/labels';
 import { ProgressBar } from '../progress-bar';
 
-/** Một mục thông tin nhanh; có `tab` → nhãn thành link sang tab tương ứng. */
 function Item({ label, tab, onTab, children, testId }: { label: string; tab?: string; onTab: (t: string) => void; children: ReactNode; testId?: string }) {
   return (
     <div className="grid gap-0.5" data-testid={testId}>
@@ -21,10 +20,6 @@ function Item({ label, tab, onTab, children, testId }: { label: string; tab?: st
   );
 }
 
-/**
- * Tab "Tổng quan" (TEST-138): dự án là gì — trái mô tả Markdown, phải thông tin nhanh (loại, phòng ban, hợp đồng, thời gian, ngân sách,
- * tiến độ, mốc tiếp, thành viên; mỗi mục link sang tab). Hướng dẫn làm việc (làm thế nào) vẫn ở tab "Hướng dẫn".
- */
 export function ProjectOverview({ d, onTab, onEdit, canEffort }: { d: IProjectDetail; onTab: (t: string) => void; onEdit: () => void; canEffort: boolean }) {
   const p = d.project;
   const g = p.progress;

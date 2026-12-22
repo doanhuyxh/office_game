@@ -12,12 +12,11 @@ import { errorMessage, fieldErrors } from '@/utils/errors';
 import { useDepartmentDetail, useGuideTemplates, usePositionDetail, useSaveGuide } from '../../hooks/useOrg';
 import { GuideText } from '../guide-text';
 
-const DESC_MAX = 2_000; // khớp OrgGuide.DescriptionMax (BE)
-const GUIDE_MAX = 40_000; // khớp OrgGuide.GuideMax
+const DESC_MAX = 2_000;
+const GUIDE_MAX = 40_000;
 
 export type GuideTarget = { kind: 'department' | 'position'; id: string; name: string } | null;
 
-/** Xem / sửa mô tả + hướng dẫn. Quyền sửa do BE quyết định (canEditGuide): HR; phòng ban thì thêm trưởng phòng đó. */
 export function GuideDialog({ target, onClose }: { target: GuideTarget; onClose: () => void }) {
   const dept = useDepartmentDetail(target?.kind === 'department' ? target.id : null);
   const pos = usePositionDetail(target?.kind === 'position' ? target.id : null);
@@ -34,7 +33,6 @@ export function GuideDialog({ target, onClose }: { target: GuideTarget; onClose:
   useEffect(() => {
     if (!target) { save.reset(); return; }
     if (data) { setDescription(data.guide.description ?? ''); setGuide(data.guide.guide ?? ''); setTab(data.canEditGuide ? 'edit' : 'view'); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target?.id, data?.guide.guideUpdatedAt, data?.canEditGuide]);
 
   const template = target?.kind === 'department' ? templates.data?.department : templates.data?.position;

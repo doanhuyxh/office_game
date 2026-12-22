@@ -1,13 +1,8 @@
 import { Skeleton } from '@/components/common/skeleton';
 import type { ITaskColumn } from '../../types/project.types';
 
-/** Số thẻ giả mỗi cột (lặp theo vị trí cột cho tự nhiên). */
 const CARDS = [3, 2, 4, 1, 2, 3];
 
-/**
- * Khung kanban giả khi danh sách việc đang tải lần đầu mà chi tiết dự án (cột trạng thái) đã về (TEST-241) — thay spinner toàn tab:
- * đúng tên / màu / thứ tự cột của dự án, thẻ việc nhấp nháy; cùng kích thước cột với bảng thật nên không nhảy bố cục khi việc về.
- */
 export function KanbanSkeleton({ columns }: { columns: ITaskColumn[] }) {
   return (
     <div className="flex gap-3 overflow-x-auto p-3" data-testid="kanban-skeleton" aria-busy="true" aria-label="Đang tải công việc">

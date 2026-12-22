@@ -5,7 +5,7 @@ using OfficeHub.Modules.Reporting.Domain;
 
 namespace OfficeHub.Modules.Reporting.Infrastructure;
 
-/// <summary>Xuất Excel (.xlsx) bằng ClosedXML. Excel không có múi giờ → mọi giờ vào / ra đã đổi sang giờ Việt Nam và ghi rõ ở tiêu đề.</summary>
+// Excel không có múi giờ → giờ vào / ra ghi theo giờ Việt Nam
 internal static class ExcelExport
 {
     public const string ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -16,9 +16,6 @@ internal static class ExcelExport
         ["Weekday"] = "Ngày thường (150%)", ["RestDay"] = "Ngày nghỉ tuần (200%)", ["Holiday"] = "Ngày lễ (300%)",
     };
 
-    // ---------------- Bảng công ----------------
-
-    /// <summary>Mã ô trong lưới công: số giờ làm (có chấm công), P / ½P nghỉ phép, L lễ, V vắng, Q quên chấm ra, – ngoài thời gian làm việc.</summary>
     internal static string DayCode(TimesheetDay d)
     {
         var hours = d.WorkedMinutes > 0 ? (d.WorkedMinutes / 60m).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) : null;
@@ -31,7 +28,7 @@ internal static class ExcelExport
             "MissingCheckout" => "Q",
             "Present" or "Working" => d.LeaveFraction > 0 ? $"{hours}+½P" : hours ?? "X",
             "NotYet" => d.LeaveFraction > 0 ? "½P" : "",
-            _ => hours ?? "", // DayOff (có chấm công ngày nghỉ → hiện số giờ)
+            _ => hours ?? "",
         };
     }
 
@@ -40,7 +37,6 @@ internal static class ExcelExport
         using var wb = new XLWorkbook();
         var title = $"Bảng công tháng {month:MM/yyyy}";
 
-        // Sheet 1: tổng hợp
         var s = wb.AddWorksheet("Tổng hợp");
         s.Cell(1, 1).Value = title;
         s.Cell(1, 1).Style.Font.SetBold().Font.SetFontSize(14);
@@ -59,7 +55,6 @@ internal static class ExcelExport
         }
         Finish(s, 3, r - 1, head.Length);
 
-        // Sheet 2: lưới nhân viên × ngày
         var g = wb.AddWorksheet("Lưới công");
         g.Cell(1, 1).Value = title + " — ô = số giờ làm · P nghỉ phép · ½P nửa ngày phép · L lễ · V vắng · Q quên chấm ra · – ngoài thời gian làm việc";
         g.Cell(1, 1).Style.Font.SetBold();
@@ -87,7 +82,6 @@ internal static class ExcelExport
         Finish(g, 3, r - 1, gh.Count, freezeCols: 2);
         for (var col = 3; col <= gh.Count; col++) g.Column(col).Width = 6;
 
-        // Sheet 3: chi tiết theo ngày
         var dsh = wb.AddWorksheet("Chi tiết");
         string[] dh = ["Mã NV", "Họ tên", "Ngày", "Thứ", "Trạng thái", "Vào (giờ VN)", "Ra (giờ VN)", "Giờ làm", "Đi muộn (phút)",
             "Về sớm / thiếu (phút)", "Nghỉ phép", "Ngày lễ", "Hình thức", "Tăng ca (giờ)"];
@@ -112,8 +106,6 @@ internal static class ExcelExport
         return Save(wb);
     }
 
-    // ---------------- Tiền tăng ca ----------------
-
     public static byte[] OvertimePay(OvertimePayReport report)
     {
         using var wb = new XLWorkbook();
@@ -137,7 +129,7 @@ internal static class ExcelExport
         s.Cell(r, 11).Value = H(report.TotalMinutes);
         s.Cell(r, 15).Value = report.TotalAmount;
         s.Cell(r, 15).Style.NumberFormat.Format = Money;
-        if (OvertimeTotals.TotalNote(report.MissingSalaryRows) is { } note) s.Cell(r, 16).Value = note; // TEST-316
+        if (OvertimeTotals.TotalNote(report.MissingSalaryRows) is { } note) s.Cell(r, 16).Value = note;
         s.Row(r).Style.Font.SetBold();
         Finish(s, 3, r, head.Length);
 
@@ -160,8 +152,6 @@ internal static class ExcelExport
         Finish(d, 1, r - 1, dh.Length);
         return Save(wb);
     }
-
-    // ---------------- Phép năm ----------------
 
     public static byte[] Leave(IReadOnlyList<LeavePayoutRow> rows, DateOnly today)
     {
@@ -186,8 +176,6 @@ internal static class ExcelExport
         Finish(s, 3, r - 1, head.Length);
         return Save(wb);
     }
-
-    // ---------------- Tiện ích ----------------
 
     private static decimal H(int minutes) => Math.Round(minutes / 60m, 2);
 

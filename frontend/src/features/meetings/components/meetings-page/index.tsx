@@ -17,11 +17,9 @@ import type { IBooking } from '../../types/meeting.types';
 import { AgentMeetingDialog, type AgentMeetingDraft } from '../agent-meeting-dialog';
 import { BookingDialog, type BookingDraft } from '../booking-dialog';
 
-/** Khung giờ hiển thị trên dòng thời gian (giờ VN). */
 const DAY_START = 7, DAY_END = 21;
 const SPAN = (DAY_END - DAY_START) * 60;
 
-/** Phút kể từ 00:00 giờ VN của một thời điểm (trong ngày đang xem). */
 const vnMinutes = (iso: string) => { const [h, m] = formatTime(iso).split(':').map(Number); return h * 60 + m; };
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -46,7 +44,6 @@ function BookingCard({ b, onCancel, now }: { b: IBooking; onCancel: (b: IBooking
   );
 }
 
-/** Đặt phòng họp: dòng thời gian theo ngày cho từng phòng (bấm chỗ trống để đặt) + lịch của tôi. */
 export function MeetingsPage() {
   const today = todayVn();
   const [date, setDate] = useState(today);
@@ -65,7 +62,6 @@ export function MeetingsPage() {
     if (await confirmDialog({ title: `Huỷ lịch "${b.title}" (${formatTime(b.startAt)}–${formatTime(b.endAt)})?`, description: 'Người được mời sẽ nhận thông báo.', confirmText: 'Huỷ lịch', cancelText: 'Không', destructive: true, onConfirm: () => cancel.mutateAsync(b.id) })) toast.success('Đã huỷ lịch');
   };
 
-  /** Bấm vào dòng thời gian → mở form đặt từ giờ tròn gần nhất (1 tiếng). */
   const pickSlot = (roomId: string, e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const minute = DAY_START * 60 + Math.floor(((e.clientX - rect.left) / rect.width) * SPAN / 30) * 30;
@@ -89,7 +85,6 @@ export function MeetingsPage() {
             <Button size="icon" variant="outline" aria-label="Ngày sau" onClick={() => setDate(addDays(date, 1))}><ChevronRight className="size-4" /></Button>
             {date !== today && <Button variant="ghost" onClick={() => setDate(today)}>Hôm nay</Button>}
             <Button className="ms-1" onClick={() => setDraft({ date })}><Plus className="size-4" /> Đặt phòng</Button>
-            {/* Tài khoản bot không mở được họp (back-end 403) → ẩn nút cho gọn */}
             {account && !account.isBot && (
               <Button variant="outline" onClick={() => setAgentDraft({})} data-testid="agent-meeting-new"><Bot className="size-4" /> Họp với AI</Button>
             )}
@@ -163,7 +158,6 @@ export function MeetingsPage() {
       </Card>
 
       <BookingDialog draft={draft} onClose={() => setDraft(null)} />
-      {/* Mở xong → sang kênh chat của phòng để theo dõi lượt nói / dừng họp */}
       <AgentMeetingDialog draft={agentDraft} onClose={() => setAgentDraft(null)}
         onOpened={(m) => void navigate({ to: PATHS.chat, search: { room: m.roomId } as never })} />
     </div>

@@ -12,7 +12,6 @@ import { PositionsPanel } from '../positions-panel';
 import { ProfileRequestsPanel, usePendingProfileRequestCount } from '@/features/profile';
 import { useTabParam } from '@/hooks/useTabParam';
 
-/** Màn hình Nhân sự: danh sách nhân viên, phòng ban, chức vụ. Chỉ admin/HR được sửa. */
 export function EmployeesPage() {
   const { data: me } = useMe();
   const canEdit = hasRole(me, 'admin', 'hr');

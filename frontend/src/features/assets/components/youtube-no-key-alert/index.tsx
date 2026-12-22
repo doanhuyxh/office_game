@@ -4,10 +4,6 @@ import { Button } from '@/components/common/button';
 import { PATHS } from '@/config/paths';
 import { hasRole, useMe } from '@/features/auth';
 
-/**
- * Chưa có khoá YouTube (TEST-298: trang Hệ thống → Cấu hình → YouTube, hoặc `YouTube__ApiKey` trong .env): vẫn thêm kênh bằng ID và bàn giao được,
- * không có số liệu / video. Admin thấy link tới trang cấu hình; người khác thấy lời nhắn liên hệ quản trị viên.
- */
 export function YouTubeNoKeyAlert() {
   const { data: me } = useMe();
   const admin = hasRole(me, 'admin');

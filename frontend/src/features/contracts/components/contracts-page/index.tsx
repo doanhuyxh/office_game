@@ -35,7 +35,6 @@ const CONTRACT_COLUMNS: ColumnDef[] = [
   { id: 'employee', label: 'Nhân viên', required: true }, { id: 'number', label: 'Số HĐ' }, { id: 'type', label: 'Loại' },
   { id: 'term', label: 'Thời hạn' }, { id: 'salary', label: 'Lương hiện tại' }, { id: 'status', label: 'Trạng thái' },
 ];
-/** Lọc + đếm do BE làm (`?filter=`, `/summary`). */
 const FILTERS: { value: ContractFilter; label: string; count: (s: IContractSummary) => number }[] = [
   { value: 'all', label: 'Tất cả', count: (s) => s.all },
   { value: 'active', label: 'Đang hiệu lực', count: (s) => s.active },
@@ -82,7 +81,6 @@ function TerminateDialog({ contract, onClose }: { contract: IContract | null; on
   );
 }
 
-/** HR: mọi hợp đồng, lọc theo trạng thái, tìm theo nhân viên; cảnh báo nhân viên chưa có hợp đồng hiệu lực. */
 function AllContracts() {
   const [filter, setFilter] = useState<ContractFilter>('all');
   const [search, setSearch] = useState('');
@@ -97,7 +95,7 @@ function AllContracts() {
   const cols = useColumns('contracts', CONTRACT_COLUMNS);
   const v = cols.show;
   const [viewing, setViewing] = useState<string | null>(null);
-  const [editing, setEditing] = useState<IContract | null | undefined>(undefined); // undefined = đóng, null = thêm mới
+  const [editing, setEditing] = useState<IContract | null | undefined>(undefined);
   const [terminating, setTerminating] = useState<IContract | null>(null);
   const [generating, setGenerating] = useState<IContract | null>(null);
   const current = rows.find((c) => c.id === viewing) ?? null;
@@ -192,7 +190,6 @@ function AllContracts() {
   );
 }
 
-/** Hợp đồng của chính mình (chỉ xem, tải file). */
 function MyContracts() {
   const { data: rows = [], isLoading, noProfile } = useMyContracts();
   if (noProfile)

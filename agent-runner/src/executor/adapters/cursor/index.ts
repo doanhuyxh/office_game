@@ -3,23 +3,9 @@ import { execHome, ignoredLimitsWarning, jsonLine, readMcpServers, sharedHomeWar
 import { assistantText, cursorActivity, cursorEvents, cursorTool, mcpRejected } from './events';
 import { cursorEverRan, cursorHasSession, syncCursorPermissions, writeCursorMcp } from './session';
 
-/**
- * Cursor CLI không giao diện (binary `agent`, tên cũ `cursor-agent`; kiểm với bản 2026.11.19 — `agent --help`, chạy thật bằng tài khoản
- * đã đăng nhập): `agent -p --output-format stream-json --trust --workspace <cwd> --approve-mcps [--model] [--resume <id>] -- <prompt>`
- * in NDJSON: `system/init` (phiên, model) → `thinking` / `assistant` / `tool_call` → `result` (`is_error`, `usage`).
- * - MCP: không có cờ truyền file → ghi `<HOME>/.cursor/mcp.json` trước khi chạy ({@link writeCursorMcp}); header `Bearer ${env:BIẾN}`
- *   được CLI thay theo env lúc chạy → token chỉ nằm trong biến môi trường.
- * - Quyền: không có `--force` thì lệnh shell VÀ tool MCP đều bị từ chối, CLI vẫn thoát 0 / `is_error: false`.
- *   Phiên có công cụ: `--force`. Phiên chỉ MCP (`noBuiltinTools`): không `--force`, quyền theo thư mục làm việc `<cwd>/.cursor/cli.json`
- *   cho `Mcp(<máy chủ>:*)`, cấm `Shell(*)` / `Write(**)` / `Read(**)` (đã thử: MCP chạy, ba loại kia bị chặn). Còn công cụ tìm tên file /
- *   web chưa kiểm hết → `caps.toolRestriction = false`, `doctor` cảnh báo.
- * - `init.model` là TÊN HIỂN THỊ ("Auto", "Composer 2.5"), không phải id cấu hình.
- * - `result.usage`: `inputTokens` KHÔNG gồm cache → runner cộng phần đọc / ghi cache vào tổng token vào. Không có chi phí USD, không có
- *   trần ngân sách / số vòng. Lỗi (model không dùng được, chưa đăng nhập…): thoát khác 0, KHÔNG có dòng `result`, lý do ở stderr.
- */
+/* Cursor CLI: thiếu `--force` thì shell và tool MCP bị từ chối nhưng vẫn thoát 0 / `is_error: false`; `init.model` là tên hiển thị; `inputTokens` không gồm cache. */
 const MODEL_REFUSED = /Cannot use this model|Model unavailable/i;
 
-/** Dòng đầu có nghĩa của stderr, cắt ngắn (danh sách model dài hàng nghìn ký tự). */
 const firstLine = (text: string | undefined) =>
   (text ?? '')
     .split('\n')
@@ -92,14 +78,12 @@ export const cursorAdapter: Adapter = {
       if (str(m.session_id)) r.sessionId = m.session_id;
       if (str(m.model)) r.model = m.model;
     } else if (m.type === 'assistant') {
-      // `result.result` ghép MỌI lời agent trong phiên → tóm tắt lấy lời cuối cùng
       const text = assistantText(m);
       if (text) r.summary = text;
     } else if (m.type === 'tool_call') {
       const t = cursorTool(line);
       if (!t?.done) return;
       r.turns = (r.turns ?? 0) + 1;
-      // Tool MCP bị từ chối (không ai bấm duyệt) mà CLI vẫn báo thành công → đánh dấu để dòng `result` không thành thành công giả.
       if (mcpRejected(t)) r.errorKind = 'mcp_rejected';
     } else if (m.type === 'result') {
       if (str(m.session_id)) r.sessionId = m.session_id;
@@ -112,7 +96,7 @@ export const cursorAdapter: Adapter = {
         if (typeof u.cacheReadTokens === 'number') r.cacheReadTokens = u.cacheReadTokens;
         if (typeof u.cacheWriteTokens === 'number') r.cacheWriteTokens = u.cacheWriteTokens;
       }
-      r.turns = (r.turns ?? 0) + 1; // lượt trả lời cuối; mỗi lần gọi công cụ đã cộng ở trên
+      r.turns = (r.turns ?? 0) + 1;
       if (m.is_error === true) {
         r.isError = true;
         r.errorKind = str(m.subtype) || 'error';

@@ -9,10 +9,6 @@ using OfficeHub.Modules.Reporting.Infrastructure;
 
 namespace OfficeHub.Modules.Reporting;
 
-/// <summary>
-/// Báo cáo: bảng công tháng (Excel), tiền tăng ca, tiền phép năm khi nghỉ việc. Không có DB riêng — đọc dữ liệu
-/// các module khác qua *.Contracts (Organization, Attendance, Leave, LaborContracts) rồi tính theo Domain/PayRules.
-/// </summary>
 public sealed class ReportingModule : IModule
 {
     public string Name => "reports";

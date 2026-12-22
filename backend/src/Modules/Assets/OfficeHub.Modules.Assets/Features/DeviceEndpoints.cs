@@ -13,7 +13,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Assets.Features;
 
-/// <summary>Loại và thiết bị (HR quản lý): đăng ký, sửa, cấp phát, thu hồi, đổi trạng thái.</summary>
 internal static class DeviceEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -31,8 +30,6 @@ internal static class DeviceEndpoints
         hr.MapPost("/devices/{id:guid}/return", ReturnAsync);
         hr.MapPost("/devices/{id:guid}/status", StatusAsync);
     }
-
-    // ---------------- Loại ----------------
 
     private static CategoryDto ToDto(Category c) => new(c.Id, c.Code, c.Name, c.SortOrder, c.IsActive, c.DepreciationMonths);
 
@@ -60,7 +57,6 @@ internal static class DeviceEndpoints
         return TypedResults.Ok(ToDto(c));
     }
 
-    /// <summary>Đổi mã loại chỉ ảnh hưởng thiết bị tạo sau (mã thiết bị đã cấp giữ nguyên).</summary>
     private static async Task<Results<Ok<CategoryDto>, ValidationProblem, ProblemHttpResult>> UpdateCategoryAsync(Guid id, CategoryRequest req,
         AssetsDbContext db, CancellationToken ct)
     {
@@ -78,8 +74,6 @@ internal static class DeviceEndpoints
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(ToDto(c));
     }
-
-    // ---------------- Thiết bị ----------------
 
     private static int? NullIfZero(int? n) => n is null or 0 ? null : n;
 
@@ -198,18 +192,16 @@ internal static class DeviceEndpoints
         d.SerialNumber = serial;
         d.PurchaseDate = req.PurchaseDate;
         d.PurchasePrice = req.PurchasePrice;
-        // đổi hạn bảo hành → nhắc lại theo hạn mới
         if (d.WarrantyUntil != req.WarrantyUntil) { d.WarrantyReminded30At = null; d.WarrantyReminded7At = null; }
         d.WarrantyUntil = req.WarrantyUntil;
         d.Note = Clean(req.Note);
-        d.DepreciationMonths = req.DepreciationMonths; // null = theo loại, 0 = không khấu hao
+        d.DepreciationMonths = req.DepreciationMonths;
         d.UpdatedAt = clock.Now;
         await db.SaveChangesAsync(ct);
         var cat = await db.Categories.AsNoTracking().FirstOrDefaultAsync(x => x.Id == d.CategoryId, ct);
         return TypedResults.Ok(ToDto(d, cat, await access.EmployeesAsync(ct), clock.Today));
     }
 
-    /// <summary>Xoá mềm — chỉ khi chưa từng cấp phát (còn lại dùng "Thanh lý" để giữ lịch sử).</summary>
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAsync(Guid id, AssetsDbContext db, AssetClock clock, CancellationToken ct)
     {
         var d = await db.Devices.FirstOrDefaultAsync(x => x.Id == id, ct);
@@ -271,7 +263,7 @@ internal static class DeviceEndpoints
             return err == "Cần nhập lý do" ? new Validation().Add("reason", err).Problem() : Problems.Conflict(err);
         var me = await access.ViewerAsync(user, ct);
         var holder = d.HolderEmployeeId;
-        if (d.Status == DeviceStatus.InUse) // chỉ còn Lost (các trạng thái khác bị chặn ở trên)
+        if (d.Status == DeviceStatus.InUse)
             await ops.CloseAssignmentAsync(d, req.Status, reason, me.Name, ct);
         else d.Status = req.Status;
         d.StatusReason = req.Status is DeviceStatus.Retired or DeviceStatus.Lost ? reason : null;

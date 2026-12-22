@@ -3,7 +3,6 @@ import { SearchX } from 'lucide-react';
 import { Button } from '@/components/common/button';
 import { PATHS } from '@/config/paths';
 
-/** 404 trong khung trang (MainLayout). */
 export function NotFoundPage() {
   return (
     <div className="flex flex-col items-center justify-center gap-3 py-24 text-center">

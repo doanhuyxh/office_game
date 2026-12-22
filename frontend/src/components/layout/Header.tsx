@@ -25,7 +25,6 @@ import { PersonAvatar } from '@/components/common/PersonAvatar';
 import { useMyProfile } from '@/features/profile';
 import { AppearanceDialog } from '@/features/appearance';
 
-/** Theo dõi thay đổi dự án (bảng việc tự cập nhật + toast) — tải lazy để module Dự án không vào bundle chính. */
 const ProjectLiveUpdates = lazy(() => import('@/features/projects').then((m) => ({ default: m.ProjectLiveUpdates })));
 
 const THEMES: { value: Theme; label: string; icon: typeof Sun }[] = [
@@ -52,7 +51,6 @@ function SearchButton() {
   );
 }
 
-/** Hộp tìm nhanh Ctrl/⌘ + K: nhảy tới màn hình, đổi theme / mở "Màu giao diện". */
 function CommandMenu({ onCustomize }: { onCustomize: () => void }) {
   const { open, setOpen } = useSearch();
   const { setTheme } = useTheme();
@@ -180,7 +178,6 @@ function ProfileDropdown() {
   );
 }
 
-/** Thanh trên cùng (dính khi cuộn): nút thu gọn sidebar, tìm nhanh, thông báo, theme, tài khoản. */
 export function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [appearance, setAppearance] = useState(false);

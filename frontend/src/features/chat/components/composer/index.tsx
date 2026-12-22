@@ -11,26 +11,16 @@ import { mentionHint, nextMentionQuery, replaceMentionQuery } from '@/utils/ment
 import { useMentionCandidates } from '../../hooks/useChatData';
 import { MAX_FILES, MAX_TEXT, formatBytes, isImageFile } from '../../utils/labels';
 
-/**
- * Ô soạn tin: Enter gửi, Shift+Enter xuống dòng, đính kèm bằng nút / dán ảnh (kéo-thả xử lý ở khung chat).
- * Gõ @ (trừ 1-1) → gợi ý thành viên hội thoại (server tìm + xếp hạng như Bảng tin — TEST-71: không dấu, gõ họ tên có dấu cách, mã / phòng ban;
- * bot có chip BOT; chờ 200 ms sau khi ngừng gõ), ↑↓ Enter / Tab chọn, Esc đóng.
- * Chọn → chèn "@<mã NV>" — cùng cú pháp bình luận việc; server tách người được nhắc khi lưu tin.
- */
-/** Bản nháp chưa gửi theo hội thoại, giữ qua reload trong tab (sessionStorage; bị chặn thì bỏ qua). */
 const readDraft = (key?: string) => { try { return (key && sessionStorage.getItem(key)) || ''; } catch { return ''; } };
 const writeDraft = (key: string | undefined, text: string) => {
   if (!key) return;
-  try { if (text) sessionStorage.setItem(key, text); else sessionStorage.removeItem(key); } catch { /* bộ nhớ trình duyệt bị chặn */ }
+  try { if (text) sessionStorage.setItem(key, text); else sessionStorage.removeItem(key); } catch { }
 };
 
 export function Composer({ conversationId, canMention, draftKey, files, onAddFiles, onRemoveFile, onSubmit, placeholder, autoFocus = true }: {
   conversationId: string;
-  /** Thay chữ gợi ý mặc định (vd kênh phòng trong văn phòng 3D: "Chỉ người trong … thấy"). */
   placeholder?: string;
-  /** false = không tự focus ô soạn khi mở (văn phòng 3D tự đổi sang kênh phòng khi bước vào — đang đi bằng phím thì không cướp focus). */
   autoFocus?: boolean;
-  /** false với 1-1 (không cần nhắc). */
   canMention: boolean;
   draftKey?: string;
   files: File[];
@@ -44,7 +34,7 @@ export function Composer({ conversationId, canMention, draftKey, files, onAddFil
   const area = useRef<HTMLTextAreaElement>(null);
   const previews = useMemo(() => files.map((f) => (isImageFile(f) ? URL.createObjectURL(f) : null)), [files]);
   useEffect(() => () => previews.forEach((u) => u && URL.revokeObjectURL(u)), [previews]);
-  useEffect(() => { if (autoFocus) area.current?.focus(); }, []); // chỉ lúc mở hội thoại
+  useEffect(() => { if (autoFocus) area.current?.focus(); }, []);
   const isMobile = useIsMobile();
   const [query, setQuery] = useState<string | null>(null);
   const term = useDebounce(query ?? '', 200);
@@ -52,7 +42,6 @@ export function Composer({ conversationId, canMention, draftKey, files, onAddFil
   const loading = query !== null && (term !== query || candidates.isFetching);
   const found: IMentionOption[] = query === null || !canMention ? [] : (candidates.data ?? [])
     .map((c) => ({ key: c.code, name: c.fullName, hint: mentionHint(c.code, c.departmentName, c.title), avatarUrl: c.avatarUrl, isBot: c.isBot }));
-  // Gõ họ tên có dấu cách mà không còn ai khớp → đóng gợi ý
   const live = !canMention || (query !== null && query.includes(' ') && !loading && found.length === 0) ? null : query;
   const options = live === null ? [] : found;
   const nav = useMentionNav(options, pick, () => setQuery(null));

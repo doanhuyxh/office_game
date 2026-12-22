@@ -3,10 +3,6 @@ using OfficeHub.Realtime.Simulation;
 
 namespace OfficeHub.Realtime.Tests;
 
-/// <summary>
-/// Xem trực tiếp bot đang làm gì (TEST-95): chỉ trong phạm vi nghe được (luật voice — cùng kênh; phòng họp cả phòng, còn lại ≤ 6 m);
-/// đệm + sự kiện mới chỉ tới người đang xem; ra ngoài phạm vi (+1 m) quá 3 giây / bot offline → ngắt.
-/// </summary>
 public class BotWatchTests
 {
     private static readonly OfficeMap Map = OfficeMap.Load(FindMap());
@@ -32,7 +28,6 @@ public class BotWatchTests
             Watch = new BotWatch(Presence, Bots, Map, Feed);
         }
 
-        /// <summary>Người xem đứng tại (x, z) — mặc định khu mở (lobby).</summary>
         public Player Viewer(double x = 25, double z = 29, string id = "viewer", string conn = "c1")
         {
             var p = new Player { UserId = id, Name = "Người xem", ConnectionId = conn, Context = new FakeContext(conn), X = (float)x, Z = (float)z };
@@ -40,7 +35,6 @@ public class BotWatchTests
             return p;
         }
 
-        /// <summary>Bot online rồi kéo tới đúng (x, z) để kiểm phạm vi.</summary>
         public Bot Bot(Guid id, double x, double z, bool? busy = true)
         {
             var (bot, _) = Bots.Record(new BotActivity(id, "Bot", null, null, "Đang code", busy, busy == true ? "TEST-95 · Hub xem bot" : null, FromRunner: true), T0);
@@ -63,20 +57,16 @@ public class BotWatchTests
         public override void Abort() { }
     }
 
-    // ── Phạm vi nghe được (OfficeMap.CanHear) ──
-
     [Fact]
     public void Hearing_follows_voice_rules()
     {
-        Assert.True(Map.CanHear(25, 29, 27, 29));   // khu mở, cách 2 m
-        Assert.False(Map.CanHear(25, 29, 35, 29));  // khu mở, cách 10 m > 6 m
-        Assert.True(Map.CanHear(25, 29, 32, 29, slack: 1)); // 7 m, trong trễ +1 m
-        Assert.True(Map.CanHear(11, 1, 21, 7));     // cùng hội trường (voice "room") — cả phòng dù > 6 m
-        Assert.False(Map.CanHear(5, 9, 5, 7));      // đứng ngoài tường phòng Giám đốc, cách 2 m → khác kênh
-        Assert.False(Map.CanHear(41, 1, 49, 7));    // cùng phòng focus (tường, KHÔNG phải voice "room") nhưng cách 10 m
+        Assert.True(Map.CanHear(25, 29, 27, 29));
+        Assert.False(Map.CanHear(25, 29, 35, 29));
+        Assert.True(Map.CanHear(25, 29, 32, 29, slack: 1));
+        Assert.True(Map.CanHear(11, 1, 21, 7));
+        Assert.False(Map.CanHear(5, 9, 5, 7));
+        Assert.False(Map.CanHear(41, 1, 49, 7));
     }
-
-    // ── WatchBot ──
 
     [Fact]
     public void Watch_in_range_returns_snapshot_then_streams_new_events_only_to_watcher()
@@ -100,7 +90,7 @@ public class BotWatchTests
         Assert.Equal(botId.ToString(), push.BotId);
         Assert.Equal(["e3"], push.Events.Select(e => e.Id));
         Assert.True(push.Busy);
-        Assert.Empty(w.Watch.Flush()); // không có gì mới → không gửi
+        Assert.Empty(w.Watch.Flush());
     }
 
     [Fact]
@@ -114,7 +104,7 @@ public class BotWatchTests
 
         w.Feed.Append(botId.ToString(), [Ev("cmd")], T0);
         var seq = w.Feed.Snapshot(botId.ToString()).Single().Seq;
-        w.Feed.Append(botId.ToString(), [Ev("cmd", ok: true)], T0.AddSeconds(2)); // kết quả lệnh về sau — cập nhật theo id
+        w.Feed.Append(botId.ToString(), [Ev("cmd", ok: true)], T0.AddSeconds(2));
         var (_, push) = Assert.Single(w.Watch.Flush());
         var e = Assert.Single(push.Events);
         Assert.True(e.Ok);
@@ -127,23 +117,23 @@ public class BotWatchTests
         var w = new World();
         var viewer = w.Viewer();
         var far = Guid.NewGuid();
-        w.Bot(far, 35, 29); // khu mở nhưng cách 10 m
+        w.Bot(far, 35, 29);
         Assert.Equal("Hãy lại gần hơn để xem", w.Watch.Start("c1", "viewer", far.ToString()).Error);
 
         var walled = Guid.NewGuid();
-        w.Bot(walled, 25, 7);        // trong phòng họp lớn
-        (viewer.X, viewer.Z) = (25f, 9f); // đứng ngoài tường, cách 2 m nhưng khác kênh
+        w.Bot(walled, 25, 7);
+        (viewer.X, viewer.Z) = (25f, 9f);
         Assert.Equal("Hãy lại gần hơn để xem", w.Watch.Start("c1", "viewer", walled.ToString()).Error);
 
-        Assert.NotNull(w.Watch.Start("c1", "viewer", Guid.NewGuid().ToString()).Error); // không phải bot
-        Assert.NotNull(w.Watch.Start("c1", "ai-đó", Guid.NewGuid().ToString()).Error);  // chưa vào hub
+        Assert.NotNull(w.Watch.Start("c1", "viewer", Guid.NewGuid().ToString()).Error);
+        Assert.NotNull(w.Watch.Start("c1", "ai-đó", Guid.NewGuid().ToString()).Error);
     }
 
     [Fact]
     public void Same_meeting_room_is_watchable_from_any_distance()
     {
         var w = new World();
-        w.Viewer(11, 1); // hội trường (voice "room"), chéo phòng > 6 m
+        w.Viewer(11, 1);
         var botId = Guid.NewGuid();
         w.Bot(botId, 21, 7);
         Assert.Null(w.Watch.Start("c1", "viewer", botId.ToString()).Error);
@@ -156,7 +146,7 @@ public class BotWatchTests
         w.Viewer();
         var botId = Guid.NewGuid();
         w.Bot(botId, 27, 29);
-        w.Viewer(27, 29, id: botId.ToString(), conn: "c9"); // người thật của tài khoản bot đang trong 3D
+        w.Viewer(27, 29, id: botId.ToString(), conn: "c9");
         Assert.Equal("Người này không phải bot đang hiện trong văn phòng", w.Watch.Start("c1", "viewer", botId.ToString()).Error);
     }
 
@@ -169,7 +159,7 @@ public class BotWatchTests
         w.Bot(a, 27, 29);
         w.Bot(b, 24, 29);
         w.Watch.Start("c1", "viewer", a.ToString());
-        w.Watch.Start("c1", "viewer", b.ToString()); // đổi bot — mỗi kết nối một bot
+        w.Watch.Start("c1", "viewer", b.ToString());
         w.Feed.Append(a.ToString(), [Ev("a1")], T0);
         w.Feed.Append(b.ToString(), [Ev("b1")], T0);
         var (_, push) = Assert.Single(w.Watch.Flush());
@@ -180,8 +170,6 @@ public class BotWatchTests
         w.Feed.Append(b.ToString(), [Ev("b2")], T0);
         Assert.Empty(w.Watch.Flush());
     }
-
-    // ── Trạng thái + đệm bị xoá ──
 
     [Fact]
     public void Busy_flip_and_feed_clear_are_pushed_to_the_watcher()
@@ -200,13 +188,11 @@ public class BotWatchTests
 
         w.Feed.Append(botId.ToString(), [Ev("e1")], T0.AddMinutes(1));
         w.Watch.Flush();
-        w.Feed.Clear(botId.ToString()); // rảnh quá lâu → BotSweeper xoá đệm
+        w.Feed.Clear(botId.ToString());
         (_, push) = Assert.Single(w.Watch.Flush());
         Assert.True(push.Cleared);
         Assert.Empty(push.Events);
     }
-
-    // ── Tự ngắt (Sweep mỗi giây) ──
 
     [Fact]
     public void Leaving_range_ends_after_grace_with_one_meter_slack()
@@ -217,20 +203,20 @@ public class BotWatchTests
         w.Bot(botId, 27, 29);
         w.Watch.Start("c1", "viewer", botId.ToString());
 
-        viewer.X = 33.5f; // cách 6,5 m — quá 6 m nhưng trong trễ +1 m → vẫn xem
+        viewer.X = 33.5f;
         Assert.Empty(w.Watch.Sweep(T0));
 
-        viewer.X = 36f;   // cách 9 m — ngoài 7 m
-        Assert.Empty(w.Watch.Sweep(T0.AddSeconds(1)));          // bắt đầu đếm
-        viewer.X = 28f;   // quay lại trong 3 giây → không ngắt, đếm lại
+        viewer.X = 36f;
+        Assert.Empty(w.Watch.Sweep(T0.AddSeconds(1)));
+        viewer.X = 28f;
         Assert.Empty(w.Watch.Sweep(T0.AddSeconds(2)));
 
         viewer.X = 36f;
         Assert.Empty(w.Watch.Sweep(T0.AddSeconds(3)));
-        Assert.Empty(w.Watch.Sweep(T0.AddSeconds(5.5)));        // mới 2,5 giây
+        Assert.Empty(w.Watch.Sweep(T0.AddSeconds(5.5)));
         var (conn, endedBot, reason) = Assert.Single(w.Watch.Sweep(T0.AddSeconds(6)));
         Assert.Equal(("c1", botId.ToString(), BotWatch.EndedRange), (conn, endedBot, reason));
-        Assert.Empty(w.Watch.Sweep(T0.AddSeconds(7))); // đã ngắt rồi
+        Assert.Empty(w.Watch.Sweep(T0.AddSeconds(7)));
     }
 
     [Fact]
@@ -241,12 +227,12 @@ public class BotWatchTests
         var botId = Guid.NewGuid();
         w.Bot(botId, 27, 29);
         w.Watch.Start("c1", "viewer", botId.ToString());
-        w.Bots.Expire(T0.AddMinutes(6)); // quá 5 phút không gọi tool
+        w.Bots.Expire(T0.AddMinutes(6));
         Assert.Equal(BotWatch.EndedOffline, Assert.Single(w.Watch.Sweep(T0.AddMinutes(6))).Reason);
 
         w.Bot(botId, 27, 29);
         w.Watch.Start("c1", "viewer", botId.ToString());
-        w.Presence.Remove("viewer", viewer.ConnectionId); // người xem rời văn phòng
+        w.Presence.Remove("viewer", viewer.ConnectionId);
         Assert.Equal(BotWatch.EndedLeft, Assert.Single(w.Watch.Sweep(T0.AddMinutes(7))).Reason);
         Assert.Empty(w.Watch.Flush());
     }

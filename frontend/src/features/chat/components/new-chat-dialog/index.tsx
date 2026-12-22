@@ -12,7 +12,6 @@ import { useCreateGroup, useOpenDirect, usePeople } from '../../hooks/useChatDat
 import type { IConversation, IPerson } from '../../types/chat.types';
 import { PeoplePicker } from '../people-picker';
 
-/** Chọn đồng nghiệp để nhắn riêng (1-1: mở lại cuộc trò chuyện đã có hoặc tạo mới), hoặc tạo nhóm chat (ai cũng tạo được). */
 export function NewChatDialog({ open, onOpenChange, onOpened }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;

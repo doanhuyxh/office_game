@@ -4,7 +4,6 @@ using OfficeHub.Modules.Projects.Infrastructure;
 
 namespace OfficeHub.Modules.Projects.Tests;
 
-/// <summary>TEST-213: dự án đã đóng — thành viên thường chỉ bình luận, quản lý dự án + HR làm đầy đủ trên web, token AI không ghi việc.</summary>
 public class ClosedProjectRulesTests
 {
     private static readonly Guid P = Guid.NewGuid();
@@ -38,8 +37,8 @@ public class ClosedProjectRulesTests
     [Theory]
     [InlineData(true, false, true)]
     [InlineData(true, true, true)]
-    [InlineData(false, false, true)]  // dự án đóng: bình luận kèm tệp trên web / token vẫn được
-    [InlineData(false, true, false)]  // link tải lên từ thiết bị khác hết hiệu lực khi dự án đóng
+    [InlineData(false, false, true)]
+    [InlineData(false, true, false)]
     public void Attach_files(bool active, bool viaUploadLink, bool expected) => Assert.Equal(expected, ClosedProjectRules.CanAttachFiles(active, viaUploadLink));
 
     [Fact]

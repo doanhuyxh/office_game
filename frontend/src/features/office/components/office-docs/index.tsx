@@ -11,7 +11,6 @@ import { OFFICE_MAP } from '../../engine/officeMap';
 import type { ScreenDto } from '../../types/office.types';
 import { LiveImage } from '../live-image';
 
-/** Hộp thoại tài liệu trong văn phòng: duyệt một kho (tủ hồ sơ, kệ thư viện, nút HUD) hoặc bảng tin (mới ban hành). */
 export type DocsMode =
   | { kind: 'browse'; space: ISpaceRef | null; title: string; present?: boolean }
   | { kind: 'notices'; title: string };
@@ -37,7 +36,6 @@ export function OfficeDocsDialog({ mode, onClose, onPresent }: { mode: DocsMode 
   );
 }
 
-/** Bảng tin trong văn phòng: tab Tin tức (bài mới, mở ở tab mới để giữ phiên 3D) + tab Tài liệu ban hành. */
 function Notices({ onPresent }: { onPresent?: (assetId: string) => void }) {
   return (
     <Tabs defaultValue="news" className="gap-3">
@@ -68,14 +66,9 @@ function PublishedDocs({ onPresent }: { onPresent?: (assetId: string) => void })
   );
 }
 
-/** Khoảng cách từ điểm tới hình chữ nhật (0 nếu ở trong). */
 const distRect = (x: number, z: number, r: { x0: number; x1: number; z0: number; z1: number }) =>
   Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1));
 
-/**
- * Phòng ban sở hữu tủ hồ sơ: phòng ban có khu (`departments.MapZone` = area / room zone) gần tủ nhất (≤ 5 m — tủ ở dải tiện ích
- * hay sát tường vẫn thuộc khu bên cạnh). Không có → null (mở kho mặc định).
- */
 export function useCabinetDepartment() {
   const departments = useDepartments();
   return (o: MapObject) => {
@@ -92,7 +85,6 @@ export function useCabinetDepartment() {
   };
 }
 
-/** Tài liệu đang chiếu trên màn hình phòng (HUD). Bấm khung để phóng to; ai trong phòng cũng tắt được. */
 export function ScreenDocPanel({ screen, onClear }: { screen: ScreenDto | null; onClear: () => void }) {
   const [big, setBig] = useState(false);
   if (!screen) return null;

@@ -2,10 +2,6 @@ using OfficeHub.Modules.Audit.Domain;
 
 namespace OfficeHub.Modules.Audit.Infrastructure;
 
-/// <summary>
-/// Truy vấn tổng hợp của báo cáo sử dụng AI — chạy hết bằng GROUP BY trên Postgres (test kiểm tra SQL sinh ra: AiUsageQueriesTests).
-/// Phân loại: bị chặn = 403 / 429; lỗi = status ≥ 400 còn lại; ghi = method khác GET / HEAD / OPTIONS.
-/// </summary>
 internal static class AiUsageQueries
 {
     internal sealed record SummaryRow(int Total, int Users, int Writes, int Errors, int Blocked, double AvgMs, DateTimeOffset Last);
@@ -26,7 +22,6 @@ internal static class AiUsageQueries
             g.Average(x => (double)x.DurationMs),
             g.Max(x => x.OccurredAt)));
 
-    /// <summary>Theo ngày lịch tại văn phòng: <c>(occurred_at AT TIME ZONE tz)::date</c>.</summary>
     public static IQueryable<DayRow> Daily(IQueryable<AiRequestLog> q, string timeZone) =>
         q.GroupBy(x => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(x.OccurredAt.UtcDateTime, timeZone)))
             .Select(g => new DayRow(g.Key, g.Count(),

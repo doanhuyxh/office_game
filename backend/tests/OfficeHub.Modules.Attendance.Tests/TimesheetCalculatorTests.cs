@@ -5,9 +5,8 @@ namespace OfficeHub.Modules.Attendance.Tests;
 public class TimesheetCalculatorTests
 {
     private static readonly TimeZoneInfo Tz = TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh");
-    private static readonly DateOnly Day = new(2026, 11, 4); // thứ 4
+    private static readonly DateOnly Day = new(2026, 11, 4);
 
-    /// <summary>Ca hành chính 08:30–17:30, nghỉ 12:00–13:30, trễ cho phép 5 phút → phải làm 7h30 = 450 phút.</summary>
     private static readonly Shift Fixed = new()
     {
         Name = "Hành chính", Type = ShiftType.Fixed,
@@ -15,7 +14,6 @@ public class TimesheetCalculatorTests
         BreakStart = new(12, 0), BreakEnd = new(13, 30),
     };
 
-    /// <summary>Linh hoạt: đủ 8h, vào 07:00–10:00, nghỉ trưa 12:00–13:00.</summary>
     private static readonly Shift Flex = new()
     {
         Name = "Linh hoạt", Type = ShiftType.Flexible, RequiredMinutes = 480,
@@ -35,7 +33,7 @@ public class TimesheetCalculatorTests
         var r = Calc(Fixed, In(8, 25), Out(17, 35));
         Assert.Equal(DayStatus.Present, r.Status);
         Assert.Equal(450, r.RequiredMinutes);
-        Assert.Equal(9 * 60 + 10 - 90, r.WorkedMinutes); // 08:25→17:35 trừ 90 phút nghỉ trưa
+        Assert.Equal(9 * 60 + 10 - 90, r.WorkedMinutes);
         Assert.Equal(0, r.LateMinutes);
         Assert.Equal(0, r.ShortMinutes);
         Assert.Equal("Onsite", r.WorkMode);
@@ -63,7 +61,6 @@ public class TimesheetCalculatorTests
     [Fact]
     public void Multiple_sessions_and_mixed_mode()
     {
-        // Sáng ở văn phòng, chiều về nhà làm tiếp
         var r = Calc(Fixed, In(8, 30), Out(11, 30), In(14, 0, WorkMode.Remote), Out(17, 30, WorkMode.Remote));
         Assert.Equal(DayStatus.Present, r.Status);
         Assert.Equal(180 + 210, r.WorkedMinutes);
@@ -109,7 +106,7 @@ public class TimesheetCalculatorTests
     [Fact]
     public void Flexible_short_hours_and_late_after_latest_in()
     {
-        var r = Calc(Flex, In(10, 20), Out(18, 0)); // 7h40 - 60 nghỉ = 400 phút
+        var r = Calc(Flex, In(10, 20), Out(18, 0));
         Assert.Equal(400, r.WorkedMinutes);
         Assert.Equal(20, r.LateMinutes);
         Assert.Equal(80, r.ShortMinutes);
@@ -132,8 +129,6 @@ public class TimesheetCalculatorTests
         Assert.Equal(120, r.WorkedMinutes);
         Assert.Equal(0, r.RequiredMinutes);
     }
-
-    // ---------- Nghỉ phép ----------
 
     [Fact]
     public void Full_day_leave_without_punch_is_leave_not_absent()

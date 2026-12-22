@@ -18,7 +18,6 @@ import type { ICountSize, IDocType, IOrphan } from '../../types/document.types';
 import { formatSize } from '../../utils/labels';
 import { AssetTable } from '../asset-table';
 
-/** Quản trị kho (HR / admin): bảng tài sản số, tài liệu đến hạn lưu trữ, bàn giao tài liệu người nghỉ việc, loại tài liệu. */
 export function AdminTab({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <div className="grid gap-6">
@@ -40,7 +39,6 @@ function Stat({ label, value, hint, warn }: { label: string; value: string | num
   );
 }
 
-/** Thanh ngang theo dung lượng (độ dài so với mục lớn nhất). */
 function Bars({ title, rows, by = 'size' }: { title: string; rows: ICountSize[]; by?: 'size' | 'count' }) {
   const max = Math.max(1, ...rows.map((r) => (by === 'size' ? r.size : r.count)));
   return (
@@ -63,7 +61,6 @@ function Bars({ title, rows, by = 'size' }: { title: string; rows: ICountSize[];
   );
 }
 
-/** 12 tháng gần nhất: cột theo số tài liệu tải lên, rê chuột xem dung lượng. */
 function Monthly({ rows }: { rows: ICountSize[] }) {
   const max = Math.max(1, ...rows.map((r) => r.count));
   return (

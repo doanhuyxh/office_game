@@ -1,7 +1,5 @@
 import type { IPaged } from '@/types/api';
 
-// Khớp với DTO ở backend/src/Modules/Attendance/.../Features/Dtos.cs
-
 export type DayStatus = 'DayOff' | 'Holiday' | 'NotYet' | 'Working' | 'Present' | 'MissingCheckout' | 'Absent' | 'NotEmployed' | 'Leave';
 export type WorkModeValue = 'Onsite' | 'Remote' | 'Mixed';
 export type ShiftType = 'Fixed' | 'Flexible';
@@ -10,7 +8,7 @@ export interface IShift {
   id: string;
   name: string;
   type: ShiftType;
-  startTime: string | null; // HH:mm
+  startTime: string | null;
   endTime: string | null;
   graceMinutes: number;
   requiredMinutes: number;
@@ -18,7 +16,6 @@ export interface IShift {
   latestIn: string | null;
   breakStart: string | null;
   breakEnd: string | null;
-  /** Số phút phải làm (đã trừ nghỉ trưa) */
   plannedMinutes: number;
 }
 
@@ -30,7 +27,7 @@ export interface ISession {
 }
 
 export interface IDay {
-  date: string; // yyyy-MM-dd
+  date: string;
   status: DayStatus;
   sessions: ISession[];
   firstIn: string | null;
@@ -42,10 +39,8 @@ export interface IDay {
   workMode: WorkModeValue | null;
   shiftName: string | null;
   holidayName: string | null;
-  /** 0 | 0.5 | 1 — phần ngày nghỉ phép đã duyệt */
   leaveFraction: number;
   leaveName: string | null;
-  /** Phút tăng ca đã duyệt (theo đơn) */
   overtimeMinutes: number;
   overtimeKind: OvertimeKind | null;
 }
@@ -84,26 +79,22 @@ export interface IToday {
   day: IDay;
   shift: IShift | null;
   serverTime: string;
-  /** Hình thức nếu chấm công ngay bây giờ (theo IP hiện tại) */
   currentWorkMode: 'Onsite' | 'Remote';
-  /** Khung nhắc trên header — back-end quyết định lúc nào nhắc; null = không nhắc. */
   reminder: ICheckReminder | null;
 }
 
 export interface ICheckReminder {
   action: 'in' | 'out';
-  /** Mốc vào ca / hết ca; null = ca linh hoạt đã làm đủ giờ */
   at: string | null;
 }
 
 export interface IMonth {
   employee: IEmployeeBrief;
-  month: string; // yyyy-MM
+  month: string;
   days: IDay[];
   summary: ISummary;
 }
 
-/** Trang bảng hôm nay; `counts` = số người theo trạng thái trên toàn bộ phạm vi (không chỉ trang). */
 export interface IBoardPage extends IPaged<IBoardRow> {
   counts: Partial<Record<DayStatus, number>>;
 }
@@ -119,7 +110,7 @@ export interface IReportRow {
 }
 
 export interface IWeekDay {
-  dayOfWeek: number; // 0 = CN … 6 = T7
+  dayOfWeek: number;
   shiftId: string | null;
 }
 
@@ -144,7 +135,7 @@ export interface ICorrection {
   id: string;
   workDate: string;
   type: 'In' | 'Out';
-  time: string; // HH:mm
+  time: string;
   workMode: 'Onsite' | 'Remote';
   reason: string;
   status: CorrectionStatus;
@@ -161,14 +152,13 @@ export interface ICreateCorrection {
   reason: string;
 }
 
-/** Loại ngày tăng ca → hệ số 150 / 200 / 300% (OvertimeRules ở back-end). */
 export type OvertimeKind = 'Weekday' | 'RestDay' | 'Holiday';
 export type OvertimeStatus = 'Pending' | 'Approved' | 'Rejected' | 'Cancelled';
 
 export interface IOvertime {
   id: string;
   workDate: string;
-  startTime: string; // HH:mm
+  startTime: string;
   endTime: string;
   minutes: number;
   kind: OvertimeKind;
@@ -191,7 +181,6 @@ export interface IOvertimePreview {
   minutes: number;
   kind: OvertimeKind;
   percent: number;
-  /** Đã duyệt + đang chờ trong tháng / năm (chưa tính đơn này) */
   monthMinutes: number;
   yearMinutes: number;
   warnings: string[];

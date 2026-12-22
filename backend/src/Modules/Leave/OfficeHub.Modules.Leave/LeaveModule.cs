@@ -12,7 +12,6 @@ using OfficeHub.Modules.Leave.Infrastructure;
 
 namespace OfficeHub.Modules.Leave;
 
-/// <summary>Nghỉ phép: loại phép, quỹ phép năm (cộng dồn, không hết hạn), đơn nghỉ qua luồng duyệt, điều chỉnh của HR.</summary>
 public sealed class LeaveModule : IModule
 {
     public string Name => "leave";

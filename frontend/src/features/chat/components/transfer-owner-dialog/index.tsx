@@ -6,10 +6,6 @@ import { PersonAvatar } from '@/components/common/PersonAvatar';
 import { RadioGroup, RadioGroupItem } from '@/components/common/radio-group';
 import type { IGroupMember } from '../../types/chat.types';
 
-/**
- * Chủ nhóm bấm "Rời nhóm" khi nhóm còn người (TEST-286): chọn người nhận quyền chủ nhóm — chọn sẵn thành viên vào sớm nhất
- * (`candidates` theo thứ tự vào nhóm, như server tự chọn khi không gửi).
- */
 export function TransferOwnerDialog({ open, onOpenChange, candidates, loading, onConfirm }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;

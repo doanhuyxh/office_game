@@ -4,7 +4,6 @@ using OfficeHub.Modules.Projects.Contracts;
 
 namespace OfficeHub.Modules.Documents.Tests;
 
-/// <summary>TEST-213: kho dự án đã đóng — thành viên thường chỉ đọc / tải về, quản lý dự án + HR vẫn ghi.</summary>
 public class ProjectSpaceWriteTests
 {
     private static readonly Guid P = Guid.NewGuid();

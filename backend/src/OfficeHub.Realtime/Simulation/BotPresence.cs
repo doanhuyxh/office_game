@@ -3,7 +3,6 @@ using OfficeHub.BuildingBlocks.Office;
 
 namespace OfficeHub.Realtime.Simulation;
 
-/// <summary>Bot (tài khoản HR đánh dấu) đang làm việc qua MCP — hiện trong 3D, đi bộ tới chỗ được gọi (<c>go_to</c>), không voice.</summary>
 public sealed class Bot
 {
     public required string UserId { get; init; }
@@ -13,31 +12,18 @@ public sealed class Bot
     public string Activity = "";
     public DateTimeOffset LastAt;
     public float X, Z, R;
-    /// <summary>0 đứng, 1 đi, 2 ngồi — như <see cref="Player.Anim"/>.</summary>
     public byte Anim;
-    /// <summary>Đích hiện tại (đang đi tới hoặc đã tới); null = chưa có (chưa đặt chỗ).</summary>
     public BotSpot? Spot;
-    /// <summary>Gọi go_to rồi → ở lại chỗ đó (kể cả đổi khu phòng ban) cho tới lần go_to kế (chủ dự án chốt 2026-11-11).</summary>
     public bool Explicit;
-    /// <summary>Đang làm (true) / rảnh (false) / chưa rõ (null) — <see cref="BotWork"/>.</summary>
     public bool? Busy;
-    /// <summary>Việc đang làm ("WEB-12 · Tên việc"), null khi rảnh / không rõ.</summary>
     public string? Task;
-    /// <summary>Lần cuối agent-runner báo trạng thái — trong <see cref="BotPresence.Timeout"/> thì bỏ qua trạng thái suy từ bảng việc.</summary>
     public DateTimeOffset RunnerAt;
-    /// <summary>Rảnh từ lúc nào (null khi đang làm) — rảnh đủ <see cref="BotWork.IdleDelaySeconds"/> mới ra Khu nghỉ.</summary>
     public DateTimeOffset? IdleSince;
-    /// <summary>Chỗ hiện tại là chỗ nghỉ (Khu nghỉ / Pantry).</summary>
     public bool AtRest;
-    /// <summary>Phiên họp agent bot đang dự (đã cho đi vào phòng họp — TEST-76); trong phiên bot được giữ ở phòng họp.</summary>
     public BotMeeting? Meeting;
-    /// <summary>Đang giữ lượt nói trong phiên họp → bong bóng <see cref="BotPresence.SpeakingBubble"/>.</summary>
     public bool Speaking;
-    /// <summary>Lỗi job gần nhất agent-runner báo (TEST-120) — giữ tới khi runner báo working / idle; báo của Mcp (không phải runner) không đụng tới.</summary>
     public BotError? Error;
-    /// <summary>Việc đang chờ người (duyệt / trả lời) — <see cref="BotPresence.SyncWaiting"/> cập nhật mỗi <see cref="BotWaitingRoute.PollSeconds"/> giây.</summary>
     public IReadOnlyList<BotWaitingTask> Waiting = [];
-    /// <summary>Bot lỗi hoặc có việc chờ người → không ra Khu nghỉ, ngồi bàn cho mọi người thấy (TEST-120).</summary>
     public bool NeedsAttention => Error is not null || Waiting.Count > 0;
     public readonly Queue<(double X, double Z)> Path = new();
     public bool Dirty;
@@ -45,29 +31,15 @@ public sealed class Bot
 
 public sealed record BotMeeting(Guid SessionId, string RoomId, string Topic);
 
-/// <summary>
-/// Bot "online" = gọi tool MCP trong <see cref="BotActivityRoute.OnlineMinutes"/> phút gần nhất (OfficeHub.Mcp báo qua
-/// <c>POST /rt/internal/bot-activity</c>). Chỉ trong RAM như <see cref="Presence"/>.
-/// Chỗ mặc định: bàn trống trong khu phòng ban (<c>seats[].zone</c> = <c>departments.MapZone</c>) → khu làm việc chung → bàn bất kỳ
-/// (thử cùng một bàn trước theo băm userId). Tool <c>go_to</c> → đi bộ (A* trên <see cref="NavGrid"/>, 4,2 m/s như người) tới phòng / khu /
-/// bàn / cạnh một người và ở lại đó; chỗ đã chọn được nhớ cả khi bot offline rồi online lại (mất khi Realtime khởi động lại).
-/// Đang làm / rảnh (2026-11-13, <see cref="BotWork"/>): đang làm → bàn; rảnh đủ <see cref="BotWork.IdleDelaySeconds"/> giây → đi bộ ra Khu nghỉ
-/// (hết chỗ → Pantry → đứng trong Khu nghỉ). Chỗ go_to giữ tới khi bot đổi giữa đang làm ↔ rảnh.
-/// Họp agent (TEST-76, <see cref="SyncMeetings"/>): phiên đang họp → bot dự họp đi bộ vào phòng họp (chưa online cũng hiện, từ lối vào), ở đó
-/// suốt phiên bất kể đang làm / rảnh; phiên kết thúc → về bàn / Khu nghỉ theo luật trên.
-/// </summary>
 public sealed class BotPresence(OfficeMap map, Presence presence)
 {
     public const string SharedZone = "work";
-    /// <summary>Chỗ nghỉ theo thứ tự ưu tiên (id phòng trong shared/office-map.json).</summary>
     public static readonly string[] RestRooms = ["lounge", "pantry"];
     public const double Speed = 4.2;
     public const string SpeakingBubble = "🎤 Đang phát biểu";
-    /// <summary>Bong bóng bot dự họp không giữ lượt (TEST-89: bỏ chủ đề).</summary>
     public const string InMeetingBubble = "👥 Đang họp";
     public static readonly TimeSpan Timeout = TimeSpan.FromMinutes(BotActivityRoute.OnlineMinutes);
     private readonly ConcurrentDictionary<string, Bot> _bots = new();
-    /// <summary>Chỗ đã go_to của từng bot (giữ khi bot offline).</summary>
     private readonly ConcurrentDictionary<string, BotSpot> _remembered = new();
     private readonly ChairSpot[] _chairs = OfficePlaces.Chairs(map);
     private readonly Lock _lock = new();
@@ -76,10 +48,6 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
 
     public bool TryGet(string userId, out Bot bot) => _bots.TryGetValue(userId, out bot!);
 
-    /// <summary>
-    /// Ghi nhận hoạt động; trả về bot + true nếu bot vừa được ĐẶT (online / đổi bàn vì đổi khu — client gỡ avatar rồi thêm lại).
-    /// Đổi đang làm ↔ rảnh thì bot đi bộ (Path) — không tính là "đặt".
-    /// </summary>
     public (Bot Bot, bool Placed) Record(BotActivity a, DateTimeOffset now)
     {
         var id = a.UserId.ToString();
@@ -90,13 +58,12 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
             bot.Name = a.Name.Length > 100 ? a.Name[..100] : a.Name;
             bot.Look = a.Look;
             bot.LastAt = now;
-            if (a.FromRunner) bot.Error = a.Error; // null = hết lỗi
+            if (a.FromRunner) bot.Error = a.Error;
             var flipped = ApplyWork(bot, a, now);
             bot.Activity = Bubble(bot, a.Activity);
             var leftExplicit = flipped && !isNew && bot.Explicit;
             if (leftExplicit)
             {
-                // Chỗ go_to giữ tới khi bot đổi giữa đang làm ↔ rảnh (chủ dự án 2026-11-13)
                 bot.Explicit = false;
                 _remembered.TryRemove(id, out _);
             }
@@ -110,7 +77,6 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
             else if (isNew)
             {
                 bot.Zone = a.Zone;
-                // Vừa online mà đang rảnh → ngồi luôn ở Khu nghỉ (không chờ, không đi bộ)
                 if (bot.Busy == false && !bot.NeedsAttention && RestSpot(id) is { } rest) { Place(bot, rest); bot.AtRest = true; }
                 else Place(bot, DeskSpot(id, a.Zone));
                 placed = true;
@@ -130,11 +96,10 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
         }
     }
 
-    /// <summary>Cập nhật đang làm / rảnh. Trả true nếu vừa đổi giữa hai trạng thái đã biết (hoặc lần đầu biết).</summary>
     private static bool ApplyWork(Bot bot, BotActivity a, DateTimeOffset now)
     {
         if (a.FromRunner) bot.RunnerAt = now;
-        else if (now - bot.RunnerAt <= Timeout) return false; // agent-runner vừa báo → không lấy trạng thái suy từ bảng việc
+        else if (now - bot.RunnerAt <= Timeout) return false;
         if (a.Busy is not { } busy) return false;
         bot.Task = busy ? Clip(a.Task, BotWork.MaxTask) : null;
         if (bot.Busy == busy) return false;
@@ -143,10 +108,6 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
         return true;
     }
 
-    /// <summary>
-    /// Bong bóng trên đầu: đang làm → "🛠 WEB-12 · thao tác" (thao tác đã ghi mã việc thì giữ nguyên); rảnh → nói chuyện / đi lại / trình chiếu
-    /// hiện như cũ, rồi cần chú ý (<see cref="AttentionBubble"/>), còn lại "☕ Đang nghỉ"; chưa rõ → thao tác.
-    /// </summary>
     internal static string Bubble(Bot bot, string activity)
     {
         activity = activity.Length > 120 ? activity[..120] : activity;
@@ -166,10 +127,6 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
         return activity;
     }
 
-    /// <summary>
-    /// Bong bóng bot cần chú ý (TEST-120): lỗi → "⚠ WEB-12 · Hết giờ" (không gắn việc → "⚠ Hết giờ"); một việc chờ → "⏳ WEB-12 · Chờ duyệt" /
-    /// "Chờ phản hồi"; nhiều việc → "⏳ N việc chờ duyệt" (đều chờ duyệt) / "⏳ N việc chờ người"; không cần chú ý → null.
-    /// </summary>
     public static string? AttentionBubble(Bot bot) => AttentionBubble(bot.Error, bot.Waiting);
 
     public static string? AttentionBubble(BotError? error, IReadOnlyList<BotWaitingTask> waiting)
@@ -183,17 +140,12 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
         return null;
     }
 
-    /// <summary>Mã việc ở đầu nhãn "WEB-12 · Tên việc"; null khi không có.</summary>
     public static string? CodeOf(string? task) =>
         string.IsNullOrWhiteSpace(task) ? null : task.Trim().Split(' ')[0];
 
     private static string? Clip(string? s, int max) =>
         string.IsNullOrWhiteSpace(s) ? null : (s = s.Trim()).Length > max ? s[..max] + "…" : s;
 
-    /// <summary>
-    /// Gọi định kỳ (<c>BotSweeper</c>, 15 giây): bot rảnh đủ <see cref="BotWork.IdleDelaySeconds"/> giây mà chưa ở chỗ nghỉ → bắt đầu đi ra Khu nghỉ.
-    /// Trả các bot vừa bắt đầu đi.
-    /// </summary>
     public List<Bot> Settle(DateTimeOffset now)
     {
         var moved = new List<Bot>();
@@ -206,11 +158,10 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
     private bool GoRestIfIdle(Bot bot, DateTimeOffset now)
     {
         if (bot.Busy != false || bot.NeedsAttention || bot.IdleSince is not { } since || (now - since).TotalSeconds < BotWork.IdleDelaySeconds) return false;
-        if (presence.TryGet(bot.UserId, out _)) return false; // người thật đang dùng tài khoản → không có avatar bot để đi
+        if (presence.TryGet(bot.UserId, out _)) return false;
         return RestSpot(bot.UserId) is { } rest && WalkTo(bot, rest, rest: true);
     }
 
-    /// <summary>Đi bộ tới <paramref name="spot"/> (A*). Không có đường → đứng yên, trả false.</summary>
     private bool WalkTo(Bot bot, BotSpot spot, bool rest)
     {
         if (!PlanPath(bot, spot, out _)) return false;
@@ -221,7 +172,6 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
         return true;
     }
 
-    /// <summary>Đường đi từ chỗ bot tới <paramref name="spot"/> vào <see cref="Bot.Path"/>; false = không có đường.</summary>
     private bool PlanPath(Bot bot, BotSpot spot, out double distance)
     {
         distance = 0;
@@ -229,14 +179,12 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
         if (path.Count == 0 && Math.Abs(bot.X - spot.X) + Math.Abs(bot.Z - spot.Z) > 0.3) return false;
         bot.Path.Clear();
         foreach (var p in path) bot.Path.Enqueue(p);
-        // Ngồi bàn / ghế: điểm cuối đường đi là ô trống cạnh ghế → bước nốt vào đúng chỗ ngồi
         if (spot.Sit && (path.Count == 0 || Math.Abs(path[^1].X - spot.X) + Math.Abs(path[^1].Z - spot.Z) > 0.01)) bot.Path.Enqueue((spot.X, spot.Z));
         double px = bot.X, pz = bot.Z;
         foreach (var p in bot.Path) { distance += Math.Sqrt((p.X - px) * (p.X - px) + (p.Z - pz) * (p.Z - pz)); (px, pz) = (p.X, p.Z); }
         return true;
     }
 
-    /// <summary>Chỗ nghỉ: ghế / beanbag trống ở Khu nghỉ → Pantry (theo băm userId) → đứng trong Khu nghỉ. null = bản đồ không có chỗ nghỉ.</summary>
     private BotSpot? RestSpot(string userId)
     {
         var hash = StableHash(userId);
@@ -251,7 +199,6 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
         return rooms.FirstOrDefault() is { } first ? StandNear((first.X0 + first.X1) / 2, (first.Z0 + first.Z1) / 2, first.Name, first.Walls ? first.Id : null) : null;
     }
 
-    /// <summary>Đặt bot ngay tại chỗ (lúc vừa online — không đi bộ).</summary>
     private static void Place(Bot bot, BotSpot spot)
     {
         bot.Path.Clear();
@@ -260,9 +207,6 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
         bot.Dirty = true;
     }
 
-    /// <summary>
-    /// Bot đi bộ tới <paramref name="place"/>. Trả lỗi tiếng Việt (null = đã bắt đầu đi / đã ở đó). <paramref name="distance"/> = độ dài đường đi (m).
-    /// </summary>
     public string? GoTo(string userId, OfficePlace place, out double distance)
     {
         distance = 0;
@@ -284,18 +228,8 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
         }
     }
 
-    /// <summary>
-    /// Bong bóng khi đang dự họp (đã tới phòng): giữ lượt → <see cref="SpeakingBubble"/>, không thì <see cref="InMeetingBubble"/> — không ghi chủ đề
-    /// (đã có ở thanh "Họp với AI"), để bong bóng các bot ngồi cạnh nhau ngắn, không chồng lên nhau (TEST-89).
-    /// </summary>
     internal static string MeetingBubble(Bot bot) => bot.Speaking ? SpeakingBubble : InMeetingBubble;
 
-    /// <summary>
-    /// Đồng bộ với các phiên họp agent đang họp (Realtime hỏi Api mỗi <see cref="AgentMeetingLiveRoute.PollSeconds"/> giây — TEST-76):
-    /// bot dự họp chưa vào → đi bộ vào ghế trống trong phòng họp (chưa online → hiện ở lối vào rồi đi; coi là online suốt phiên); đổi người giữ lượt
-    /// → đổi bong bóng; phiên kết thúc / bot không còn dự → bỏ giữ chỗ, đi bộ về bàn (rảnh đủ lâu → Khu nghỉ). Người thật của tài khoản đang trong
-    /// văn phòng → bỏ qua (không có avatar bot riêng, bot vẫn dự họp qua chat). Trả bot vừa được ĐẶT (client thêm avatar) và bot đổi bong bóng.
-    /// </summary>
     public (List<Bot> Placed, List<Bot> Status) SyncMeetings(IReadOnlyList<AgentMeetingLive> live, DateTimeOffset now)
     {
         var placed = new List<Bot>();
@@ -324,13 +258,13 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
                     _bots[id] = bot;
                     placed.Add(bot);
                 }
-                bot.LastAt = now; // dự họp = online suốt phiên (không bị BotSweeper xoá vì 5 phút không gọi tool)
+                bot.LastAt = now;
                 var speaking = m.SpeakerUserId?.ToString() == id;
                 if (bot.Meeting?.SessionId != m.SessionId)
                 {
-                    if (SpotFor(bot, new OfficePlace(room.Id, "room", room.Name)) is not { } spot || !WalkTo(bot, spot, rest: false)) continue; // thử lại lần hỏi sau
+                    if (SpotFor(bot, new OfficePlace(room.Id, "room", room.Name)) is not { } spot || !WalkTo(bot, spot, rest: false)) continue;
                     bot.Meeting = new BotMeeting(m.SessionId, room.Id, m.Topic);
-                    bot.Explicit = false; // chỗ go_to cũ hết giữ — họp xong về bàn / Khu nghỉ
+                    bot.Explicit = false;
                     _remembered.TryRemove(id, out _);
                     bot.Speaking = speaking;
                     bot.Activity = bot.Path.Count > 0 ? $"🚶 {room.Name}" : MeetingBubble(bot);
@@ -339,14 +273,13 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
                 else if (bot.Speaking != speaking)
                 {
                     bot.Speaking = speaking;
-                    // Vừa hết lượt: tin vừa nói ("💬 …") vẫn hiện như cũ
                     bot.Activity = !speaking && bot.Activity.StartsWith("💬") ? bot.Activity
                         : bot.Path.Count > 0 && !speaking ? bot.Activity : MeetingBubble(bot);
                     status.Add(bot);
                 }
                 else if (bot.Path.Count == 0 && bot.Activity.StartsWith("🚶"))
                 {
-                    bot.Activity = MeetingBubble(bot); // vừa tới chỗ trong phòng họp
+                    bot.Activity = MeetingBubble(bot);
                     status.Add(bot);
                 }
             }
@@ -354,13 +287,6 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
         return (placed, status);
     }
 
-    /// <summary>
-    /// Đồng bộ việc chờ người (<see cref="BotWaitingWatch"/> hỏi Api mỗi <see cref="BotWaitingRoute.PollSeconds"/> giây — TEST-120). Bot đang làm
-    /// không tính việc trùng mã với việc đang làm; bot không có trong <paramref name="list"/> → không chờ việc nào. <paramref name="asked"/> = các bot
-    /// đã hỏi (null = tất cả) — bot ngoài danh sách hỏi giữ nguyên. Vừa cần chú ý khi đang ở chỗ nghỉ (không giữ chỗ go_to, không dự họp, không có
-    /// người thật cùng tài khoản trong văn phòng) → đi bộ về bàn; hết cần chú ý mà rảnh → <see cref="Settle"/> cho ra Khu nghỉ như cũ.
-    /// Trả các bot đổi việc chờ (để phát <c>BotStatus</c> + <c>BotAlert</c>).
-    /// </summary>
     public List<Bot> SyncWaiting(IReadOnlyList<BotWaiting> list, IReadOnlyCollection<string>? asked = null)
     {
         var byUser = new Dictionary<string, List<BotWaitingTask>>();
@@ -391,7 +317,6 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
         return changed;
     }
 
-    /// <summary>Hết phiên họp: bỏ giữ chỗ, rảnh đủ lâu → Khu nghỉ, không thì về bàn (đi bộ).</summary>
     private void LeaveMeeting(Bot bot, DateTimeOffset now)
     {
         bot.Meeting = null;
@@ -400,10 +325,6 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
         bot.Activity = bot.Spot is { } s && bot.Path.Count > 0 ? $"🚶 {s.PlaceName}" : Bubble(bot, bot.Task ?? "");
     }
 
-    /// <summary>
-    /// Bước mô phỏng (gọi từ <see cref="OfficeLoop"/> 10 Hz): bot đang đi tiến <see cref="Speed"/> × dt theo đường; tới nơi → ngồi / đứng quay đúng hướng.
-    /// Trả các bot vừa tới nơi (để báo Api cấp quyền kênh chat phòng).
-    /// </summary>
     public List<Bot> Step(double dt)
     {
         var arrived = new List<Bot>();
@@ -432,7 +353,6 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
         return arrived;
     }
 
-    /// <summary>Bot không hoạt động quá <see cref="Timeout"/> → xoá, trả danh sách đã xoá (chỗ đã go_to vẫn được nhớ).</summary>
     public List<Bot> Expire(DateTimeOffset now)
     {
         var gone = new List<Bot>();
@@ -466,7 +386,6 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
                 if (!presence.TryGet(place.Id, out var p)) return null;
                 float px, pz;
                 lock (p) { (px, pz) = (p.X, p.Z); }
-                // Đứng cách người đó ~1 m (phía bot đang ở), quay mặt về họ
                 double dx = bot.X - px, dz = bot.Z - pz, len = Math.Max(0.01, Math.Sqrt(dx * dx + dz * dz));
                 var near = StandNear(px + dx / len, pz + dz / len, $"cạnh {place.Name}", map.Rooms.FirstOrDefault(r => r.Walls && r.Contains(px, pz))?.Id);
                 return near is null ? null : near with { Angle = (float)Math.Atan2(px - near.X, pz - near.Z) };
@@ -494,7 +413,6 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
 
     private static BotSpot SeatSpot(Seat s, string name) => new(s.X, s.Z, FacingAngle(s.Facing), true, s.Id, name, null);
 
-    /// <summary>Chỗ ngồi đang có bot khác giữ, hoặc có người thật đang ngồi (anim 2 trong 0,15 m).</summary>
     private bool Taken(string userId, string? spotKey)
     {
         if (spotKey is null) return false;
@@ -526,7 +444,6 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
         return null;
     }
 
-    /// <summary>FNV-1a — string.GetHashCode đổi mỗi lần chạy, cần ổn định để bot giữ bàn sau khi Realtime khởi động lại.</summary>
     private static uint StableHash(string s)
     {
         var h = 2166136261u;
@@ -534,7 +451,6 @@ public sealed class BotPresence(OfficeMap map, Presence presence)
         return h;
     }
 
-    /// <summary>Góc quay khi ngồi theo hướng bàn — khớp FACING_ANGLE ở FE (engine/officeMap.ts).</summary>
     public static float FacingAngle(string facing) => facing switch
     {
         "n" => MathF.PI,

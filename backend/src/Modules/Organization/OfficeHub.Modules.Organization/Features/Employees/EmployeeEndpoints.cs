@@ -29,19 +29,12 @@ internal static class EmployeeEndpoints
         g.MapPost("/{id:guid}/reactivate", ReactivateAsync).RequireAuthorization(AuthPolicies.Hr);
     }
 
-    // ---------------- Đọc ----------------
-
-    /// <summary>
-    /// Danh bạ nhân viên. Ai đăng nhập cũng xem được thông tin liên lạc (tên, email, điện thoại, phòng ban, chức vụ, quản lý).
-    /// Chỉ HR: người đã nghỉ việc, lọc theo trạng thái, thông tin tài khoản. Trạng thái / ngày vào làm: HR, chính chủ, quản lý của người đó.
-    /// </summary>
-    /// <summary>Danh bạ. Có <c>page</c> → trang (COUNT + OFFSET/LIMIT theo mã NV); không có → cả danh sách (MCP, chọn nhân viên trong form).</summary>
     private static async Task<Results<Ok<List<EmployeeListItem>>, Ok<PagedResult<EmployeeListItem>>>> ListAsync(
         string? search, Guid? departmentId, string? status, bool? includeResigned, int? page, int? pageSize,
         ClaimsPrincipal user, OrgDbContext db, IAccountService accounts, IEmployeeDirectory dir, CancellationToken ct)
     {
         var hr = user.IsHr();
-        if (!hr) { includeResigned = false; status = null; } // lọc theo trạng thái cũng làm lộ trạng thái → bỏ qua với người không phải HR
+        if (!hr) { includeResigned = false; status = null; }
         var q = db.Employees.AsNoTracking();
         if (includeResigned != true && status is null) q = q.Where(e => e.Status != EmployeeStatus.Resigned);
         if (Enum.TryParse<EmployeeStatus>(status, true, out var st)) q = q.Where(e => e.Status == st);
@@ -68,14 +61,10 @@ internal static class EmployeeEndpoints
         if (e is null) return TypedResults.NotFound();
         var self = e.UserId is { } uid && uid == user.GetUserId();
         var visible = await HrFieldsVisibilityAsync(user, db, dir, ct);
-        if (e.Status == EmployeeStatus.Resigned && !user.IsHr() && !self) return TypedResults.NotFound(); // người đã nghỉ: chỉ HR xem
+        if (e.Status == EmployeeStatus.Resigned && !user.IsHr() && !self) return TypedResults.NotFound();
         return TypedResults.Ok(await ToDetailAsync(e, user.IsHr() || self, db, accounts, ct, visible(e)));
     }
 
-    /// <summary>
-    /// Hồ sơ cơ bản cho trợ lý AI (TEST-79, tool get_employee): chỉ trường công việc, KHÔNG CCCD / ngân hàng / địa chỉ / ngày sinh /
-    /// lương / hợp đồng / tài khoản đăng nhập. HR → mọi người (kể cả đã nghỉ); người khác → chính mình + cấp dưới (trực tiếp / gián tiếp), còn lại 403.
-    /// </summary>
     private static async Task<Results<Ok<EmployeeSummary>, NotFound, ProblemHttpResult>> SummaryAsync(
         Guid id, ClaimsPrincipal user, OrgDbContext db, IEmployeeDirectory dir, CancellationToken ct)
     {
@@ -93,7 +82,6 @@ internal static class EmployeeEndpoints
             e.ManagerId, manager?.Code, manager?.FullName, e.JoinedAt, e.LeftAt, e.Status.ToString()));
     }
 
-    /// <summary>Hồ sơ của người đang đăng nhập. 404 nếu tài khoản chưa gắn hồ sơ nhân viên (ví dụ admin hệ thống).</summary>
     private static async Task<Results<Ok<EmployeeDetail>, NotFound>> MeAsync(
         ClaimsPrincipal user, OrgDbContext db, IAccountService accounts, CancellationToken ct)
     {
@@ -104,8 +92,6 @@ internal static class EmployeeEndpoints
 
     private static async Task<Ok<NextCodeResponse>> GetNextCodeAsync(OrgDbContext db, CancellationToken ct) =>
         TypedResults.Ok(new NextCodeResponse(await NextCodeAsync(db, ct)));
-
-    // ---------------- Ghi (HR) ----------------
 
     private static async Task<Results<Created<EmployeeDetail>, ValidationProblem>> CreateAsync(
         UpsertEmployeeRequest req, OrgDbContext db, IAccountService accounts, CancellationToken ct)
@@ -134,12 +120,10 @@ internal static class EmployeeEndpoints
         e.Code = code;
         Apply(e, req);
         await db.SaveChangesAsync(ct);
-        // Họ tên tài khoản (claim FullName → nhãn 3D, tên người gửi chat, người duyệt…) theo hồ sơ — có hiệu lực ngay, không cần đăng nhập lại
         if (e.UserId is { } uid) await accounts.SetFullNameAsync(uid, e.FullName, ct);
         return TypedResults.Ok(await ToDetailAsync(e, true, db, accounts, ct));
     }
 
-    /// <summary>Nghỉ việc: đổi trạng thái + khoá tài khoản đăng nhập. Dữ liệu được giữ lại.</summary>
     private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> ResignAsync(
         Guid id, ResignRequest req, ClaimsPrincipal user, OrgDbContext db, IAccountService accounts, CancellationToken ct)
     {
@@ -149,7 +133,6 @@ internal static class EmployeeEndpoints
         if (await AccountEndpoints.ResignGuardAsync(user, [e], accounts, ct) is { } denied) return denied;
         e.Status = EmployeeStatus.Resigned;
         e.LeftAt = req.LeftAt;
-        // Gỡ khỏi vai trò quản lý / trưởng phòng — qua entity được theo dõi để lịch sử sửa dữ liệu ([Audited]) ghi từng người / phòng (TEST-250)
         foreach (var x in await db.Employees.Where(x => x.ManagerId == id).ToListAsync(ct)) x.ManagerId = null;
         foreach (var d in await db.Departments.Where(x => x.HeadEmployeeId == id).ToListAsync(ct)) d.HeadEmployeeId = null;
         await db.SaveChangesAsync(ct);
@@ -168,9 +151,6 @@ internal static class EmployeeEndpoints
         return TypedResults.NoContent();
     }
 
-    // ---------------- Hỗ trợ ----------------
-
-    /// <summary>TEST-312: người gọi (không phải admin) đang tự gán cho chính mình (một trong <paramref name="targets"/>) chức vụ mang quyền đặc biệt.</summary>
     internal static async Task<bool> SelfGrantsPrivilegedAsync(ClaimsPrincipal user, IEnumerable<Employee> targets, Guid? positionId,
         OrgDbContext db, CancellationToken ct)
     {
@@ -194,7 +174,6 @@ internal static class EmployeeEndpoints
         e.ManagerId = r.ManagerId;
         e.JoinedAt = r.JoinedAt;
         e.Note = string.IsNullOrWhiteSpace(r.Note) ? null : r.Note.Trim();
-        // Không đặt / gỡ Nghỉ việc qua form — có chức năng Nghỉ việc / Khôi phục riêng (khoá / mở tài khoản, ngày nghỉ).
         if (e.Status != EmployeeStatus.Resigned && Enum.TryParse<EmployeeStatus>(r.Status, true, out var st) && st != EmployeeStatus.Resigned) e.Status = st;
     }
 
@@ -204,7 +183,7 @@ internal static class EmployeeEndpoints
             .Required(r.FullName, "fullName", "Họ tên").MaxLength(r.FullName, 200, "fullName", "Họ tên")
             .MaxLength(r.Code, 30, "code", "Mã nhân viên")
             .Email(r.Email, "email")
-            .MaxLength(r.Email?.Trim(), Employee.EmailMaxLength, "email", "Email") // TEST-311: quá cột varchar → 400 thay vì lỗi lưu
+            .MaxLength(r.Email?.Trim(), Employee.EmailMaxLength, "email", "Email")
             .MaxLength(r.Note?.Trim(), Employee.NoteMaxLength, "note", "Ghi chú")
             .MaxLength(r.Phone, 30, "phone", "Số điện thoại")
             .When(!PersonalProfile.ValidPhone(r.Phone), "phone", PersonalProfile.PhoneInvalid)
@@ -230,7 +209,6 @@ internal static class EmployeeEndpoints
         return v;
     }
 
-    /// <summary>manager có (trực tiếp/gián tiếp) quản lý employee không.</summary>
     private static async Task<bool> ManagesAsync(Guid manager, Guid employee, OrgDbContext db, CancellationToken ct)
     {
         var map = await db.Employees.AsNoTracking().ToDictionaryAsync(e => e.Id, e => e.ManagerId, ct);
@@ -246,10 +224,6 @@ internal static class EmployeeEndpoints
         return $"NV{max + 1:000}";
     }
 
-    /// <summary>
-    /// Ai được xem thông tin nhân sự (trạng thái thử việc / chính thức, ngày vào làm / nghỉ) của nhân viên nào:
-    /// HR → mọi người; người khác → chính mình + cấp dưới trực tiếp / gián tiếp (quản lý); không có hồ sơ → không ai.
-    /// </summary>
     internal static async Task<Func<Employee, bool>> HrFieldsVisibilityAsync(ClaimsPrincipal user, OrgDbContext db, IEmployeeDirectory dir, CancellationToken ct)
     {
         if (user.IsHr()) return _ => true;

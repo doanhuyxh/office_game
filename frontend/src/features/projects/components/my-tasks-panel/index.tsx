@@ -13,8 +13,6 @@ const VIEWS = ['normal', 'collapsed', 'full'] as const;
 type View = (typeof VIEWS)[number];
 const PREVIEW = 8;
 
-/** Khung "Việc của tôi" ở trang Dự án (TEST-274): thu nhỏ chỉ còn tiêu đề · thường 8 việc đầu · mở full hiện hết (cuộn trong khung).
- *  Chế độ nhớ trong localStorage. */
 export function MyTasksPanel({ tasks }: { tasks: ITask[] }) {
   const [view, setViewState] = useState<View>(() => readStored(VIEW_KEY, VIEWS, 'normal'));
   const setView = (v: View) => { setViewState(v); writeStored(VIEW_KEY, v); };

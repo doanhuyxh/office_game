@@ -15,7 +15,6 @@ using static OfficeHub.Modules.News.Features.PostEndpoints;
 
 namespace OfficeHub.Modules.News.Features;
 
-/// <summary>Bình luận (trả lời một cấp, ảnh tuỳ chọn, @nhắc) và cảm xúc cho bình luận. Quyền xem bình luận = quyền xem bài.</summary>
 public static class CommentEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -38,7 +37,6 @@ public static class CommentEndpoints
         if (await store.FindVisibleAsync(id, v, ct) is null) return NoPost();
         var n = Math.Clamp(take ?? 20, 1, 50);
 
-        // Bình luận gốc đã xoá mà không còn trả lời nào thì bỏ hẳn; còn trả lời thì giữ chỗ "đã bị xoá"
         var roots = db.Comments.AsNoTracking().Where(c => c.PostId == id && c.ParentId == null
             && (c.DeletedAt == null || db.Comments.Any(r => r.ParentId == c.Id && r.DeletedAt == null)));
         if (after is > 0) roots = roots.Where(c => c.Seq > after);
@@ -80,7 +78,6 @@ public static class CommentEndpoints
         {
             ticket = await db.UploadTickets.FirstOrDefaultAsync(t => t.Id == tid && t.UserId == me && t.Kind == MediaKind.Image, ct);
             if (ticket is null) return new Validation().Add("uploadId", "Ảnh đính kèm không hợp lệ hoặc đã hết hạn — tải lại ảnh").Problem();
-            // TEST-13: trước đây không kiểm file đã lên S3 / cỡ — chép key tạm → key chính + kiểm cỡ, chữ ký ảnh
             var check = await files.PromoteUploadAsync(ticket.FileKey, ticket.FileName, ct);
             if (check.Error is { } bad) return new Validation().Add("uploadId", bad).Problem();
             if (check.Size is not { } size) return Problems.Conflict("Ảnh chưa tải lên xong — thử lại");
@@ -106,7 +103,6 @@ public static class CommentEndpoints
         await db.SaveChangesAsync(ct);
         await store.RecountCommentsAsync(id, ct);
 
-        // Thông báo (chỉ chuông): chủ bài, người được trả lời, người được @nhắc — mỗi người một thông báo
         var notified = new HashSet<Guid> { me };
         var target = NotificationTarget.NewsPost(id, c.Id);
         var preview = text is null ? "[Ảnh]" : NewsRules.Preview(text, 120);
@@ -148,7 +144,6 @@ public static class CommentEndpoints
         var c = await db.Comments.FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt == null, ct);
         if (c is null) return NoComment();
         var post = await store.FindVisibleAsync(c.PostId, v, ct);
-        // Xoá được: chính chủ, chủ bài (dọn bình luận trên bài mình), HR
         if (post is null || (c.AuthorUserId != me && post.AuthorUserId != me && !v.IsHr)) return NoComment();
         c.DeletedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(ct);
@@ -158,8 +153,6 @@ public static class CommentEndpoints
                 $"Bình luận \"{NewsRules.Preview(c.Text, 80)}\" đã bị gỡ khỏi bài viết.", NotificationTarget.NewsPost(c.PostId), false, ct);
         return TypedResults.NoContent();
     }
-
-    // ---------------- Cảm xúc (dùng chung cho bài + bình luận) ----------------
 
     private static async Task<Results<Ok<ReactionSummary>, ProblemHttpResult>> ReactAsync(Guid id, ReactionRequest req, ClaimsPrincipal user, NewsDbContext db,
         NewsStore store, TimeProvider clock, CancellationToken ct)
@@ -200,7 +193,7 @@ public static class CommentEndpoints
         if (r is null) db.Reactions.Add(new Reaction { TargetType = type, TargetId = id, UserId = me, Type = reaction, CreatedAt = now });
         else r.Type = reaction;
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateException) { db.ChangeTracker.Clear(); } // hai lần bấm đua nhau — dòng của lần kia đã đủ
+        catch (DbUpdateException) { db.ChangeTracker.Clear(); }
         await store.RecountReactionsAsync(type, id, ct);
     }
 

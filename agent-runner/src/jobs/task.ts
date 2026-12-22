@@ -10,17 +10,11 @@ import { checkTask } from '../validator';
 import { type PreparedWorkspace, WorkspaceRefused, workspaces } from '../workspace';
 import { type JobHandler, type JobServices, noWorkspaceReason, skipJob, type WakeOf } from './handler';
 
-/** Trạng thái báo lên văn phòng 3D khi job việc kết thúc: tên việc + loại lỗi ngắn (không lỗi → rảnh). */
 interface DeskNote {
   task: string;
   failure?: string;
 }
 
-/**
- * Job việc — tin đánh thức việc được giao: hỏi lại OfficeHub (đúng dự án, vẫn giao cho agent, chưa xong, không chờ việc khác) → chuẩn bị nơi làm
- * theo `workspace.mode` → phiên CLI → đẩy sản phẩm (push + PR / push nhánh / không gì) → bình luận kết quả vào việc.
- * Văn phòng 3D (TEST-121): bắt đầu → đang làm; job hỏng → `error` kèm loại lỗi ngắn (giữ tới job kế); còn lại → rảnh.
- */
 export function taskJobs(services: JobServices): JobHandler<WakeOf<'task'>> {
   const { config, store, sessions } = services;
 
@@ -36,8 +30,6 @@ export function taskJobs(services: JobServices): JobHandler<WakeOf<'task'>> {
     if (!checked.ok) return skipJob(store, job, checked.reason);
     const { title, dependsOn, blocks } = checked.value;
     if (title.trim()) desk.task = `${job.label} · ${title.trim()}`;
-    // TEST-200: repo / nhánh gốc / mode theo DỰ ÁN của việc. Dự án chưa gắn repo trên máy này → không chạy, báo trong việc để người thật
-    // gắn repo (agents.yaml → projects) hoặc giao cho agent khác.
     const place = workspaceFor(s.cfg, job.project_id);
     if (!place) {
       const reason = noWorkspaceReason(s.cfg, job);
@@ -55,7 +47,6 @@ export function taskJobs(services: JobServices): JobHandler<WakeOf<'task'>> {
       ws = await strategy.prepare({ config, agent: s.cfg, place, git: services.gitFor(s.cfg, place) }, job);
     } catch (e) {
       if (!(e instanceof WorkspaceRefused)) throw e;
-      // Workspace chưa sẵn sàng (đang bẩn / sai nhánh…) — không chạy agent, báo lại trong việc để người xử lý rồi giao lại.
       store.finish(job.id, 'skipped', { reason: e.message });
       desk.failure = 'Không chạy được';
       await s.hub.comment(job.key, `**🤖 agent-runner** (${job.agent}) — KHÔNG chạy: ${e.message}`);
@@ -65,9 +56,7 @@ export function taskJobs(services: JobServices): JobHandler<WakeOf<'task'>> {
 
     const workedBefore = !!store.session(job.key);
     const resume = await sessions.resumeFor(s, job, ws.path);
-    // Phiên mới nhưng việc đã từng làm (worktree / nhánh local hoặc origin / phiên cũ) → prompt bảo đọc Bàn giao trước
     const continued = !resume && (ws.hasHistory || workedBefore);
-    // Mode none + builtin_tools (TEST-163): vẫn không repo nhưng có công cụ của CLI. Phiên chat / họp không đi qua đây → vẫn chỉ MCP.
     const shell = strategy.mode === 'none' && place.workspace.builtinTools;
     const out = await sessions.run(s, job, signal, {
       cwd: ws.path,
@@ -115,9 +104,6 @@ export function taskJobs(services: JobServices): JobHandler<WakeOf<'task'>> {
       const desk: DeskNote = { task: job.label };
       try {
         await work(s, job, signal, desk);
-        // Tin đánh thức mới tới giữa phiên (người thật trả việc / bình luận / @nhắc trong lúc bot đang làm → `rerun`) → hỏi lại OfficeHub
-        // và chạy thêm một lượt (vừa chạy xong nên thường nối phiên, prompt chỉ đọc phần mới). Không làm thì tin đó mất: sau phiên bot đã bình
-        // luận nên việc thành "chờ người", cả bắt bù lúc khởi động cũng bỏ qua.
         if (store.getJob(job.id)?.rerun) {
           log('info', 'có tin đánh thức mới giữa phiên — kiểm tra lại việc', { job: job.id, task: job.label });
           await services.accept(s, {
@@ -129,7 +115,7 @@ export function taskJobs(services: JobServices): JobHandler<WakeOf<'task'>> {
           });
         }
       } catch (e) {
-        if (!(e instanceof RunnerStopped)) desk.failure = 'Runner lỗi'; // Runner.process ghi failed + log
+        if (!(e instanceof RunnerStopped)) desk.failure = 'Runner lỗi';
         throw e;
       } finally {
         if (desk.failure)
@@ -140,16 +126,11 @@ export function taskJobs(services: JobServices): JobHandler<WakeOf<'task'>> {
   };
 }
 
-/** Loại lỗi ngắn của phiên hỏng cho bong bóng 3D (TEST-121) — không lộ stderr / lời agent. */
 export function presenceFailure(out: Pick<RunOutcome, 'exitCode' | 'timedOut' | 'isError'>): string {
   if (out.timedOut) return 'Hết giờ';
   return out.isError ? 'CLI báo lỗi' : `Mã thoát ${out.exitCode}`;
 }
 
-/**
- * Bình luận runner gửi vào việc sau mỗi phiên: PR, thời gian, model (TEST-64), chi phí, token, trạng thái.
- * Không chép output của CLI (agent tự báo kết quả).
- */
 export function resultComment(
   job: Pick<Job, 'agent'>,
   out: RunOutcome,
@@ -166,7 +147,6 @@ export function resultComment(
     `- Thời gian: ${duration}`,
     `- Model: ${modelLine(out, configuredModel)}`,
     out.costUsd !== undefined ? `- Chi phí: ${costText(out)}` : null,
-    // CLI không báo chi phí USD (vd codex) nhưng có token → vẫn ghi token
     out.costUsd === undefined && out.inputTokens ? `- Token: ${tokenText(out)}` : null,
     note ? `- ${note}` : null,
   ];

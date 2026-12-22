@@ -8,7 +8,6 @@ export type TranscriptContentState =
   | { status: 'done'; turns: ITranscriptTurn[]; bytes: number; ms: number }
   | { status: 'error'; error: unknown; stage: 'fetch' | 'read' };
 
-/** Ghép lại chunk đầu đã đọc để dò định dạng với phần còn lại của luồng. */
 function prepend(first: Uint8Array, reader: ReadableStreamDefaultReader<Uint8Array>, onBytes: (n: number) => void): ReadableStream<Uint8Array> {
   let sentFirst = false;
   return new ReadableStream<Uint8Array>({
@@ -31,12 +30,6 @@ function prepend(first: Uint8Array, reader: ReadableStreamDefaultReader<Uint8Arr
 
 const PROGRESS_EVERY_MS = 120;
 
-/**
- * Tải + giải nén + tách dòng transcript THEO LUỒNG ngay trên trình duyệt (TEST-197): `fetch` (cookie) → `DecompressionStream('gzip')` →
- * `TextDecoderStream` → {@link TranscriptParser}. Không dùng React Query / localStorage: dữ liệu chỉ sống trong component đang mở — đóng bảng
- * xem (unmount) là bỏ. `enabled = false` → không tải (vd file vượt ngưỡng chưa bấm "Vẫn mở"). Huỷ request khi đóng / tải lại.
- * Server trả `application/gzip` không kèm `Content-Encoding`; nếu proxy đã tự giải nén (không thấy byte đầu 1f 8b) thì đọc thẳng chữ.
- */
 export function useTranscriptContent(t: Pick<IAgentTranscript, 'id' | 'sizeBytes'>, enabled: boolean) {
   const [state, setState] = useState<TranscriptContentState>({ status: 'loading', loaded: 0, total: t.sizeBytes, turns: 0 });
   const [attempt, setAttempt] = useState(0);

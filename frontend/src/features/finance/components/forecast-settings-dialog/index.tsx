@@ -8,13 +8,11 @@ import { financeApi } from '../../api/finance.api';
 import { useFinanceMutation } from '../../hooks/useFinance';
 import type { IForecastSettings } from '../../types/finance.types';
 
-/** Cấu hình dự báo (chỉ Quản trị tài chính): ngày trả lương (1–28) + số ngày tiền cơ hội về sau ngày dự kiến chốt (0–180). Lỗi server hiện theo field. */
 export function ForecastSettingsDialog({ open, settings, onClose }: { open: boolean; settings: IForecastSettings | undefined; onClose: () => void }) {
   const [f, setF] = useState({ payrollPayDay: '', pipelineDelayDays: '' });
   const save = useFinanceMutation(financeApi.saveForecastSettings);
   useEffect(() => {
     if (open && settings) { save.reset(); setF({ payrollPayDay: String(settings.payrollPayDay), pipelineDelayDays: String(settings.pipelineDelayDays) }); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   const errors = fieldErrors(save.error);
   const num = (s: string) => (s.trim() === '' ? Number.NaN : Number(s));

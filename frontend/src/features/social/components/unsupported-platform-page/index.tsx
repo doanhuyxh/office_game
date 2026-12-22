@@ -6,10 +6,6 @@ import { PATHS } from '@/config/paths';
 import { PLATFORM_UNSUPPORTED, socialPlatform, type SocialPlatformKey } from '@/config/social-platforms';
 import { useMe } from '@/features/auth';
 
-/**
- * Trang của nền tảng MXH chưa hỗ trợ (Zalo OA, TikTok — TEST-207): tên + dòng giải thích từ `SOCIAL_PLATFORMS`. Không gọi API.
- * Làm nền tảng đó → thay trang này bằng trang thật trong `routes/router.tsx` và đổi `supported` ở `config/social-platforms.ts`.
- */
 export function UnsupportedPlatformPage({ platform }: { platform: SocialPlatformKey }) {
   const p = socialPlatform(platform);
   const isHr = !!useMe().data?.roles.some((r) => r === 'admin' || r === 'hr');

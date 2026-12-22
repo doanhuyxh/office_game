@@ -2,7 +2,6 @@ using OfficeHub.Modules.Projects.Domain;
 
 namespace OfficeHub.Modules.Projects.Tests;
 
-/// <summary>Link ảnh / video của công việc: chuẩn hoá + chỉ nhận http/https.</summary>
 public class TaskRulesTests
 {
     [Fact]

@@ -11,13 +11,8 @@ using OfficeHub.Modules.Identity.Infrastructure;
 
 namespace OfficeHub.Modules.Identity.Features.Auth;
 
-/// <summary>Tuỳ chọn hiển thị của tôi. <c>Theme</c> / <c>Display</c> null = chưa lưu (FE đẩy bản localStorage lên lần đầu).</summary>
 public sealed record PreferencesDto(ThemePreference? Theme, DisplayPreference? Display);
 
-/// <summary>
-/// Tuỳ chọn hiển thị theo tài khoản (TEST-317, TEST-332): mỗi người chỉ đọc / ghi của chính mình, không có tham số người khác.
-/// Token AI không dùng được (không có trong allowlist AccessTokenAuth).
-/// </summary>
 internal static class PreferenceEndpoints
 {
     public static void Map(IEndpointRouteBuilder api)
@@ -34,10 +29,6 @@ internal static class PreferenceEndpoints
         return TypedResults.Ok(ToDto(row));
     }
 
-    /// <summary>
-    /// Body <c>{ theme?, display? }</c> ≤ 4 KB. Khoá có trong body → ghi đè phần đó (<c>null</c> = xoá); khoá không có → giữ nguyên
-    /// (client cũ chỉ gửi <c>theme</c>). Cả hai phần đều null → xoá dòng. Trả bản đã chuẩn hoá.
-    /// </summary>
     private static async Task<Results<Ok<PreferencesDto>, ValidationProblem>> SaveAsync(JsonElement body, ClaimsPrincipal user,
         OfficeIdentityDbContext db, TimeProvider clock, CancellationToken ct)
     {
@@ -78,7 +69,6 @@ internal static class PreferenceEndpoints
 
     private delegate T? Normalizer<T>(JsonElement? value, out Dictionary<string, string> errors);
 
-    /// <summary>Dữ liệu cũ hỏng / quy tắc đổi → coi như chưa lưu (FE dùng bản localStorage).</summary>
     private static T? Read<T>(string? json, Normalizer<T> normalize) where T : class
     {
         if (json is null) return null;

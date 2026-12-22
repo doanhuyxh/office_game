@@ -13,18 +13,11 @@ import { useFloatingPanel, type PanelRect } from '../../hooks/use-floating-panel
 import type { OfficeScene } from '../../engine/OfficeScene';
 import type { VoiceChannelInfo } from '../../engine/voiceChannel';
 
-/** Vừa vào phòng mà danh sách hội thoại chưa có kênh phòng (Realtime cấp thành viên chạy nền) → tải lại danh sách sau chừng này. */
 const ROOM_LIST_RETRY_MS = 1500;
-/** Khung rộng hơn mức này → danh sách + hội thoại cạnh nhau; hẹp hơn → hai màn hình (danh sách ↔ hội thoại) như /chat trên điện thoại. */
 const SPLIT_MIN_W = 600;
 const COMPACT_KEY = 'officehub.office.chat-list-compact';
 const MIN = { w: 300, h: 320 };
 
-/**
- * Khung nổi mặc định (TEST-126, mockup `design/mockups/office-chat/`): máy tính ~780 × 760 (TEST-146: cao hơn,
- * vừa màn hình) giữa màn hình; điện thoại ~92% rộng, chừa ~200 px dưới cùng cho joystick + nút zoom, xoay ngang thì chừa hai bên.
- * `fit` trong hook giữ không vượt màn hình. Kích thước người dùng đã kéo (localStorage) giữ nguyên.
- */
 const initialRect = (touch: boolean) => ({ w: vw, h: vh }: { w: number; h: number }): PanelRect => {
   if (!touch && vw > 640) {
     const w = Math.min(780, vw - 24), h = Math.min(760, vh - 24);
@@ -39,7 +32,6 @@ const initialRect = (touch: boolean) => ({ w: vw, h: vh }: { w: number; h: numbe
 
 const readCompact = () => { try { return localStorage.getItem(COMPACT_KEY) === '1'; } catch { return false; } };
 
-/** Dòng xem trước của tin trong toast: chữ (một dòng) hoặc "[Ảnh] tên tệp". */
 const previewOf = (m: IChatMessage) => {
   const text = (m.text ?? '').replace(/\s+/g, ' ').trim();
   if (text) return text.length > 90 ? `${text.slice(0, 90)}…` : text;
@@ -48,21 +40,11 @@ const previewOf = (m: IChatMessage) => {
 };
 
 type Props = {
-  /** Phòng có tường đang đứng (kênh phòng tự mở); null = ngoài phòng. */
   roomCh: VoiceChannelInfo | null;
-  /** Màn hình cảm ứng: khung mặc định theo điện thoại, tay nắm to hơn. */
   touch: boolean;
-  /** Cảnh 3D — vị trí người kia ("cách bạn N m") + nút Đi tới. */
   scene: OfficeScene | null;
 };
 
-/**
- * Khung chat HUD văn phòng 3D (TEST-126): dùng lại `ConversationList` / `MessagePane` / `NewChatDialog` của `features/chat` — đủ tính năng
- * như /chat (1-1, nhóm, kênh phòng, tệp, sửa, thu hồi, cảm xúc, tìm, @nhắc, "Họp với AI" ở kênh phòng). Màu theo theme app (sáng / tối).
- * Ghim góc dưới trái (mặc định) hoặc nổi — kéo bằng đầu khung, đổi cỡ góc dưới phải, nhớ ở localStorage (`useFloatingPanel`).
- * Bước vào phòng có tường → tự mở kênh phòng (dòng báo "Quay lại …"); ra khỏi phòng → về hội thoại trước nếu chưa tự chọn hội thoại khác.
- * Tin 1-1 / nhóm mới khi khung đóng hoặc đang mở hội thoại khác → toast "X nhắn bạn" + Trả lời / Để sau (âm báo do ChatProvider phát).
- */
 export function OfficeChat({ roomCh, touch, scene }: Props) {
   const qc = useQueryClient();
   const chat = useChat();
@@ -76,13 +58,10 @@ export function OfficeChat({ roomCh, touch, scene }: Props) {
   const [selId, setSelId] = useState<string | null>(null);
   const selRef = useRef(selId);
   selRef.current = selId;
-  /** Hội thoại vừa mở từ "Tin nhắn mới" khi danh sách chưa kịp tải lại. */
   const [opened, setOpened] = useState<IConversation | null>(null);
-  /** Khung hẹp: đang xem danh sách hay hội thoại. */
   const [view, setView] = useState<'list' | 'thread'>(touch ? 'list' : 'thread');
   const [compact, setCompact] = useState(readCompact);
   const [newOpen, setNewOpen] = useState(false);
-  /** Lần chọn gần nhất do người dùng bấm (focus ô soạn) hay tự động (vào phòng — không cướp focus khi đang đi bằng phím). */
   const [byUser, setByUser] = useState(false);
 
   const officeConv = conversations?.find((c) => c.type === 'Office');
@@ -96,7 +75,6 @@ export function OfficeChat({ roomCh, touch, scene }: Props) {
     if (id) setView('thread');
   }, []);
 
-  // Vừa vào phòng: kênh phòng chưa có trong danh sách (chưa là thành viên lúc tải) → tải lại danh sách khi Realtime đã kịp cấp
   const roomKnown = !!roomConv;
   useEffect(() => {
     if (!roomId || roomKnown) return;
@@ -104,7 +82,6 @@ export function OfficeChat({ roomCh, touch, scene }: Props) {
     return () => clearTimeout(t);
   }, [roomId, roomKnown, qc]);
 
-  // Kênh phòng tự mở / tự trả: `auto` = phòng đã tự mở kênh + hội thoại trước đó (để "Quay lại" và để trả về khi ra khỏi phòng)
   const auto = useRef<{ roomId: string; convId: string; prev: string | null } | null>(null);
   const [notice, setNotice] = useState<{ convId: string; roomName: string; prev: string | null } | null>(null);
   const roomConvId = roomConv?.id;
@@ -113,7 +90,6 @@ export function OfficeChat({ roomCh, touch, scene }: Props) {
     let cur = selRef.current;
     const a = auto.current;
     if (a && a.roomId !== roomId) {
-      // Ra khỏi phòng (hoặc sang phòng khác): còn đang xem kênh phòng cũ → về hội thoại trước; đã tự chọn hội thoại khác → giữ nguyên
       auto.current = null;
       setNotice(null);
       if (cur === a.convId) cur = a.prev;
@@ -129,7 +105,6 @@ export function OfficeChat({ roomCh, touch, scene }: Props) {
     }
   }, [roomId, roomConvId, roomName]);
 
-  // Yêu cầu mở một hội thoại (toast "Trả lời"…): chưa có trong danh sách → tải lại danh sách
   const reqSeq = request?.seq;
   useEffect(() => {
     if (!request) return;
@@ -137,9 +112,8 @@ export function OfficeChat({ roomCh, touch, scene }: Props) {
     if (!qc.getQueryData<IConversation[]>(['chat', 'conversations'])?.some((c) => c.id === request.conversationId)) {
       void qc.invalidateQueries({ queryKey: ['chat', 'conversations'] });
     }
-  }, [reqSeq]); // chỉ khi có yêu cầu mới (seq tăng)
+  }, [reqSeq]);
 
-  // Tin 1-1 / nhóm mới không đang xem → toast "X nhắn bạn" (kênh văn phòng / phòng chỉ cộng số chưa đọc như trước)
   const { subscribe } = chat;
   useEffect(() => subscribe((m, viewing) => {
     if (viewing) return;
@@ -158,13 +132,12 @@ export function OfficeChat({ roomCh, touch, scene }: Props) {
 
   const setCompactSaved = (v: boolean) => {
     setCompact(v);
-    try { localStorage.setItem(COMPACT_KEY, v ? '1' : '0'); } catch { /* bỏ qua */ }
+    try { localStorage.setItem(COMPACT_KEY, v ? '1' : '0'); } catch { }
   };
 
   if (!open) return <ChatLauncher conversations={conversations} onOpen={() => setOpen(true)} />;
 
   const { x, y, w, h } = panel.rect;
-  // Ghim góc: kích thước do CSS (.chat-panel.docked) — khung hẹp; nổi: theo rect của hook
   const width = panel.floating ? w : touch && innerWidth > innerHeight ? innerWidth - 320 : Math.min(400, innerWidth - 24);
   const split = width >= SPLIT_MIN_W;
   const showList = split || view === 'list' || !selected;
@@ -216,10 +189,6 @@ export function OfficeChat({ roomCh, touch, scene }: Props) {
   );
 }
 
-/**
- * `MessagePane` trong 3D: kênh phòng ghi "Chỉ người trong <phòng> thấy…"; 1-1 với người đang trong văn phòng → phòng ban +
- * "đang trong văn phòng · cách bạn N m" (vị trí từ `OfficeScene`, cập nhật mỗi giây) + nút Đi tới.
- */
 function ThreadPane({ conversation, scene, split, autoFocus, roomName, notice, onBack, onLeft }: {
   conversation: IConversation; scene: OfficeScene | null; split: boolean; autoFocus: boolean; roomName: string | null;
   notice: React.ReactNode; onBack: () => void; onLeft: () => void;
@@ -258,7 +227,6 @@ function ThreadPane({ conversation, scene, split, autoFocus, roomName, notice, o
   );
 }
 
-/** Chat đóng: nút "Tin nhắn" góc dưới trái — số tin chưa đọc + "N hội thoại chưa đọc" (mockup 03). */
 function ChatLauncher({ conversations, onOpen }: { conversations: IConversation[] | undefined; onOpen: () => void }) {
   const unreadConvs = conversations?.filter((c) => c.unread > 0) ?? [];
   const total = unreadConvs.reduce((n, c) => n + c.unread, 0);

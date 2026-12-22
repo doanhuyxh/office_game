@@ -7,7 +7,6 @@ using OfficeHub.Modules.Notification.Features;
 
 namespace OfficeHub.Modules.Notification.Infrastructure;
 
-/// <summary>Lưu một dòng thông báo cho mỗi tài khoản nhận; email (nếu có) để <see cref="EmailDispatcher"/> gửi nền.</summary>
 internal sealed class Notifier(NotificationDbContext db, IAccountService accounts, IPushSender push, TimeProvider clock,
     ILogger<Notifier> log) : INotifier
 {
@@ -17,7 +16,6 @@ internal sealed class Notifier(NotificationDbContext db, IAccountService account
         if (ids.Count == 0) return;
         var people = await accounts.GetManyAsync(ids, ct);
         var now = clock.GetUtcNow();
-        // Người đã tắt email ở /profile (không có dòng = vẫn nhận).
         var emailOff = r.SendEmail
             ? (await db.Preferences.AsNoTracking().Where(p => ids.Contains(p.UserId) && !p.EmailEnabled).Select(p => p.UserId).ToListAsync(ct)).ToHashSet()
             : [];
@@ -29,7 +27,7 @@ internal sealed class Notifier(NotificationDbContext db, IAccountService account
         var rows = new Dictionary<Guid, Domain.Notification>();
         foreach (var id in ids)
         {
-            if (!people.TryGetValue(id, out var acc) || !acc.IsActive) continue; // tài khoản đã khoá: không thông báo
+            if (!people.TryGetValue(id, out var acc) || !acc.IsActive) continue;
             var wantsEmail = EmailPolicy.ShouldEmail(r.SendEmail, !emailOff.Contains(id), r.Category) && !string.IsNullOrWhiteSpace(acc.Email);
             var status = !wantsEmail ? EmailStatus.None : EmailPolicy.IsDeliverable(acc.Email) ? EmailStatus.Pending : EmailStatus.Skipped;
             var row = new Domain.Notification
@@ -43,7 +41,6 @@ internal sealed class Notifier(NotificationDbContext db, IAccountService account
             rows[id] = row;
             notified.Add(id);
         }
-        // Webhook cá nhân (đánh thức agent): cùng lần lưu với thông báo — có chuông thì có webhook. Chỉ target, không link / url (TEST-238).
         await WebhookJson.EnqueueAsync(db, notified, WebhookEvents.Notification, uid => new
         {
             notificationId = rows[uid].Id, category = r.Category, title = rows[uid].Title, body = rows[uid].Body,

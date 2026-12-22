@@ -26,19 +26,6 @@ import { WorkGuideToc } from '../work-guide-toc';
 
 type Mode = { kind: 'view' } | { kind: 'edit'; id: string } | { kind: 'new'; parentId: string | null };
 
-/**
- * Tab "Sổ tay" của dự án (TEST-217, API TEST-215): trái = ô tìm (debounce) + cây trang + "Trang mới"; phải = trang đang chọn
- * (xem / sửa / tạo). Trang đang mở trên URL `?tab=wiki&page=<id>` (gửi link được); không có → trang gốc đầu tiên.
- * Từ `@4xl/content`: cây trang (trái) | nội dung (chiếm hết phần còn lại) | mục lục (phải, mặc định). Mục lục kéo thả được sang cột trái (dưới cây trang) —
- * vị trí + thu gọn lưu ở server theo tài khoản + dự án (`tree.prefs`, `useWikiPrefs`). Chỉ hiện ở chế độ xem trang có ≥ 2 tiêu đề `##`.
- * Hẹp → 1 cột: cây thu gọn phía trên, mục lục là khối "Mục lục (N)" dưới đó. Nút theo cờ API (`canEdit`, `canManage`) — FE không tự suy quyền.
- * Nút "Chia sẻ" cạnh "Trang mới" (canManage, TEST-230) → hộp thoại quản lý mọi link chia sẻ của dự án (toàn bộ sổ tay / chọn trang).
- * Hàng "Trang (N)": hai nút chỉ có icon + tooltip + aria-label (TEST-231) để vừa cột 16rem; cột trang không cuộn ngang (tiêu đề dài cắt `truncate`).
- * Từ `@4xl/content` cột trang kéo rộng / thu hẹp được (TEST-293, `WikiAsideResizer` + `useResizableWidth`): 14–32 rem và ≤ 40% vùng sổ tay, nhớ ở
- * localStorage (mọi dự án); cột 1 của lưới là `var(--wiki-aside-w, <mặc định>)` — chưa kéo thì giữ 16 / 18 rem.
- * Từ `@4xl/content` `aside` là flex cột (TEST-294): đầu cố định (ô tìm + hàng "Trang (N)" + nút) `shrink-0`, chỉ thân (cây / kết quả tìm + mục lục trái)
- * cuộn (`wiki-aside-body`); thân đã cuộn → viền dưới phần đầu. Trang đang chọn tự cuộn vào tầm nhìn trong thân. Hẹp giữ như cũ.
- */
 const ASIDE_WIDTH_KEY = 'officehub.projects.wiki-aside-width';
 
 export function ProjectWiki({ d }: { d: IProjectDetail }) {
@@ -65,11 +52,8 @@ export function ProjectWiki({ d }: { d: IProjectDetail }) {
   const [asideScrolled, setAsideScrolled] = useState(false);
   const asideWidth = useResizableWidth({ storageKey: ASIDE_WIDTH_KEY, minRem: 14, maxRem: 32, maxFraction: 0.4 });
 
-  // Đổi trang (cây, link, đường dẫn cha) → thoát chế độ sửa / tạo. Chỉ đổi SAU khi URL đã đổi: còn chữ chưa lưu thì editor hỏi trước (useBlocker),
-  // bấm "ở lại" → URL không đổi → bản đang soạn còn nguyên.
   useEffect(() => { setMode({ kind: 'view' }); }, [selectedId]);
 
-  // Trang đang chọn nằm ngoài tầm nhìn của thân cây (vd mở link sâu) → cuộn thân tới nó; chỉ cuộn trong thân, không kéo cả trang.
   const treeReady = !!tree.data;
   useEffect(() => {
     const body = asideBodyRef.current;
@@ -110,7 +94,7 @@ export function ProjectWiki({ d }: { d: IProjectDetail }) {
     onDragLeave: () => setHoverSide((h) => (h === side ? null : h)),
     onDrop: (e: React.DragEvent) => {
       e.preventDefault();
-      setDragging(false); setHoverSide(null); // bảng mục lục đổi cột → bị gỡ khỏi DOM, dragend của nó có thể không bắn
+      setDragging(false); setHoverSide(null);
       if (side !== tocSide) savePrefs({ tocSide: side });
     },
   });
@@ -155,7 +139,6 @@ export function ProjectWiki({ d }: { d: IProjectDetail }) {
             <TooltipContent data-testid="wiki-share-all-tip">Chia sẻ sổ tay cho khách</TooltipContent>
           </Tooltip>}
           {t.canEdit && <Tooltip>
-            {/* Nút disabled không nhận sự kiện chuột → bọc span để tooltip "tối đa N trang" vẫn hiện khi đầy. */}
             <TooltipTrigger asChild>
               <span tabIndex={full ? 0 : -1} className="inline-flex" data-testid="wiki-new-wrap">
                 <Button size="icon" variant="outline" className="size-7" disabled={full} onClick={newRoot} data-testid="wiki-new"

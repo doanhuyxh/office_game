@@ -6,10 +6,6 @@ import { cn } from '@/utils/cn';
 import { checkState, filterTree, toggleNode } from '../../utils/wiki-share-selection';
 import { flattenWikiTree, type IWikiNode } from '../../utils/wiki-tree';
 
-/**
- * Cây trang có ô tích cho link chia sẻ phạm vi "Chọn trang" (TEST-230): tích trang cha = tích cả cây con (kèm trang con tạo sau);
- * tích một phần hiện gạch ngang. Ô tìm lọc theo tiêu đề (giữ trang cha để thấy vị trí) + đếm "Đã chọn N trang".
- */
 export function WikiSharePagePicker({ tree, selected, onChange, invalid }: {
   tree: IWikiNode[]; selected: ReadonlySet<string>; onChange: (next: Set<string>) => void; invalid?: boolean;
 }) {
@@ -20,7 +16,7 @@ export function WikiSharePagePicker({ tree, selected, onChange, invalid }: {
   const rows = (nodes: IWikiNode[]) => (
     <ul className="grid gap-0.5">
       {nodes.map((n) => {
-        const orig = byId.get(n.page.id) ?? n; // trạng thái tích tính trên cây đầy đủ, không theo cây đã lọc
+        const orig = byId.get(n.page.id) ?? n;
         const st = checkState(orig, selected);
         const id = `wiki-share-pick-${n.page.id}`;
         return (

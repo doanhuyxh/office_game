@@ -46,7 +46,6 @@ function MyTab() {
   );
 }
 
-/** Màn hình Chấm công: của tôi · hôm nay (quản lý/HR) · tổng hợp tháng (quản lý/HR) · ca & lịch (HR). */
 export function AttendancePage() {
   const { data: me } = useMe();
   const isManager = hasRole(me, 'admin', 'hr', 'manager');
@@ -72,7 +71,6 @@ export function AttendancePage() {
           <TabsContent value="report" className="mt-4 space-y-3">
             <div className="flex justify-end gap-2">
               <MonthPicker value={month} onChange={setMonth} />
-              {/* Excel: HR mọi người, quản lý bản thân + cấp dưới (back-end lọc) */}
               <Button variant="outline" onClick={() => downloadUrl(`/api/reports/timesheet.xlsx?month=${month}`)}>
                 <FileSpreadsheet className="size-4" /> Xuất Excel
               </Button>

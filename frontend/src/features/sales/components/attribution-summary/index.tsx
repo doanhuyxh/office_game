@@ -2,7 +2,6 @@ import { formatDateTime } from '@/utils/date';
 import type { ICustomerAttribution } from '../../types/sales.types';
 import { CHANNEL, PLATFORM } from '../../utils/labels';
 
-/** Nguồn khách lần đầu (TEST-321) trong sheet khách: kênh, nền tảng, UTM, quảng cáo, link — chỉ hiện dòng có dữ liệu. */
 export function AttributionSummary({ a }: { a: ICustomerAttribution | null }) {
   if (!a) return <p className="text-sm text-muted-foreground">Chưa ghi nguồn khách</p>;
   const rows: [string, string | undefined][] = [

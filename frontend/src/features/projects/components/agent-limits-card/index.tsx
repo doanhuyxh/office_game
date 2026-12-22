@@ -11,10 +11,6 @@ import { projectApi } from '../../api/project.api';
 import { useAgentSettings, useProjectMutation } from '../../hooks/useProjects';
 import type { IAgentSettingsRequest } from '../../types/project.types';
 
-/**
- * Giới hạn trợ lý AI / bot trên bảng việc (trang Hệ thống → Cấu hình, chỉ admin): số việc một tài khoản được tạo / ngày qua token AI
- * và số lần một việc qua tay bot liên tiếp trước khi phải có người thật xem. Lưu xong áp dụng ngay.
- */
 export function AgentLimitsCard() {
   const { data, isLoading, error } = useAgentSettings();
   const [f, setF] = useState<IAgentSettingsRequest>({ maxBotTasksPerDay: 0, maxBotStreak: 0 });

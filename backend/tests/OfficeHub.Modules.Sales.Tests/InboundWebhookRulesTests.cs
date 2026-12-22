@@ -2,7 +2,6 @@ using OfficeHub.Modules.Sales.Domain;
 
 namespace OfficeHub.Modules.Sales.Tests;
 
-/// <summary>Webhook nhận khách hàng từ hệ thống ngoài — khoá, đọc JSON, giá trị nguồn mặc định, ghi chú từ trường lạ, mã HTTP.</summary>
 public class InboundWebhookRulesTests
 {
     private static InboundWebhook Hook() => new()

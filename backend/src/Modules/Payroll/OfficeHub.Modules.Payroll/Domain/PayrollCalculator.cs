@@ -2,12 +2,6 @@ using OfficeHub.Modules.Payroll.Contracts;
 
 namespace OfficeHub.Modules.Payroll.Domain;
 
-/// <summary>Một ngày trong kỳ để tính công hưởng lương.</summary>
-/// <param name="Scheduled">Có ca và không phải ngày lễ (ngày phải đi làm).</param>
-/// <param name="HolidayWithShift">Ngày lễ rơi vào ngày có ca → hưởng nguyên lương (Điều 112).</param>
-/// <param name="Attended">Có chấm công (có mặt / đang làm / quên chấm ra).</param>
-/// <param name="LeaveFraction">Phần ngày nghỉ phép đã duyệt (mọi loại).</param>
-/// <param name="PaidLeaveFraction">Phần ngày nghỉ CÓ LƯƠNG đã duyệt.</param>
 public sealed record DayFacts(DateOnly Date, bool Employed, bool Scheduled, bool HolidayWithShift, bool Attended, decimal LeaveFraction, decimal PaidLeaveFraction);
 
 public sealed record OvertimeInput(DateOnly WorkDate, int Minutes, int Percent);
@@ -18,7 +12,6 @@ public sealed record PayInput(decimal? Salary, decimal? Allowance, int StandardD
 
 public sealed record PayLine(string Label, decimal Amount, bool Taxable);
 
-/// <summary>Phiếu lương (lưu mã hoá). Mọi số tiền đã làm tròn tới đồng.</summary>
 public sealed record PayslipData
 {
     public string EmployeeCode { get; init; } = "";
@@ -56,7 +49,6 @@ public sealed record PayslipData
     public int Dependents { get; init; }
     public decimal Deductions { get; init; }
     public decimal AssessableIncome { get; init; }
-    /// <summary>"progressive" (biểu lũy tiến) | "flat" (khấu trừ 10%) | "none".</summary>
     public string TaxMethod { get; init; } = "none";
     public decimal Tax { get; init; }
 
@@ -66,15 +58,6 @@ public sealed record PayslipData
     public IReadOnlyList<string> Warnings { get; init; } = [];
 }
 
-/// <summary>
-/// Tính lương tháng theo luật VN — hàm thuần, test ở tests/OfficeHub.Modules.Payroll.Tests. Thông số trong <see cref="PayrollRules"/>.
-/// 1. Công hưởng lương = ngày đi làm + nghỉ có lương + ngày lễ có ca (<see cref="PaidDays"/>).
-/// 2. Lương theo công = lương HĐ × công / công chuẩn; phụ cấp tính theo cùng tỉ lệ.
-/// 3. Tăng ca = giờ × lương giờ × hệ số (<see cref="PayRules"/>); phần vượt lương giờ bình thường miễn thuế.
-/// 4. BH người lao động trên lương đóng BH (HĐ, có trần 20 × lương cơ sở / 20 × lương tối thiểu vùng) — không phụ thuộc số công.
-/// 5. Thuế: lũy tiến trên (chịu thuế − BH − giảm trừ bản thân − người phụ thuộc); HĐ thử việc: khấu trừ thẳng 10% từ 2 triệu.
-/// 6. Thực lĩnh = tổng thu nhập − BH − thuế ± khoản không chịu thuế.
-/// </summary>
 public static class PayrollCalculator
 {
     public static decimal R(decimal v) => PayRules.RoundVnd(v);
@@ -85,7 +68,6 @@ public static class PayrollCalculator
         : d.Scheduled ? Math.Min(1m, (d.Attended ? Math.Max(0m, 1m - d.LeaveFraction) : 0m) + d.PaidLeaveFraction)
         : 0m);
 
-    /// <summary>Thuế lũy tiến từng phần trên thu nhập tính thuế tháng.</summary>
     public static decimal ProgressiveTax(decimal assessable, IReadOnlyList<TaxBracket> brackets)
     {
         if (assessable <= 0) return 0;
@@ -126,7 +108,6 @@ public static class PayrollCalculator
         var nonTaxableAdj = i.Adjustments.Where(a => !a.Taxable).Sum(a => a.Amount);
         var gross = basePay + allowancePay + otPay + taxableAdj;
 
-        // Bảo hiểm (trên lương hợp đồng, không theo số công) — trừ tháng nghỉ không lương ≥ UnpaidDaysNoInsurance ngày
         decimal insBase = 0, eS = 0, eH = 0, eU = 0, cS = 0, cH = 0, cU = 0;
         var unpaidDays = i.StandardDays - Math.Min(i.PaidDays, i.StandardDays);
         var insured = i.Insured && salary > 0;

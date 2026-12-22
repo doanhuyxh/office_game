@@ -11,16 +11,13 @@ import { errorMessage, fieldErrors } from '@/utils/errors';
 import { useCreateCorrection } from '../../hooks/useAttendance';
 import type { IDay, ICreateCorrection } from '../../types/attendance.types';
 
-/** Giải trình một ngày: khai giờ vào hoặc giờ ra thực tế. Duyệt xong bảng công tự cập nhật. */
 export function CorrectionDialog({ day, onClose }: { day: IDay | null; onClose: () => void }) {
   const create = useCreateCorrection();
   const [f, setF] = useState<ICreateCorrection>({ workDate: '', type: 'Out', time: '17:30', workMode: 'Onsite', reason: '' });
   useEffect(() => {
     if (!day) return;
     create.reset();
-    // Gợi ý: đã có giờ vào mà thiếu giờ ra → khai giờ ra; chưa có gì → khai giờ vào.
     setF({ workDate: day.date, type: day.firstIn && !day.lastOut ? 'Out' : day.firstIn ? 'Out' : 'In', time: day.firstIn ? '17:30' : '08:30', workMode: 'Onsite', reason: '' });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [day?.date]);
   const errors = fieldErrors(create.error);
   const submit = (e: React.FormEvent) => {

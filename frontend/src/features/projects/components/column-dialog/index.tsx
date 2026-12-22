@@ -18,10 +18,8 @@ import type { IMember, ITaskColumn, ITaskColumnRequest } from '../../types/proje
 import { COLUMN_PALETTE } from '../../utils/labels';
 import { MarkdownEditor } from '../markdown-editor';
 
-/** Độ dài tối đa hướng dẫn của cột — khớp TaskColumnRules.MaxGuide (back-end). */
 const MAX_GUIDE = 10_000;
 
-/** Biểu tượng (i): phần giải thích dài của một lựa chọn nằm trong tooltip để hộp thoại gọn, dễ quét mắt. */
 function InfoTip({ children, label }: { children: ReactNode; label: string }) {
   return (
     <Tooltip>
@@ -34,7 +32,6 @@ function InfoTip({ children, label }: { children: ReactNode; label: string }) {
   );
 }
 
-/** Một dòng lựa chọn bật / tắt: tên + mô tả ngắn một dòng + (i) giải thích + công tắc bên phải. */
 function SwitchRow({ id, title, hint, info, checked, disabled, onChange }: {
   id: string; title: string; hint: string; info: ReactNode; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void;
 }) {
@@ -52,15 +49,6 @@ function SwitchRow({ id, title, hint, info, checked, disabled, onChange }: {
   );
 }
 
-/**
- * Thêm / sửa / xoá một trạng thái (cột) công việc — chỉ hiện với chức vụ có quyền "Quản lý trạng thái công việc" (back-end kiểm).
- * `column`: undefined = đóng, null = thêm mới (cuối bảng). Xoá cột còn việc → chọn cột nhận việc.
- * "Đánh thức bot theo dõi" (TEST-184): chọn bot thành viên dự án được đánh thức ở cột (không chọn = mọi bot theo dõi việc); back-end kiểm bot / thành viên.
- * Hướng dẫn cho bot ở cột (TEST-186): chỉ soạn khi bật đánh thức; tắt thì không gửi `guide` → nội dung đã lưu giữ nguyên (bật lại không mất).
- * Bố cục (TEST-189): bật đánh thức → hai cột "Cài đặt" | "Hướng dẫn cho bot" (màn hẹp: hai tab), khung soạn cao hết hộp thoại (một thanh cuộn),
- * phóng to được; tắt → một cột hẹp. Thanh đáy cố định: Xoá (trái) · Huỷ · Lưu.
- * "Việc sau được bắt đầu từ cột này" (TEST-199): việc trước tới cột này là việc chờ nó hết chờ; cột hoàn thành luôn tính nên công tắc khoá khi bật hoàn thành.
- */
 export function ColumnDialog({ projectId, column, columns, members, onClose }: {
   projectId: string; column: ITaskColumn | null | undefined; columns: ITaskColumn[]; members: IMember[]; onClose: () => void;
 }) {
@@ -80,12 +68,10 @@ export function ColumnDialog({ projectId, column, columns, members, onClose }: {
     if (!open) return;
     save.reset(); remove.reset(); setMoveTo(null); setTab('settings'); setMaxed(false); setPicking(false);
     setGuide(column?.guide ?? ''); setGuidePreview(!!column?.guide);
-    // Bot đã rời dự án không hiện ở danh sách → bỏ khỏi lựa chọn (lưu lại sẽ xoá).
     const botIds = (column?.wakeBotIds ?? []).filter((id) => bots.some((b) => b.employeeId === id));
     setF(column ? { name: column.name, color: column.color, isDone: column.isDone, approverOnly: column.approverOnly, wakeFollowers: !!column.wakeFollowers, wakeBotIds: botIds,
       unblocksDependents: !!column.unblocksDependents }
       : { name: '', color: COLUMN_PALETTE[columns.length % COLUMN_PALETTE.length], isDone: false, approverOnly: false, wakeFollowers: false, wakeBotIds: [], unblocksDependents: false });
-    /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [open, column?.id]);
   const errors = fieldErrors(save.error);
   const set = <K extends keyof ITaskColumnRequest>(k: K, v: ITaskColumnRequest[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -138,7 +124,6 @@ export function ColumnDialog({ projectId, column, columns, members, onClose }: {
           });
         }}>
           <div className={cn('grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)]', wide && 'lg:grid-cols-[22rem_minmax(0,1fr)]')}>
-            {/* Cột trái — Cài đặt */}
             <section aria-label="Cài đặt" data-testid="col-settings"
               className={cn('grid min-h-0 content-start gap-5 overflow-y-auto px-6 py-5', wide && tab !== 'settings' && 'hidden lg:grid', maxed && 'hidden lg:hidden')}>
               {wide && <h3 className="hidden text-xs font-semibold tracking-wide text-muted-foreground uppercase lg:block">Cài đặt</h3>}
@@ -151,7 +136,6 @@ export function ColumnDialog({ projectId, column, columns, members, onClose }: {
                     <button key={c} type="button" role="radio" aria-checked={f.color === c} aria-label={c} onClick={() => set('color', c)}
                       className="grid size-7 place-items-center rounded-full ring-offset-2 ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
                       style={{ backgroundColor: c }}>
-                      {/* Màu cứng có chủ đích (TEST-318): dấu tích trắng trên ô màu cột (màu cố định do người dùng chọn). */}
                       {f.color === c && <Check className="size-4 text-white" />}
                     </button>
                   ))}
@@ -230,7 +214,6 @@ export function ColumnDialog({ projectId, column, columns, members, onClose }: {
                 </div>
               )}
             </section>
-            {/* Cột phải — Hướng dẫn cho bot (chỉ khi bật đánh thức) */}
             {wide && (
               <section aria-label="Hướng dẫn cho bot" data-testid="col-guide"
                 className={cn('min-h-0 flex-col gap-2 overflow-y-auto px-6 py-5 lg:overflow-hidden lg:border-l', tab === 'guide' || maxed ? 'flex' : 'hidden lg:flex')}>

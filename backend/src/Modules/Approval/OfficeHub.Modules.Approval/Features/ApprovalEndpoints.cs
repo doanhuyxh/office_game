@@ -14,16 +14,13 @@ using OfficeHub.Modules.Organization.Contracts;
 namespace OfficeHub.Modules.Approval.Features;
 
 public sealed record PersonBrief(Guid Id, string Code, string FullName, string? DepartmentName);
-/// <param name="OnBehalfOfName">Có = người quyết định đã duyệt thay người quản lý này (uỷ quyền).</param>
 public sealed record StepDto(int Order, string Kind, string? ApproverName, string Status, string? DecidedByName, DateTimeOffset? DecidedAt, string? Comment,
     string? OnBehalfOfName = null);
-/// <param name="DecideOnBehalfOfName">Có = người gọi chỉ được quyết định với tư cách người được uỷ quyền của người quản lý này ("duyệt thay").</param>
 public sealed record ApprovalDto(Guid Id, string Type, Guid SubjectId, string Title, string Summary, string Status, PersonBrief Requester,
     DateTimeOffset CreatedAt, DateTimeOffset? DecidedAt, IReadOnlyList<StepDto> Steps, bool CanDecide, bool CanCancel, string? DecideOnBehalfOfName = null);
 public sealed record DecisionRequest(string? Comment);
 public sealed record CountDto(int Count);
 
-/// <summary>Luồng duyệt dùng chung: đơn chờ tôi duyệt, đơn của tôi, duyệt / từ chối / huỷ.</summary>
 internal static class ApprovalEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -38,7 +35,6 @@ internal static class ApprovalEndpoints
         DelegationEndpoints.Map(g.MapGroup("/delegations"));
     }
 
-    /// <summary>Người đang thao tác: tài khoản + hồ sơ nhân viên (có thể null với admin hệ thống) + người quản lý đang uỷ quyền cho họ hôm nay.</summary>
     internal sealed record Actor(Guid UserId, string Name, Guid? EmployeeId, bool IsHr, bool IsAdmin, IReadOnlySet<Guid> DelegatedBy, bool IsFinanceApprover = false)
     {
         public DeciderContext Decider => new(EmployeeId, IsHr, IsAdmin, DelegatedBy, IsFinanceApprover, UserId);
@@ -54,10 +50,6 @@ internal static class ApprovalEndpoints
 
     private static bool CanDecide(ApprovalRequest r, Actor a) => ApprovalRules.CanDecide(r, a.Decider);
 
-    /// <summary>
-    /// Đơn có bước Tài chính (đề nghị chi…) KHÔNG mở cho token AI (chủ dự án: không mở tiền cho AI): ẩn khỏi danh sách / chi tiết,
-    /// không duyệt / từ chối / huỷ qua MCP. Phải thao tác trên web.
-    /// </summary>
     private static bool HiddenFromAi(ApprovalRequest r, ClaimsPrincipal user) => user.IsAccessToken() && r.Steps.Any(s => s.Kind == ApprovalStepKind.Finance);
     private static ProblemHttpResult AiForbidden() =>
         TypedResults.Problem("Đơn liên quan đến tiền (đề nghị chi) chỉ xem / duyệt trên web, không qua trợ lý AI", statusCode: StatusCodes.Status403Forbidden);
@@ -93,7 +85,6 @@ internal static class ApprovalEndpoints
         var a = await ActorAsync(user, dir, delegations, finance, ct);
         var r = await WithSteps(db).AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (r is null || HiddenFromAi(r, user)) return TypedResults.NotFound();
-        // Người gửi, HR, người duyệt của một bước, người đã quyết định một bước (vd duyệt thay), người đang được uỷ quyền của người duyệt.
         var related = a.EmployeeId == r.RequesterEmployeeId || a.IsHr || a.IsFinanceApprover && r.Steps.Any(s => s.Kind == ApprovalStepKind.Finance) || r.Steps.Any(s => s.ApproverEmployeeId == a.EmployeeId
             || s.DecidedByUserId == a.UserId || s.ApproverEmployeeId is { } m && a.DelegatedBy.Contains(m));
         if (!related) return TypedResults.Problem("Bạn không có quyền xem đơn này", statusCode: StatusCodes.Status403Forbidden);
@@ -114,15 +105,10 @@ internal static class ApprovalEndpoints
         return await DecideAsync(id, approve: false, req.Comment, user, db, dir, delegations, finance, handlers, clock, notify, ct);
     }
 
-    /// <summary>
-    /// Thứ tự (giữ nguyên khi sửa): cập nhật bước → nếu là quyết định cuối thì gọi handler của module sở hữu → lưu.
-    /// Handler idempotent nên nếu lưu lỗi, duyệt lại sẽ không áp dụng hai lần. Thông báo gửi SAU khi lưu (không ném lỗi).
-    /// </summary>
     private static async Task<Results<Ok<ApprovalDto>, NotFound, ProblemHttpResult>> DecideAsync(Guid id, bool approve, string? comment,
         ClaimsPrincipal user, ApprovalDbContext db, IEmployeeDirectory dir, DelegationLookup delegations, IFinanceAccess finance, IEnumerable<IApprovalHandler> handlers, TimeProvider clock,
         ApprovalNotifications notify, CancellationToken ct)
     {
-        // TEST-302: kiểm trước mọi thao tác (handler chạy trước SaveChanges) — quá cột varchar(1000) thì lỗi lưu thành 500.
         if (ApprovalRules.CommentError(comment) is { } commentError)
             return TypedResults.Problem(commentError, statusCode: StatusCodes.Status400BadRequest);
         var a = await ActorAsync(user, dir, delegations, finance, ct);
@@ -143,7 +129,6 @@ internal static class ApprovalEndpoints
         var decidedBy = a.Name;
         if (right == DecisionRight.Delegate)
         {
-            // Duyệt thay theo uỷ quyền: lưu người quản lý được thay để hiện "duyệt thay X" (UI + thông báo).
             step.OnBehalfOfEmployeeId = step.ApproverEmployeeId;
             step.OnBehalfOfName = (await dir.GetAsync(step.ApproverEmployeeId!.Value, ct))?.FullName ?? "?";
             decidedBy = $"{a.Name} (duyệt thay {step.OnBehalfOfName})";
@@ -159,7 +144,7 @@ internal static class ApprovalEndpoints
         }
         else if (r.Steps.OrderBy(s => s.Order).FirstOrDefault(s => s.Status == StepStatus.Waiting) is { } next)
         {
-            next.Status = StepStatus.Pending; // chuyển sang người duyệt kế tiếp
+            next.Status = StepStatus.Pending;
         }
         else
         {
@@ -173,7 +158,6 @@ internal static class ApprovalEndpoints
         return TypedResults.Ok((await ToDtosAsync([r], a, dir, ct))[0]);
     }
 
-    /// <summary>Người gửi huỷ đơn khi còn chờ duyệt.</summary>
     private static async Task<Results<Ok<ApprovalDto>, NotFound, ProblemHttpResult>> CancelAsync(Guid id, ClaimsPrincipal user, ApprovalDbContext db,
         IEmployeeDirectory dir, DelegationLookup delegations, IFinanceAccess finance, IEnumerable<IApprovalHandler> handlers, TimeProvider clock, ApprovalNotifications notify, CancellationToken ct)
     {
@@ -183,7 +167,7 @@ internal static class ApprovalEndpoints
         if (HiddenFromAi(r, user)) return AiForbidden();
         if (r.RequesterEmployeeId != a.EmployeeId) return TypedResults.Problem("Chỉ người gửi được huỷ đơn", statusCode: StatusCodes.Status403Forbidden);
         if (r.Status != RequestStatus.Pending) return Problems.Conflict("Chỉ huỷ được đơn đang chờ duyệt");
-        var approvers = await notify.CurrentApproversAsync(r, ct); // lấy trước khi huỷ (sau đó không còn bước hiện tại)
+        var approvers = await notify.CurrentApproversAsync(r, ct);
         var handler = handlers.First(h => h.Type == r.Type);
         await handler.OnCancelledAsync(r.SubjectId, ct);
         r.Status = RequestStatus.Cancelled;

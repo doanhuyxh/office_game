@@ -9,7 +9,6 @@ import { StatusBadge } from '../status-badge';
 import { todayVn } from '@/utils/date';
 import { ColumnsMenu, useColumns, type ColumnDef } from '@/components/common/columns';
 
-/** Một ô trong khối tổng hợp: nhãn nhỏ, giá trị chính, dòng phụ (đơn vị / chi tiết). */
 function Stat({ label, value, sub, tone }: { label: string; value: string | number; sub?: string; tone?: string }) {
   return (
     <div className="min-w-0 bg-card px-4 py-3">
@@ -28,17 +27,12 @@ const TIMESHEET_COLUMNS: ColumnDef[] = [
 
 const CORRECTION_LABEL: Record<ICorrection['status'], string> = { Pending: '⏳ chờ duyệt', Approved: '✓ đã duyệt', Rejected: '✕ bị từ chối', Cancelled: 'đã huỷ' };
 
-/** Ngày được phép giải trình: trong 31 ngày gần nhất, không phải tương lai (khớp CorrectionEndpoints.MaxDaysBack). */
 const canCorrect = (d: IDay) => {
   const today = todayVn();
   const min = new Date(Date.parse(today) - 31 * 864e5).toISOString().slice(0, 10);
   return d.date <= today && d.date >= min && d.status !== 'NotEmployed' && d.status !== 'NotYet';
 };
 
-/**
- * Bảng công một tháng của một nhân viên + tổng hợp.
- * Truyền `onCorrect` (bảng công của chính mình) để hiện nút "Giải trình"; `corrections` để hiện trạng thái giải trình theo ngày.
- */
 export function MonthTimesheet({ data, onCorrect, corrections = [] }: { data: IMonth; onCorrect?: (day: IDay) => void; corrections?: ICorrection[] }) {
   const s = data.summary;
   const days = data.days.filter((d) => d.status !== 'NotEmployed');
@@ -46,7 +40,6 @@ export function MonthTimesheet({ data, onCorrect, corrections = [] }: { data: IM
   const v = cols.show;
   return (
     <div className="space-y-4">
-      {/* gap-px trên nền border = đường kẻ giữa các ô; số cột theo bề rộng khung chứa (dùng được cả trong dialog hẹp) */}
       <div className="@container">
         <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border @md:grid-cols-4 @4xl:grid-cols-8">
           <Stat label="Ngày công" value={`${s.presentDays} / ${s.workDays}`} sub="có mặt / phải làm" />

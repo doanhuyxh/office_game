@@ -32,9 +32,9 @@ public class PreferenceRulesTests
     }
 
     [Theory]
-    [InlineData(99, 0.6, 5, 0.625)]    // tint kẹp về 5; 0.6 / 0.125 = 4.8 → 5 bước
-    [InlineData(-3, 9, 0, 1.25)]       // kẹp cả hai đầu
-    [InlineData(2.5, 0.0625, 3, 0.125)] // nửa → làm tròn lên như Math.round của JS
+    [InlineData(99, 0.6, 5, 0.625)]
+    [InlineData(-3, 9, 0, 1.25)]
+    [InlineData(2.5, 0.0625, 3, 0.125)]
     public void Numbers_are_clamped_and_rounded(double tint, double radius, int expectedTint, double expectedRadius)
     {
         using var doc = JsonDocument.Parse($$"""{ "primary": "#000000", "surface": "#ffffff", "tint": {{tint.ToString(System.Globalization.CultureInfo.InvariantCulture)}}, "radius": {{radius.ToString(System.Globalization.CultureInfo.InvariantCulture)}} }""");
@@ -43,10 +43,10 @@ public class PreferenceRulesTests
     }
 
     [Theory]
-    [InlineData("""{ "primary": "red;}", "surface": "#ffffff", "tint": 1, "radius": 0.5 }""")]  // không nhận CSS / chữ tự do
-    [InlineData("""{ "primary": "#fff", "surface": "#ffffff", "tint": 1, "radius": 0.5 }""")]   // phải #rrggbb
-    [InlineData("""{ "primary": "#ffffff", "surface": "#ffffff", "tint": "2", "radius": 0.5 }""")] // số dạng chuỗi
-    [InlineData("""{ "primary": "#ffffff", "surface": "#ffffff", "radius": 0.5 }""")]           // thiếu tint
+    [InlineData("""{ "primary": "red;}", "surface": "#ffffff", "tint": 1, "radius": 0.5 }""")]
+    [InlineData("""{ "primary": "#fff", "surface": "#ffffff", "tint": 1, "radius": 0.5 }""")]
+    [InlineData("""{ "primary": "#ffffff", "surface": "#ffffff", "tint": "2", "radius": 0.5 }""")]
+    [InlineData("""{ "primary": "#ffffff", "surface": "#ffffff", "radius": 0.5 }""")]
     public void Bad_seeds_are_rejected(string seeds)
     {
         using var doc = JsonDocument.Parse(seeds);
@@ -86,7 +86,7 @@ public class PreferenceRulesTests
     {
         Assert.False(PreferenceRules.TooLarge(new string('a', 4096)));
         Assert.True(PreferenceRules.TooLarge(new string('a', 10 * 1024)));
-        Assert.True(PreferenceRules.TooLarge(new string('ơ', 2100))); // đếm byte UTF-8, không đếm ký tự
+        Assert.True(PreferenceRules.TooLarge(new string('ơ', 2100)));
     }
 
     [Fact]
@@ -98,8 +98,6 @@ public class PreferenceRulesTests
         using var doc = JsonDocument.Parse(json);
         Assert.Equal(t, PreferenceRules.NormalizeTheme(doc.RootElement.Clone(), out _));
     }
-
-    // ---- Display (TEST-332) ----
 
     private static DisplayPreference? Disp(string json, out Dictionary<string, string> errors)
     {

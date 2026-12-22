@@ -2,7 +2,6 @@ using OfficeHub.Api;
 
 namespace OfficeHub.Architecture.Tests;
 
-/// <summary>Trang Hệ thống: quyết định link có nhúng được vào iframe trong OfficeHub không (nút "Xem trong trang").</summary>
 public class EmbedCheckTests
 {
     private const string App = "https://office.lokid.me";
@@ -25,7 +24,7 @@ public class EmbedCheckTests
     }
 
     [Theory]
-    [InlineData("DENY", "frame-ancestors https://office.lokid.me")] // CSP thắng X-Frame-Options
+    [InlineData("DENY", "frame-ancestors https://office.lokid.me")]
     [InlineData(null, "frame-ancestors *")]
     [InlineData(null, "frame-ancestors *.office.lokid.me office.lokid.me")]
     public void Allowed_by_csp(string? xfo, string? csp) => Assert.True(EmbedCheck.Decide(xfo, csp, Ext, App).Ok);

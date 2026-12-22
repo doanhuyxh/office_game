@@ -14,7 +14,6 @@ export const CONTRACT_STATUS: Record<ContractStatus, { label: string; tone: Stat
   Terminated: { label: 'Đã chấm dứt', tone: 'danger' },
 };
 
-/** Khớp ContractRules.RemindDays ở back-end: hiện cảnh báo "sắp hết hạn". */
 export const EXPIRING_DAYS = 30;
 
 export { formatMoney } from '@/utils/money';

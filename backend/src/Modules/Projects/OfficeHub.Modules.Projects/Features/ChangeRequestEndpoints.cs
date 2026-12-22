@@ -11,17 +11,12 @@ using OfficeHub.Modules.Sales.Contracts;
 
 namespace OfficeHub.Modules.Projects.Features;
 
-/// <param name="Appendix">Phụ lục (module Sales) đã lập từ CR này — không có số tiền.</param>
 public sealed record ChangeRequestDto(Guid Id, int Number, string Code, string Title, string? Description, decimal? EstimateManDays, bool Billable,
     ChangeRequestStatus Status, DateOnly? SentOn, DateOnly? DecidedOn, string? DecidedByName, string? DecisionNote, decimal? BudgetAddedManDays,
     DateTimeOffset CreatedAt, string CreatedByName, AppendixRef? Appendix);
 public sealed record UpsertChangeRequest(string Title, string? Description = null, decimal? EstimateManDays = null, bool Billable = false);
 public sealed record MoveChangeRequest(ChangeRequestStatus Status, DateOnly? DecidedOn = null, string? Note = null);
 
-/// <summary>
-/// Yêu cầu thay đổi (CR). Thấy: ai thấy dự án. Tạo / sửa / đổi trạng thái: quản lý dự án / HR (dự án đang chạy). Không có số tiền —
-/// giá trị tăng thêm do người phụ trách hợp đồng / kế toán nhập ở phụ lục (module Sales).
-/// </summary>
 internal static class ChangeRequestEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -80,7 +75,7 @@ internal static class ChangeRequestEndpoints
             };
             db.ChangeRequests.Add(c);
             try { await db.SaveChangesAsync(ct); }
-            catch (DbUpdateException) when (attempt < 3) { db.ChangeRequests.Remove(c); continue; } // tạo đồng thời → số trùng, thử số kế
+            catch (DbUpdateException) when (attempt < 3) { db.ChangeRequests.Remove(c); continue; }
             return TypedResults.Created($"/api/projects/change-requests/{c.Id}", c.Id);
         }
     }
@@ -92,7 +87,7 @@ internal static class ChangeRequestEndpoints
         var (c, p) = await LoadAsync(cid, db, ct);
         if (c is null || p is null || !v.CanSee(p.Id)) return TypedResults.NotFound();
         if (!v.CanManage(p.Id)) return ProjectEndpoints.Forbidden("Chỉ quản lý dự án hoặc HR sửa yêu cầu thay đổi");
-        if (p.Status != ProjectStatus.Active) return Problems.Conflict("Dự án đã đóng"); // TEST-249
+        if (p.Status != ProjectStatus.Active) return Problems.Conflict("Dự án đã đóng");
         if (!ChangeRequestRules.IsEditable(c.Status)) return Problems.Conflict("Yêu cầu đã chốt (đồng ý / từ chối / huỷ), không sửa được");
         var val = await ValidateAsync(r, p, db, ct);
         if (val.Failed) return val.Problem();
@@ -102,10 +97,6 @@ internal static class ChangeRequestEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>
-    /// Đổi trạng thái (<see cref="ChangeRequestRules.CanMove"/>). Khách đồng ý → cộng ngày công ước tính vào ngân sách dự án (nếu có ngân sách);
-    /// có tính tiền → module Sales báo người phụ trách hợp đồng + kế toán lập phụ lục.
-    /// </summary>
     private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> MoveAsync(Guid cid, MoveChangeRequest r, ClaimsPrincipal user,
         ProjectsDbContext db, ProjectAccess access, ISalesContractsLookup sales, ProjectClock clock, CancellationToken ct)
     {
@@ -137,7 +128,7 @@ internal static class ChangeRequestEndpoints
         {
             var contracts = await db.ProjectContracts.AsNoTracking().Where(x => x.ProjectId == p.Id).Select(x => x.ContractId).ToListAsync(ct);
             try { await sales.NotifyChangeRequestApprovedAsync(contracts, ChangeRequestRules.Code(p.Code, c.Number), c.Title, $"{p.Code} · {p.Name}", ct); }
-            catch { /* thông báo phụ — không làm hỏng việc đổi trạng thái */ }
+            catch { }
         }
         return TypedResults.NoContent();
     }

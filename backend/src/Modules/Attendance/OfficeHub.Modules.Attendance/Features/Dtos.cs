@@ -23,13 +23,11 @@ public sealed record EmployeeBrief(Guid Id, string Code, string FullName, string
 public sealed record TodayDto(EmployeeBrief Employee, bool CheckedIn, string NextAction, DayDto Day, ShiftDto? Shift, DateTimeOffset ServerTime,
     string CurrentWorkMode, CheckReminderDto? Reminder);
 
-/// <summary>Khung nhắc chấm công trên header (TEST-334, HeaderReminderRules). Action "in" | "out"; At = mốc vào ca / hết ca, null = ca linh hoạt đã đủ giờ.</summary>
 public sealed record CheckReminderDto(string Action, DateTimeOffset? At);
 
 public sealed record MonthDto(EmployeeBrief Employee, string Month, IReadOnlyList<DayDto> Days, SummaryDto Summary);
 
 public sealed record BoardRow(EmployeeBrief Employee, DayDto Day);
-/// <summary>Trang bảng hôm nay + số người theo từng trạng thái (tính trên toàn bộ, không chỉ trang).</summary>
 public sealed record BoardPage(IReadOnlyList<BoardRow> Items, int Total, int Page, int PageSize, IReadOnlyDictionary<string, int> Counts)
     : PagedResult<BoardRow>(Items, Total, Page, PageSize);
 
@@ -58,7 +56,6 @@ internal static class DtoMap
         int ot(OvertimeKind k) => list.Where(r => r.OvertimeKind == k).Sum(r => r.OvertimeMinutes);
         bool attended(DayResult r) => r.Status is DayStatus.Present or DayStatus.Working or DayStatus.MissingCheckout;
         return new SummaryDto(
-            // Ngày phải đi làm theo lịch (kể cả ngày nghỉ phép) → "ngày công / số ngày phải làm"
             WorkDays: list.Count(r => r.Scheduled),
             PresentDays: list.Count(attended),
             AbsentDays: list.Count(r => r.Status == DayStatus.Absent),

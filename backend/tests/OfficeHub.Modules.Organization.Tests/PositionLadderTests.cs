@@ -16,10 +16,10 @@ public class PositionLadderTests
 
     [Theory]
     [InlineData("Giám đốc", PositionLadder.Action.SetLevel, 1, null)]
-    [InlineData("  trưởng  PHÒNG ", PositionLadder.Action.SetLevel, 3, null)]   // không phân biệt hoa thường / khoảng trắng
+    [InlineData("  trưởng  PHÒNG ", PositionLadder.Action.SetLevel, 3, null)]
     [InlineData("Chuyên viên", PositionLadder.Action.SetLevel, 6, null)]
-    [InlineData("Lễ Tân", PositionLadder.Action.ToJobTitle, 7, "Lễ tân")]      // chức danh công việc → JobTitle + cấp Nhân viên
-    [InlineData("Kỹ sư phần mềm", PositionLadder.Action.SetLevel, 7, null)]     // không khớp → cấp Nhân viên, HR chỉnh sau
+    [InlineData("Lễ Tân", PositionLadder.Action.ToJobTitle, 7, "Lễ tân")]
+    [InlineData("Kỹ sư phần mềm", PositionLadder.Action.SetLevel, 7, null)]
     public void Plan_converts_legacy_positions(string name, PositionLadder.Action action, int level, string? jobTitle) =>
         Assert.Equal((action, level, jobTitle), PositionLadder.Plan(name));
 

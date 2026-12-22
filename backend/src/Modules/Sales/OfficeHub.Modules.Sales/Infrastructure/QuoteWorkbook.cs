@@ -4,12 +4,6 @@ using OfficeHub.Modules.Sales.Domain;
 
 namespace OfficeHub.Modules.Sales.Infrastructure;
 
-/// <summary>
-/// Báo giá dạng Excel — bố cục cố định theo mẫu báo giá của công ty (TEST-330): thông tin chung, bảng STT / Hạng mục / Mô tả chi tiết / ĐVT / SL /
-/// Đơn giá / Thành tiền chia mục A, B… theo nhóm (<see cref="QuoteRules.Sections{T}"/>) kèm "Cộng mục", rồi tổng, chiết khấu (nếu có), VAT, tổng giá trị.
-/// Thành tiền / cộng / thuế là công thức (ROUND như <see cref="QuoteRules"/>) để khách sửa SL / đơn giá / VAT là tự tính lại. Sheet "Điều khoản" từ
-/// <see cref="Quote.Terms"/>. Không có sheet tiến độ / chi phí duy trì (chủ dự án chốt).
-/// </summary>
 public static partial class QuoteWorkbook
 {
     private const string Font = "Arial";
@@ -34,7 +28,6 @@ public static partial class QuoteWorkbook
         if (TermLines(q.Terms) is { Count: > 0 } terms) Terms(wb.AddWorksheet(TermsSheet), terms);
         wb.FullCalculationOnLoad = true;
         using var ms = new MemoryStream();
-        // Lưu kèm giá trị đã tính của công thức: xem nhanh trên Zalo / điện thoại / Quick Look không tự tính; Excel vẫn tính lại khi mở.
         wb.SaveAs(ms, new SaveOptions { EvaluateFormulasBeforeSaving = true });
         return ms.ToArray();
     }
@@ -152,7 +145,6 @@ public static partial class QuoteWorkbook
         r++;
         var lastLetter = sections.LastOrDefault(s => s.Letter is not null)?.Letter;
         var sumLabel = !grouped ? "CỘNG" : subtotalCells.Count == 1 ? "TỔNG CHI PHÍ" : $"TỔNG CHI PHÍ (A → {lastLetter})";
-        // Toàn nhóm → cộng các "Cộng mục"; có dòng không nhóm lẫn vào → SUM cả bảng trừ các "Cộng mục" (đã nằm trong vùng SUM).
         var sumFormula = grouped && sections.All(s => s.Title is not null)
             ? string.Join("+", subtotalCells)
             : grouped ? $"SUM(G{firstItem}:G{r - 2})-({string.Join("+", subtotalCells)})" : $"SUM(G{firstItem}:G{r - 2})";
@@ -209,10 +201,8 @@ public static partial class QuoteWorkbook
         range.Style.Border.InsideBorderColor = Border;
     }
 
-    /// <summary>Một dòng điều khoản: tiêu đề mục ("1. Thanh toán") hoặc gạch đầu dòng.</summary>
     public sealed record TermLine(bool Heading, string Text);
 
-    /// <summary>Tách điều khoản theo dòng: dòng "1. …" / "2) …" là tiêu đề; dòng khác là gạch đầu dòng (bỏ ký hiệu -, *, • ở đầu). Bỏ dòng trống.</summary>
     public static List<TermLine> TermLines(string? terms) =>
         string.IsNullOrWhiteSpace(terms) ? [] : terms.Split('\n').Select(x => x.Trim()).Where(x => x.Length > 0)
             .Select(x => HeadingRe().IsMatch(x) ? new TermLine(true, x) : new TermLine(false, x.TrimStart('-', '*', '•', '+', ' ').Trim()))

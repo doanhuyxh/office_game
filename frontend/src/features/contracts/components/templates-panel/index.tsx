@@ -20,7 +20,6 @@ import { CONTRACT_TYPE } from '../../utils/labels';
 
 const TYPE_OPTIONS = Object.entries(CONTRACT_TYPE).map(([value, label]) => ({ value, label }));
 
-/** HR: tải mẫu Word (.docx) có {{TenTruong}}, xem danh sách trường hỗ trợ. */
 export function TemplatesPanel() {
   const templates = useTemplates();
   const fields = useTemplateFields();
@@ -141,7 +140,6 @@ export function TemplatesPanel() {
   );
 }
 
-/** Chọn mẫu → tải hợp đồng đã điền (.docx) để in / ký. */
 export function GenerateFromTemplateDialog({ contract, onClose }: { contract: IContract | null; onClose: () => void }) {
   const templates = useTemplates(!!contract);
   const [templateId, setTemplateId] = useState<string | null>(null);

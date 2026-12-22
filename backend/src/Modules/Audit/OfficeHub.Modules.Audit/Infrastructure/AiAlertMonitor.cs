@@ -10,17 +10,12 @@ using OfficeHub.Modules.Notification.Contracts;
 
 namespace OfficeHub.Modules.Audit.Infrastructure;
 
-/// <summary>
-/// Mỗi 5 phút quét <c>audit.ai_requests</c> trong cửa sổ gần nhất (mặc định 15 phút, admin chỉnh — TEST-232) theo từng người, áp <see cref="AiAlertRules"/> →
-/// lưu <c>audit.ai_alerts</c> + báo mọi admin đang hoạt động (chuông + push; email chỉ khi bot duyệt đơn).
-/// Không tự thu hồi token — chỉ báo, người quyết. Chỉ chạy trong host Api, giả định một instance.
-/// </summary>
 internal sealed class AiAlertMonitor(IServiceScopeFactory scopes, TimeProvider clock, ILogger<AiAlertMonitor> log, JobMonitor monitor) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         var job = monitor.Register("audit.ai-alerts", "Cảnh báo trợ lý AI bất thường", AiAlertRules.Interval);
-        await Task.Delay(TimeSpan.FromSeconds(50), stop); // đợi migration / seed xong
+        await Task.Delay(TimeSpan.FromSeconds(50), stop);
         using var timer = new PeriodicTimer(AiAlertRules.Interval);
         do
         {
@@ -29,17 +24,16 @@ internal sealed class AiAlertMonitor(IServiceScopeFactory scopes, TimeProvider c
         } while (await timer.WaitForNextTickAsync(stop));
     }
 
-    /// <summary>Trả số cảnh báo đã tạo.</summary>
     internal async Task<int> RunOnceAsync(CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
         var sp = scope.ServiceProvider;
         var db = sp.GetRequiredService<AuditDbContext>();
         var now = clock.GetUtcNow();
-        var t = await ThresholdsAsync(db, ct); // đọc mỗi lần chạy (không cache) → admin đổi ngưỡng là áp dụng ở lần quét kế tiếp
+        var t = await ThresholdsAsync(db, ct);
         var from = now - t.Window;
         var expired = now.AddDays(-AuditRules.AiRetentionDays);
-        await db.AiAlerts.Where(a => a.CreatedAt < expired).ExecuteDeleteAsync(ct); // cùng hạn lưu với nhật ký AI
+        await db.AiAlerts.Where(a => a.CreatedAt < expired).ExecuteDeleteAsync(ct);
 
         var stats = await WindowStatsAsync(db, from, now, ct);
         if (stats.Count == 0) return 0;
@@ -63,7 +57,7 @@ internal sealed class AiAlertMonitor(IServiceScopeFactory scopes, TimeProvider c
         }
         if (created.Count == 0) return 0;
         db.AiAlerts.AddRange(created);
-        await db.SaveChangesAsync(ct); // lưu trước khi gửi: gửi lỗi cũng không báo lặp
+        await db.SaveChangesAsync(ct);
 
         var admins = (await accounts.ListByRoleAsync(Roles.Admin, ct)).Where(a => a.IsActive).Select(a => a.Id).ToList();
         if (admins.Count == 0)
@@ -91,12 +85,10 @@ internal sealed class AiAlertMonitor(IServiceScopeFactory scopes, TimeProvider c
         return created.Count;
     }
 
-    /// <summary>Ngưỡng admin đặt (<c>audit.ai_alert_settings</c>, TEST-232); chưa có dòng → mặc định.</summary>
     internal static async Task<AiAlertThresholds> ThresholdsAsync(AuditDbContext db, CancellationToken ct) =>
         (await db.AiAlertSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Id == AiAlertSettings.SingletonId, ct))?.ToThresholds()
         ?? AiAlertThresholds.Default;
 
-    /// <summary>GROUP BY theo người trong [from, to). Phân loại giống báo cáo sử dụng (AiUsageQueries).</summary>
     internal static Task<List<AiWindowStats>> WindowStatsAsync(AuditDbContext db, DateTimeOffset from, DateTimeOffset to, CancellationToken ct) =>
         WindowStats(db.AiRequests.AsNoTracking(), from, to).ToListAsync(ct);
 

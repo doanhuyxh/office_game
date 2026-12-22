@@ -12,7 +12,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Attendance.Features.Timesheets;
 
-/// <summary>Bảng công: của tôi, của một nhân viên (HR / quản lý), bảng hôm nay và tổng hợp tháng (HR / quản lý).</summary>
 internal static class TimesheetEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -40,14 +39,11 @@ internal static class TimesheetEndpoints
         return TypedResults.Ok(await MonthAsync(emp, m, svc, ct));
     }
 
-    /// <summary>Tình trạng chấm công của mọi người trong một ngày (mặc định hôm nay).</summary>
-    /// <summary>Thứ tự hiển thị bảng hôm nay: đang làm → đã xong → thiếu giờ ra → chưa chấm → nghỉ phép → vắng → lễ / nghỉ.</summary>
     private static readonly Dictionary<string, int> BoardOrder = new()
     {
         ["Working"] = 0, ["Present"] = 1, ["MissingCheckout"] = 2, ["NotYet"] = 3, ["Leave"] = 4, ["Absent"] = 5, ["Holiday"] = 6, ["DayOff"] = 7, ["NotEmployed"] = 8,
     };
 
-    /// <summary>Có <c>page</c> → tính cả công ty (cần để sắp theo trạng thái + đếm), trả một trang kèm số người theo trạng thái.</summary>
     private static async Task<Results<Ok<List<BoardRow>>, Ok<BoardPage>>> BoardAsync(DateOnly? date, int? page, int? pageSize, ClaimsPrincipal user,
         IEmployeeDirectory dir, AttendanceService svc, CancellationToken ct)
     {
@@ -56,14 +52,12 @@ internal static class TimesheetEndpoints
         var computed = await svc.ComputeAsync(emps, d, d, ct);
         var rows = emps.Select(e => new BoardRow(DtoMap.Brief(e), DtoMap.Day(computed[e.Id][0]))).ToList();
         if (page is not { } pg) return TypedResults.Ok(rows);
-        var sorted = rows.OrderBy(r => BoardOrder.GetValueOrDefault(r.Day.Status, 99)).ToList(); // OrderBy ổn định → cùng trạng thái giữ thứ tự mã NV
+        var sorted = rows.OrderBy(r => BoardOrder.GetValueOrDefault(r.Day.Status, 99)).ToList();
         var counts = rows.GroupBy(r => r.Day.Status).ToDictionary(g => g.Key, g => g.Count());
         var paged = Paging.Of(sorted, pg, pageSize);
         return TypedResults.Ok(new BoardPage(paged.Items, paged.Total, paged.Page, paged.PageSize, counts));
     }
 
-    /// <summary>Tổng hợp tháng cho từng nhân viên (đến hôm nay nếu là tháng hiện tại).</summary>
-    /// <summary>Có <c>page</c> → cắt trang danh sách nhân viên (theo mã) rồi chỉ tính bảng công cho trang đó.</summary>
     private static async Task<Results<Ok<List<ReportRow>>, Ok<PagedResult<ReportRow>>, ProblemHttpResult>> ReportAsync(string? month, int? page, int? pageSize,
         ClaimsPrincipal user, IEmployeeDirectory dir, AttendanceService svc, CancellationToken ct)
     {
@@ -88,7 +82,6 @@ internal static class TimesheetEndpoints
         return new MonthDto(DtoMap.Brief(emp), month.ToString("yyyy-MM"), [.. days.Select(DtoMap.Day)], DtoMap.Summary(upToToday));
     }
 
-    /// <summary>HR thấy tất cả; quản lý thấy cấp dưới (trực tiếp + gián tiếp) và chính mình.</summary>
     internal static async Task<List<EmployeeRef>> VisibleEmployeesAsync(ClaimsPrincipal user, IEmployeeDirectory dir, CancellationToken ct)
     {
         var all = await dir.ListActiveAsync(ct);

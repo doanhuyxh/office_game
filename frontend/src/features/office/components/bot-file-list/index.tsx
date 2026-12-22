@@ -4,26 +4,17 @@ import type { BotWatchEventDto } from '../../types/office.types';
 import { BotActSkeleton } from '../bot-act-skeleton';
 import { BotDiff, diffStat } from '../bot-activity-event';
 
-/** Một file agent đã sửa trong phiên đang xem — gộp từ các sự kiện `file_edit` / `file_write` cùng `path`. */
 export interface BotFileSummary {
   path: string;
-  /** Các lần sửa theo thứ tự thời gian (`seq` tăng dần). */
   edits: BotWatchEventDto[];
   added: number;
   removed: number;
-  /** Có lần ghi cả file (`file_write`) → nhãn "Mới". */
   created: boolean;
-  /** Có lần sửa không kèm `diff` (file nhạy cảm — runner chỉ gửi đường dẫn). */
   hidden: boolean;
-  /** `seq` / `at` của lần sửa gần nhất. */
   lastSeq: number;
   lastAt: string;
 }
 
-/**
- * Gộp sự kiện sửa / ghi file theo đường dẫn, file sửa gần nhất đứng đầu. Chỉ tính trên các sự kiện đang có trong bộ nhớ (phiên hiện tại,
- * ≤ 200 thao tác gần nhất — `use-bot-watch` đã bỏ phiên cũ khi có `session_start`); lần sửa lỗi (`ok = false`) không làm đổi file nên bỏ qua.
- */
 export function summarizeFiles(events: BotWatchEventDto[]): BotFileSummary[] {
   const byPath = new Map<string, BotFileSummary>();
   for (const e of events) {
@@ -42,15 +33,8 @@ export function summarizeFiles(events: BotWatchEventDto[]): BotFileSummary[] {
   return [...byPath.values()].sort((a, b) => b.lastSeq - a.lastSeq);
 }
 
-/**
- * Tab "File đã sửa" của bảng "Màn hình của bot" (TEST-100): mỗi file một dòng (số lần sửa, tổng dòng + / -, giờ sửa gần nhất, nhãn "Mới"),
- * bấm để mở các diff của file đó theo thứ tự thời gian. File đổi sau khi mở tab → dòng nháy nhẹ. Không gọi API, không lưu — danh sách
- * tính từ sự kiện trong RAM nên chỉ là phần người xem đã nhận được (ghi chú cuối tab). Đường dẫn / diff do agent sinh ra → chữ thuần.
- * `connecting` (đang kết nối, chưa có sự kiện — TEST-190) → skeleton như tab Hoạt động thay cho "Chưa sửa file nào".
- */
 export function BotFileList({ files, connecting = false }: { files: BotFileSummary[]; connecting?: boolean }) {
   const [openPath, setOpenPath] = useState<string | null>(null);
-  // Mốc lúc mở tab: chỉ nháy file đổi SAU đó (mở tab không nháy cả danh sách)
   const [baseline] = useState(() => files[0]?.lastSeq ?? 0);
 
   return (
@@ -62,7 +46,6 @@ export function BotFileList({ files, connecting = false }: { files: BotFileSumma
         const noDiff = f.edits.every((e) => !e.diff);
         return (
           <div key={f.path} className="bot-file" data-path={f.path}>
-            {/* key đổi theo lần sửa gần nhất → nút dựng lại, hiệu ứng nháy chạy lại */}
             <button key={`${f.lastSeq}:${f.edits.length}:${f.added}:${f.removed}`} type="button" aria-expanded={open}
               className={`bot-file-row${f.lastSeq > baseline ? ' flash' : ''}`} onClick={() => setOpenPath(open ? null : f.path)}>
               <span className="caret" aria-hidden>{open ? '▾' : '▸'}</span>

@@ -13,7 +13,6 @@ using OfficeHub.Mcp.Infrastructure;
 
 namespace OfficeHub.Mcp.Tests;
 
-/// <summary>TEST-281: đường agent-runner gọi — Api / Realtime tạm tắt → 503 + Retry-After (không phải 403 "chỉ tài khoản bot"); không phải bot → 403.</summary>
 public class RunnerResultsTests
 {
     private sealed class Fake(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
@@ -69,7 +68,7 @@ public class RunnerResultsTests
 
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, http.Response.StatusCode);
         Assert.Equal("30", http.Response.Headers.RetryAfter.ToString());
-        Assert.Equal(3, api.Calls); // có thử lại
+        Assert.Equal(3, api.Calls);
         Assert.True(HostingExtensions.IsTemporaryUnavailable(http, null));
     }
 

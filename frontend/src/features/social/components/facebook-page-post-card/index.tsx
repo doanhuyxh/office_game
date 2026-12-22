@@ -18,17 +18,9 @@ const num = (n: number) => n.toLocaleString('vi-VN');
 
 type Action = 'hide' | 'unhide' | 'delete';
 
-/** "bởi Tên lúc 22/11/2026 10:00" (bỏ phần thiếu). */
 const by = (name: string | null, at: string | null) =>
   [name ? `bởi ${name}` : null, at ? `lúc ${formatDateTime(at)}` : null].filter(Boolean).join(' ');
 
-/**
- * Một bài viết hiện có trên Fanpage (đồng bộ từ Facebook — TEST-206): ảnh đại diện (link CDN Facebook, hỏng → ảnh thay thế), nội dung rút gọn
- * + "Xem thêm", giờ đăng (giờ VN), số thích / bình luận / chia sẻ, nhãn "Đăng từ OfficeHub", link mở bài.
- * TEST-211: menu ⋯ Ẩn khỏi trang / Hiện lại / Xoá trên Facebook (back-end kiểm tra quyền + gọi Facebook; `canModerate` chỉ để hiện menu),
- * xoá qua hộp xác nhận destructive; nhãn "Đã ẩn · bởi … lúc …"; bài đã xoá (bộ lọc "Đã xoá") có nhãn "Đã xoá · bởi … lúc …".
- * TEST-212: bấm số bình luận → mở khung bình luận ngay dưới thẻ (lấy thẳng từ Facebook, trả lời dưới tên Trang); bài đã xoá không mở.
- */
 export function FacebookPagePostCard({ post, pageId }: { post: IFacebookPagePost; pageId: string }) {
   const [expanded, setExpanded] = useState(false);
   const [broken, setBroken] = useState(false);

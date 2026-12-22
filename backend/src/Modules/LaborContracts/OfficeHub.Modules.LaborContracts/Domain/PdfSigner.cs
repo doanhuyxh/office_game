@@ -6,23 +6,15 @@ using PdfSharp.Pdf.IO;
 
 namespace OfficeHub.Modules.LaborContracts.Domain;
 
-/// <summary>Thông tin in lên PDF đã ký (trang xác thực + chân trang).</summary>
 public sealed record SignStamp(string ContractNumber, string SignerName, string EmployeeCode, string? SignerEmail, DateTimeOffset SignedAtUtc,
     TimeZoneInfo Tz, string? Ip, string? UserAgent, string OriginalSha256, Guid RequestId, string OtpChannel);
 
-/// <summary>
-/// Đóng dấu chữ ký điện tử nội bộ lên PDF (PDFsharp): chân trang mỗi trang + một trang xác thực cuối (ảnh chữ ký, người ký,
-/// thời điểm, IP, trình duyệt, SHA-256 bản gốc, mã yêu cầu). KHÔNG che nội dung hợp đồng. Đây là chữ ký điện tử theo Luật GDĐT 2023,
-/// không phải chữ ký số CA.
-/// </summary>
 public static class PdfSigner
 {
     private const string Font = PdfFonts.Family;
 
-    /// <summary>Font nhúng dùng chung (Noto Sans, OFL — <see cref="PdfFonts"/>), cần đủ dấu tiếng Việt.</summary>
     public static void EnsureFonts() => PdfFonts.Ensure();
 
-    /// <exception cref="InvalidDataException">PDF hỏng / có mật khẩu.</exception>
     public static byte[] Stamp(byte[] originalPdf, byte[] signaturePng, SignStamp s)
     {
         EnsureFonts();
@@ -46,7 +38,6 @@ public static class PdfSigner
                 new XRect(24, page.Height.Point - 18, page.Width.Point - 48, 12), XStringFormats.Center);
         }
 
-        // Trang xác thực
         var cert = doc.AddPage();
         cert.Size = PdfSharp.PageSize.A4;
         using (var g = XGraphics.FromPdfPage(cert))
@@ -74,7 +65,7 @@ public static class PdfSigner
             Row("Xác thực", $"Đăng nhập OfficeHub + mã OTP một lần gửi qua {s.OtpChannel}");
             Row("Địa chỉ IP", s.Ip ?? "—");
             Row("Trình duyệt", Truncate(s.UserAgent ?? "—", 180));
-            Row("SHA-256 bản gốc", s.OriginalSha256, 32); // 64 ký tự hex → 2 dòng
+            Row("SHA-256 bản gốc", s.OriginalSha256, 32);
             Row("Mã yêu cầu ký", s.RequestId.ToString());
             y += 10;
             g.DrawString("Chữ ký", label, XBrushes.DimGray, new XRect(x, y, 170, 14), XStringFormats.TopLeft);

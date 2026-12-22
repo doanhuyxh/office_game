@@ -5,10 +5,6 @@ import { Button } from '@/components/common/button';
 import { cn } from '@/utils/cn';
 import { fileProblem, formatBytes, isImageFile } from '../../utils/attachments';
 
-/**
- * Chọn tệp biên bản / ảnh nghiệm thu (TEST-277): nút "Chọn tệp" hoặc kéo-thả vào khung; xem trước ảnh, bỏ (×) trước khi gửi.
- * Kiểm loại / cỡ ở client chỉ để báo sớm (server kiểm lại). `max` = số tệp còn được thêm vào mốc.
- */
 export function MilestoneFilePicker({ files, onChange, max, disabled }: { files: File[]; onChange: (files: File[]) => void; max: number; disabled?: boolean }) {
   const picker = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);

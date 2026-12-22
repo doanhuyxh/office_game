@@ -2,15 +2,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 interface Options {
   count: number;
-  /** Khoá ổn định của mục thứ `index` (giữ chiều cao đã đo khi danh sách lọc lại). */
   keyOf: (index: number) => number;
-  /** Chiều cao ước lượng (px) khi chưa đo. */
   estimate: (index: number) => number;
-  /** Vẽ thêm bấy nhiêu px trên / dưới vùng nhìn thấy. */
   overscan?: number;
 }
 
-/** Vị trí đầu tiên có `offsets[i] > y` − 1 (mục chứa toạ độ y). */
 function indexAt(offsets: Float64Array, count: number, y: number) {
   let lo = 0, hi = count;
   while (lo < hi) {
@@ -21,11 +17,6 @@ function indexAt(offsets: Float64Array, count: number, y: number) {
   return Math.min(lo, Math.max(0, count - 1));
 }
 
-/**
- * Cuộn ảo chiều cao thay đổi (TEST-197, không thêm thư viện): chỉ dựng các mục đang nhìn thấy (+ `overscan`), đo chiều cao thật bằng
- * `ResizeObserver` (mở / thu gọn một lượt cũng tự cập nhật), mục phía trên vùng nhìn đổi cao → bù `scrollTop` để nội dung đang đọc không nhảy.
- * Gắn `scrollRef` vào khung cuộn, `measureRef` + `data-index` vào từng mục (định vị tuyệt đối theo `offsets[index]`).
- */
 export function useVirtualList({ count, keyOf, estimate, overscan = 800 }: Options) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const sizes = useRef(new Map<number, number>());
@@ -36,8 +27,7 @@ export function useVirtualList({ count, keyOf, estimate, overscan = 800 }: Optio
     const o = new Float64Array(count + 1);
     for (let i = 0; i < count; i++) o[i + 1] = o[i] + (sizes.current.get(keyOf(i)) ?? estimate(i));
     return o;
-    // version: chiều cao đã đo đổi
-  }, [count, keyOf, estimate, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [count, keyOf, estimate, version]);
   const offsetsRef = useRef(offsets);
   offsetsRef.current = offsets;
 
@@ -54,7 +44,6 @@ export function useVirtualList({ count, keyOf, estimate, overscan = 800 }: Optio
       const old = prev ?? (offsetsRef.current[index + 1] - offsetsRef.current[index]);
       sizes.current.set(key, h);
       changed = true;
-      // mục nằm hẳn trên vùng đang nhìn → bù độ lệch để không bị kéo
       if (el && offsetsRef.current[index + 1] <= el.scrollTop + 1) shift += h - old;
     }
     if (!changed) return;
@@ -97,7 +86,6 @@ export function useVirtualList({ count, keyOf, estimate, overscan = 800 }: Optio
     return out;
   }, [offsets, count, view, overscan]);
 
-  /** Cuộn tới mục `index` (đầu mục ở mép trên). `-1` = cuối danh sách. */
   const scrollTo = useCallback((index: number) => {
     const el = scrollRef.current;
     if (!el) return;
@@ -106,7 +94,6 @@ export function useVirtualList({ count, keyOf, estimate, overscan = 800 }: Optio
       el.scrollTop = index < 0 ? el.scrollHeight : o[Math.min(index, o.length - 1)];
     };
     go();
-    // chiều cao thật đo xong ở khung sau → chỉnh lại một lần
     requestAnimationFrame(() => requestAnimationFrame(go));
   }, []);
 

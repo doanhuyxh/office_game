@@ -10,7 +10,6 @@ import { useCreateAccessToken } from '../../hooks/useAccessTokens';
 import { LIFETIMES } from '../../utils/labels';
 import { CopyBlock } from '../copy-block';
 
-/** Tạo token → hiện token MỘT lần. `onCreated` để trang điền sẵn token vào hướng dẫn kết nối. */
 export function CreateTokenDialog({ open, onOpenChange, onCreated }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -26,7 +25,6 @@ export function CreateTokenDialog({ open, onOpenChange, onCreated }: {
   const close = (o: boolean) => {
     if (o) return;
     onOpenChange(false);
-    // reset sau khi dialog đóng xong để không nháy nội dung
     setTimeout(() => { setName(''); setDays('90'); setConfirm(''); setToken(null); create.reset(); }, 200);
   };
 

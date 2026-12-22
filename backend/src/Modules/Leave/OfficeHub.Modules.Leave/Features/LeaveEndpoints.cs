@@ -62,7 +62,6 @@ internal static class LeaveEndpoints
         return TypedResults.Ok((await balances.ComputeAsync([me], ct))[me.Id]);
     }
 
-    /// <summary>HR: số dư mọi người đang làm. Có <c>page</c> → cắt trang danh sách nhân viên (theo mã) rồi chỉ tính số dư cho trang đó.</summary>
     private static async Task<Results<Ok<List<EmployeeBalanceDto>>, Ok<PagedResult<EmployeeBalanceDto>>>> AllBalancesAsync(int? page, int? pageSize,
         IEmployeeDirectory dir, LeaveBalanceService balances, CancellationToken ct)
     {
@@ -77,7 +76,6 @@ internal static class LeaveEndpoints
         return TypedResults.Ok(emps.Select(e => new EmployeeBalanceDto(Brief(e), b[e.Id])).ToList());
     }
 
-    /// <summary>Quỹ phép năm của một nhân viên (TEST-79, tool get_employee_leave_balance): HR → mọi người đang làm; quản lý → bản thân + cấp dưới, còn lại 403.</summary>
     private static async Task<Results<Ok<EmployeeBalanceDto>, NotFound, ProblemHttpResult>> EmployeeBalanceAsync(Guid employeeId, ClaimsPrincipal user,
         IEmployeeDirectory dir, LeaveBalanceService balances, CancellationToken ct)
     {
@@ -88,7 +86,6 @@ internal static class LeaveEndpoints
         return TypedResults.Ok(new EmployeeBalanceDto(Brief(emp), (await balances.ComputeAsync([emp], ct))[emp.Id]));
     }
 
-    /// <summary>Đếm trước số ngày nghỉ (FE hiện khi chọn ngày).</summary>
     private static async Task<Results<Ok<PreviewDto>, ValidationProblem, ProblemHttpResult>> PreviewAsync(DateOnly startDate, DateOnly endDate,
         string? period, ClaimsPrincipal user, IEmployeeDirectory dir, IWorkCalendar calendar, CancellationToken ct)
     {
@@ -99,10 +96,6 @@ internal static class LeaveEndpoints
         return TypedResults.Ok(new PreviewDto(CountDays(days, p), days));
     }
 
-    /// <summary>
-    /// Gửi đơn nghỉ. Thứ tự (giữ nguyên khi sửa): validate → lưu đơn Pending → gửi vào luồng duyệt (quản lý → HR)
-    /// → lưu ApprovalRequestId. Gửi duyệt lỗi thì xoá đơn vừa tạo (không để đơn treo không ai duyệt).
-    /// </summary>
     private static async Task<Results<Ok<LeaveRequestDto>, ValidationProblem, ProblemHttpResult>> CreateAsync(CreateLeaveRequest req,
         ClaimsPrincipal user, IEmployeeDirectory dir, IWorkCalendar calendar, LeaveDbContext db, LeaveBalanceService balances,
         IApprovalService approvals, TimeProvider clock, CancellationToken ct)
@@ -122,7 +115,6 @@ internal static class LeaveEndpoints
 
         var overlapping = await db.Requests.Where(r => r.EmployeeId == me.Id && (r.Status == LeaveStatus.Pending || r.Status == LeaveStatus.Approved)
                                                        && r.StartDate <= req.EndDate && r.EndDate >= req.StartDate).ToListAsync(ct);
-        // Cho phép sáng + chiều cùng một ngày là 2 đơn nửa ngày khác buổi.
         var clash = overlapping.FirstOrDefault(r => !(period != LeavePeriod.FullDay && r.Period != LeavePeriod.FullDay && r.Period != period));
         if (clash is not null)
             return new Validation().Add("startDate", $"Đã có đơn nghỉ {clash.StartDate:dd/MM/yyyy}–{clash.EndDate:dd/MM/yyyy} trùng ngày").Problem();
@@ -158,7 +150,6 @@ internal static class LeaveEndpoints
         return TypedResults.Ok(ToDto(entity, type.Name, me));
     }
 
-    /// <summary>Đơn của tôi. Có <c>page</c> → trang (COUNT + OFFSET/LIMIT); không → 200 đơn mới nhất.</summary>
     private static async Task<Results<Ok<List<LeaveRequestDto>>, Ok<PagedResult<LeaveRequestDto>>, ProblemHttpResult>> MyRequestsAsync(int? year, int? page,
         int? pageSize, ClaimsPrincipal user, IEmployeeDirectory dir, LeaveDbContext db, CancellationToken ct)
     {
@@ -172,8 +163,6 @@ internal static class LeaveEndpoints
         return TypedResults.Ok((await ordered.Take(200).ToListAsync(ct)).Select(ToRow).ToList());
     }
 
-    /// <summary>Lịch nghỉ (đã duyệt + chờ duyệt) trong khoảng ngày: HR thấy cả công ty, quản lý thấy bản thân + cấp dưới.</summary>
-    /// <summary>Lịch nghỉ của team trong [from, to] (đơn chờ duyệt + đã duyệt). Có <c>page</c> → trang.</summary>
     private static async Task<Results<Ok<List<LeaveRequestDto>>, Ok<PagedResult<LeaveRequestDto>>>> TeamRequestsAsync(DateOnly from, DateOnly to, int? page,
         int? pageSize, ClaimsPrincipal user, IEmployeeDirectory dir, LeaveDbContext db, CancellationToken ct)
     {
@@ -182,7 +171,7 @@ internal static class LeaveEndpoints
         if (user.IsHr()) visible = [.. all.Keys];
         else if (await MeAsync(user, dir, ct) is { } me) visible = [me.Id, .. await dir.GetSubordinateIdsAsync(me.Id, ct)];
         else visible = [];
-        var ids = visible.Where(all.ContainsKey).ToList(); // chỉ người còn làm trong phạm vi được xem
+        var ids = visible.Where(all.ContainsKey).ToList();
         var types = await db.Types.ToDictionaryAsync(t => t.Id, t => t.Name, ct);
         var ordered = db.Requests.AsNoTracking()
             .Where(r => (r.Status == LeaveStatus.Approved || r.Status == LeaveStatus.Pending) && r.StartDate <= to && r.EndDate >= from
@@ -201,7 +190,6 @@ internal static class LeaveEndpoints
             .Select(a => new AdjustmentDto(a.Id, a.EmployeeId, a.Days, a.Reason, a.CreatedAt, a.CreatedByName)).ToListAsync(ct));
     }
 
-    /// <summary>HR cộng / trừ phép năm (vd nhập số dư ban đầu). Không sửa / xoá — sai thì thêm dòng điều chỉnh ngược lại.</summary>
     private static async Task<Results<Ok<AdjustmentDto>, ValidationProblem>> CreateAdjustmentAsync(CreateAdjustmentRequest req, ClaimsPrincipal user,
         IEmployeeDirectory dir, LeaveDbContext db, TimeProvider clock, CancellationToken ct)
     {
@@ -220,8 +208,6 @@ internal static class LeaveEndpoints
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(new AdjustmentDto(a.Id, a.EmployeeId, a.Days, a.Reason, a.CreatedAt, a.CreatedByName));
     }
-
-    // ---------------- hỗ trợ ----------------
 
     private static Validation ValidateRange(DateOnly start, DateOnly end, string? periodRaw, out LeavePeriod period)
     {

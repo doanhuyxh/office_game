@@ -13,15 +13,10 @@ import { errorMessage, fieldErrors } from '@/utils/errors';
 import { useAgentBots, useMeetingRooms, useOpenAgentMeeting } from '../../hooks/useMeetings';
 import type { IAgentMeeting } from '../../types/meeting.types';
 
-/** Khớp AgentMeetingRules (back-end kiểm tra lại). */
 const MIN_BOTS = 2, MAX_BOTS = 8;
 
 export interface AgentMeetingDraft { roomId?: string | null }
 
-/**
- * "Họp với AI" (TEST-83): chọn phòng họp, chủ đề, bot dự (tài khoản bot) và bot chủ trì trong số đó. Mọi quy tắc (số bot, bot còn hoạt động,
- * phòng đang có phiên → 409) do back-end kiểm tra — form chỉ chặn những lỗi hiển nhiên.
- */
 export function AgentMeetingDialog({ draft, onClose, onOpened }: {
   draft: AgentMeetingDraft | null;
   onClose: () => void;
@@ -42,7 +37,6 @@ export function AgentMeetingDialog({ draft, onClose, onOpened }: {
     setRoomId(draft.roomId ?? rooms.data?.[0]?.id ?? null);
     setTopic(''); setSearch(''); setPicked([]); setChairId(null);
     open.reset();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft]);
 
   const shown = useMemo(() => {
@@ -54,7 +48,6 @@ export function AgentMeetingDialog({ draft, onClose, onOpened }: {
   const toggle = (id: string, on: boolean) => {
     const next = on ? [...picked, id] : picked.filter((x) => x !== id);
     setPicked(next);
-    // Bot chủ trì phải nằm trong danh sách: bỏ chọn → bỏ luôn chủ trì; chọn bot đầu tiên → mặc định làm chủ trì
     if (chairId && !next.includes(chairId)) setChairId(next[0] ?? null);
     else if (!chairId && next.length) setChairId(next[0]);
   };

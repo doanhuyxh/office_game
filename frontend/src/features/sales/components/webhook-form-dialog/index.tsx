@@ -14,7 +14,6 @@ import { CHANNEL, PLATFORM } from '../../utils/labels';
 
 const empty: IInboundWebhookRequest = { name: '', channel: null, ownerEmployeeId: null, platform: null, source: '', campaign: '', isActive: true };
 
-/** Tạo / sửa kết nối webhook. Tạo xong → trả khoá (hiện một lần) qua `onCreated`. Quyền giao người phụ trách kiểm ở BE. */
 export function WebhookFormDialog({ open, webhook, onClose, onCreated }: {
   open: boolean; webhook?: IInboundWebhook | null; onClose: () => void; onCreated: (r: IInboundWebhookSecret) => void;
 }) {
@@ -29,7 +28,6 @@ export function WebhookFormDialog({ open, webhook, onClose, onCreated }: {
       name: webhook.name, channel: webhook.channel, ownerEmployeeId: webhook.ownerEmployeeId, platform: webhook.platform,
       source: webhook.source ?? '', campaign: webhook.campaign ?? '', isActive: webhook.isActive,
     } : empty);
-    /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [open, webhook?.id]);
   const errors = fieldErrors(save.error);
   const set = <K extends keyof IInboundWebhookRequest>(k: K, v: IInboundWebhookRequest[K]) => setF((x) => ({ ...x, [k]: v }));

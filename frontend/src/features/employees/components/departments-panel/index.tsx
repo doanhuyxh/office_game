@@ -23,7 +23,6 @@ import { MAP_ZONES, mapZoneName } from '../../utils/mapZones';
 import { departmentOptions, departmentRollup, departmentTree, descendantIds } from '../../utils/orgTree';
 import { GuideDialog, type GuideTarget } from '../guide-dialog';
 
-/** dept = null → thêm mới (parentId = phòng cha chọn sẵn khi "Thêm phòng con"). */
 function DepartmentDialog({ open, onOpenChange, dept, parentId }: { open: boolean; onOpenChange: (o: boolean) => void; dept: IDepartment | null; parentId?: string | null }) {
   const save = useSaveDepartment();
   const { data: departments = [] } = useDepartments();
@@ -33,7 +32,6 @@ function DepartmentDialog({ open, onOpenChange, dept, parentId }: { open: boolea
     if (!open) return;
     save.reset();
     setForm(dept ? { name: dept.name, code: dept.code, parentId: dept.parentId, headEmployeeId: dept.headEmployeeId, mapZone: dept.mapZone, sortOrder: dept.sortOrder } : { name: '', parentId: parentId ?? null });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, dept?.id, parentId]);
   const errors = fieldErrors(save.error);
   const submit = (e: React.FormEvent) => {
@@ -71,7 +69,6 @@ function DepartmentDialog({ open, onOpenChange, dept, parentId }: { open: boolea
 
 const EXPANDED_KEY = 'officehub.departments.expanded';
 
-/** Khối đang mở (lưu theo trình duyệt); lỗi / chưa có → rỗng = chỉ hiện cấp 1. */
 function loadExpanded(): Set<string> {
   try {
     const raw = localStorage.getItem(EXPANDED_KEY);
@@ -81,12 +78,11 @@ function loadExpanded(): Set<string> {
 }
 
 function saveExpanded(ids: Set<string>) {
-  try { localStorage.setItem(EXPANDED_KEY, JSON.stringify([...ids])); } catch { /* chế độ riêng tư / hết chỗ → bỏ qua */ }
+  try { localStorage.setItem(EXPANDED_KEY, JSON.stringify([...ids])); } catch { }
 }
 
-type Editing = { dept: IDepartment | null; parentId?: string | null } | undefined; // undefined = đóng, dept null = thêm mới
+type Editing = { dept: IDepartment | null; parentId?: string | null } | undefined;
 
-/** Bảng cây phòng ban: thu / mở từng khối (nhớ localStorage), tìm (tự mở khối cha), lọc phòng có người, số người cả khối, menu ⋯. */
 export function DepartmentsPanel({ canEdit }: { canEdit: boolean }) {
   const { data: departments = [], isLoading } = useDepartments();
   const remove = useDeleteDepartment();
@@ -96,7 +92,6 @@ export function DepartmentsPanel({ canEdit }: { canEdit: boolean }) {
   const [expanded, setExpanded] = useState<Set<string>>(loadExpanded);
   const [search, setSearch] = useState('');
   const [onlyStaffed, setOnlyStaffed] = useState(false);
-  // Khi đang tìm: thu / mở tạm (không ghi đè trạng thái đã lưu) — xoá từ khoá là về lại như trước.
   const [searchToggle, setSearchToggle] = useState<Map<string, boolean>>(new Map());
 
   const rows = useMemo(() => departmentTree(departments), [departments]);
@@ -111,7 +106,7 @@ export function DepartmentsPanel({ canEdit }: { canEdit: boolean }) {
       if (!fold(d.name).includes(query) && !fold(d.code ?? '').includes(query)) continue;
       vis.add(d.id);
       for (const a of ancestors(d.id)) { vis.add(a); open.add(a); }
-      for (const c of descendantIds(departments, d.id)) vis.add(c); // phòng khớp → vẫn mở ra xem được phòng con
+      for (const c of descendantIds(departments, d.id)) vis.add(c);
     }
     return { visible: vis, autoOpen: open };
   }, [departments, query, ancestors]);
@@ -132,7 +127,6 @@ export function DepartmentsPanel({ canEdit }: { canEdit: boolean }) {
   };
   const onSearch = (v: string) => { setSearch(v); setSearchToggle(new Map()); };
 
-  // Dòng hiển thị theo thứ tự cây: bỏ phòng con của khối đang thu, phòng không khớp tìm, phòng 0 người (khi lọc).
   const shown: typeof rows = [];
   const skipDeeper: number[] = [];
   for (const r of rows) {

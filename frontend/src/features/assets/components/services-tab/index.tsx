@@ -9,7 +9,6 @@ import { BILLING, SERVICE_STATUS } from '../../utils/labels';
 import { SeatsSheet } from '../seats-sheet';
 import { ServiceFormDialog } from '../service-form-dialog';
 
-/** Tab Dịch vụ (HR): bảng dịch vụ + số ghế; bấm dòng mở danh sách ghế. */
 export function ServicesTab({ creating, onCreatedClose }: { creating: boolean; onCreatedClose: () => void }) {
   const { data = [], isLoading } = useServices();
   const [openId, setOpenId] = useState<string | null>(null);

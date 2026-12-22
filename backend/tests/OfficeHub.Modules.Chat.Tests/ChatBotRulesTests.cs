@@ -32,5 +32,5 @@ public class ChatBotRulesTests
     [InlineData("image/gif", false)]
     [InlineData("image/svg+xml", false)]
     [InlineData("application/pdf", false)]
-    public void Screen_frames_are_png_jpeg_webp_only(string type, bool expected) => Assert.Equal(expected, ChatRules.IsScreenImage(type)); // TEST-154
+    public void Screen_frames_are_png_jpeg_webp_only(string type, bool expected) => Assert.Equal(expected, ChatRules.IsScreenImage(type));
 }

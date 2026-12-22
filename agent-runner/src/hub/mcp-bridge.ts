@@ -2,13 +2,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { errText } from '../log';
 
-/** Tên lệnh con của runner (`officehub-runner mcp-bridge --url … --bearer-env …`). */
 export const BRIDGE_COMMAND = 'mcp-bridge';
 
-/**
- * Lệnh để CLI agent khởi động cầu nối: chính runner đang chạy — bản build một file (`process.execPath` là runner) hoặc `bun src/cli.ts`
- * khi chạy từ mã nguồn. Tham số chỉ có URL + TÊN biến môi trường, không có token.
- */
 export function bridgeCommand(url: string, bearerEnv?: string): { command: string; args: string[] } {
   const cli = join(import.meta.dir, '..', 'cli.ts');
   return {
@@ -23,17 +18,8 @@ export function bridgeCommand(url: string, bearerEnv?: string): { command: strin
   };
 }
 
-/** Hạn một lần chuyển tiếp tới máy chủ MCP. */
 const BRIDGE_TIMEOUT_MS = 120_000;
 
-/**
- * Cầu nối MCP stdio → HTTP (lệnh `mcp-bridge`, TEST-201): CLI nào KHÔNG thay được biến môi trường trong header của máy chủ MCP kiểu HTTP
- * (Antigravity gửi nguyên chuỗi `${OFFICEHUB_TOKEN}`) thì khai máy chủ kiểu stdio trỏ vào lệnh này. Tiến trình con kế thừa env của phiên
- * nên token chỉ nằm trong biến môi trường `bearerEnv` — không vào file cấu hình, không vào tham số.
- *
- * Mỗi dòng stdin là một thông điệp JSON-RPC → POST tới `url` → mỗi thông điệp trả về (JSON hoặc các dòng `data:` của SSE) ghi một dòng stdout.
- * Thông báo (không có `id`) không có gì để trả. Lỗi mạng / HTTP của một yêu cầu → trả lỗi JSON-RPC cho đúng `id`, cầu nối vẫn chạy tiếp.
- */
 export async function runMcpBridge(
   url: string,
   bearerEnv: string | undefined,
@@ -49,7 +35,7 @@ export async function runMcpBridge(
     try {
       id = (JSON.parse(line) as { id?: unknown }).id;
     } catch {
-      continue; // không phải JSON-RPC — bỏ
+      continue;
     }
     try {
       const res = await fetch(url, {
@@ -74,7 +60,6 @@ export async function runMcpBridge(
   }
 }
 
-/** Thân phản hồi HTTP của MCP → các thông điệp JSON-RPC, mỗi cái một dòng (SSE: các dòng `data:`; JSON thường: cả thân). */
 export function bridgeMessages(body: string): string[] {
   const data = body
     .split(/\r?\n/)
@@ -91,7 +76,6 @@ const oneLine = (json: string) => {
   }
 };
 
-/** Đọc stdin từng dòng. */
 export async function* stdinLines(): AsyncIterable<string> {
   const decoder = new TextDecoder();
   let rest = '';

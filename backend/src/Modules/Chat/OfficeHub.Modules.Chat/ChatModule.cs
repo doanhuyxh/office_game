@@ -11,10 +11,6 @@ using OfficeHub.Modules.Chat.Infrastructure;
 
 namespace OfficeHub.Modules.Chat;
 
-/// <summary>
-/// Tin nhắn: kênh toàn văn phòng, kênh nhóm theo phòng có tường (như văn phòng 3D) và chat 1-1; lưu vĩnh viễn (xoá mềm), đính kèm ảnh / tệp
-/// (S3, thư mục <c>chat/</c>). Phát realtime do hub Realtime (<c>ChatHub</c>) đảm nhiệm — module này là nguồn sự thật và kiểm tra quyền.
-/// </summary>
 public sealed class ChatModule : IModule
 {
     public string Name => "chat";
@@ -28,7 +24,7 @@ public sealed class ChatModule : IModule
         services.AddScoped<ChatStore>();
         services.AddScoped<ChatGroups>();
         services.AddScoped<ChatHistory>();
-        services.AddScoped<OfficeHub.Modules.Meetings.Contracts.IMeetingRoomChannel, MeetingRoomChannel>(); // họp agent (TEST-75): kênh phòng cho Meetings
+        services.AddScoped<OfficeHub.Modules.Meetings.Contracts.IMeetingRoomChannel, MeetingRoomChannel>();
         services.AddHostedService<ChatMigrator>();
     }
 
@@ -37,7 +33,6 @@ public sealed class ChatModule : IModule
         var g = api.MapGroup("/chat").WithTags("Chat");
         ChatEndpoints.Map(g.MapGroup("").RequireAuthorization());
         ConversationSettingsEndpoints.Map(g.MapGroup("").RequireAuthorization());
-        // Body nhỏ (roomId + userId): giới hạn 16 KB — đường này chỉ gọi trong mạng Docker, nginx chặn từ ngoài (TEST-18)
         InternalEndpoints.Map(g.MapGroup("/internal").AllowAnonymous().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(16 * 1024)));
     }
 }

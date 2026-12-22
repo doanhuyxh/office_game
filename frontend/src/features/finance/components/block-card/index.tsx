@@ -1,4 +1,3 @@
-/** Khung thẻ chung của các khối: tiêu đề + phụ đề + link / nút bên phải. */
 export function BlockCard({ title, hint, action, children, testId }: { title: string; hint?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; testId?: string }) {
   return (
     <section className="min-w-0 rounded-xl border bg-card" data-testid={testId}>

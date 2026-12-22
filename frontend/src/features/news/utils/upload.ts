@@ -1,7 +1,7 @@
 import { newsApi } from '../api/news.api';
 import type { IUploadTicket } from '../types/news.types';
 
-/** PUT file thẳng lên S3 bằng presigned URL (XHR để có tiến độ). Bucket cần CORS cho PUT; không gửi cookie. */
+/* PUT presigned thẳng lên S3 từ trình duyệt: bucket phải bật CORS cho PUT từ domain app. */
 export function putToS3(ticket: IUploadTicket, file: File, onProgress: (ratio: number) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -14,7 +14,6 @@ export function putToS3(ticket: IUploadTicket, file: File, onProgress: (ratio: n
   });
 }
 
-/** Xin vé rồi tải lên; trả id vé để gắn vào bài / bình luận. */
 export async function uploadFile(file: File, onProgress: (ratio: number) => void, forComment = false): Promise<string> {
   const ticket = await newsApi.upload(file, forComment);
   await putToS3(ticket, file, onProgress);

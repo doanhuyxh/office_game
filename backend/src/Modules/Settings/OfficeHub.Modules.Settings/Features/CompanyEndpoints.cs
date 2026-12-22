@@ -13,13 +13,8 @@ using OfficeHub.Modules.Settings.Infrastructure;
 
 namespace OfficeHub.Modules.Settings.Features;
 
-/// <param name="LogoUrl">Link ảnh logo (<c>/api/branding/logo?v=…</c>, đổi khi lưu lại); null = chưa có logo.</param>
 public sealed record BrandingDto(string Name, string? LogoUrl);
 
-/// <summary>
-/// Thông tin công ty (TEST-261). Admin: POST / DELETE <c>/api/system/settings/company/logo</c> (ảnh PNG / JPG / WebP ≤ 1 MB, S3 <c>settings/company/</c>).
-/// Công khai (trang đăng nhập, trang chia sẻ, sidebar): GET <c>/api/branding</c> (tên + link logo) và <c>/api/branding/logo</c> (chuyển hướng link S3 tạm).
-/// </summary>
 internal static class CompanyEndpoints
 {
     private static readonly Dictionary<string, string> LogoTypes = new(StringComparer.OrdinalIgnoreCase)
@@ -43,7 +38,6 @@ internal static class CompanyEndpoints
     internal static BrandingDto ToBranding(CompanySettings c) =>
         new(c.Name, c.LogoKey is null ? null : $"/api/branding/logo?v={c.UpdatedAt?.ToUnixTimeSeconds() ?? 0}");
 
-    /// <summary>Không có logo → 404 (FE hiện biểu tượng mặc định). Link S3 tạm 15 phút như ảnh đại diện.</summary>
     private static async Task<Results<RedirectHttpResult, NotFound>> LogoAsync(RuntimeConfig runtime, IFileStorage files, CancellationToken ct) =>
         runtime.Company.LogoKey is { } key ? TypedResults.Redirect(await files.GetDownloadUrlAsync(key, TimeSpan.FromMinutes(15))) : TypedResults.NotFound();
 
@@ -54,7 +48,6 @@ internal static class CompanyEndpoints
             return new Validation().Add("file", "Logo phải là PNG, JPG hoặc WebP").Problem();
         if (file.Length is 0 or > CompanySettings.LogoMaxBytes)
             return new Validation().Add("file", "Logo tối đa 1 MB").Problem();
-        // Chữ ký đầu file phải đúng loại ảnh khai báo (không tin Content-Type trình duyệt gửi) — như ảnh đại diện (TEST-13).
         await using (var head = file.OpenReadStream())
             if (!FileTypes.StreamMatches(head, ext)) return new Validation().Add("file", "Logo phải là PNG, JPG hoặc WebP").Problem();
 
@@ -77,7 +70,6 @@ internal static class CompanyEndpoints
         return TypedResults.Ok(GroupDto(runtime));
     }
 
-    /// <summary>Ghi logoKey vào nhóm company (chưa lưu → tạo với giá trị đang có hiệu lực, vd tên = App__Name).</summary>
     private static async Task SaveLogoKeyAsync(string? key, ClaimsPrincipal user, SettingsDbContext db, IFieldEncryptor enc, RuntimeConfig runtime,
         TimeProvider clock, CancellationToken ct)
     {
@@ -91,6 +83,6 @@ internal static class CompanyEndpoints
 
     internal static async Task DeleteQuietlyAsync(IFileStorage files, string key, CancellationToken ct)
     {
-        try { await files.DeleteAsync(key, ct); } catch (Exception x) when (x is not OperationCanceledException) { /* best effort — file mồ côi nhỏ */ }
+        try { await files.DeleteAsync(key, ct); } catch (Exception x) when (x is not OperationCanceledException) { }
     }
 }

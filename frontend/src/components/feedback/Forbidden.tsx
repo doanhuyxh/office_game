@@ -3,7 +3,6 @@ import { ShieldX } from 'lucide-react';
 import { Button } from '@/components/common/button';
 import { PATHS } from '@/config/paths';
 
-/** Trang "không có quyền" — khi gõ thẳng URL một trang không dành cho vai trò của mình (xem config/access.ts). */
 export function Forbidden() {
   return (
     <div className="flex flex-col items-center justify-center gap-3 py-24 text-center" data-testid="forbidden">

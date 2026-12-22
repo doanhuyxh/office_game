@@ -2,11 +2,6 @@ using System.Collections.Concurrent;
 
 namespace OfficeHub.Api;
 
-/// <summary>
-/// Trang Hệ thống: link (tài liệu API / log / hộp thư) có nhúng được vào iframe trong OfficeHub không — để hiện nút "Xem trong trang".
-/// Đọc header của trang đích: <c>X-Frame-Options</c> (DENY / SAMEORIGIN) và CSP <c>frame-ancestors</c>. Đường dẫn tương đối (cùng site,
-/// vd /api/system/docs/ — nginx đặt bản SAMEORIGIN) → nhúng được. Không gọi được → chưa biết (null). Kết quả giữ 10 phút.
-/// </summary>
 public static class EmbedCheck
 {
     private static readonly HttpClient Http = new(new SocketsHttpHandler { AllowAutoRedirect = true, MaxAutomaticRedirections = 5 })
@@ -45,7 +40,6 @@ public static class EmbedCheck
         return r;
     }
 
-    /// <summary>Quyết định theo header (thuần — test được). CSP frame-ancestors ưu tiên hơn X-Frame-Options (như trình duyệt).</summary>
     public static (bool? Ok, string? Note) Decide(string? xFrameOptions, string? csp, Uri target, string? appBaseUrl)
     {
         var app = Uri.TryCreate(appBaseUrl, UriKind.Absolute, out var a) ? a : null;

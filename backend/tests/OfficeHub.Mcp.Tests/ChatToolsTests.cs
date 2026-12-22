@@ -49,7 +49,6 @@ public class ChatToolsTests
         Assert.EndsWith("'https://s3.example/b/k?X-Amz-Signature=abc&x=%27y'", cmd);
     }
 
-    // TEST-156: chuyển tiếp tệp đã có — phiên chat / họp không Bash
     [Fact]
     public void Forward_ids_normalized_and_share_five_file_limit_with_uploads()
     {

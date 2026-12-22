@@ -1,6 +1,5 @@
 import { Link } from '@tanstack/react-router';
 
-/** Tên trường hay gặp trong body lệnh ghi → nhãn tiếng Việt; trường lạ giữ nguyên tên. */
 const FIELD_LABEL: Record<string, string> = {
   body: 'Nội dung',
   title: 'Tiêu đề',
@@ -36,12 +35,10 @@ function formatValue(v: unknown): string {
   return JSON.stringify(v, null, 1);
 }
 
-/** Id dự án trong path Api (`/api/projects/{guid}/…`) → link sang trang dự án. */
 function projectIdOf(path: string): string | null {
   return /^\/api\/projects\/([0-9a-f-]{36})(\/|$)/i.exec(path)?.[1] ?? null;
 }
 
-/** Nội dung lệnh ghi của trợ lý AI (AiRequestDto.requestSummary — BE đã cắt + che trường nhạy cảm, chỉ giữ 7 ngày). */
 export function RequestSummary({ summary, path }: { summary: string | null | undefined; path: string }) {
   const projectId = projectIdOf(path);
   let data: unknown = null;

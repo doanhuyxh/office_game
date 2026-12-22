@@ -18,32 +18,19 @@ using OfficeHub.Modules.Sales.Contracts;
 
 namespace OfficeHub.Modules.Projects.Features;
 
-/// <summary>AvatarUrl / IsBot: cho gợi ý @nhắc trong bình luận việc (TEST-62).</summary>
 public sealed record MemberDto(Guid EmployeeId, string? Code, string FullName, string? JobTitle, ProjectMemberRole Role, bool IsActive, string? AvatarUrl = null, bool IsBot = false);
 public sealed record TaskCounts(int Open, int Done, int Overdue);
 public sealed record ProjectDepartmentDto(Guid Id, string Name, bool IsLead);
-/// <param name="Departments">Phòng ban tham gia (chủ trì đứng đầu) — TEST-40.</param>
-/// <param name="ViaDepartment">Người xem chỉ thấy dự án nhờ phòng ban của mình tham gia → chỉ đọc.</param>
-/// <param name="CanWork">Tạo / sửa / chuyển việc — dự án đã đóng: chỉ quản lý dự án / HR trên web (TEST-213).</param>
-/// <param name="CanComment">Bình luận việc (kèm ảnh / tệp) — thành viên + quản lý, kể cả khi dự án đã đóng (TEST-213).</param>
-/// <param name="WikiPages">Số trang sổ tay dự án chưa xoá (TEST-215).</param>
-/// <param name="LastWorkedAt">Lần cuối người xem làm việc trong dự án (TEST-275) — chỉ có ở danh sách; null = chưa từng.</param>
 public sealed record ProjectDto(Guid Id, string Code, string Name, string? Description, ProjectKind Kind, ProjectStatus Status, List<ProjectDepartmentDto> Departments,
     Guid? BusinessLineId, List<SalesContractRef> Contracts, DateOnly? StartOn, DateOnly? EndOn, decimal? BudgetManDays, ProjectMemberRole? MyRole, bool CanManage, bool CanWork,
     int MemberCount, TaskCounts Tasks, int MilestonesOpen, int MilestonesAccepted, DateTimeOffset CreatedAt, ProjectProgress Progress, bool Sequential,
     bool CanManageColumns = false, bool ViaDepartment = false, bool CanComment = false, int WikiPages = 0, DateTimeOffset? LastWorkedAt = null);
-/// <param name="WorkGuide">Hướng dẫn làm việc (Markdown) — chỉ ở chi tiết, không ở danh sách (dài).</param>
-/// <param name="Columns">Cột trạng thái công việc theo thứ tự.</param>
-/// <param name="WorkGuide">Hướng dẫn làm việc mới (Markdown, thay toàn bộ); null / "" = xoá.</param>
 public sealed record UpdateProjectGuide(string? WorkGuide);
 public sealed record ProjectGuideDto(string? WorkGuide);
-/// <param name="Description">Mô tả dự án mới (thay toàn bộ, ≤ 2000); null / "" = xoá.</param>
 public sealed record UpdateProjectDescription(string? Description);
 public sealed record ProjectDescriptionDto(string? Description);
-/// <param name="MyAccess">Quyền của người xem trong dự án (khoá của <see cref="ProjectPermissions"/>: view, work, manage, columns, effort, finance, documents, wiki, wikiEdit, wikiManage).</param>
 public sealed record ProjectDetail(ProjectDto Project, List<MemberDto> Members, List<MilestoneDto> Milestones, string? WorkGuide, List<TaskColumnDto> Columns,
     List<string>? MyAccess = null);
-/// <param name="DepartmentIds">Phòng ban tham gia (≤ 20); null = giữ nguyên khi sửa.</param><param name="LeadDepartmentId">Phòng chủ trì — phải nằm trong DepartmentIds.</param><param name="Status">Chỉ dùng khi sửa; null = giữ nguyên (TEST-248). Tạo mới luôn Active.</param>
 public sealed record UpsertProject(string Code, string Name, ProjectKind Kind = ProjectKind.Internal, string? Description = null, List<Guid>? DepartmentIds = null,
     Guid? LeadDepartmentId = null, Guid? BusinessLineId = null, List<Guid>? SalesContractIds = null, DateOnly? StartOn = null, DateOnly? EndOn = null, decimal? BudgetManDays = null,
     ProjectStatus? Status = null, List<Guid>? MemberIds = null, bool? Sequential = null, string? WorkGuide = null);
@@ -52,14 +39,11 @@ public sealed record ChangeRole(ProjectMemberRole Role);
 public sealed record AllocationItem(Guid EmployeeId, decimal? Percent);
 public sealed record SetAllocations(DateOnly Month, List<AllocationItem> Items);
 public sealed record EffortCell(Guid EmployeeId, DateOnly Month, decimal PresentDays, decimal Percent, bool Explicit, decimal ManDays);
-/// <param name="FrozenMonths">Tháng đã chốt phân bổ (chỉ HR / Quản trị tài chính sửa — <paramref name="CanEditFrozen"/>).</param>
 public sealed record EffortDto(List<DateOnly> Months, List<MemberDto> Members, List<EffortCell> Cells, decimal TotalManDays, decimal? BudgetManDays,
     List<DateOnly> FrozenMonths, bool CanEditFrozen);
 
-/// <summary>Dự án, thành viên, phân bổ %, ngày công (theo chấm công), chọn hợp đồng bán để gắn. Không có số tiền.</summary>
 internal static class ProjectEndpoints
 {
-    /// <summary>Độ dài tối đa mô tả dự án — chung cho PUT /{id} và PUT /{id}/description.</summary>
     public const int MaxDescription = 2000;
 
     public static void Map(RouteGroupBuilder g)
@@ -86,7 +70,6 @@ internal static class ProjectEndpoints
     internal static async Task<List<Guid>> ContractIdsAsync(ProjectsDbContext db, Guid projectId, CancellationToken ct) =>
         await db.ProjectContracts.AsNoTracking().Where(x => x.ProjectId == projectId).OrderBy(x => x.LinkedAt).Select(x => x.ContractId).ToListAsync(ct);
 
-    /// <summary>Đợt thu của mọi hợp đồng gắn dự án (chọn khi gắn mốc). Không có số tiền.</summary>
     internal static async Task<List<InstallmentRef>> InstallmentsOfAsync(ProjectsDbContext db, ISalesContractsLookup sales, Guid projectId, CancellationToken ct)
     {
         var list = new List<InstallmentRef>();
@@ -102,7 +85,6 @@ internal static class ProjectEndpoints
         return TypedResults.Ok(await InstallmentsOfAsync(db, sales, id, ct));
     }
 
-    /// <summary>Lãi / lỗ một dự án — chỉ quyền Xem tài chính (quản lý dự án KHÔNG xem tiền). Chi tiết theo người: chỉ Quản trị tài chính.</summary>
     private static async Task<Results<Ok<ProjectFinancialsDto>, NotFound, ProblemHttpResult>> FinancialsAsync(Guid id, ClaimsPrincipal user, ProjectsDbContext db,
         ProjectAccess access, ProjectFinance finance, CancellationToken ct)
     {
@@ -113,7 +95,6 @@ internal static class ProjectEndpoints
         return TypedResults.Ok((await finance.ComputeAsync([p], v.FinanceAdmin, ct))[0]);
     }
 
-    /// <summary>Lãi / lỗ mọi dự án (không chi tiết theo tháng / người) — chỉ quyền Xem tài chính.</summary>
     private static async Task<Results<Ok<List<ProjectFinancialsDto>>, ProblemHttpResult>> AllFinancialsAsync(ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access,
         ProjectFinance finance, ProjectStatus? status, CancellationToken ct)
     {
@@ -125,10 +106,6 @@ internal static class ProjectEndpoints
         return TypedResults.Ok(rows.Select(r => r with { Months = [], Categories = [] }).ToList());
     }
 
-    /// <summary>
-    /// Dự án đang chạy cần chú ý (Tổng quan giám đốc, TEST-220): lỗ / vượt / sắp vượt ngân sách ngày công (<see cref="ProjectCostRules.Alerts"/>).
-    /// Chỉ quyền Xem tài chính; tách khỏi /api/finance/dashboard vì tính nhân công chậm. Token AI không có route này.
-    /// </summary>
     private static async Task<Results<Ok<List<ProjectAlertDto>>, ProblemHttpResult>> FinancialAlertsAsync(ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access,
         ProjectFinance finance, CancellationToken ct)
     {
@@ -159,7 +136,6 @@ internal static class ProjectEndpoints
         if (status is { } s) q = q.Where(p => p.Status == s);
         if (departmentId is { } dep) q = q.Where(p => p.Departments.Any(d => d.DepartmentId == dep));
         var rows = await q.OrderBy(p => p.Status).ThenBy(p => p.Name).ToListAsync(ct);
-        // TEST-275: dự án người xem làm việc gần nhất lên đầu (mỗi người một thứ tự); chưa từng làm giữ thứ tự cũ phía sau
         var me = v.Employee?.Id;
         var shown = rows.Select(p => p.Id).ToList();
         var recents = me is null ? []
@@ -199,7 +175,6 @@ internal static class ProjectEndpoints
         ProjectDepartmentRules.Ordered(p.Departments.Select(d => new ProjectDepartmentDto(d.DepartmentId, depts.GetValueOrDefault(d.DepartmentId, "(phòng ban đã xoá)"), d.IsLead)),
             d => d.IsLead, d => d.Name).ToList();
 
-    /// <summary>Thành viên dự án; có <paramref name="accounts"/> thì đánh dấu tài khoản bot.</summary>
     internal static async Task<List<MemberDto>> MembersAsync(Project p, ProjectAccess access, CancellationToken ct, IAccountService? accounts = null)
     {
         var emps = await access.EmployeesAsync(ct);
@@ -241,14 +216,12 @@ internal static class ProjectEndpoints
         {
             var found = (await sales.GetManyAsync(ids, ct)).ToDictionary(c => c.Id);
             if (ids.Any(x => !found.ContainsKey(x))) v.Add("salesContractIds", "Có hợp đồng bán không tồn tại");
-            // Một hợp đồng chỉ thuộc một dự án (chủ dự án chốt 2026-11-08).
             var taken = await db.ProjectContracts.AsNoTracking().Where(x => ids.Contains(x.ContractId) && x.ProjectId != selfId).Select(x => x.ContractId).ToListAsync(ct);
             if (taken.Count > 0)
             {
                 var codes = string.Join(", ", taken.Select(t => found.TryGetValue(t, out var c) ? c.Code : "?"));
                 v.Add("salesContractIds", $"Hợp đồng {codes} đã gắn với dự án khác");
             }
-            // TEST-14: gắn THÊM hợp đồng phải có quyền xem hợp đồng đó bên Sales (hợp đồng đã gắn sẵn thì giữ được dù người sửa không có quyền).
             var linked = selfId is { } pid
                 ? await db.ProjectContracts.AsNoTracking().Where(x => x.ProjectId == pid).Select(x => x.ContractId).ToListAsync(ct)
                 : [];
@@ -260,7 +233,6 @@ internal static class ProjectEndpoints
         return v;
     }
 
-    /// <summary>Hợp đồng gửi lên (dự án nội bộ → không có hợp đồng).</summary>
     private static List<Guid> ContractIdsOf(UpsertProject r) => r.Kind == ProjectKind.Client ? (r.SalesContractIds ?? []).Distinct().ToList() : [];
 
     private static async Task<Results<Created<Guid>, ValidationProblem, ProblemHttpResult>> CreateAsync(UpsertProject r, ClaimsPrincipal user, ProjectsDbContext db,
@@ -279,7 +251,7 @@ internal static class ProjectEndpoints
             Code = r.Code.Trim().ToUpperInvariant(), Name = r.Name.Trim(), Description = Clean(r.Description), Kind = r.Kind, Status = ProjectStatus.Active,
             BusinessLineId = r.BusinessLineId, StartOn = r.StartOn ?? clock.Today, EndOn = r.EndOn,
             BudgetManDays = r.BudgetManDays, CreatedAt = now, CreatedByName = v.Name,
-            Sequential = r.Sequential ?? true, WorkGuide = Clean(r.WorkGuide), // dự án mới mặc định đi lần lượt (chủ dự án chốt 2026-11-10)
+            Sequential = r.Sequential ?? true, WorkGuide = Clean(r.WorkGuide),
         };
         foreach (var dep in ProjectDepartmentRules.Normalize(r.DepartmentIds))
             p.Departments.Add(new ProjectDepartment { DepartmentId = dep, IsLead = dep == r.LeadDepartmentId, CreatedAt = now });
@@ -288,7 +260,7 @@ internal static class ProjectEndpoints
         if (p.Members.Count == 0) return new Validation().Add("memberIds", "Tài khoản không có hồ sơ: chọn ít nhất một thành viên (sẽ là quản lý dự án)").Problem();
         if (v.Employee is null) p.Members[0].Role = ProjectMemberRole.Manager;
         db.Projects.Add(p);
-        db.Columns.AddRange(TaskColumnRules.Defaults(p.Id)); // Cần làm · Đang làm · Chờ review · Xong (chủ dự án chốt 2026-11-11)
+        db.Columns.AddRange(TaskColumnRules.Defaults(p.Id));
         foreach (var cid in ContractIdsOf(r)) db.ProjectContracts.Add(new ProjectContract { ProjectId = p.Id, ContractId = cid, LinkedAt = now });
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateException) { return new Validation().Add("code", "Mã dự án đã tồn tại hoặc hợp đồng vừa được gắn với dự án khác").Problem(); }
@@ -306,7 +278,6 @@ internal static class ProjectEndpoints
         var existingDepts = await DepartmentIdsAsync(dir, ct);
         var val = await ValidateAsync(r, id, v.UserId, db, sales, existingDepts, ct);
         if (r.Code.Trim().ToUpperInvariant() != p.Code) val.Add("code", "Không đổi mã dự án (mã đã dùng trong số hiệu tài liệu)");
-        // Bỏ hợp đồng mà mốc của dự án đang gắn đợt thu của nó → chặn (đổi / bỏ đợt thu ở mốc trước).
         var newIds = ContractIdsOf(r);
         var links = await db.ProjectContracts.Where(x => x.ProjectId == id).ToListAsync(ct);
         var removed = links.Where(l => !newIds.Contains(l.ContractId)).ToList();
@@ -329,7 +300,7 @@ internal static class ProjectEndpoints
             db.ProjectContracts.Add(new ProjectContract { ProjectId = id, ContractId = cid, LinkedAt = clock.Now });
         p.Name = r.Name.Trim(); p.Description = Clean(r.Description); p.Kind = r.Kind; p.BusinessLineId = r.BusinessLineId;
         p.StartOn = r.StartOn ?? p.StartOn; p.EndOn = r.EndOn; p.BudgetManDays = r.BudgetManDays; p.UpdatedAt = clock.Now;
-        if (r.Sequential is { } sq) p.Sequential = sq;   // null (client cũ) → giữ nguyên
+        if (r.Sequential is { } sq) p.Sequential = sq;
         if (r.DepartmentIds is not null)
         {
             var want = ProjectDepartmentRules.Normalize(r.DepartmentIds);
@@ -338,8 +309,7 @@ internal static class ProjectEndpoints
             foreach (var dep in want.Where(x => p.Departments.All(d => d.DepartmentId != x)))
                 p.Departments.Add(new ProjectDepartment { ProjectId = p.Id, DepartmentId = dep, IsLead = dep == r.LeadDepartmentId, CreatedAt = clock.Now });
         }
-        if (r.WorkGuide is not null) p.WorkGuide = Clean(r.WorkGuide); // "" → xoá
-        // TEST-248: thiếu status (client cũ / chỉ sửa thông tin) → giữ nguyên, không vô tình mở lại dự án đã đóng
+        if (r.WorkGuide is not null) p.WorkGuide = Clean(r.WorkGuide);
         if (r.Status is { } st && st != p.Status)
         {
             p.ClosedOn = st == ProjectStatus.Closed ? clock.Today : null;
@@ -356,10 +326,6 @@ internal static class ProjectEndpoints
             p.Departments.Count == 0 ? null : string.Join(", ", DepartmentsOf(p, depts).Select(d => d.IsLead ? $"{d.Name} (chủ trì)" : d.Name)), p.BusinessLineId,
             contractIds.Select(c => codes.GetValueOrDefault(c, "(hợp đồng)")).ToList(), p.StartOn, p.EndOn, p.BudgetManDays, p.Sequential, p.WorkGuide);
 
-    /// <summary>
-    /// TEST-38: chuông "Dự án … đã được cập nhật" cho mọi thành viên còn làm (<see cref="ProjectChangeRules"/>). Gọi ở mọi đường sửa dự án (web + token AI / MCP)
-    /// sau khi lưu; không có thay đổi → không gửi. Qua token AI chủ token cũng nhận (biết bot vừa đổi gì).
-    /// </summary>
     private static async Task NotifyChangedAsync(INotifier notifier, ProjectAccess access, ProjectsDbContext db, Project p, ProjectViewer v, ClaimsPrincipal user,
         List<string> changes, CancellationToken ct)
     {
@@ -374,10 +340,6 @@ internal static class ProjectEndpoints
             ProjectChangeRules.Body(ProjectChangeRules.Actor(v.Name, byToken), changes), NotificationTarget.Project(p.Id, guideOnly ? "guide" : null), SendEmail: false), ct);
     }
 
-    /// <summary>
-    /// Chỉ sửa hướng dẫn làm việc (tool MCP update_project_guide — không phải gửi lại cả dự án như PUT /{id}). Quản lý dự án / HR, dự án đang chạy;
-    /// null / "" = xoá. Project có [Audited] → lịch sử sửa ghi như sửa trên web.
-    /// </summary>
     private static async Task<Results<Ok<ProjectGuideDto>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateGuideAsync(Guid id, UpdateProjectGuide r,
         ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access, INotifier notifier, ProjectClock clock, CancellationToken ct)
     {
@@ -399,10 +361,6 @@ internal static class ProjectEndpoints
         return TypedResults.Ok(new ProjectGuideDto(p.WorkGuide));
     }
 
-    /// <summary>
-    /// Chỉ sửa mô tả dự án (tool MCP update_project_description, TEST-103 — không phải gửi lại cả dự án như PUT /{id}). Quyền như /guide: quản lý dự án / HR,
-    /// dự án đang chạy; ≤ 2000 như PUT /{id}; null / "" = xoá. Project có [Audited] → lịch sử sửa ghi như sửa trên web; qua token → nhật ký AI + nhãn BOT.
-    /// </summary>
     private static async Task<Results<Ok<ProjectDescriptionDto>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateDescriptionAsync(Guid id,
         UpdateProjectDescription r, ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access, INotifier notifier, ProjectClock clock, CancellationToken ct)
     {
@@ -485,7 +443,6 @@ internal static class ProjectEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Đặt % phân bổ của thành viên cho một tháng. <c>percent = null</c> = bỏ đặt tay (về mặc định). Tổng % đặt tay ở mọi dự án ≤ 100.</summary>
     private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> SetAllocationsAsync(Guid id, SetAllocations r, ClaimsPrincipal user,
         ProjectsDbContext db, ProjectAccess access, CancellationToken ct)
     {
@@ -493,7 +450,6 @@ internal static class ProjectEndpoints
         var p = await db.Projects.AsNoTracking().Include(x => x.Members).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (p is null || !v.CanSee(id)) return TypedResults.NotFound();
         var month = EffortRules.MonthStart(r.Month);
-        // Tháng đã chốt: chỉ HR / Quản trị tài chính (kể cả khi không quản lý dự án). Tháng chưa chốt: quản lý dự án / HR.
         if (await db.Freezes.AnyAsync(f => f.Month == month && f.FrozenAt >= p.CreatedAt, ct))
         {
             if (!v.IsHr && !v.FinanceAdmin) return Forbidden($"Phân bổ tháng {month:MM/yyyy} đã chốt — chỉ HR hoặc Quản trị tài chính sửa được");
@@ -503,7 +459,6 @@ internal static class ProjectEndpoints
         var emps = await access.EmployeesAsync(ct);
         foreach (var it in r.Items ?? [])
         {
-            // Người đã rời dự án nhưng còn dòng % của tháng này (tháng đã chốt) vẫn sửa được.
             if (!p.Members.Any(m => m.EmployeeId == it.EmployeeId)
                 && !await db.Allocations.AnyAsync(a => a.ProjectId == id && a.EmployeeId == it.EmployeeId && a.Month == month, ct))
             { val.Add("items", "Có người không phải thành viên dự án"); continue; }
@@ -523,10 +478,6 @@ internal static class ProjectEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>
-    /// Ngày công theo tháng: ngày có mặt (bảng công module Attendance) × % phân bổ. Thấy: quản lý dự án, HR, quyền Xem tài chính.
-    /// Từ ngày bắt đầu dự án đến tháng hiện tại (hoặc ngày kết thúc / đóng), tối đa 24 tháng gần nhất.
-    /// </summary>
     private static async Task<Results<Ok<EffortDto>, NotFound, ProblemHttpResult>> EffortAsync(Guid id, ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access,
         EffortCalculator calc, CancellationToken ct)
     {
@@ -538,7 +489,6 @@ internal static class ProjectEndpoints
         var cells = rows.Select(r => new EffortCell(r.EmployeeId, r.Month, r.PresentDays, r.Percent, r.Explicit, r.ManDays)).ToList();
         var months = calc.MonthsOf(p);
         var frozen = await db.Freezes.AsNoTracking().Where(f => months.Contains(f.Month) && f.FrozenAt >= p.CreatedAt).Select(f => f.Month).ToListAsync(ct);
-        // Thành viên hiện tại + người đã rời nhưng còn ngày công ở tháng đã chốt.
         var members = await MembersAsync(p, access, ct);
         var emps = await access.EmployeesAsync(ct);
         foreach (var eid in cells.Select(c => c.EmployeeId).Distinct().Where(e => members.All(m => m.EmployeeId != e)))
@@ -553,7 +503,6 @@ internal static class ProjectEndpoints
     {
         var v = await access.ViewerAsync(user, ct);
         if (!v.CanCreate && !v.Roles.Values.Contains(ProjectMemberRole.Manager)) return Forbidden("Chỉ quản lý dự án / HR được gắn hợp đồng");
-        // Chỉ gợi ý hợp đồng người này được xem bên Sales (không lộ tên hợp đồng / khách của người khác).
         var found = await sales.SearchActiveAsync(search, ct);
         var visible = await sales.VisibleToAsync(v.UserId, found.Select(c => c.Id).ToList(), ct);
         return TypedResults.Ok<IReadOnlyList<SalesContractRef>>([.. found.Where(c => visible.Contains(c.Id))]);
@@ -564,7 +513,6 @@ internal static class ProjectEndpoints
     {
         var v = await access.ViewerAsync(user, ct);
         var projectIds = await db.ProjectContracts.Where(x => x.ContractId == contractId).Select(x => x.ProjectId).ToListAsync(ct);
-        // Không gắn với dự án mình xem được → 404 (không lộ hợp đồng có tồn tại — TEST-251)
         if (!projectIds.Any(v.CanSee)) return TypedResults.NotFound();
         return TypedResults.Ok(await sales.InstallmentsAsync(contractId, ct));
     }

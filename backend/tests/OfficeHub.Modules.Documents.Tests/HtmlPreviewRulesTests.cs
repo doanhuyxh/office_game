@@ -2,7 +2,6 @@ using OfficeHub.Modules.Documents.Domain;
 
 namespace OfficeHub.Modules.Documents.Tests;
 
-/// <summary>Xem trước HTML dựng thật (script chạy trong sandbox).</summary>
 public class HtmlPreviewRulesTests
 {
     [Theory]
@@ -24,6 +23,6 @@ public class HtmlPreviewRulesTests
         Assert.Contains("connect-src data: blob:;", csp);
         Assert.Contains("form-action 'none'", csp);
         Assert.Contains("frame-ancestors 'self'", csp);
-        Assert.Contains("frame-src data: blob:;", csp); // prototype đóng gói tự giải nén ra blob: rồi nhúng frame con
+        Assert.Contains("frame-src data: blob:;", csp);
     }
 }

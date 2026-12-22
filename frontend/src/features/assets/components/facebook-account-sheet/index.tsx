@@ -26,13 +26,11 @@ import { FacebookAccountFormDialog } from '../facebook-account-form-dialog';
 import { FacebookTokenGuide } from '../facebook-token-guide';
 import { FacebookTokenPermissions } from '../facebook-token-permissions';
 
-/** Báo kết quả kiểm tra token sau khi lưu token / đồng bộ. */
 const tokenToast = (d: IFacebookAccountDetail) =>
   d.account.tokenStatus === 'Valid'
     ? toast.success(`Token hợp lệ · ${d.account.pageCount} trang`)
     : toast.error(`Facebook từ chối token: ${d.account.tokenError ?? 'không rõ lý do'}`);
 
-/** Chi tiết Business Manager (HR): token, đồng bộ trang, bàn giao / thu hồi, ngừng dùng, lịch sử. */
 export function FacebookAccountSheet({ accountId, onClose }: { accountId: string | null; onClose: () => void }) {
   const { data, isLoading } = useFacebookAccount(accountId);
   const employees = useEmployees();
@@ -90,7 +88,6 @@ export function FacebookAccountSheet({ accountId, onClose }: { accountId: string
               </div>
               {a.note && <p className="text-sm whitespace-pre-line text-muted-foreground">{a.note}</p>}
 
-              {/* Token */}
               <section className="grid gap-3 rounded-lg border p-3">
                 <h4 className="flex items-center gap-2 text-sm font-semibold"><KeyRound className="size-4" /> Token System User</h4>
                 <dl className="grid gap-1 text-sm sm:grid-cols-[10rem_1fr]">
@@ -113,7 +110,6 @@ export function FacebookAccountSheet({ accountId, onClose }: { accountId: string
                   });
                 }}>
                   <Label htmlFor="sa-new-token">{a.hasToken ? 'Thay token' : 'Nhập token'}</Label>
-                  {/* Ô 1 dòng + nút cùng hàng (cả trên điện thoại): token dài cuộn trong ô, Enter gửi form. */}
                   <div className="flex items-start gap-2">
                     <Input id="sa-new-token" className="h-8 min-w-0 flex-1 font-mono text-xs md:text-xs" autoComplete="off" spellCheck={false} value={token}
                       aria-invalid={!!tokenErrors.token}
@@ -126,7 +122,6 @@ export function FacebookAccountSheet({ accountId, onClose }: { accountId: string
                 </form>
               </section>
 
-              {/* Bàn giao */}
               <section className="grid gap-3 rounded-lg border p-3">
                 <h4 className="text-sm font-semibold">Người giữ</h4>
                 {a.holderEmployeeId ? (
@@ -157,7 +152,6 @@ export function FacebookAccountSheet({ accountId, onClose }: { accountId: string
                 ) : <p className="text-sm text-muted-foreground">BM đã ngừng dùng.</p>}
               </section>
 
-              {/* Trang */}
               <section className="grid gap-2">
                 <h4 className="text-sm font-semibold">
                   Trang ({a.pageCount}){a.pagesSyncedAt ? <span className="ml-2 text-xs font-normal text-muted-foreground">đồng bộ {formatDateTime(a.pagesSyncedAt)}</span> : null}
@@ -186,7 +180,6 @@ export function FacebookAccountSheet({ accountId, onClose }: { accountId: string
                 )}
               </section>
 
-              {/* Lịch sử */}
               {data.history.length > 0 && (
                 <section className="grid gap-2">
                   <h4 className="text-sm font-semibold">Lịch sử bàn giao</h4>

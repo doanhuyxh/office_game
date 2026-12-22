@@ -31,7 +31,6 @@ import {
 import { CheckFailed, type DoctorProgress, type Finding, Report } from './finding';
 import { checkModel } from './model';
 
-/** Thứ một lượt kiểm tra agent cần: cấu hình, env + git của agent (HOME / PATH riêng), client OfficeHub / Telegram. */
 export interface DoctorContext {
   config: RunnerConfig;
   agent: AgentConfig;
@@ -42,32 +41,19 @@ export interface DoctorContext {
 }
 
 export interface DoctorOptions {
-  /** Gọi `getMe` của bot Telegram (tắt: `--no-telegram`, lệnh `run`). */
   telegram: boolean;
-  /** Chạy thử CLI để đọc model thật — tốn vài trăm token mỗi agent (tắt: `--no-model-check`). */
   modelCheck: boolean;
-  /** Nhận từng bước + từng kết quả ngay khi có (lúc khởi động runner, TEST-159). Không đặt = chỉ trả kết quả cuối. */
   progress?: DoctorProgress;
 }
 
-/** Kết quả kiểm tra một agent. `problem` có giá trị = agent không chạy được (đã có dòng ✘ tương ứng trong `findings`). */
 export interface Diagnosis {
   findings: Finding[];
   problem?: string;
-  /** Id nhân viên của token (đọc được trước khi lỗi thì vẫn trả). */
   employeeId?: string;
-  /** Họ tên nhân viên của token. */
   employeeName?: string;
-  /** Model thật đọc được khi chạy thử. */
   model?: string;
 }
 
-/**
- * Kiểm tra một agent theo thứ tự: CLI → token → dự án gắn repo (mã → id) → workspace (repo / hook / nhánh, TỪNG repo) → env_file → Telegram →
- * gh → model (sau cùng: chỉ tốn token khi mọi kiểm tra khác đã qua). Lỗi đầu tiên dừng các bước sau — trừ lỗi của một mục `projects`
- * (TEST-200): chỉ dự án đó tắt (ghi `problem` vào mục, dòng ⚠), agent vẫn chạy các dự án còn lại.
- * Có tác dụng phụ: cài hook (worktree) / gỡ hook của runner (in_place) trên repo; ghi `projectId` / `problem` vào `agent.projects`.
- */
 export async function diagnoseAgent(c: DoctorContext, o: DoctorOptions): Promise<Diagnosis> {
   const report = new Report(c.agent.employeeCode, o.progress);
   const result: Diagnosis = { findings: report.findings };
@@ -114,7 +100,6 @@ export async function diagnoseAgent(c: DoctorContext, o: DoctorOptions): Promise
     }
     report.step(modelStep(o.modelCheck, executor.model));
     result.model = await checkModel({ ...probe, exec: executor }, report);
-    // TEST-141: model riêng cho chat / họp (`executor.light.model`) — sai thì agent tắt như model chính
     const light = executor.light?.model;
     if (light && light !== executor.model) {
       report.step(modelStep(o.modelCheck, light, 'chat / họp'));
@@ -127,13 +112,11 @@ export async function diagnoseAgent(c: DoctorContext, o: DoctorOptions): Promise
   return result;
 }
 
-/** Câu báo bước kiểm tra model: chạy thử thật thì nói rõ có thể lâu (người xem log không tưởng runner treo). */
 function modelStep(enabled: boolean, model: string | undefined, scope?: string): string {
   const what = `model ${scope ? `${scope} ` : ''}${model ?? 'mặc định của CLI'}`;
   return enabled ? `chạy thử ${what} — có thể mất tới 2 phút` : `kiểm tra ${what} (không chạy thử)`;
 }
 
-/** Git của runner không chạy được (TEST-46) → agent có repo tắt, không kiểm tra gì thêm. */
 export function gitUnavailable(agent: string, error: string): Diagnosis {
   return { findings: [{ level: 'fail', agent, text: error }], problem: error };
 }
@@ -148,7 +131,6 @@ async function checkCli(c: DoctorContext, report: Report) {
   for (const warning of adapters[exec.kind].homeWarnings?.(exec, c.env.HOME!) ?? []) report.warn(warning);
 }
 
-/** Token AI phải thuộc đúng nhân viên trong cấu hình. Trả id + họ tên nhân viên. */
 async function checkToken(c: DoctorContext, report: Report): Promise<{ id: string; fullName: string }> {
   const me = await c.hub.me();
   if (me.code !== c.agent.employeeCode)
@@ -157,11 +139,6 @@ async function checkToken(c: DoctorContext, report: Report): Promise<{ id: strin
   return me;
 }
 
-/**
- * `runner.mcp_codemode` bật (TEST-273): máy chủ MCP phải trả `execute` khi có `?codemode=1`. Bản cũ chưa có Code Mode → CẢNH BÁO, không chặn
- * agent, và TẮT Code Mode cho loại phiên đó tới lần doctor / start sau (prompt Code Mode bảo gọi tool đọc qua execute — máy chủ không có
- * execute thì phiên phải chạy như cũ). Có tác dụng phụ: sửa `config.mcpCodeMode` (dùng chung cho mọi agent — cùng một máy chủ MCP).
- */
 export async function checkCodeMode(c: Pick<DoctorContext, 'config' | 'hub'>, report: Report) {
   const missing: CodeModeKind[] = [];
   for (const kind of c.config.mcpCodeMode) {
@@ -179,11 +156,9 @@ export async function checkCodeMode(c: Pick<DoctorContext, 'config' | 'hub'>, re
   );
 }
 
-/** Agent nghiệp vụ (TEST-80): không repo / git / hook / gh. CLI chạy trong thư mục trống dưới data_dir, chỉ có tool MCP. */
 function checkNoneWorkspace(c: DoctorContext, report: Report) {
   const work = workDir(c.config.dataDir, c.agent.employeeCode, 'x');
   if (c.agent.workspace.builtinTools) {
-    // TEST-163: có shell trên máy runner — agent chạy lệnh theo hướng dẫn dự án / chức vụ, giới hạn bằng quyền của user HOME agent.
     report.warn(
       `workspace none + builtin_tools — không repo nhưng CLI CHẠY ĐƯỢC LỆNH / đọc ghi file trong ${dirname(work)} (quyền của user chạy agent); ` +
         'chỉ cấp khoá / token (ssh, gh) thật cần cho việc của bot này',
@@ -200,13 +175,8 @@ function checkNoneWorkspace(c: DoctorContext, report: Report) {
     );
 }
 
-/** Phạm vi của dòng kết quả theo dự án: `NV120 (dự án OFFICE): …`. */
 const projectScope = (p: ProjectWorkspace) => `dự án ${p.projectCode}`;
 
-/**
- * TEST-200: đổi mã dự án của từng mục `projects` thành id (tin đánh thức / việc chỉ mang `project_id`). Mã không thấy trên OfficeHub, agent
- * không xem được hoặc không phải thành viên được làm việc → ⚠ và tắt riêng dự án đó.
- */
 async function resolveProjects(c: DoctorContext, report: Report) {
   for (const p of c.agent.projects) {
     p.projectId = undefined;
@@ -224,10 +194,6 @@ async function resolveProjects(c: DoctorContext, report: Report) {
   }
 }
 
-/**
- * Kiểm tra TỪNG repo của từng mục `projects` còn bật (TEST-268: dự án nhiều repo — dòng kết quả theo phạm vi `dự án <mã> · <tên repo>`).
- * Một repo lỗi → cả dự án tắt (việc có thể cần đúng repo đó); dự án khác vẫn chạy.
- */
 async function checkProjectWorkspaces(c: DoctorContext, report: Report) {
   for (const p of c.agent.projects) {
     if (p.problem) continue;
@@ -251,10 +217,6 @@ async function checkProjectWorkspaces(c: DoctorContext, report: Report) {
   }
 }
 
-/**
- * TEST-288: skill / subagent / lệnh của từng dự án còn bật mà phiên claude sẽ nạp (dựng thử vào thư mục tạm, cùng code với lúc chạy job).
- * Chỉ báo, không tắt dự án: thiếu thì phiên vẫn chạy, chỉ không có skill dự án.
- */
 async function checkProjectPlugins(c: DoctorContext, report: Report) {
   if (!adapters[c.agent.executor.kind]?.caps.plugins) return;
   for (const p of c.agent.projects) {
@@ -287,7 +249,6 @@ async function checkProjectPlugins(c: DoctorContext, report: Report) {
   }
 }
 
-/** Phạm vi dòng kết quả của một repo: dự án một repo → `dự án <mã>` (như trước), nhiều repo → `dự án <mã> · <tên repo>`. */
 const repoScope = (p: ProjectWorkspace, repo: ProjectRepo) =>
   multiRepo(p) ? `${projectScope(p)} · ${repo.name}` : projectScope(p);
 
@@ -296,10 +257,6 @@ function disableProject(p: ProjectWorkspace, report: Report, problem: string, sc
   report.warn(`${problem} — dự án TẮT trên máy này (việc của dự án không chạy)`, scope);
 }
 
-/**
- * Mode worktree / in_place: repo có origin, danh tính commit, thư mục của runner đã gitignore, hook, nhánh đang đứng.
- * @param agent mục `projects` đang kiểm tra; `repo` = một repo của mục đó; dòng kết quả in theo phạm vi `scope`.
- */
 async function checkRepoWorkspace(
   c: DoctorContext,
   base: Report,
@@ -318,8 +275,6 @@ async function checkRepoWorkspace(
   if (origin.code !== 0) throw new CheckFailed(`${repo} không phải git repo có remote origin`);
   if (review) await checkReviewDir(git, agent, repo, report);
   if (!inPlace) {
-    // Mode worktree: nhánh việc tách từ origin/<nhánh gốc của agent>, PR merge vào nó → nhánh đó phải có trên origin.
-    // ls-remote --exit-code: 2 = origin không có nhánh; mã khác = không hỏi được origin (mạng / quyền) → chỉ cảnh báo, lúc chạy việc sẽ báo lỗi rõ.
     const base = await git.run(repo, 'ls-remote', '--exit-code', '--heads', 'origin', agent.baseBranch);
     if (base.code === 2)
       throw new CheckFailed(
@@ -335,7 +290,6 @@ async function checkRepoWorkspace(
       );
   }
   if (review) {
-    // Thư mục review không commit / push: không cần danh tính git; vẫn cài hook (chặn push trong phiên chỉ đọc).
     for (const warning of await installHooks(git, repo, repoBaseBranches(config, repo))) report.warn(warning);
     report.ok(`repo ${repo}, hook pre-push (phiên review chặn mọi push) đã cài`);
     return;
@@ -352,7 +306,7 @@ async function checkRepoWorkspace(
       throw new CheckFailed(`${dir} nằm trong repo nhưng chưa có trong .gitignore — thêm vào trước khi chạy`);
   }
   if (inPlace) {
-    const removed = await removeHooks(git, repo); // in_place không dùng hook
+    const removed = await removeHooks(git, repo);
     const note = removed.length ? ` — đã gỡ hook của runner: ${removed.join(', ')}` : '';
     report.ok(`repo ${repo}, mode in_place không dùng hook${note}`);
   } else {
@@ -364,10 +318,6 @@ async function checkRepoWorkspace(
   if (inPlace) await checkInPlace(git, agent, repo, report);
 }
 
-/**
- * Workspace review: `repo` phải là bản clone RIÊNG (`.git` là thư mục — không phải `git worktree` dùng chung kho git với thư mục code), vì
- * runner `reset --hard` + `clean -ffdx` nó trước mỗi phiên. `.env*` ở gốc: CLI đọc được → như in_place, cần `allow_env_files`.
- */
 async function checkReviewDir(git: Git, agent: ProjectWorkspace, repo: string, report: Pick<Report, 'ok' | 'warn'>) {
   const top = await git.run(repo, 'rev-parse', '--show-toplevel');
   if (top.code !== 0 || realpathSync(top.out) !== realpathSync(repo))
@@ -377,9 +327,7 @@ async function checkReviewDir(git: Git, agent: ProjectWorkspace, repo: string, r
   let own = false;
   try {
     own = statSync(join(repo, '.git')).isDirectory();
-  } catch {
-    /* không có .git */
-  }
+  } catch {}
   if (!own)
     throw new CheckFailed(
       `${repo} là git worktree (dùng chung kho git với repo khác) — workspace review cần bản clone riêng (git clone <origin> <thư mục>)`,
@@ -395,10 +343,6 @@ async function checkReviewDir(git: Git, agent: ProjectWorkspace, repo: string, r
   );
 }
 
-/**
- * in_place nhiều repo (TEST-270): CLI chạy ở thư mục cha chung của các repo → thư mục đó không được là / nằm trong repo git (CLI nạp hướng dẫn,
- * agent commit nhầm repo), và `.env*` ở đó CLI cũng đọc được (`.env` từng repo kiểm ở {@link checkInPlace}).
- */
 async function checkInPlaceParent(c: DoctorContext, base: Report, p: ProjectWorkspace) {
   const parent = dirname(p.repos[0]!.path);
   const inside = await c.git.run(parent, 'rev-parse', '--show-toplevel');
@@ -416,11 +360,9 @@ async function checkInPlaceParent(c: DoctorContext, base: Report, p: ProjectWork
   base.ok(`workspace ${p.workspace.mode} nhiều repo — CLI chạy ở thư mục cha ${parent}`, projectScope(p));
 }
 
-/** File .env ở gốc repo mà CLI chạy trong repo đọc được (bỏ qua .env.example / .sample / .template). */
 const rootEnvFiles = (repo: string) =>
   readdirSync(repo).filter((f) => f === '.env' || (f.startsWith('.env.') && !/\.(example|sample|template)$/.test(f)));
 
-/** in_place: CLI chạy thẳng trong repo → đọc được .env ở gốc repo (worktree ngoài repo thì không). Mặc định từ chối. */
 async function checkInPlace(git: Git, agent: ProjectWorkspace, repo: string, report: Pick<Report, 'ok' | 'warn'>) {
   const envFiles = rootEnvFiles(repo);
   if (envFiles.length && !agent.workspace.allowEnvFiles)
@@ -446,10 +388,6 @@ async function checkTelegram(c: DoctorContext, report: Report) {
   report.ok(`bot Telegram ${c.agent.telegramBot}`);
 }
 
-/**
- * `executor.required_bins` (TEST-180): mỗi lệnh phải tìm được trong PATH của agent (env riêng, không phải PATH của runner) — thiếu thì agent tắt,
- * để biết ngay lúc khởi động thay vì bot hỏng giữa phiên làm theo hướng dẫn (deploy cần ssh / gh…).
- */
 function checkRequiredBins(c: DoctorContext, report: Report) {
   const bins = c.agent.executor.requiredBins;
   const missing = bins.filter((b) => (isAbsolute(b) ? !existsSync(b) : !Bun.which(b, { PATH: c.env.PATH ?? '' })));
@@ -460,7 +398,6 @@ function checkRequiredBins(c: DoctorContext, report: Report) {
   report.ok(`có đủ lệnh: ${bins.join(', ')}`);
 }
 
-/** Mode worktree cần `gh` để mở PR — chưa đăng nhập chỉ cảnh báo (vẫn push được nhánh). */
 async function checkGh(c: DoctorContext, report: Report, repo: string) {
   const gh = await sh(['gh', 'auth', 'status'], repo, c.env).catch(() => ({
     code: 1,

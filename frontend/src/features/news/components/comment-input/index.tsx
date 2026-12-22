@@ -14,7 +14,6 @@ import { uploadFile } from '../../utils/upload';
 
 interface IMention { id: string; name: string }
 
-/** Ô viết bình luận: chữ thường + 1 ảnh tuỳ chọn + @nhắc (gõ @ rồi chọn). Trong ô hiện "@Tên", khi gửi đổi sang `@[Tên](id)`. */
 export function CommentInput({ placeholder = 'Viết bình luận…', initial = '', autoFocus, submitLabel = 'Gửi', allowImage = true, onSubmit, onCancel }: {
   placeholder?: string; initial?: string; autoFocus?: boolean; submitLabel?: string; allowImage?: boolean;
   onSubmit: (text: string | null, uploadId: string | null) => Promise<unknown>;
@@ -33,7 +32,6 @@ export function CommentInput({ placeholder = 'Viết bình luận…', initial =
   const found: IMentionOption[] = query !== null
     ? (people.data ?? []).map((p) => ({ key: p.userId, name: p.fullName, hint: mentionHint(p.code, p.departmentName, p.title), avatarUrl: p.avatarUrl, isBot: p.isBot }))
     : [];
-  // Đã gõ họ tên có dấu cách mà không còn ai khớp → coi như đóng gợi ý (gõ câu bình thường tiếp)
   const live = query !== null && query.includes(' ') && !loading && found.length === 0 ? null : query;
   const list = live === null ? [] : found;
   const nav = useMentionNav(list, pick, () => setQuery(null));

@@ -18,10 +18,6 @@ namespace OfficeHub.Modules.Audit.Features;
 public sealed record AiAlertDto(Guid Id, DateTimeOffset CreatedAt, Guid UserId, string? FullName, string? UserName, string? DepartmentName,
     bool IsBot, string Rule, string Title, string Body, int Count, int Total, DateTimeOffset WindowStart, DateTimeOffset WindowEnd);
 
-/// <summary>
-/// Cảnh báo AI bất thường (job <see cref="AiAlertMonitor"/>), trang Báo cáo → Trợ lý AI. Cùng phạm vi với báo cáo sử dụng
-/// (<see cref="AiUsageScope"/>): HR / admin mọi người, quản lý bản thân + cấp dưới. Token AI 403.
-/// </summary>
 internal static class AiAlertEndpoints
 {
     public static void Map(RouteGroupBuilder g) => g.MapGet("/ai-alerts", ListAsync).RequireAuthorization(AuthPolicies.Manager);

@@ -8,7 +8,6 @@ using OfficeHub.Mcp.Tools;
 
 namespace OfficeHub.Mcp.Tests;
 
-/// <summary>Tool view_attachment (TEST-151): ảnh → text + image content; tệp khác → text kèm link hạn ngắn.</summary>
 public class ViewAttachmentToolTests
 {
     private const string Id = "0193a000-0000-7000-8000-000000000001";

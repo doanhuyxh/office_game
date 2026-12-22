@@ -1,4 +1,3 @@
-// Khớp DTO `/api/ai-usage/*` (backend Modules/Audit/Features/AiSessionUsageEndpoints.cs, Domain/AiSessionLedger.cs) — TEST-134 / TEST-136.
 
 export type AiUsageGroupBy = 'day' | 'month' | 'year';
 export type AiSessionKind = 'task' | 'chat' | 'meeting' | 'other';
@@ -6,17 +5,13 @@ export type AiSessionStatus = 'done' | 'failed' | 'skipped';
 
 export interface IAiUsageFilter {
   group: AiUsageGroupBy;
-  /** yyyy-MM-dd (lịch VN); null = mặc định của BE theo nhóm. */
   from: string | null;
   to: string | null;
   kind: AiSessionKind | null;
-  /** Trạng thái phiên (TEST-195); null = mọi trạng thái. */
   status: AiSessionStatus | null;
-  /** null = của tôi; 'all' / id tài khoản — chỉ admin / HR. */
   userId: string | null;
 }
 
-/** Một (kỳ × model). `costUsd` = tổng chi phí có; `costMissing` = số phiên của model này không có chi phí. */
 export interface IAiUsageModelGroup {
   bucket: string;
   model: string;
@@ -29,7 +24,6 @@ export interface IAiUsageModelGroup {
   costMissing: number;
 }
 
-/** Tổng một kỳ (`bucket`) hoặc cả khoảng (`bucket` null) — đếm theo phiên. */
 export interface IAiUsageTotal {
   bucket: string | null;
   sessions: number;

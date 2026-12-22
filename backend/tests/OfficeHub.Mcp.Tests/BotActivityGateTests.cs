@@ -4,7 +4,6 @@ using OfficeHub.Mcp.Infrastructure;
 
 namespace OfficeHub.Mcp.Tests;
 
-/// <summary>Cửa vào POST /mcp/activity (TEST-94): cấu trúc lô sự kiện + giới hạn tần suất theo token.</summary>
 public class BotActivityGateTests
 {
     private static BotActivityEvent Event(string id = "e1", string kind = "command") => new(id, kind, Title: "Chạy lệnh");
@@ -45,8 +44,8 @@ public class BotActivityGateTests
         using var cache = new MemoryCache(new MemoryCacheOptions());
         for (var i = 0; i < BotActivityFeedRoute.McpMaxCallsPerSecond; i++)
             Assert.True(BotActivityGate.Allow(cache, "Bearer ohk_a", 100));
-        Assert.False(BotActivityGate.Allow(cache, "Bearer ohk_a", 100)); // lần 6 cùng giây → 429
-        Assert.True(BotActivityGate.Allow(cache, "Bearer ohk_b", 100));  // token khác không bị ảnh hưởng
-        Assert.True(BotActivityGate.Allow(cache, "Bearer ohk_a", 101));  // sang giây mới → đếm lại
+        Assert.False(BotActivityGate.Allow(cache, "Bearer ohk_a", 100));
+        Assert.True(BotActivityGate.Allow(cache, "Bearer ohk_b", 100));
+        Assert.True(BotActivityGate.Allow(cache, "Bearer ohk_a", 101));
     }
 }

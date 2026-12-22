@@ -11,11 +11,8 @@ using OfficeHub.Modules.Audit.Infrastructure;
 
 namespace OfficeHub.Modules.Audit.Features;
 
-/// <summary>Khoảng giá trị cho phép của một ngưỡng (FE dùng cho min / max của ô nhập).</summary>
 public sealed record AiAlertRange(int Min, int Max);
 
-/// <param name="IsDefault">Chưa ai chỉnh (hoặc đã khôi phục mặc định) — đang dùng giá trị mặc định.</param>
-/// <param name="Defaults">Giá trị mặc định (nút "Khôi phục mặc định").</param>
 public sealed record AiAlertSettingsDto(int BlockedThreshold, int ErrorsThreshold, int ErrorsPercent, int BurstWritesThreshold, int ChatSpamThreshold,
     int WindowMinutes, int CooldownMinutes, bool IsDefault, DateTimeOffset? UpdatedAt, string? UpdatedByName,
     UpdateAiAlertSettings Defaults, IReadOnlyDictionary<string, AiAlertRange> Ranges, int IntervalMinutes);
@@ -30,11 +27,6 @@ public sealed record UpdateAiAlertSettings(int BlockedThreshold, int ErrorsThres
         new(t.Blocked, t.Errors, t.ErrorsPercent, t.BurstWrites, t.ChatSpam, t.WindowMinutes, t.CooldownMinutes);
 }
 
-/// <summary>
-/// Ngưỡng cảnh báo trợ lý AI bất thường (TEST-232): GET / PUT / DELETE (= khôi phục mặc định) <c>/api/audit/ai-alert-settings</c>.
-/// Chỉ quản trị viên đăng nhập web (trang Hệ thống → Cấu hình); token AI 403 (ngoài allowlist <c>AccessTokenAuth</c> + chặn lại ở đây) —
-/// bot không tự nới ngưỡng. Job <see cref="AiAlertMonitor"/> đọc lại mỗi lần chạy → áp dụng ở lần quét kế tiếp. Chỉ cảnh báo, không chặn bot.
-/// </summary>
 internal static class AiAlertSettingsEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -100,7 +92,6 @@ internal static class AiAlertSettingsEndpoints
         return TypedResults.Ok(Dto(row));
     }
 
-    /// <summary>Khôi phục mặc định: xoá dòng cấu hình (lịch sử sửa ghi lại giá trị cũ) → job dùng <see cref="AiAlertThresholds.Default"/>.</summary>
     private static async Task<Results<Ok<AiAlertSettingsDto>, ProblemHttpResult>> ResetAsync(ClaimsPrincipal user, AuditDbContext db, CancellationToken ct)
     {
         if (user.IsAccessToken()) return TokenForbidden();

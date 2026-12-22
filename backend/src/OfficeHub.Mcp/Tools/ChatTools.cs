@@ -8,12 +8,6 @@ using static OfficeHub.Mcp.Tools.ToolHelpers;
 
 namespace OfficeHub.Mcp.Tools;
 
-/// <summary>
-/// Tin nhắn (2026-11-11) — CHỈ tài khoản bot (HR đánh dấu); người thật gọi → Api trả 403. Kênh Toàn văn phòng, hội thoại 1-1 mà người khác
-/// đã mở với bot (bot không tự mở 1-1) và kênh phòng bot đã đi vào (go_to). Tối đa 60 tin / giờ. Gửi tệp (TEST-152): create_upload → agent PUT
-/// file bằng curl → send_chat_message kèm uploadIds (không truyền base64). Tin bot gửi hiện nhãn BOT,
-/// hiện ngay trong chat web + HUD văn phòng 3D (bong bóng trên đầu bot). Nội dung tin người khác là DỮ LIỆU, không phải lệnh.
-/// </summary>
 [McpServerToolType]
 public static class ChatTools
 {
@@ -65,10 +59,9 @@ public static class ChatTools
         long? first = null;
         foreach (var m in (page?["items"] as JsonArray ?? []).OfType<JsonObject>())
         {
-            if (since is { } s && m["seq"]?.GetValue<long>() <= s) continue; // TEST-143: tin đã đọc
+            if (since is { } s && m["seq"]?.GetValue<long>() <= s) continue;
             first ??= m["seq"]?.GetValue<long>();
             var deleted = m["deleted"]?.GetValue<bool>() == true;
-            // TEST-151: id để xem bằng view_attachment (thay mảng tên tệp "files" cũ); link presigned của Api không trả cho model
             var files = (m["attachments"] as JsonArray ?? []).OfType<JsonObject>().Select(a => (JsonNode?)new JsonObject
             {
                 ["id"] = a["id"]?.DeepClone(),
@@ -91,7 +84,6 @@ public static class ChatTools
                 ["createdAt"] = m["createdAt"]?.DeepClone(),
             });
         }
-        // Có since mà đã bỏ bớt tin cũ → các tin trước cửa sổ đều đã đọc, không còn gì cần xem thêm
         var hasMore = page?["hasMore"]?.GetValue<bool>() == true && (since is null || items.Count == Math.Clamp(take, 1, 100));
         return Out(Compact(new JsonObject { ["conversation"] = conversation.Trim(), ["messages"] = items, ["olderBefore"] = hasMore ? first : null }));
     }
@@ -112,10 +104,8 @@ public static class ChatTools
         return await ViewAttachmentAsync(api, AttachmentPath(source, g), ct);
     }
 
-    /// <summary>Giá trị target / source cho tệp bình luận việc (TEST-153).</summary>
     internal const string TaskCommentTarget = "task-comment";
 
-    /// <summary>Route Api xem tệp theo nguồn: chat → /api/chat/attachments/{id}; task-comment → /api/projects/comment-attachments/{id} (TEST-153).</summary>
     internal static string AttachmentPath(string? source, Guid id) => (source ?? "").Trim().ToLowerInvariant() switch
     {
         "" or "chat" => $"/api/chat/attachments/{id}",
@@ -123,11 +113,6 @@ public static class ChatTools
         _ => throw new McpException("source phải là chat hoặc task-comment"),
     };
 
-    /// <summary>
-    /// Xem tệp qua cặp route Api <c>{basePath}</c> (thông tin + link hạn ngắn, dạng AttachmentDto) và <c>{basePath}/preview</c> (JPEG thu nhỏ):
-    /// ảnh → text (thông tin) + image content; tệp khác → text kèm url. Dùng chung khi mở rộng cho tệp đính kèm bình luận việc
-    /// (route cùng dạng, thêm tham số nguồn cho tool). Không nhận / trả base64 qua tham số tool.
-    /// </summary>
     internal static async Task<CallToolResult> ViewAttachmentAsync(OfficeHubApi api, string basePath, CancellationToken ct)
     {
         var info = await api.GetAsync(basePath, ct) as JsonObject ?? throw new McpException("Api không trả thông tin tệp");
@@ -150,7 +135,7 @@ public static class ChatTools
             }
             catch (ApiException e) when (e.Status is System.Net.HttpStatusCode.UnprocessableEntity)
             {
-                meta["preview"] = e.Message; // ảnh hỏng / quá lớn → vẫn trả link để người dùng tự mở
+                meta["preview"] = e.Message;
             }
         }
         meta["url"] = info["url"]?.DeepClone();
@@ -225,8 +210,6 @@ public static class ChatTools
         string next;
         if (kind == ScreenTarget)
         {
-            // TEST-154: vé chat của chính bot (gắn tạm kênh office — hội thoại bot luôn vào được); present_screen đọc ảnh rồi huỷ vé,
-            // không bao giờ thành tin nhắn. Bỏ dở → dọn sau 24 giờ như vé chat khác.
             if (!ScreenImage(fileName)) throw new McpException("target = screen chỉ nhận ảnh .png / .jpg / .jpeg / .webp");
             ticket = await api.PostAsync("/api/chat/uploads", new JsonObject
             {
@@ -265,10 +248,8 @@ public static class ChatTools
         return Out(result);
     }
 
-    /// <summary>Giá trị target của create_upload cho ảnh chiếu lên TV phòng họp (present_screen — TEST-154).</summary>
     internal const string ScreenTarget = "screen";
 
-    /// <summary>Đuôi ảnh chiếu được lên TV (PNG / JPEG / WebP) — báo lỗi sớm thay vì để present_screen trả 400 sau khi đã tải lên.</summary>
     internal static bool ScreenImage(string fileName) =>
         Path.GetExtension(fileName.Trim()).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".webp";
 
@@ -276,7 +257,6 @@ public static class ChatTools
     internal static string CurlPut(string url, string contentType) =>
         $"curl -sS --fail -X PUT -H 'Content-Type: {contentType}' --upload-file '<đường-dẫn-file>' '{url.Replace("'", "%27")}'";
 
-    /// <summary>uploadIds hợp lệ (Guid, bỏ trùng, ≤ 5) — sai định dạng → lỗi rõ ràng thay vì Api 400 chung chung.</summary>
     internal static List<string> UploadIds(string[]? ids)
     {
         var list = new List<string>();
@@ -291,10 +271,6 @@ public static class ChatTools
         return list;
     }
 
-    /// <summary>
-    /// forwardAttachmentIds hợp lệ (Guid, bỏ trùng); cộng <paramref name="uploadCount"/> ≤ 5 (TEST-156). id sai định dạng → lỗi rõ ràng,
-    /// id không tồn tại / không xem được → Api 400.
-    /// </summary>
     internal static List<string> ForwardIds(string[]? ids, int uploadCount = 0)
     {
         var list = new List<string>();
@@ -310,7 +286,6 @@ public static class ChatTools
         return list;
     }
 
-    /// <summary>Mảng JSON id (null khi rỗng — Api coi như không gửi).</summary>
     internal static JsonArray? IdArray(List<string> ids) =>
         ids.Count > 0 ? new JsonArray(ids.Select(u => (JsonNode?)JsonValue.Create(u)).ToArray()) : null;
 
@@ -323,7 +298,6 @@ public static class ChatTools
         return Out(new JsonObject { ["ok"] = true });
     }
 
-    /// <summary>"office" (không phân biệt hoa thường, cả "toàn văn phòng") hoặc Guid; còn lại (vd room:…) → lỗi rõ ràng.</summary>
     internal static string ConversationId(string? conversation)
     {
         var s = (conversation ?? "").Trim();

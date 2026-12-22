@@ -13,18 +13,15 @@ const EDIT_TOOLS = new Set([
 const READ_TOOLS = new Set(['read_file', 'view_file']);
 const SEARCH_TOOLS = new Set(['grep_search', 'find_by_name', 'search_web']);
 
-/** Một bước công cụ trong `step_update` (`step_type: "tool"`). */
 interface ToolStep {
   index: number;
   name: string;
   params: Record<string, unknown>;
-  /** DONE / ERROR = đã có kết quả. */
   finished: boolean;
   failed: boolean;
   output: string;
 }
 
-/** `step_update` của một bước công cụ; dòng khác → undefined. */
 function toolStep(line: string): ToolStep | undefined {
   const u = jsonLine(line)?.step_update;
   if (u?.step_type !== 'tool') return undefined;
@@ -48,21 +45,13 @@ const mcpTitle = (t: ToolStep) => {
   return server === 'officehub' ? `OfficeHub ${tool}` : `Dùng ${server}.${tool}`;
 };
 
-/** Kết quả `run_command`: bỏ phần đầu (giờ chạy, mã thoát) — chỉ giữ output của lệnh. */
 const commandOutput = (output: string) => {
   const at = output.indexOf('Command output:');
   return (at >= 0 ? output.slice(at + 'Command output:'.length) : '').trim();
 };
 
-/** `run_command` thành công = bước DONE và lệnh thoát mã 0. */
 const commandOk = (t: ToolStep) => !t.failed && /exited with code 0\b/.test(t.output);
 
-/**
- * Sự kiện `--output-format stream-json` của Antigravity → sự kiện xem trực tiếp. Bước công cụ: `ACTIVE` mở sự kiện, `DONE` / `ERROR`
- * cùng `step_index` cập nhật kết quả. `run_command` → `command` (+ output, ẩn khi lệnh đụng file / biến bí mật); ghi / sửa / đọc file →
- * chỉ đường dẫn (CLI không gửi nội dung / diff); `call_mcp_tool` → `tool` (chỉ tên, không tham số); lời agent (`agent_response`, gom các
- * `text_delta`) → `say`.
- */
 export function antigravityEvents(cwd: string): (line: string) => ActivityEvent[] {
   const speech = new Map<number, string>();
   return (line) => {
@@ -109,7 +98,6 @@ export function antigravityEvents(cwd: string): (line: string) => ActivityEvent[
   };
 }
 
-/** Dòng log tiến độ ngắn cho một dòng stream-json (rỗng nếu không có gì đáng ghi) — ghi lúc bước công cụ BẮT ĐẦU. */
 export function antigravityActivity(line: string, cwd: string): string[] {
   const t = toolStep(line);
   if (!t || t.finished) return [];

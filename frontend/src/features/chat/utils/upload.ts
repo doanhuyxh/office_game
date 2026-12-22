@@ -1,6 +1,6 @@
 import type { IUploadTicket } from '../types/chat.types';
 
-/** PUT file thẳng lên S3 bằng presigned URL (XHR để có tiến độ). Bucket phải bật CORS cho PUT từ domain app; không gửi cookie. */
+/* PUT presigned thẳng lên S3 từ trình duyệt: bucket phải bật CORS cho PUT từ domain app. */
 export function putToS3(ticket: IUploadTicket, file: File, onProgress: (ratio: number) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();

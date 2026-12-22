@@ -8,7 +8,6 @@ import { fmtDate, fmtDayMonth, type IForecastLineDef } from '../../utils/labels'
 
 const linkCls = 'text-primary hover:underline';
 
-/** Link mở chi tiết theo loại khoản (khách / hợp đồng / cơ hội / dịch vụ / đề nghị chi). Lương, khoản định kỳ: không có trang riêng. */
 function ItemLinks({ item }: { item: IForecastItem }) {
   switch (item.line) {
     case 'Installment':
@@ -35,7 +34,6 @@ function ItemLinks({ item }: { item: IForecastItem }) {
   }
 }
 
-/** Danh sách khoản tạo nên một ô của bảng dự báo (tên, ngày, tiền + link). Dòng lương chỉ có tổng (không chi tiết theo người). */
 export function ForecastCellSheet({ data, cell, onClose }: { data: IForecast; cell: { week: IForecastWeek; def: IForecastLineDef } | null; onClose: () => void }) {
   const items = cell ? data.items.filter((i) => i.week === cell.week.week && i.line === cell.def.line) : [];
   const total = cell ? (cell.week[cell.def.field] as number) : 0;

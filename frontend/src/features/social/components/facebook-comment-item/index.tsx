@@ -11,14 +11,8 @@ import { useFacebookReplies } from '../../hooks/useFacebook';
 import type { IFacebookComment } from '../../types/facebook.types';
 import { FacebookCommentReplyBox } from '../facebook-comment-reply-box';
 
-/** Facebook không trả người bình luận (quyền riêng tư / trạng thái app). */
 const UNKNOWN = 'Người dùng Facebook';
 
-/**
- * Một bình luận / trả lời của bài Fanpage (TEST-212): ảnh đại diện (lỗi / thiếu → chữ viết tắt), tên ("Người dùng Facebook" khi Facebook không trả),
- * nhãn "Trang", nội dung, ảnh đính kèm (bấm xem lớn), giờ VN, số thích, nhãn "Trả lời bởi … lúc …" cho trả lời gửi từ OfficeHub.
- * Bình luận cấp 1 (`nested` false): nút "Trả lời" (khi `canReply`), "Xem N trả lời" tải trả lời từ Facebook (cũ nhất trước, "Xem thêm trả lời").
- */
 export function FacebookCommentItem({ comment, pageId, postId, canReply, nested = false }: {
   comment: IFacebookComment; pageId: string; postId: string; canReply: boolean; nested?: boolean;
 }) {

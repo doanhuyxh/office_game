@@ -25,7 +25,6 @@ import { DeviceAttachments } from '../device-attachments';
 import { DeviceFormDialog } from '../device-form-dialog';
 import { HandoverList } from '../handover-list';
 
-/** Chi tiết thiết bị (sheet): thông tin + khấu hao, cấp phát / thu hồi (kèm biên bản), đổi trạng thái, sửa, xoá, ảnh & hoá đơn, biên bản, lịch sử giao nhận. */
 export function DeviceSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
   const { data, isLoading, error } = useDevice(id);
   return (
@@ -50,7 +49,6 @@ function Detail({ d, onClose }: { d: IDeviceDetail; onClose: () => void }) {
   const [status, setStatus] = useState<DeviceStatus | null>(null);
   const [reason, setReason] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
-  // `key` = nút đang chạy (chỉ nút đó xoay, các nút khác vẫn khoá).
   const run = useAssetMutation((a: { key: 'assign' | 'return' | 'status' | 'delete'; f: () => Promise<unknown> }) => a.f());
   const busy = (key: 'assign' | 'return' | 'status' | 'delete') => run.isPending && run.variables?.key === key;
   const act = (key: 'assign' | 'return' | 'status' | 'delete', f: () => Promise<unknown>, ok: string, after?: () => void) =>

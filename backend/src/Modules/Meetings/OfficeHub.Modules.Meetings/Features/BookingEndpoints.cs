@@ -16,7 +16,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Meetings.Features;
 
-/// <summary>startAt / endAt: ISO 8601 kèm múi giờ (BE từ chối nếu thiếu).</summary>
 public sealed record CreateBookingRequest(string RoomId, string Title, DateTimeOffset StartAt, DateTimeOffset EndAt, Guid[]? AttendeeIds, string? Note);
 public sealed record AttendeeDto(Guid EmployeeId, string Name);
 public sealed record BookingDto(Guid Id, string RoomId, string RoomName, string Title, DateTimeOffset StartAt, DateTimeOffset EndAt,
@@ -24,7 +23,6 @@ public sealed record BookingDto(Guid Id, string RoomId, string RoomName, string 
 public sealed record BookingCreatedDto(BookingDto Booking, IReadOnlyList<string> Warnings);
 public sealed record RoomNowDto(string RoomId, string RoomName, int Capacity, BookingDto? Current, BookingDto? Next);
 
-/// <summary>Đặt phòng họp: xem lịch, đặt (chặn trùng giờ), huỷ; trạng thái "đang họp" cho văn phòng 3D.</summary>
 internal static class BookingEndpoints
 {
     private const int MaxRangeDays = 62;
@@ -47,7 +45,6 @@ internal static class BookingEndpoints
             IsMine: b.OrganizerEmployeeId == meEmployeeId || b.Attendees.Any(a => a.EmployeeId == meEmployeeId),
             CanCancel: b.EndAt > now && (b.OrganizerEmployeeId == meEmployeeId || isHr));
 
-    /// <summary>from / to: ISO 8601 kèm múi giờ; mặc định hôm nay (giờ VN) → +7 ngày. roomId, mine=true để lọc.</summary>
     private static async Task<Results<Ok<List<BookingDto>>, ValidationProblem>> ListAsync(string? from, string? to, string? roomId, bool? mine,
         ClaimsPrincipal user, MeetingsDbContext db, MeetingRooms rooms, IEmployeeDirectory dir, IOptions<OfficeSettings> office, TimeProvider clock,
         CancellationToken ct)
@@ -72,7 +69,6 @@ internal static class BookingEndpoints
         return TypedResults.Ok(rows.Select(b => ToDto(b, rooms, me?.Id, user.IsHr(), now)).ToList());
     }
 
-    /// <summary>Mỗi phòng: lịch đang diễn ra + lịch kế tiếp trong hôm nay (văn phòng 3D hiển thị "Đang họp").</summary>
     private static async Task<Ok<List<RoomNowDto>>> NowAsync(ClaimsPrincipal user, MeetingsDbContext db, MeetingRooms rooms, IEmployeeDirectory dir,
         IOptions<OfficeSettings> office, TimeProvider clock, CancellationToken ct)
     {
@@ -127,7 +123,6 @@ internal static class BookingEndpoints
             Attendees = attendees.Select(a => new BookingAttendee { EmployeeId = a.Id, UserId = a.UserId, Name = a.FullName }).ToList(),
         };
 
-        // Khoá theo phòng trong transaction: hai người bấm đặt cùng lúc không thể cùng lọt qua bước kiểm tra trùng.
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({"meetings:" + room.Id}))", ct);
@@ -159,7 +154,6 @@ internal static class BookingEndpoints
         return TypedResults.Ok(new BookingCreatedDto(ToDto(booking, rooms, me.Id, user.IsHr(), now), warnings));
     }
 
-    /// <summary>Người đặt hoặc HR; lịch đã kết thúc không huỷ được. Báo cho người được mời.</summary>
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> CancelAsync(Guid id, ClaimsPrincipal user, MeetingsDbContext db,
         MeetingRooms rooms, IEmployeeDirectory dir, INotifier notifier, IOptions<OfficeSettings> office, TimeProvider clock, CancellationToken ct)
     {
@@ -175,7 +169,7 @@ internal static class BookingEndpoints
 
         var tz = TimeZoneInfo.FindSystemTimeZoneById(office.Value.TimeZone);
         var recipients = b.Attendees.Where(a => a.UserId is not null).Select(a => a.UserId!.Value).ToList();
-        if (b.OrganizerEmployeeId != me?.Id) recipients.Add(b.OrganizerUserId); // HR huỷ hộ → báo cả người đặt
+        if (b.OrganizerEmployeeId != me?.Id) recipients.Add(b.OrganizerUserId);
         if (recipients.Count > 0)
             await notifier.NotifyAsync(new NotificationRequest(recipients, NotificationCategories.MeetingCancelled,
                 $"Huỷ họp: {b.Title}",
@@ -190,7 +184,6 @@ internal static class BookingEndpoints
         return new DateTimeOffset(local.Date, local.Offset).ToUniversalTime();
     }
 
-    /// <summary>"Thứ Sáu 07/11 09:00–10:30" theo giờ văn phòng.</summary>
     internal static string Range(DateTimeOffset start, DateTimeOffset end, TimeZoneInfo tz)
     {
         var s = TimeZoneInfo.ConvertTime(start, tz);

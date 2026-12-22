@@ -23,7 +23,6 @@ const COLUMNS: ColumnDef[] = [
   { id: 'status', label: 'Trạng thái' },
 ];
 
-/** Danh sách phiên agent (mới nhất trước, BE phân trang). Cột "Người / bot" chỉ khi admin / HR xem nhiều người. */
 export function AiUsageSessions({ filter, showUser }: { filter: Partial<IAiUsageFilter>; showUser: boolean }) {
   const pg = usePageState('ai-usage-sessions', JSON.stringify(filter));
   const sessions = useAiUsageSessions(filter, pg.query);

@@ -21,7 +21,6 @@ public sealed class DocumentsDbContext(DbContextOptions<DocumentsDbContext> opti
     public DbSet<Sequence> Sequences => Set<Sequence>();
     public DbSet<DocumentSettings> Settings => Set<DocumentSettings>();
 
-    /// <summary>Cấu hình "Duyệt trước khi ban hành tài liệu" (chưa có dòng → tắt).</summary>
     public async Task<bool> RequirePublishApprovalAsync(CancellationToken ct) =>
         await Settings.AsNoTracking().Where(x => x.Id == DocumentSettings.SingletonId).Select(x => x.RequirePublishApproval).FirstOrDefaultAsync(ct);
 
@@ -129,7 +128,6 @@ public sealed class DocumentsDbContext(DbContextOptions<DocumentsDbContext> opti
         });
     }
 
-    /// <summary>Số kế tiếp của bộ đếm (nguyên tử: INSERT … ON CONFLICT … RETURNING, an toàn khi nhiều request cùng lúc).</summary>
     public async Task<int> NextAsync(string scope, CancellationToken ct) =>
         (await Database.SqlQuery<int>($"""
             INSERT INTO documents.sequences ("Scope", "Value") VALUES ({scope}, 1)
@@ -146,7 +144,6 @@ public sealed class DesignTimeFactory : IDesignTimeDbContextFactory<DocumentsDbC
             .Options);
 }
 
-/// <summary>Chạy migration + tạo loại tài liệu mặc định (chỉ khi bảng còn trống).</summary>
 internal sealed class DocumentsMigrator(IServiceProvider sp, IConfiguration config) : IHostedService
 {
     public async Task StartAsync(CancellationToken ct)

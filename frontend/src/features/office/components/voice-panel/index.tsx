@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { VoiceClient, VoiceView } from '../../api/voiceClient';
 
-/** Thẻ voice ở góc dưới phải: tự kết nối để nghe; micro (M, mặc định tắt), loa, chia sẻ màn hình (phòng có tường). */
 export function VoicePanel({ voice, view }: { voice: VoiceClient | null; view: VoiceView }) {
   if (!voice) return null;
   const { status, channel, micOn, speakerOn, sharing, peers, needsAudioClick, error } = view;
@@ -56,7 +55,6 @@ export function VoicePanel({ voice, view }: { voice: VoiceClient | null; view: V
   );
 }
 
-/** Màn hình người khác đang chia sẻ trong phòng (mới nhất nếu nhiều người). Bấm để phóng to / thu nhỏ. */
 export function ScreenView({ screen, count = 1 }: { screen: VoiceView['screen']; count?: number }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [big, setBig] = useState(false);

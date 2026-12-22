@@ -2,25 +2,15 @@ using System.Text.RegularExpressions;
 
 namespace OfficeHub.BuildingBlocks.Http;
 
-/// <summary>
-/// User-Agent dùng chung (TEST-290): làm sạch để lưu tra soát, bóc phần bọc của OfficeHub.Mcp, đổi thành nhãn thiết bị ngắn.
-/// OAuth / HTTP không gửi tên máy — "thiết bị" chỉ suy ra từ UA (ứng dụng / trình duyệt + hệ điều hành) cộng với IP.
-/// </summary>
 public static partial class UserAgents
 {
-    /// <summary>Độ dài tối đa khi lưu (cột UserAgent).</summary>
     public const int MaxLength = 300;
-    /// <summary>Độ dài tối đa của nhãn khi UA không nhận ra (lấy đoạn đầu).</summary>
     public const int MaxLabel = 40;
-    /// <summary>OfficeHub.Mcp gọi Api với UA <c>OfficeHub.Mcp (&lt;UA gốc của client AI&gt;)</c> (OfficeHubApi.cs).</summary>
     public const string McpPrefix = "OfficeHub.Mcp (";
-    /// <summary>UA của lệnh Mcp tự gọi (báo hiện diện bot…), không phải của client AI → không ghi đè thiết bị lần dùng cuối của grant.</summary>
     public const string McpInternal = "OfficeHub.Mcp/internal";
 
-    /// <summary>Lệnh nội bộ của Mcp (<see cref="McpInternal"/>), không mang UA của client.</summary>
     public static bool IsMcpInternal(string? ua) => ua?.Trim().StartsWith("OfficeHub.Mcp/", StringComparison.Ordinal) == true;
 
-    /// <summary>Bỏ ký tự điều khiển, cắt ≤ <see cref="MaxLength"/>; rỗng → null.</summary>
     public static string? Clean(string? ua)
     {
         if (string.IsNullOrWhiteSpace(ua)) return null;
@@ -29,7 +19,6 @@ public static partial class UserAgents
         return s.Length > MaxLength ? s[..MaxLength] : s;
     }
 
-    /// <summary>UA gốc của client: bóc <c>OfficeHub.Mcp (…)</c> nếu có, rồi làm sạch như <see cref="Clean"/>.</summary>
     public static string? Original(string? ua)
     {
         var s = ua?.Trim();
@@ -38,10 +27,6 @@ public static partial class UserAgents
         return Clean(s);
     }
 
-    /// <summary>
-    /// Nhãn thiết bị ngắn, vd "Claude Code 2.1 · macOS", "Chrome 142 · Windows", "Node.js", "python-httpx".
-    /// UA không nhận ra → đoạn đầu của UA (≤ <see cref="MaxLabel"/> ký tự); rỗng → null.
-    /// </summary>
     public static string? Label(string? ua)
     {
         var s = Original(ua);
@@ -78,7 +63,6 @@ public static partial class UserAgents
         return KnownLibraries.FirstOrDefault(l => head.Equals(l, StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>Thư viện HTTP hay gặp — nhãn chỉ giữ tên (không phiên bản).</summary>
     private static readonly string[] KnownLibraries =
         ["python-httpx", "python-requests", "python-urllib3", "aiohttp", "curl", "Wget", "Go-http-client", "okhttp", "axios", "Bun", "Deno"];
 
@@ -94,7 +78,6 @@ public static partial class UserAgents
         return null;
     }
 
-    /// <summary>Phiên bản sau <c>name/</c> (đúng tên sản phẩm, không khớp giữa chừng tên khác), rút còn major.minor.</summary>
     private static string? Product(string s, string name)
     {
         var m = ProductRegex().Matches(s).FirstOrDefault(x => x.Groups[1].Value == name);

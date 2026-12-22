@@ -14,7 +14,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Documents.Features;
 
-/// <summary>Quản trị kho (HR / admin): loại tài liệu, bảng tài sản số, hạn lưu trữ + huỷ, bàn giao tài liệu của người nghỉ việc.</summary>
 internal static class AdminEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -31,8 +30,6 @@ internal static class AdminEndpoints
         hr.MapPut("/assets/{id:guid}/retention", SetRetentionAsync);
         hr.MapPost("/assets/{id:guid}/destroy", DestroyAsync);
     }
-
-    // ---------------- Loại tài liệu ----------------
 
     private static async Task<Ok<List<DocTypeDto>>> TypesAsync(DocumentsDbContext db, CancellationToken ct) =>
         TypedResults.Ok(await db.DocTypes.AsNoTracking().OrderBy(t => t.SortOrder).ThenBy(t => t.Name)
@@ -55,7 +52,6 @@ internal static class AdminEndpoints
         return TypedResults.Ok(new DocTypeDto(t.Id, t.Code, t.Name, t.RetentionYears, t.SortOrder, t.IsActive));
     }
 
-    /// <summary>Đổi số năm chỉ áp dụng cho tài liệu tạo / ban hành SAU đó (hạn của tài liệu cũ giữ nguyên, HR đổi riêng từng cái).</summary>
     private static async Task<Results<Ok<DocTypeDto>, ValidationProblem, ProblemHttpResult>> UpdateTypeAsync(Guid id, DocTypeRequest req,
         DocumentsDbContext db, CancellationToken ct)
     {
@@ -74,15 +70,12 @@ internal static class AdminEndpoints
         return TypedResults.Ok(new DocTypeDto(t.Id, t.Code, t.Name, t.RetentionYears, t.SortOrder, t.IsActive));
     }
 
-    // ---------------- Bảng tài sản số ----------------
-
     private static readonly Dictionary<AssetKind, string> KindLabel = new()
     {
         [AssetKind.Document] = "Văn bản", [AssetKind.Image] = "Hình ảnh", [AssetKind.Video] = "Video",
         [AssetKind.Audio] = "Âm thanh", [AssetKind.Archive] = "File nén", [AssetKind.Other] = "Khác",
     };
 
-    /// <summary>Tổng quan: số lượng / dung lượng theo kho, nhóm file, loại tài liệu, 12 tháng gần nhất; tài liệu mồ côi, sắp hết hạn, thùng rác.</summary>
     private static async Task<Ok<StatsDto>> StatsAsync(DocumentAccess access, DocumentsDbContext db, IEmployeeDirectory dir, DocClock clock, CancellationToken ct)
     {
         var live = db.Assets.AsNoTracking().Where(a => a.DeletedAt == null && a.Status != AssetStatus.Destroyed);
@@ -122,7 +115,6 @@ internal static class AdminEndpoints
             monthly));
     }
 
-    /// <summary>Tài liệu đã / sắp hết hạn lưu trữ (≤ 30 ngày), hạn gần nhất trước.</summary>
     private static async Task<Ok<PagedResult<AssetRowDto>>> RetentionDueAsync(int? page, int? pageSize, DocumentsDbContext db, DocClock clock, CancellationToken ct)
     {
         var horizon = clock.Today.AddDays(DocumentRules.RetentionNoticeDays);
@@ -147,10 +139,6 @@ internal static class AdminEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>
-    /// Huỷ tài liệu (HR, bắt buộc lý do): xoá file mọi phiên bản trên S3, giữ hồ sơ làm biên bản (ai huỷ, khi nào, lý do, mã, số hiệu).
-    /// Không khôi phục được.
-    /// </summary>
     private static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> DestroyAsync(Guid id, DestroyRequest req, ClaimsPrincipal user,
         DocumentAccess access, DocumentsDbContext db, IFileStorage files, DocClock clock, CancellationToken ct)
     {
@@ -175,9 +163,6 @@ internal static class AdminEndpoints
         return TypedResults.NoContent();
     }
 
-    // ---------------- Bàn giao ----------------
-
-    /// <summary>Người phụ trách tài liệu đã nghỉ việc (hoặc không còn hồ sơ) — cần HR bàn giao.</summary>
     private static async Task<Ok<List<OrphanDto>>> OrphansAsync(DocumentsDbContext db, IEmployeeDirectory dir, CancellationToken ct)
     {
         var groups = await db.Assets.AsNoTracking().Where(a => a.DeletedAt == null && a.Status != AssetStatus.Destroyed && a.CustodianEmployeeId != null)
@@ -192,10 +177,6 @@ internal static class AdminEndpoints
         return TypedResults.Ok(list.OrderByDescending(x => x.AssetCount).ToList());
     }
 
-    /// <summary>
-    /// Chuyển mọi tài liệu người A phụ trách sang người B (đang làm việc); B cũng được thêm vào các dự án A tham gia (giữ vai trò).
-    /// Báo B qua chuông + email.
-    /// </summary>
     private static async Task<Results<Ok<int>, ValidationProblem>> HandoverAsync(HandoverRequest req, ClaimsPrincipal user, DocumentAccess access, OfficeHub.Modules.Projects.Contracts.IProjectDirectory projectDir,
         DocumentsDbContext db, IEmployeeDirectory dir, INotifier notifier, DocClock clock, CancellationToken ct)
     {
@@ -211,7 +192,7 @@ internal static class AdminEndpoints
         var n = await db.Assets.Where(a => a.CustodianEmployeeId == req.FromEmployeeId && a.DeletedAt == null && a.Status != AssetStatus.Destroyed)
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.CustodianEmployeeId, to!.Id).SetProperty(a => a.CustodianName, to.FullName)
                 .SetProperty(a => a.UpdatedAt, now), ct);
-        var projectCount = await projectDir.TransferMembershipsAsync(req.FromEmployeeId, to!.Id, ct); // module Projects
+        var projectCount = await projectDir.TransferMembershipsAsync(req.FromEmployeeId, to!.Id, ct);
         if (to!.UserId is { } uid && (n > 0 || projectCount > 0))
             await notifier.NotifyAsync(new NotificationRequest([uid], NotificationCategories.DocumentHandover,
                 $"Bạn được bàn giao {n} tài liệu của {from!.FullName}",

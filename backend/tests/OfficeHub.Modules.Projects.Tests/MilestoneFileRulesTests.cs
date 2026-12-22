@@ -2,7 +2,6 @@ using OfficeHub.Modules.Projects.Domain;
 
 namespace OfficeHub.Modules.Projects.Tests;
 
-/// <summary>TEST-277: biên bản / ảnh nghiệm thu mốc — tối đa 10 tệp / mốc, cỡ như bình luận (ảnh 10 MB, tệp khác 25 MB), khoá S3 riêng của mốc.</summary>
 public class MilestoneFileRulesTests
 {
     [Theory]

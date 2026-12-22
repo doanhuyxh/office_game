@@ -13,7 +13,6 @@ import { CommentAttachments } from '../comment-attachments';
 
 const fmtTime = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-/** Khung xương một thẻ bình luận: thanh ngắn (tên · giờ) + hai thanh nội dung; viền + `bg-foreground/10` để đủ đậm cả nền sáng / tối. */
 function CommentSkeleton() {
   return (
     <div className="grid gap-2 rounded-md border bg-muted/50 p-2" aria-hidden data-testid="task-comment-skeleton">
@@ -24,12 +23,6 @@ function CommentSkeleton() {
   );
 }
 
-/**
- * Bình luận của việc (TEST-194): tải riêng qua `GET /tasks/{tid}/comments` (không chờ API chi tiết việc).
- * Đang tải lần đầu → "Bình luận (commentCount)" + vòng xoay + khung xương (≤ 3 thẻ; commentCount = 0 → hiện trạng thái trống luôn);
- * trống → khung viền đứt; lỗi → "Không tải được bình luận" + Thử lại; tải lại nền (sau gửi / xoá, cập nhật trực tiếp) → giữ danh sách cũ.
- * `focusCommentId` (link chuông bình luận / @nhắc): cuộn tới bình luận đó và tô sáng khi đã tải.
- */
 export function TaskCommentList({ taskId, commentCount, mentions, focusCommentId }: {
   taskId: string; commentCount: number; mentions: Map<string, string>; focusCommentId?: string;
 }) {

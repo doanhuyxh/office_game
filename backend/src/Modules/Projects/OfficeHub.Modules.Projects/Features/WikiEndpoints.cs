@@ -11,17 +11,12 @@ using OfficeHub.Modules.Projects.Infrastructure;
 
 namespace OfficeHub.Modules.Projects.Features;
 
-/// <param name="ContentLength">Độ dài nội dung (ký tự) — cây không kèm nội dung.</param>
 public sealed record WikiTreeItem(Guid Id, Guid? ParentId, string Title, string? Summary, int Position, int Version, bool Locked,
     DateTimeOffset UpdatedAt, string UpdatedByName, bool UpdatedByBot, int ContentLength);
-/// <param name="CanEdit">Người gọi tạo / sửa trang được (trang chưa khoá).</param><param name="CanManage">Người gọi xoá / khoá / khôi phục được.</param>
-/// <param name="Prefs">Tuỳ chọn giao diện của chính người gọi ở dự án này (mặc định: mục lục bên phải, không thu gọn).</param>
 public sealed record WikiTreeDto(List<WikiTreeItem> Pages, bool CanEdit, bool CanManage, int MaxPages, int MaxDepth, int MaxContent, WikiPrefsDto Prefs);
 public sealed record WikiPrefsDto(string TocSide, bool TocCollapsed);
-/// <param name="TocSide">"left" | "right"; null = giữ nguyên.</param><param name="TocCollapsed">null = giữ nguyên.</param>
 public sealed record UpdateWikiPrefs(string? TocSide = null, bool? TocCollapsed = null);
 public sealed record WikiCrumb(Guid Id, string Title);
-/// <param name="Path">Các trang cha từ gốc xuống (không gồm trang này).</param>
 public sealed record WikiPageDto(Guid Id, Guid ProjectId, Guid? ParentId, string Title, string? Summary, string Content, int Version, int Position,
     bool Locked, string? LockedByName, DateTimeOffset? LockedAt, DateTimeOffset CreatedAt, string CreatedByName, bool CreatedByBot,
     DateTimeOffset UpdatedAt, string UpdatedByName, bool UpdatedByBot, bool CanEdit, bool CanManage, List<WikiCrumb> Path);
@@ -30,20 +25,11 @@ public sealed record WikiVersionItem(int Version, string Title, string? Summary,
 public sealed record WikiVersionList(List<WikiVersionItem> Items, int Total, int Page, int PageSize);
 public sealed record WikiVersionDto(Guid PageId, int Version, string Title, string? Summary, string Content, DateTimeOffset EditedAt, string EditedByName, bool EditedByBot, string? Note);
 
-/// <param name="ParentId">Trang cha (null = trang gốc).</param>
-/// <param name="Position">Vị trí trong cha (0 = đầu; null / lớn hơn số trang = cuối) — TEST-254.</param>
 public sealed record CreateWikiPage(string Title, string? Summary = null, string? Content = null, Guid? ParentId = null, string? Note = null, int? Position = null);
-/// <param name="BaseVersion">Phiên bản đang sửa — khác phiên bản hiện tại → 409, không ghi đè.</param>
-/// <param name="Title">null = giữ nguyên.</param><param name="Summary">null = giữ nguyên, "" = xoá.</param><param name="Content">null = giữ nguyên (thay toàn bộ khi có).</param>
 public sealed record UpdateWikiPage(int BaseVersion, string? Title = null, string? Summary = null, string? Content = null, string? Note = null);
 public sealed record AppendWikiPage(string Text, string? Note = null);
-/// <param name="Position">Vị trí trong cha mới (0 = đầu; lớn hơn số trang = cuối).</param>
 public sealed record MoveWikiPage(Guid? ParentId, int Position);
 
-/// <summary>
-/// Sổ tay dự án (TEST-215): <c>/api/projects/{id}/wiki</c>. Quyền + giới hạn: <see cref="WikiRules"/>. Người không xem được dự án → 404.
-/// Token AI: đọc cây / tìm / trang, tạo, sửa, nối thêm, di chuyển (allowlist <c>AccessTokenAuth</c>, TEST-254); không xoá / khoá / khôi phục.
-/// </summary>
 internal static class WikiEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -74,7 +60,6 @@ internal static class WikiEndpoints
         public (bool CanEdit, bool CanManage) Flags(bool locked) => WikiRules.Flags(V.CanWork(P.Id), V.CanManage(P.Id), Active, ByToken, locked);
     }
 
-    /// <summary>Dự án + người xem; không xem được → null (404).</summary>
     private static async Task<Ctx?> CtxAsync(Guid id, ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access, CancellationToken ct)
     {
         var v = await access.ViewerAsync(user, ct);
@@ -114,7 +99,6 @@ internal static class WikiEndpoints
             p.CreatedAt, p.CreatedByName, p.CreatedByBot, p.UpdatedAt, p.UpdatedByName, p.UpdatedByBot, canEdit, canManage, path);
     }
 
-    /// <summary>Ghi nội dung mới + thêm phiên bản (Version + 1).</summary>
     private static void Save(ProjectsDbContext db, WikiPage p, Ctx c, string title, string? summary, string content, string? note, DateTimeOffset now)
     {
         p.Title = title; p.Summary = summary; p.Content = content;
@@ -127,7 +111,6 @@ internal static class WikiEndpoints
         });
     }
 
-    /// <summary>Lưu; trùng phiên bản do hai người lưu cùng lúc (ux_wiki_page_versions_page_version) → false.</summary>
     private static async Task<bool> TrySaveAsync(ProjectsDbContext db, CancellationToken ct)
     {
         try { await db.SaveChangesAsync(ct); return true; }
@@ -147,7 +130,6 @@ internal static class WikiEndpoints
             new WikiPrefsDto(pref?.TocSide ?? WikiTocSides.Right, pref?.TocCollapsed ?? false)));
     }
 
-    /// <summary>Lưu tuỳ chọn giao diện của CHÍNH người gọi (vị trí / thu gọn mục lục). Ai xem được dự án đều lưu được — kể cả dự án đóng (không phải ghi dữ liệu dự án).</summary>
     private static async Task<Results<Ok<WikiPrefsDto>, NotFound, ValidationProblem>> UpdatePrefsAsync(Guid id, UpdateWikiPrefs req, ClaimsPrincipal user,
         ProjectsDbContext db, ProjectAccess access, ProjectClock clock, CancellationToken ct)
     {
@@ -160,7 +142,7 @@ internal static class WikiEndpoints
         if (req.TocCollapsed is { } col) pref.TocCollapsed = col;
         pref.UpdatedAt = clock.Now;
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateException) // hai lần lưu đầu tiên cùng lúc (khoá chính) → ghi đè lên dòng vừa có
+        catch (DbUpdateException)
         {
             db.ChangeTracker.Clear();
             var cur = await db.WikiViewPrefs.FirstAsync(x => x.ProjectId == id && x.UserId == c.V.UserId, ct);
@@ -223,7 +205,6 @@ internal static class WikiEndpoints
         db.WikiPages.Add(p);
         if (r.Position is { } want && want < p.Position)
         {
-            // Chen vào giữa: dồn vị trí các trang cùng cha (TEST-254)
             var siblings = await db.WikiPages.Where(x => x.ProjectId == id && x.DeletedAt == null && x.ParentId == r.ParentId).ToListAsync(ct);
             var order = WikiRules.Reorder(siblings.OrderBy(x => x.Position).ThenBy(x => x.Title).Select(x => x.Id).ToList(), p.Id, want);
             var byId = siblings.ToDictionary(x => x.Id);
@@ -270,7 +251,6 @@ internal static class WikiEndpoints
         var content = WikiRules.Append(p.Content, r.Text);
         if (content.Length > WikiRules.MaxContent) return val.Add("text", $"Nối thêm làm trang vượt 50.000 ký tự (hiện {p.Content.Length} ký tự) — tách sang trang mới").Problem();
         Save(db, p, c, p.Title, p.Summary, content, r.Note, clock.Now);
-        // Hai lần nối cùng lúc trùng phiên bản → thử lại một lần trên bản mới nhất (nối thêm không cần baseVersion)
         if (!await TrySaveAsync(db, ct))
         {
             db.ChangeTracker.Clear();

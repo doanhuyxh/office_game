@@ -2,14 +2,8 @@ using System.Text.RegularExpressions;
 
 namespace OfficeHub.Modules.Notification.Contracts;
 
-/// <summary>
-/// <see cref="NotificationTarget"/> → đường dẫn web (TEST-237). Từ G2 (TEST-238) thông báo không lưu / trả link nữa: chỉ dựng URL lúc cần
-/// (nút "Mở OfficeHub" trong email = <c>App__BaseUrl</c> + đường dẫn này). Màn hình web chưa mở được theo id (phê duyệt, lịch họp,
-/// hợp đồng, phiếu lương, tài sản, đề nghị chi…) vẫn trỏ trang danh sách; client (web, app mobile, agent) tự định tuyến theo target.
-/// </summary>
 public static partial class NotificationLinkBuilder
 {
-    /// <summary>Đường dẫn web của target; null = loại chưa biết (NotificationCatalogTests bắt buộc mọi loại phải có).</summary>
     public static string? Build(NotificationTarget target)
     {
         var id = target.Id;
@@ -52,7 +46,6 @@ public static partial class NotificationLinkBuilder
         return "/" + key + (query.Count > 0 ? "?" + string.Join("&", query) : "");
     }
 
-    /// <summary>Khoá trang: chữ thường / số / '-' / '/', không bắt đầu bằng '/'; rỗng = trang chủ.</summary>
     [GeneratedRegex("^([a-z0-9-]+(/[a-z0-9-]+)*)?$")]
     private static partial Regex PageKey();
 

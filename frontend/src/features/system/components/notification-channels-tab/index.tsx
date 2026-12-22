@@ -32,11 +32,6 @@ function Uses({ c }: { c: INotificationChannel }) {
   );
 }
 
-/**
- * Tab "Kênh thông báo" của trang Hệ thống (TEST-43): danh sách kênh do back-end đăng ký (module Notification) — trạng thái, nguồn cấu hình,
- * sự kiện dùng kênh (từ danh mục sự kiện ở back-end, TEST-59), lần gửi thành công / lỗi gần nhất. Không có giá trị bí mật. Thêm kênh ở back-end → bảng tự có.
- * Bên dưới: danh mục sự kiện thông báo theo nhóm (<NotificationEventsCard>).
- */
 export function NotificationChannelsTab({ active, onOpenConfig }: { active: boolean; onOpenConfig: (group: SettingsGroupKey) => void }) {
   const { data, isLoading, error } = useNotificationChannels(active);
   if (isLoading) return <Spinner />;

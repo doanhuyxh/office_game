@@ -23,7 +23,6 @@ public sealed record LineSummary(Guid? BusinessLineId, string Name, long Income,
 public sealed record OverviewDto(long TotalBalance, List<AccountDto> Accounts, DateOnly MonthStart, long MonthIncome, long MonthExpense, List<LineSummary> ByLine,
     int ExpensePending, long ExpensePendingAmount, int ExpenseAwaitingPayment, long ExpenseAwaitingAmount, DateOnly? LockedThrough);
 
-/// <summary>Sổ thu chi + tổng quan. Mọi thứ ở đây cần quyền tài chính (Xem để đọc, Ghi sổ để ghi / huỷ).</summary>
 internal static class LedgerEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -38,9 +37,6 @@ internal static class LedgerEndpoints
 
     public sealed record ProjectOption(Guid Id, string Code, string Name);
 
-    /// <summary>
-    /// Dự án để gắn vào giao dịch / đề nghị chi: người có quyền Xem tài chính thấy mọi dự án đang chạy; người khác chỉ dự án mình là thành viên.
-    /// </summary>
     private static async Task<Ok<List<ProjectOption>>> ProjectsAsync(ClaimsPrincipal user, IProjectDirectory projects, IFinanceAccess access, IEmployeeDirectory dir, CancellationToken ct)
     {
         var all = (await projects.ListAsync(ct)).Where(p => p.IsActive).ToList();
@@ -89,7 +85,6 @@ internal static class LedgerEndpoints
         }
         var paged = await q.OrderByDescending(e => e.Date).ThenByDescending(e => e.CreatedAt).ThenBy(e => e.Id).ToPagedAsync(page < 1 ? 1 : page, pageSize, ct);
         var names = await FinanceQueries.NamesAsync(db, projects, ct);
-        // Số chứng từ: của dòng + của đề nghị chi sinh ra dòng (nếu có).
         var expIds = paged.Items.Where(e => e.SourceType == ExpenseEndpoints.SourceType && e.SourceId != null).Select(e => e.SourceId!.Value);
         var counts = await AttachmentEndpoints.CountsAsync(db, [.. paged.Items.Select(e => e.Id), .. expIds], ct);
         return TypedResults.Ok(paged.Map(e => ToDto(e, names) with
@@ -124,7 +119,6 @@ internal static class LedgerEndpoints
         CreatedAt = now, CreatedByUserId = userId, CreatedByName = userName,
     };
 
-    /// <summary>Quy tắc thuần (<see cref="LedgerRules.Validate"/>) + kiểm tra dữ liệu tham chiếu (quỹ / danh mục / mảng còn dùng, ngày không trước ngày đầu kỳ).</summary>
     internal static async Task<Validation> ValidateAsync(CreateEntry r, FinanceDbContext db, FinanceClock clock, IProjectDirectory projects, CancellationToken ct)
     {
         var v = new Validation()
@@ -153,7 +147,7 @@ internal static class LedgerEndpoints
         if (r.ProjectId is { } pid)
         {
             if (r.Kind == TxKind.Transfer) v.Add("projectId", "Chuyển quỹ không gắn dự án");
-            else if (await projects.GetAsync(pid, ct) is null) v.Add("projectId", "Dự án không tồn tại"); // dự án đã đóng vẫn ghi được (chi phí phát sinh muộn)
+            else if (await projects.GetAsync(pid, ct) is null) v.Add("projectId", "Dự án không tồn tại");
         }
         return v;
     }
@@ -171,7 +165,6 @@ internal static class LedgerEndpoints
         e.VoidReason = r.Reason.Trim().Length > 500 ? r.Reason.Trim()[..500] : r.Reason.Trim();
         e.VoidedAt = clock.Now;
         e.VoidedByName = user.FindFirstValue(ClaimNames.FullName) ?? user.Identity?.Name ?? "?";
-        // Huỷ giao dịch chi theo đề nghị → đề nghị trở lại "Đã duyệt" để chi lại (xem LedgerRules.AfterPaymentVoided).
         if (e.SourceType == ExpenseEndpoints.SourceType && e.SourceId is { } sid && await db.Expenses.FirstOrDefaultAsync(x => x.Id == sid, ct) is { } exp)
         {
             exp.Status = LedgerRules.AfterPaymentVoided(exp.Status);
@@ -186,7 +179,6 @@ internal static class LedgerEndpoints
 
 internal static class FinanceQueries
 {
-    /// <summary>Số dư = đầu kỳ + thu − chi − chuyển đi + chuyển đến (dòng đã huỷ không tính) — khớp <see cref="LedgerRules.Effect"/>.</summary>
     public static async Task<List<AccountDto>> AccountsAsync(FinanceDbContext db, CancellationToken ct)
     {
         var accounts = await db.Accounts.AsNoTracking().OrderBy(a => a.SortOrder).ThenBy(a => a.Name).ToListAsync(ct);
@@ -196,7 +188,7 @@ internal static class FinanceQueries
             .GroupBy(e => e.ToAccountId!.Value).Select(g => new { Id = g.Key, Sum = g.Sum(e => e.Amount) }).ToDictionaryAsync(x => x.Id, x => x.Sum, ct);
         return accounts.Select(a =>
         {
-            var sum = own.Where(o => o.AccountId == a.Id).Sum(o => o.Kind == TxKind.Income ? o.Sum : -o.Sum); // Income +, Expense −, Transfer đi −
+            var sum = own.Where(o => o.AccountId == a.Id).Sum(o => o.Kind == TxKind.Income ? o.Sum : -o.Sum);
             return new AccountDto(a.Id, a.Name, a.Kind, a.BankName, a.Last4, a.OpeningBalance, a.OpeningDate, a.OpeningBalance + sum + incoming.GetValueOrDefault(a.Id), a.IsActive, a.SortOrder);
         }).ToList();
     }

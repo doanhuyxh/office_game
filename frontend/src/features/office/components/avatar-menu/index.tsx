@@ -6,7 +6,6 @@ import { errorMessage } from '@/utils/errors';
 import { useOffice } from '../../store/office.store';
 import type { OfficeScene } from '../../engine/OfficeScene';
 
-/** Khoảng cách menu ↔ avatar và ↔ mép màn hình (px). */
 const GAP = 10, EDGE = 8;
 
 export interface AvatarMenuTarget { id: string; bot: boolean }
@@ -15,20 +14,11 @@ type Props = {
   scene: OfficeScene;
   target: AvatarMenuTarget;
   onClose: () => void;
-  /** "Xem bot đang làm gì" — hành vi bấm bot cũ (TEST-97, kiểm phạm vi nghe ở OfficeView). */
   onWatchBot: (id: string) => void;
 };
 
-/** Chữ cái đầu của hai từ cuối họ tên ("Trần Minh Anh" → "MA"). */
 const initials = (name: string) => name.trim().split(/\s+/).slice(-2).map((w) => w.charAt(0).toUpperCase()).join('');
 
-/**
- * Menu nhỏ khi bấm vào nhân vật người khác trong văn phòng 3D (TEST-127, mockup `design/mockups/office-chat/03-desktop-bam-nhan-vat.html`).
- * Người: tên, phòng ban · mã NV, **Nhắn tin riêng** (mở / tạo hội thoại 1-1 → khung chat 3D ở hội thoại đó), **Đi tới cạnh**.
- * Bot: chip BOT + bong bóng đang làm gì, **Xem bot đang làm gì** + **Nhắn tin riêng**. Neo cạnh avatar (theo từng khung hình, tự đổi bên
- * khi sát mép); đóng khi bấm ra ngoài, Esc, chọn một mục, hoặc avatar ra khỏi màn hình / rời văn phòng. Focus vào mục đầu → phím
- * (WASD, E, M…) không làm nhân vật đi (`TYPING_SCOPES` gồm `[role="menu"]`); ↑ ↓ chuyển mục.
- */
 export function AvatarMenu({ scene, target, onClose, onWatchBot }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const info = scene.avatarInfo(target.id);
@@ -39,7 +29,6 @@ export function AvatarMenu({ scene, target, onClose, onWatchBot }: Props) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
-  // Neo cạnh avatar mỗi khung hình: mặc định bên phải, tràn mép phải → bên trái; kẹp trong màn hình. Avatar khuất / rời đi → đóng.
   useLayoutEffect(() => {
     let raf = 0;
     const place = () => {
@@ -60,7 +49,6 @@ export function AvatarMenu({ scene, target, onClose, onWatchBot }: Props) {
     return () => cancelAnimationFrame(raf);
   }, [scene, target.id]);
 
-  // Focus mục đầu (phím không điều khiển nhân vật khi focus trong menu); bấm ra ngoài / Esc → đóng
   useEffect(() => {
     ref.current?.querySelector<HTMLButtonElement>('[role=menuitem]')?.focus({ preventScroll: true });
     const onDown = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node | null)) closeRef.current(); };

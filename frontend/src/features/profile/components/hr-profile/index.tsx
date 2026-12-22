@@ -13,13 +13,12 @@ import { useDecideProfileRequest, useEmployeePrivate, useProfileRequests, useSav
 import type { IContact, IProfileRequest, ISensitive } from '../../types/profile.types';
 import { RequestSummary } from '../profile-page';
 
-/** Số yêu cầu chờ duyệt (badge tab). */
 export const usePendingProfileRequestCount = (enabled: boolean) => useProfileRequests(undefined, enabled).data?.length ?? 0;
 
 function RejectDialog({ request, onClose }: { request: IProfileRequest | null; onClose: () => void }) {
   const decide = useDecideProfileRequest();
   const [reason, setReason] = useState('');
-  useEffect(() => { if (request) { setReason(''); decide.reset(); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [request?.id]);
+  useEffect(() => { if (request) { setReason(''); decide.reset(); } }, [request?.id]);
   return (
     <Dialog open={!!request} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
@@ -40,7 +39,6 @@ function RejectDialog({ request, onClose }: { request: IProfileRequest | null; o
   );
 }
 
-/** HR: yêu cầu cập nhật thông tin cá nhân chờ duyệt (ngày sinh, CCCD, tài khoản ngân hàng). */
 export function ProfileRequestsPanel() {
   const { data = [], isLoading } = useProfileRequests();
   const decide = useDecideProfileRequest();
@@ -80,14 +78,13 @@ const S_FIELDS: { key: keyof ISensitive; label: string; type?: string; wide?: bo
   { key: 'bankName', label: 'Ngân hàng' }, { key: 'bankAccount', label: 'Số tài khoản' }, { key: 'bankAccountHolder', label: 'Chủ tài khoản', wide: true },
 ];
 
-/** HR xem / sửa thẳng thông tin cá nhân của một nhân viên (không qua duyệt; có lịch sử sửa). */
 export function EmployeePrivateDialog({ employeeId, name, onClose }: { employeeId: string | null; name?: string; onClose: () => void }) {
   const { data, isLoading } = useEmployeePrivate(employeeId);
   const save = useSaveEmployeePrivate();
   const [c, setC] = useState<IContact | null>(null);
   const [s, setS] = useState<ISensitive | null>(null);
   useEffect(() => { if (data) { setC(data.contact); setS(data.sensitive); } }, [data]);
-  useEffect(() => { if (!employeeId) { setC(null); setS(null); save.reset(); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [employeeId]);
+  useEffect(() => { if (!employeeId) { setC(null); setS(null); save.reset(); } }, [employeeId]);
   const errors = fieldErrors(save.error);
   return (
     <Dialog open={!!employeeId} onOpenChange={(o) => !o && onClose()}>

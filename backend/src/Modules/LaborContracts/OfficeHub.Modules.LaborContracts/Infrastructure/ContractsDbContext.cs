@@ -27,7 +27,7 @@ public sealed class ContractsDbContext(DbContextOptions<ContractsDbContext> opti
             e.Property(x => x.Note).HasMaxLength(1000);
             e.Property(x => x.TerminationReason).HasMaxLength(500);
             e.OwnsOne(x => x.File, File);
-            e.Navigation(x => x.File).IsRequired(); // luôn có object (các cột File* đều null = chưa có file)
+            e.Navigation(x => x.File).IsRequired();
             e.HasMany(x => x.Amendments).WithOne().HasForeignKey(a => a.ContractId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => x.Number).IsUnique().HasFilter("\"DeletedAt\" IS NULL");
             e.HasIndex(x => new { x.EmployeeId, x.StartDate });

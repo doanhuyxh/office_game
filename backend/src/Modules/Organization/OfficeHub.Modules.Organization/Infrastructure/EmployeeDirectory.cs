@@ -10,11 +10,6 @@ using OfficeHub.Modules.Organization.Domain;
 
 namespace OfficeHub.Modules.Organization.Infrastructure;
 
-/// <summary>
-/// Tag (= khoá) cache danh mục của module Organization (TEST-245). Xoá tự động khi bảng nguồn bị ghi (OrganizationModule → AddCatalogCache):
-/// employees → <see cref="Employees"/> (gồm cây quản lý, chức vụ của từng người); departments → <see cref="Departments"/> + <see cref="Employees"/>
-/// (EmployeeRef có tên phòng); positions → <see cref="Positions"/>.
-/// </summary>
 public static class OrgCacheTags
 {
     public const string Employees = "org:employees";
@@ -22,7 +17,6 @@ public static class OrgCacheTags
     public const string Positions = "org:positions";
 }
 
-/// <summary>Ảnh chụp mọi nhân viên (chưa xoá mềm, gồm cả người đã nghỉ) — bất biến, dùng chung giữa các request.</summary>
 [ImmutableObject(true)]
 internal sealed record OrgEmployeesSnapshot(
     ImmutableArray<EmployeeRef> ByCode,
@@ -34,14 +28,9 @@ internal sealed record OrgEmployeesSnapshot(
 [ImmutableObject(true)]
 internal sealed record OrgDepartmentsSnapshot(ImmutableArray<DepartmentRef> Items);
 
-/// <param name="FinanceBits">Quyền tài chính (bit thô <c>Position.FinancePermissions</c>) theo id chức vụ — cho <see cref="FinanceAccess"/>.</param>
 [ImmutableObject(true)]
 internal sealed record OrgPositionsSnapshot(FrozenDictionary<Guid, PositionRef> ById, FrozenDictionary<Guid, int> FinanceBits);
 
-/// <summary>
-/// Đọc ảnh chụp danh mục Organization qua <see cref="CatalogCache"/> (scoped — loader dùng OrgDbContext của request).
-/// Dùng chung cho <see cref="EmployeeDirectory"/> và <see cref="FinanceAccess"/>; chỉ trong module này.
-/// </summary>
 internal sealed class OrgCatalog(OrgDbContext db, CatalogCache cache)
 {
     public ValueTask<OrgEmployeesSnapshot> EmployeesAsync(CancellationToken ct) =>
@@ -86,11 +75,6 @@ internal sealed class OrgCatalog(OrgDbContext db, CatalogCache cache)
         }, ct);
 }
 
-/// <summary>
-/// Tra cứu nhân viên / phòng ban / chức vụ cho module khác. Danh mục nhỏ, đọc ở gần như mọi request → đọc từ ảnh chụp trong RAM
-/// (<see cref="CatalogCache"/>, TTL 5 phút, xoá ngay khi ghi — TEST-245). Tìm kiếm, hồ sơ chi tiết, tài khoản ngân hàng vẫn đọc DB.
-/// Kết quả trả ra là record bất biến / danh sách mới — nơi gọi không sửa được ảnh chụp.
-/// </summary>
 internal sealed class EmployeeDirectory(OrgDbContext db, IFieldEncryptor enc, OrgCatalog catalog) : IEmployeeDirectory
 {
     private ValueTask<OrgEmployeesSnapshot> EmployeesAsync(CancellationToken ct) => catalog.EmployeesAsync(ct);
@@ -116,7 +100,6 @@ internal sealed class EmployeeDirectory(OrgDbContext db, IFieldEncryptor enc, Or
     public async Task<IReadOnlyList<EmployeeRef>> ListActiveAsync(CancellationToken ct = default) =>
         (await EmployeesAsync(ct)).ByCode.Where(e => e.IsActive).ToList();
 
-    /// <summary>Trần số dòng lọc thô từ DB trước khi xếp hạng trong bộ nhớ (từ khoá rỗng / quá ngắn khớp nhiều người).</summary>
     private const int SearchCandidates = 300;
 
     public async Task<IReadOnlyList<EmployeeMatch>> SearchActiveAsync(string? term, int limit, CancellationToken ct = default)
@@ -136,7 +119,6 @@ internal sealed class EmployeeDirectory(OrgDbContext db, IFieldEncryptor enc, Or
                        Haystack = OrgDbContext.SqlTranslate(e.FullName + " " + e.Code + " " + (d != null ? d.Name : "") + " "
                            + (e.JobTitle ?? "") + " " + (p != null ? p.Name : ""), foldFrom, foldTo),
                    };
-        // Mọi từ phải có mặt (lọc thô, không dấu, không phân biệt hoa thường); xếp hạng chi tiết làm sau trong bộ nhớ.
         foreach (var t in tokens)
         {
             var pattern = "%" + t.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_") + "%";
@@ -153,7 +135,6 @@ internal sealed class EmployeeDirectory(OrgDbContext db, IFieldEncryptor enc, Or
 
     public async Task<IReadOnlyCollection<Guid>> GetSubordinateIdsAsync(Guid managerEmployeeId, CancellationToken ct = default)
     {
-        // Cây quản lý lấy từ ảnh chụp trong RAM (xoá ngay khi đổi quản lý / nghỉ việc / xoá nhân viên) rồi duyệt cây.
         var byManager = (await EmployeesAsync(ct)).ChildrenByManager;
         var result = new HashSet<Guid>();
         var stack = new Stack<Guid>([managerEmployeeId]);
@@ -175,7 +156,7 @@ internal sealed class EmployeeDirectory(OrgDbContext db, IFieldEncryptor enc, Or
                          from p in pj.DefaultIfEmpty()
                          select new { e.Email, e.Phone, e.DateOfBirth, Position = p != null ? p.Name : null,
                              e.IdNumberEncrypted, e.IdIssuedOn, e.IdIssuedPlace, e.PermanentAddress, e.CurrentAddress, e.JobTitle }).FirstOrDefaultAsync(ct);
-        if (row is null) return null; // vừa bị xoá sau lần đọc ảnh chụp
+        if (row is null) return null;
         return new EmployeeProfile(emp, row.Email, row.Phone, row.DateOfBirth, row.Position,
             row.IdNumberEncrypted is null ? null : enc.Decrypt(row.IdNumberEncrypted), row.IdIssuedOn, row.IdIssuedPlace, row.PermanentAddress, row.CurrentAddress, row.JobTitle);
     }

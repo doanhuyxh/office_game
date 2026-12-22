@@ -17,7 +17,6 @@ import { assetApi } from '../../api/asset.api';
 import { useAssetMutation, useReview, useReviews, useServices } from '../../hooks/useAssets';
 import { DECISION, REVIEW_STATUS } from '../../utils/labels';
 
-/** Tab Rà soát (HR): các đợt rà soát quyền truy cập dịch vụ. Quản lý chọn Giữ / Thu hồi; HR đóng đợt thì các ghế "Thu hồi" bị thu hồi. */
 export function ReviewsTab({ creating, onCreatedClose }: { creating: boolean; onCreatedClose: () => void }) {
   const { data = [], isLoading } = useReviews();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -66,7 +65,6 @@ function StartReviewDialog({ open, onClose }: { open: boolean; onClose: () => vo
     setTitle(`Rà soát quyền truy cập Quý ${q}/${today.slice(0, 4)}`);
     setDueDate(addDays(today, 14));
     setServiceId(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   const errors = fieldErrors(start.error);
   return (

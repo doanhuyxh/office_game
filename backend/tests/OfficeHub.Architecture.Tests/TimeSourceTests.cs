@@ -2,10 +2,6 @@ using System.Text.RegularExpressions;
 
 namespace OfficeHub.Architecture.Tests;
 
-/// <summary>
-/// Luật 5 (AGENTS.md): thời gian do server quyết định qua <see cref="TimeProvider"/> (UTC), lưu DateTimeOffset UTC.
-/// Không gọi thẳng DateTime.Now / UtcNow / Today, DateTimeOffset.Now / UtcNow — để test giả lập được giờ và không lẫn giờ máy.
-/// </summary>
 public partial class TimeSourceTests
 {
     [Fact]

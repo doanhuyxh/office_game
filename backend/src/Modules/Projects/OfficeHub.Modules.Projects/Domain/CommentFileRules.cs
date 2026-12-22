@@ -4,25 +4,16 @@ using OfficeHub.BuildingBlocks.Storage;
 
 namespace OfficeHub.Modules.Projects.Domain;
 
-/// <summary>
-/// Tệp đính kèm bình luận việc (TEST-153) — quy tắc thuần, test ở OfficeHub.Modules.Projects.Tests. Giới hạn như chat (ảnh ≤ 10 MB, tệp ≤ 25 MB,
-/// chặn đuôi chạy chương trình, đuôi phải nằm trong <see cref="FileTypes"/>; SVG / HTML luôn tải về). Module Projects có bản riêng, không tham chiếu Chat.
-/// DB chỉ giữ khoá S3 (<c>projects/comments/…</c>), link xem = presigned GET cấp mỗi lần đọc.
-/// </summary>
 public static class CommentFileRules
 {
     public const int MaxAttachments = 5;
     public const long MaxImageSize = 10L * 1024 * 1024;
     public const long MaxFileSize = 25L * 1024 * 1024;
-    /// <summary>Token AI: tối đa số tệp xin tải lên / 1 giờ (vé còn treo + tệp đã gắn vào bình luận BOT) — như chat.</summary>
     public const int BotUploadsPerHour = 30;
     public static readonly TimeSpan BotQuotaWindow = TimeSpan.FromHours(1);
     public static readonly TimeSpan UploadUrlTtl = TimeSpan.FromMinutes(30);
-    /// <summary>Hạn link xem / tải trả kèm bình luận (web tải lại việc → link mới).</summary>
     public static readonly TimeSpan AttachmentUrlTtl = TimeSpan.FromMinutes(60);
-    /// <summary>Hạn link tải trả cho trợ lý AI (view_attachment).</summary>
     public static readonly TimeSpan AiAttachmentUrlTtl = TimeSpan.FromMinutes(10);
-    /// <summary>Vé xin link nhưng không gắn vào bình luận nào sau chừng này → xoá vé + file mồ côi.</summary>
     public static readonly TimeSpan TicketCleanupAfter = TimeSpan.FromHours(24);
     public const int PreviewMaxSide = 1280;
     public const int PreviewMinSide = 64;
@@ -37,14 +28,12 @@ public static class CommentFileRules
         "image/jpeg", "image/png", "image/webp", "image/gif",
     };
 
-    /// <summary>Ảnh (jpeg / png / webp / gif) xem trực tiếp trong bình luận; còn lại là tệp tải về.</summary>
     public static bool IsImage(string contentType) => ImageTypes.Contains(contentType);
 
     public static long MaxSizeOf(string contentType) => IsImage(contentType) ? MaxImageSize : MaxFileSize;
 
     public static bool QuotaLeft(int usedLastHour) => usedLastHour < BotUploadsPerHour;
 
-    /// <summary>Lỗi theo field khi xin tải lên (rỗng = hợp lệ). <paramref name="contentType"/> do server suy từ đuôi.</summary>
     public static List<(string Field, string Message)> ValidateUpload(string fileName, string contentType, long size)
     {
         var e = new List<(string, string)>();
@@ -56,7 +45,6 @@ public static class CommentFileRules
         return e;
     }
 
-    /// <summary>Lỗi theo field của bình luận: phải có chữ hoặc tệp; ≤ 3000 ký tự; ≤ <see cref="MaxAttachments"/> tệp.</summary>
     public static List<(string Field, string Message)> ValidateComment(string? content, int attachmentCount)
     {
         var e = new List<(string, string)>();
@@ -67,14 +55,12 @@ public static class CommentFileRules
         return e;
     }
 
-    /// <summary>Tên hiển thị: bỏ đường dẫn, ký tự điều khiển; tối đa 300 ký tự.</summary>
     public static string CleanFileName(string? fileName)
     {
         var name = new string(Path.GetFileName((fileName ?? "").Replace('\\', '/')).Where(c => !char.IsControl(c)).ToArray()).Trim();
         return name.Length > 300 ? name[^300..] : name;
     }
 
-    /// <summary>Tên file trong key S3: bỏ dấu, chỉ giữ chữ / số / . _ (tên gốc lưu ở DB).</summary>
     public static string SafeKeyName(string fileName)
     {
         var sb = new StringBuilder();
@@ -92,11 +78,9 @@ public static class CommentFileRules
         return s.Length == 0 ? "file" : s;
     }
 
-    /// <summary>Khoá S3 riêng của module: <c>projects/comments/{yyyy}/{MM}/{vé}/{tên}</c>.</summary>
     public static string FileKey(DateTimeOffset now, Guid ticketId, string fileName) =>
         $"projects/comments/{now:yyyy}/{now:MM}/{ticketId:N}/{SafeKeyName(fileName)}";
 
-    /// <summary>Đoạn xem trước cho chuông / luồng thay đổi: nội dung, hoặc "[Ảnh] tên" / "[Tệp] tên" khi chỉ có tệp.</summary>
     public static string Preview(string content, IReadOnlyList<(string FileName, bool IsImage)> files)
     {
         var s = content.Length > 0 ? content

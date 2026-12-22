@@ -9,32 +9,21 @@ using OfficeHub.Modules.Projects.Contracts;
 
 namespace OfficeHub.Modules.Documents.Infrastructure;
 
-/// <summary>Người đang thao tác + phạm vi kho được vào (tính một lần mỗi request).</summary>
 internal sealed record Viewer(
     Guid UserId,
     string Name,
     bool IsHr,
     EmployeeRef? Employee,
-    /// <summary>Phòng ban được đọc / ghi: phòng mình, phòng cha của nó, và mọi phòng con của phòng mình làm trưởng.</summary>
     IReadOnlySet<Guid> Departments,
-    /// <summary>Phòng ban mình quản lý kho (trưởng phòng + phòng con).</summary>
     IReadOnlySet<Guid> ManagedDepartments,
     IReadOnlyDictionary<Guid, ProjectRole> Projects);
 
-/// <summary>
-/// Phân quyền kho tài liệu — MỌI kiểm tra quyền đi qua đây (FE chỉ hiển thị theo cờ can… trả về).
-/// Kho công ty: mọi người đọc / ghi, HR quản lý. Kho phòng ban: thành viên (gồm phòng cha / con như trên), trưởng phòng quản lý.
-/// Kho dự án: thành viên, quản lý dự án quản lý; dự án đã đóng: thành viên chỉ đọc, quản lý dự án vẫn ghi (TEST-213). HR / admin: toàn quyền mọi kho.
-/// Mức bảo mật: Nội bộ theo quyền kho như trên; Hạn chế / Mật (Restricted / Confidential) → ngoài quyền đọc kho, chỉ admin / HR hoặc người tạo tài liệu xem (<see cref="CanView"/>).
-/// </summary>
-/// Dự án + thành viên thuộc module Projects (đọc qua <see cref="IProjectDirectory"/>, từ 2026-11-08).
 internal sealed class DocumentAccess(IEmployeeDirectory dir, IProjectDirectory projectDir)
 {
     private Viewer? _viewer;
     private IReadOnlyList<DepartmentRef>? _departments;
     private IReadOnlyList<ProjectRef>? _projects;
 
-    /// <summary>Mọi dự án (module Projects) — một lần mỗi request.</summary>
     public async Task<IReadOnlyList<ProjectRef>> ProjectsAsync(CancellationToken ct) => _projects ??= await projectDir.ListAsync(ct);
 
     public async Task<IReadOnlyList<DepartmentRef>> DepartmentsAsync(CancellationToken ct) =>
@@ -52,7 +41,7 @@ internal sealed class DocumentAccess(IEmployeeDirectory dir, IProjectDirectory p
         if (emp?.DepartmentId is { } own)
         {
             var byId = depts.ToDictionary(d => d.Id);
-            for (Guid? d = own; d is { } id && byId.ContainsKey(id) && read.Add(id);) d = byId[id].ParentId; // phòng mình + các phòng cha
+            for (Guid? d = own; d is { } id && byId.ContainsKey(id) && read.Add(id);) d = byId[id].ParentId;
         }
         if (emp is not null)
             foreach (var head in depts.Where(d => d.HeadEmployeeId == emp.Id))
@@ -62,7 +51,6 @@ internal sealed class DocumentAccess(IEmployeeDirectory dir, IProjectDirectory p
         return _viewer = new Viewer(uid, user.FindFirstValue(ClaimNames.FullName) ?? user.Identity?.Name ?? "", user.IsHr(), emp, read, managed, projects);
     }
 
-    /// <summary>Phòng ban + mọi phòng con (chống vòng lặp).</summary>
     internal static IEnumerable<Guid> Descendants(IReadOnlyList<DepartmentRef> all, Guid root)
     {
         var seen = new HashSet<Guid>();
@@ -84,7 +72,6 @@ internal sealed class DocumentAccess(IEmployeeDirectory dir, IProjectDirectory p
         _ => false,
     };
 
-    /// <summary>Ghi (tải lên, tạo thư mục, sửa thông tin): như đọc; dự án đã đóng chỉ quản lý dự án / HR ghi được (TEST-213).</summary>
     public async Task<bool> CanWriteAsync(Viewer v, SpaceKind kind, Guid? spaceId, CancellationToken ct)
     {
         if (!CanRead(v, kind, spaceId)) return false;
@@ -92,10 +79,8 @@ internal sealed class DocumentAccess(IEmployeeDirectory dir, IProjectDirectory p
         return spaceId is { } id && await projectDir.GetAsync(id, ct) is { } p && CanWriteProject(v, p);
     }
 
-    /// <summary>Ghi kho dự án <paramref name="p"/> (đã kiểm đọc được kho) — <see cref="DocumentRules.CanWriteProjectSpace"/>.</summary>
     public static bool CanWriteProject(Viewer v, ProjectRef p) => DocumentRules.CanWriteProjectSpace(p.IsActive, CanManage(v, SpaceKind.Project, p.Id));
 
-    /// <summary>Quản lý kho: xoá / sửa thư mục và tài liệu của người khác, đổi người phụ trách, lưu trữ, xem nhật ký truy cập.</summary>
     public static bool CanManage(Viewer v, SpaceKind kind, Guid? spaceId) => v.IsHr || kind switch
     {
         SpaceKind.Department => spaceId is { } d && v.ManagedDepartments.Contains(d),
@@ -103,25 +88,15 @@ internal sealed class DocumentAccess(IEmployeeDirectory dir, IProjectDirectory p
         _ => false,
     };
 
-    /// <summary>
-    /// Xem một tài liệu: đọc được kho + mức bảo mật cho phép. Hạn chế / Mật: chỉ admin / HR và người tạo (chủ dự án chốt 2026-11-12, TEST-54);
-    /// người duyệt ban hành xem thêm khi đang chờ duyệt (<c>AssetEndpoints.CanSeeAsync</c>).
-    /// </summary>
     public static bool CanView(Viewer v, Asset a) =>
         CanRead(v, a.SpaceKind, a.SpaceId) && (a.Classification == Classification.Internal || v.IsHr || a.CreatedByUserId == v.UserId);
 
     public static bool IsOwner(Viewer v, Asset a) =>
         a.CreatedByUserId == v.UserId || (v.Employee is { } e && a.CustodianEmployeeId == e.Id);
 
-    /// <summary>
-    /// Sửa / thay file / xoá / khôi phục / xoá hẳn / gửi duyệt / lưu trữ / đổi người phụ trách / xem nhật ký (TEST-14):
-    /// quản lý kho, HOẶC người tạo / phụ trách còn quyền ghi kho. Trước đây sửa + thêm phiên bản chỉ cần quyền ghi kho (sửa được tài liệu
-    /// của người khác), còn người phụ trách đã mất quyền kho vẫn xem nhật ký / khôi phục / xoá hẳn được.
-    /// </summary>
     public async Task<bool> CanActAsync(Viewer v, Asset a, CancellationToken ct) =>
         CanManage(v, a.SpaceKind, a.SpaceId) || (IsOwner(v, a) && await CanWriteAsync(v, a.SpaceKind, a.SpaceId, ct));
 
-    /// <summary>Tên + mã kho (mã dùng trong mã tài sản / số hiệu). null = kho không tồn tại.</summary>
     public async Task<(string Name, string Code)?> SpaceAsync(SpaceKind kind, Guid? spaceId, CancellationToken ct)
     {
         switch (kind)
@@ -140,7 +115,6 @@ internal sealed class DocumentAccess(IEmployeeDirectory dir, IProjectDirectory p
     }
 }
 
-/// <summary>Ngày / năm theo lịch văn phòng (Office__TimeZone).</summary>
 internal sealed class DocClock(TimeProvider clock, IOptions<OfficeSettings> office)
 {
     private readonly TimeZoneInfo _tz = TimeZoneInfo.FindSystemTimeZoneById(office.Value.TimeZone);

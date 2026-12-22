@@ -5,11 +5,9 @@ using System.Text.RegularExpressions;
 
 namespace OfficeHub.Modules.News.Domain;
 
-/// <summary>Quy tắc thuần của tin tức (không truy cập DB) — test ở OfficeHub.Modules.News.Tests.</summary>
 public static partial class NewsRules
 {
     public const int MaxPlainLength = 20000;
-    /// <summary>Số kết quả tối đa của /api/news/people (gợi ý @nhắc, chọn phạm vi người xem).</summary>
     public const int MaxPeople = 20;
     public const int MaxHtmlLength = 200_000;
     public const int MaxCommentLength = 2000;
@@ -18,7 +16,6 @@ public static partial class NewsRules
     public const long MaxImageSize = 10L * 1024 * 1024;
     public const long MaxVideoSize = 200L * 1024 * 1024;
     public const long MaxFileSize = 25L * 1024 * 1024;
-    /// <summary>Số bài có kèm email mỗi ngày (giờ văn phòng) của người thường; HR / admin không giới hạn.</summary>
     public const int MaxEmailPostsPerDay = 3;
     public const int PreviewLength = 300;
     public const string DeletedText = "Nội dung đã bị gỡ";
@@ -36,10 +33,6 @@ public static partial class NewsRules
     private static readonly HashSet<string> ImageTypes = new(StringComparer.OrdinalIgnoreCase) { "image/jpeg", "image/png", "image/webp", "image/gif" };
     private static readonly HashSet<string> VideoTypes = new(StringComparer.OrdinalIgnoreCase) { "video/mp4", "video/webm", "video/quicktime" };
 
-    /// <summary>
-    /// Đăng bài qua trợ lý AI (token AI / MCP): admin / HR, hoặc chức vụ có cờ "Đăng bảng tin qua AI" (TEST-265 — vd nhân sự quản lý mạng xã hội).
-    /// Trên web ai cũng đăng được. Hạn mức email / ngày không đổi theo cờ này.
-    /// </summary>
     public static bool CanPostViaAi(bool isHr, bool positionAllows) => isHr || positionAllows;
 
     public static MediaKind KindOf(string contentType) =>
@@ -49,7 +42,6 @@ public static partial class NewsRules
 
     public static bool IsBlocked(string fileName) => Blocked.Contains(Path.GetExtension(fileName));
 
-    /// <summary>Lỗi theo field khi xin tải lên (rỗng = hợp lệ). <paramref name="imageOnly"/>: ảnh bình luận.</summary>
     public static List<(string Field, string Message)> ValidateUpload(string fileName, string contentType, long size, bool imageOnly = false)
     {
         var e = new List<(string, string)>();
@@ -88,11 +80,9 @@ public static partial class NewsRules
         return s.Length == 0 ? "file" : s;
     }
 
-    /// <summary>Khoá S3 — thư mục riêng <c>feed/</c> (dưới <c>files/</c> của IFileStorage), không chung <c>documents/</c> và <c>chat/</c>.</summary>
     public static string FileKey(DateTimeOffset now, Guid ticketId, string fileName) =>
         $"feed/{now:yyyy}/{now:MM}/{ticketId:N}/{SafeKeyName(fileName)}";
 
-    /// <summary>Chữ thuần từ HTML đã lọc: thẻ khối → xuống dòng, bỏ thẻ, giải mã &amp;…; nhắc tên giữ nguyên chữ "@Tên".</summary>
     public static string ToPlainText(string html)
     {
         if (string.IsNullOrEmpty(html)) return "";
@@ -104,14 +94,12 @@ public static partial class NewsRules
         return s.Trim();
     }
 
-    /// <summary>Cắt cho xem trước (email, danh sách): tối đa <paramref name="max"/> ký tự, thêm "…".</summary>
     public static string Preview(string text, int max = PreviewLength)
     {
         var s = text.ReplaceLineEndings(" ").Trim();
         return s.Length > max ? s[..(max - 1)].TrimEnd() + "…" : s;
     }
 
-    /// <summary>Id người được nhắc trong HTML bài (<c>data-mention="guid"</c>) hoặc bình luận (<c>@[Tên](guid)</c>); chỉ nhận Guid hợp lệ.</summary>
     public static IReadOnlyList<Guid> ExtractMentions(string? htmlOrText)
     {
         if (string.IsNullOrEmpty(htmlOrText)) return [];
@@ -123,7 +111,6 @@ public static partial class NewsRules
         return ids.ToList();
     }
 
-    /// <summary>Bình luận: bỏ khoảng trắng đầu / cuối; rỗng → null.</summary>
     public static string? NormalizeText(string? text)
     {
         var t = text?.Trim();
@@ -138,23 +125,16 @@ public static partial class NewsRules
         return e;
     }
 
-    /// <summary>Lỗi theo field của bài: nội dung (chữ hoặc có tệp), độ dài, phạm vi.</summary>
-    // ---------------- Hẹn giờ, đã xem, chia sẻ (TEST-54) ----------------
-
-    /// <summary>Hẹn giờ: ít nhất 1 phút sau hiện tại, tối đa 60 ngày.</summary>
     public static readonly TimeSpan MinScheduleLead = TimeSpan.FromMinutes(1);
     public static readonly TimeSpan MaxScheduleAhead = TimeSpan.FromDays(60);
-    /// <summary>Số bài tối đa một lần báo "đã xem".</summary>
     public const int MaxViewBatch = 50;
     public const int MaxViewerList = 500;
 
-    /// <summary>Lỗi giờ hẹn (null = hợp lệ).</summary>
     public static string? ValidateSchedule(DateTimeOffset publishAt, DateTimeOffset now) =>
         publishAt < now + MinScheduleLead ? "Giờ hẹn đăng phải sau hiện tại ít nhất 1 phút"
         : publishAt > now + MaxScheduleAhead ? "Chỉ hẹn giờ đăng trong vòng 60 ngày"
         : null;
 
-    /// <summary>Bài chia sẻ luôn trỏ thẳng bài gốc (chia sẻ của bài chia sẻ → bài gốc của nó).</summary>
     public static Guid ShareRoot(Guid postId, Guid? sharedPostId) => sharedPostId ?? postId;
 
     public static List<(string Field, string Message)> ValidatePost(string plainText, int htmlLength, int mediaCount, PostAudience audience, int targetCount)
@@ -170,7 +150,6 @@ public static partial class NewsRules
         return e;
     }
 
-    /// <summary>Phòng ban của người xem + toàn bộ phòng ban cha (bài gửi cho phòng cha thì phòng con cũng thấy).</summary>
     public static HashSet<Guid> DepartmentChain(Guid? departmentId, IReadOnlyDictionary<Guid, Guid?> parentOf)
     {
         var set = new HashSet<Guid>();
@@ -179,7 +158,6 @@ public static partial class NewsRules
         return set;
     }
 
-    /// <summary>Có được xem không (chưa tính ẩn / xoá): tác giả luôn thấy; Company mọi người; Departments khi chuỗi phòng ban của người xem chứa một đích; Custom khi có tên trong danh sách.</summary>
     public static bool CanView(PostAudience audience, Guid authorUserId, Guid viewer, IReadOnlySet<Guid> viewerDepartments,
         IEnumerable<(TargetKind Kind, Guid Id)> targets)
     {
@@ -193,7 +171,6 @@ public static partial class NewsRules
         };
     }
 
-    /// <summary>Đầu ngày (theo múi giờ văn phòng) chứa <paramref name="now"/> — mốc đếm hạn mức email trong ngày.</summary>
     public static DateTimeOffset StartOfDay(DateTimeOffset now, TimeZoneInfo tz)
     {
         var local = TimeZoneInfo.ConvertTime(now, tz);

@@ -6,7 +6,6 @@ const DAY_MS = 86_400_000;
 const money = (cost: number | null) => `$${(cost ?? 0).toFixed(2)}`;
 const tokens = (input: number | null, output: number | null) => `${input ?? 0} vào / ${output ?? 0} ra`;
 
-/** `report [--days 1]`: chi phí các phiên đã xong trong N ngày gần nhất — theo agent, theo loại job, theo model. */
 export const report: Command = async ({ store, flags }) => {
   const days = Number(flags.days ?? 1);
   if (!Number.isFinite(days) || days <= 0) {

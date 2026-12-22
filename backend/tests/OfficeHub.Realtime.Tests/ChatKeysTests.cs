@@ -3,7 +3,6 @@ using OfficeHub.BuildingBlocks.Configuration;
 
 namespace OfficeHub.Realtime.Tests;
 
-/// <summary>TEST-29: khoá nội bộ riêng theo chiều gọi, trống → dùng Chat__InternalKey (bản deploy cũ không gãy).</summary>
 public class ChatKeysTests
 {
     private static readonly string Shared = new('s', 40), K1 = new('a', 40), K2 = new('b', 40);
@@ -21,7 +20,7 @@ public class ChatKeysTests
         var s = new ChatSettings { InternalKey = Shared, McpToRealtimeKey = "  ", RealtimeToApiKey = null };
         Assert.Equal(Shared, s.McpRealtimeKey);
         Assert.Equal(Shared, s.RealtimeApiKey);
-        Assert.Empty(Validate(s)); // biến để trống trong .env không làm app dừng
+        Assert.Empty(Validate(s));
     }
 
     [Fact]

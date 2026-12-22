@@ -6,12 +6,10 @@ import type { CheckSource, ICreateCorrection, ICreateOvertime, IUpsertShift, IWe
 
 const isConflict = (err: unknown) => err instanceof ApiError && err.status === 409;
 
-/** Trạng thái chấm công hôm nay. `noProfile` = tài khoản chưa gắn hồ sơ nhân viên (ví dụ admin hệ thống). */
 export function useToday() {
   const q = useQuery({
     queryKey: attendanceKeys.today,
     queryFn: attendanceApi.today,
-    // Cập nhật giờ làm đang chạy + khung nhắc trên header; tài khoản không có hồ sơ nhân viên (409) thì thôi hỏi lại.
     refetchInterval: (query) => (isConflict(query.state.error) ? false : 60_000),
     retry: (n, err) => !isConflict(err) && n < 1,
   });
@@ -19,7 +17,6 @@ export function useToday() {
   return { ...q, noProfile };
 }
 
-/** Bấm chấm công (vào ↔ ra). */
 export function useCheck() {
   const qc = useQueryClient();
   return useMutation({
@@ -93,7 +90,6 @@ export function useCreateCorrection() {
 export const useMyOvertimePage = (month: string, q: IPageQuery) =>
   useQuery({ queryKey: attendanceKeys.overtimePage(month, q), queryFn: () => attendanceApi.myOvertimePage(month, q), retry: false, placeholderData: (prev) => prev });
 
-/** Xem trước đơn tăng ca (số giờ, loại ngày, cảnh báo vượt giới hạn). Chỉ gọi khi đủ ngày + giờ. Lỗi 400 trả theo field. */
 export const useOvertimePreview = (v: Omit<ICreateOvertime, 'reason'>, enabled: boolean) =>
   useQuery({
     queryKey: attendanceKeys.overtimePreview(v),

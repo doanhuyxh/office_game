@@ -13,10 +13,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Documents.Infrastructure;
 
-/// <summary>
-/// Kết quả duyệt ban hành (idempotent: chỉ đổi khi tài liệu còn PendingApproval). Duyệt → cấp số hiệu {stt}/{năm}/{loại}-{kho},
-/// ngày ban hành, tính lại hạn lưu trữ từ ngày ban hành. Từ chối / huỷ → về Nháp (giữ lý do từ chối).
-/// </summary>
 internal sealed class DocumentPublishHandler(DocumentsDbContext db, AssetPublisher publisher, DocClock clock) : IApprovalHandler
 {
     public string Type => ApprovalTypes.DocumentPublish;
@@ -43,10 +39,6 @@ internal sealed class DocumentPublishHandler(DocumentsDbContext db, AssetPublish
     }
 }
 
-/// <summary>
-/// Ban hành: cấp số hiệu {stt}/{năm}/{loại}-{kho} (bộ đếm theo loại + kho + năm), ngày ban hành, hạn lưu trữ tính lại từ hôm nay.
-/// Dùng khi luồng duyệt chấp thuận, hoặc ngay khi gửi nếu chức vụ người gửi được tự ban hành (Position.SelfPublishDocuments).
-/// </summary>
 internal sealed class AssetPublisher(DocumentsDbContext db, DocumentAccess access, DocClock clock)
 {
     public async Task PublishAsync(Asset a, CancellationToken ct)
@@ -67,10 +59,6 @@ internal sealed class AssetPublisher(DocumentsDbContext db, DocumentAccess acces
     }
 }
 
-/// <summary>
-/// Mỗi giờ: (1) nhắc HR + người phụ trách tài liệu sắp hết hạn lưu trữ (≤ 30 ngày, một lần); (2) xoá hẳn tài liệu nằm thùng rác quá 30 ngày
-/// (file S3 + hồ sơ); (3) dọn vé tải lên quá 24 giờ chưa đăng ký (xoá file rác trên S3). Chỉ chạy ở host Api, giả định một instance.
-/// </summary>
 internal sealed class DocumentsMaintenanceJob(IServiceScopeFactory scopes, ILogger<DocumentsMaintenanceJob> log, JobMonitor monitor) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
@@ -93,7 +81,6 @@ internal sealed class DocumentsMaintenanceJob(IServiceScopeFactory scopes, ILogg
         var clock = sp.GetRequiredService<DocClock>();
         var files = sp.GetRequiredService<IFileStorage>();
 
-        // (1) Hạn lưu trữ
         var horizon = clock.Today.AddDays(DocumentRules.RetentionNoticeDays);
         var due = await db.Assets.Where(a => a.DeletedAt == null && a.DestroyedAt == null && a.RetentionUntil != null
                                              && a.RetentionUntil <= horizon && a.RetentionNotifiedAt == null)
@@ -120,7 +107,6 @@ internal sealed class DocumentsMaintenanceJob(IServiceScopeFactory scopes, ILogg
             log.LogInformation("Đã nhắc {Count} tài liệu sắp hết hạn lưu trữ", due.Count);
         }
 
-        // (2) Thùng rác quá hạn
         var cutoff = clock.Now.AddDays(-DocumentRules.TrashDays);
         var trash = await db.Assets.Include(a => a.Versions).Where(a => a.DeletedAt != null && a.DeletedAt < cutoff)
             .OrderBy(a => a.DeletedAt).ThenBy(a => a.Id).Take(100).ToListAsync(ct);
@@ -131,13 +117,12 @@ internal sealed class DocumentsMaintenanceJob(IServiceScopeFactory scopes, ILogg
         }
         if (trash.Count > 0) { await db.SaveChangesAsync(ct); log.LogInformation("Đã xoá hẳn {Count} tài liệu trong thùng rác", trash.Count); }
 
-        // (3) Vé tải lên bỏ dở
         var stale = clock.Now - DocumentRules.TicketCleanupAfter;
         var tickets = await db.UploadTickets.Where(t => t.CreatedAt < stale).OrderBy(t => t.CreatedAt).Take(200).ToListAsync(ct);
         foreach (var t in tickets) // S3 xoá key không tồn tại vẫn thành công
         {
             await files.DeleteAsync(t.FileKey, ct);
-            await files.DeleteAsync(S3FileStorage.StagingPrefix + t.FileKey, ct); // key tạm (PUT bỏ dở)
+            await files.DeleteAsync(S3FileStorage.StagingPrefix + t.FileKey, ct);
         }
         if (tickets.Count > 0) { db.UploadTickets.RemoveRange(tickets); await db.SaveChangesAsync(ct); }
     }

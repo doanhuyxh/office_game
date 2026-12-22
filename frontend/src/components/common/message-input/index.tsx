@@ -4,20 +4,13 @@ import { Button } from '@/components/common/button';
 import { Textarea } from '@/components/common/textarea';
 import { cn } from '@/utils/cn';
 
-/** Chiều cao tối đa ô nhập (= max-h-40, khoảng 6 dòng) — quá thì cuộn bên trong. */
 const MAX_HEIGHT = 160;
 
-/**
- * Ô nhập kiểu tin nhắn dùng chung (chat, bình luận việc): một dòng khi trống, tự giãn theo nội dung,
- * nút gửi dạng icon bám đáy bên phải. Enter / Ctrl·Cmd+Enter gửi, Shift+Enter xuống dòng, đang gõ bộ gõ (isComposing) thì không gửi.
- */
 export const MessageInput = forwardRef<HTMLTextAreaElement, {
   value: string;
   onChange: (text: string) => void;
   onSubmit: () => void;
-  /** Có thể gửi (mặc định: có chữ). */
   canSubmit?: boolean;
-  /** Đang gửi → khoá nút + chỉ báo, chống gửi hai lần. */
   pending?: boolean;
   placeholder?: string;
   ariaLabel?: string;
@@ -25,13 +18,9 @@ export const MessageInput = forwardRef<HTMLTextAreaElement, {
   maxLength?: number;
   autoFocus?: boolean;
   onPaste?: (e: ClipboardEvent<HTMLTextAreaElement>) => void;
-  /** Xử lý phím trước (vd danh sách gợi ý @nhắc); gọi preventDefault → ô nhập bỏ qua phím đó. */
   onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
-  /** Con trỏ / vùng chọn đổi (bấm chuột, phím mũi tên). */
   onSelect?: () => void;
-  /** Nút đặt trước ô nhập (vd đính kèm). */
   leading?: ReactNode;
-  /** Phần phủ trong ô nhập (vd bộ đếm ký tự). */
   overlay?: ReactNode;
   inputTestId?: string;
   sendTestId?: string;

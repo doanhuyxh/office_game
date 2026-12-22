@@ -8,10 +8,6 @@ import { fmtMonth, fmtMonthShort, fmtMoneyShort } from '../../utils/labels';
 const H = 240;
 const PAD = { top: 12, right: 8, bottom: 28, left: 56 };
 
-/**
- * Thu / chi / lãi theo tháng: cột thu – chi + đường lãi, SVG thuần (không thêm thư viện biểu đồ), màu theo token (sáng / tối).
- * Di chuột / Tab vào một tháng → dòng giá trị phía trên hiện số của tháng đó (mặc định tháng mới nhất). Số đầy đủ ở bảng bên dưới.
- */
 export function MonthFlowChart({ months }: { months: IDashboardMonth[] }) {
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);
@@ -27,7 +23,7 @@ export function MonthFlowChart({ months }: { months: IDashboardMonth[] }) {
   const slot = innerW / n;
   const bar = Math.max(2, Math.min(18, slot * 0.32));
   const cx = (i: number) => PAD.left + slot * i + slot / 2;
-  const every = slot < 34 ? Math.ceil(34 / slot) : 1; // nhãn trục X thưa ra khi hẹp (375 px)
+  const every = slot < 34 ? Math.ceil(34 / slot) : 1;
   const profitPath = months.map((m, i) => `${i ? 'L' : 'M'}${cx(i).toFixed(1)},${y(m.profit).toFixed(1)}`).join(' ');
 
   return (

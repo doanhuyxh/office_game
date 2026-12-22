@@ -14,7 +14,6 @@ import type { IAiAlertSettingsRequest } from '../../types/report.types';
 
 type Key = keyof IAiAlertSettingsRequest;
 
-/** Thứ tự + nhãn + giải thích từng ô (luật tương ứng trong AiAlertRules). */
 const FIELDS: { key: Key; label: string; hint: string }[] = [
   { key: 'windowMinutes', label: 'Cửa sổ thời gian (phút)', hint: 'Khoảng thời gian gần nhất được đếm mỗi lần quét.' },
   { key: 'cooldownMinutes', label: 'Chống lặp (phút)', hint: 'Cùng người, cùng luật chỉ báo lại sau khoảng này.' },
@@ -32,10 +31,6 @@ const EMPTY: IAiAlertSettingsRequest = {
 const pick = (d: IAiAlertSettingsRequest): IAiAlertSettingsRequest =>
   Object.fromEntries(FIELDS.map(({ key }) => [key, d[key]])) as unknown as IAiAlertSettingsRequest;
 
-/**
- * Ngưỡng cảnh báo trợ lý AI bất thường (TEST-232, trang Hệ thống → Cấu hình, chỉ admin). Job quét đọc lại cấu hình mỗi lần chạy
- * → lưu xong áp dụng ở lần quét kế tiếp. Chỉ cảnh báo, không tự chặn bot; "Bot gọi duyệt / từ chối đơn" luôn bật.
- */
 export function AiAlertSettingsCard() {
   const { data, isLoading, error } = useAiAlertSettings();
   const [f, setF] = useState<IAiAlertSettingsRequest>(EMPTY);

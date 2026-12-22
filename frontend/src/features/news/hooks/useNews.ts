@@ -2,7 +2,6 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteD
 import { newsApi, newsKeys } from '../api/news.api';
 import type { IComment, IFeed, IPost, IReactionSummary, ReactionType } from '../types/news.types';
 
-/** Feed cuộn vô hạn (con trỏ Seq). Bài ghim chỉ có ở trang đầu. */
 export const useFeed = (authorId?: string | null, mine?: boolean) =>
   useInfiniteQuery({
     queryKey: newsKeys.feed(authorId, mine),
@@ -14,7 +13,6 @@ export const useFeed = (authorId?: string | null, mine?: boolean) =>
 
 export const usePost = (id: string) => useQuery({ queryKey: newsKeys.post(id), queryFn: () => newsApi.post(id), retry: false });
 
-/** Badge "bài mới" ở sidebar: hỏi lại mỗi 60 giây. */
 export const useNewsUnseen = () => {
   const { data } = useQuery({ queryKey: newsKeys.unseen, queryFn: newsApi.unseen, staleTime: 30_000, refetchInterval: 60_000 });
   return data?.count ?? 0;
@@ -30,7 +28,6 @@ export const usePeople = (search: string, enabled = true) =>
 
 export const useDepartments = () => useQuery({ queryKey: newsKeys.departments, queryFn: newsApi.departments, staleTime: 5 * 60_000 });
 
-/** Sửa một bài trong mọi cache feed + cache bài lẻ (không phải tải lại cả feed). */
 export function patchPost(qc: QueryClient, id: string, fn: (p: IPost) => IPost) {
   qc.setQueriesData<InfiniteData<IFeed>>({ queryKey: ['news', 'feed'] }, (d) =>
     d && { ...d, pages: d.pages.map((pg) => ({ ...pg, pinned: pg.pinned.map((p) => (p.id === id ? fn(p) : p)), items: pg.items.map((p) => (p.id === id ? fn(p) : p)) })) });
@@ -65,7 +62,6 @@ export function useDeletePost() {
   return useMutation({ mutationFn: newsApi.remove, onSuccess: () => qc.invalidateQueries({ queryKey: ['news'] }) });
 }
 
-/** Ẩn / hiện / ghim / bỏ ghim (HR) — tải lại feed vì thứ tự và độ hiển thị đổi. */
 export function useModeratePost() {
   const qc = useQueryClient();
   const done = () => qc.invalidateQueries({ queryKey: ['news'] });
@@ -77,15 +73,12 @@ export function useModeratePost() {
   };
 }
 
-// ---------------- Bình luận ----------------
-
 export function useComments(postId: string, enabled: boolean) {
   return useInfiniteQuery({
     queryKey: newsKeys.comments(postId),
     enabled,
     initialPageParam: null as number | null,
     queryFn: ({ pageParam }) => newsApi.comments(postId, pageParam),
-    // Con trỏ = Seq của bình luận gốc cuối trang
     getNextPageParam: (last) => (last.hasMore ? last.items.filter((c) => !c.parentId).at(-1)?.seq ?? null : null),
     staleTime: 15_000,
   });
@@ -139,18 +132,15 @@ export const useReactors = (kind: 'posts' | 'comments', id: string, enabled: boo
 export const useViewers = (id: string, enabled: boolean) =>
   useQuery({ queryKey: newsKeys.viewers(id), queryFn: () => newsApi.viewers(id), enabled, staleTime: 15_000 });
 
-/** Đang ở trang Bảng tin: hỏi số bài mới mỗi 20 giây để hiện "N bài mới" (không cần tải lại trang). */
 export const useNewsUnseenLive = (enabled: boolean) => {
   const { data } = useQuery({ queryKey: newsKeys.unseen, queryFn: newsApi.unseen, enabled, refetchInterval: enabled ? 20_000 : false, refetchIntervalInBackground: false });
   return data?.count ?? 0;
 };
 
-// ---- "Đã xem": gom các bài hiện trên màn hình, gửi một lần mỗi 3 giây ----
 const viewQueue = new Set<string>();
 const viewSent = new Set<string>();
 let viewTimer: ReturnType<typeof setTimeout> | null = null;
 
-/** Ghi nhận bài đã hiện ≥ 1 giây (mỗi bài chỉ gửi một lần mỗi phiên trang). Lỗi bỏ qua — thống kê là phụ. */
 export function trackPostView(id: string) {
   if (viewSent.has(id)) return;
   viewSent.add(id);

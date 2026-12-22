@@ -2,7 +2,6 @@ using OfficeHub.Modules.Attendance.Domain;
 
 namespace OfficeHub.Modules.Attendance.Tests;
 
-/// <summary>Khung nhắc chấm công trên header (TEST-334).</summary>
 public class HeaderReminderRulesTests
 {
     private static readonly TimeZoneInfo Tz = TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh");
@@ -20,7 +19,6 @@ public class HeaderReminderRulesTests
 
     private static DateTimeOffset T(string hhmm) => TimesheetCalculator.At(Day, TimeOnly.Parse(hhmm), Tz);
 
-    /// <summary>punches: giờ chấm xen kẽ vào, ra, vào…</summary>
     private static HeaderReminder? Run(string now, Shift? shift, string[] punches, DayLeave? leave = null, bool holiday = false)
     {
         var events = punches.Select((p, i) => new Punch(T(p), i % 2 == 0 ? PunchType.In : PunchType.Out, WorkMode.Remote));

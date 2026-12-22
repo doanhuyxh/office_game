@@ -1,4 +1,3 @@
-// Cấu hình runner (agents.yaml): parseConfig, lightExecutor, isInside.
 import { describe, expect, test } from 'bun:test';
 import {
   agentWorkspaces,
@@ -36,7 +35,6 @@ describe('config', () => {
     const bases = (c: ReturnType<typeof parseConfig>) => c.agents.map((a) => a.projects.map((p) => p.baseBranch));
     const c = parseConfig(r);
     expect(bases(c)).toEqual([['developer'], ['main'], []]);
-    // hook của repo dùng chung chặn nhánh gốc của mọi agent có repo đó (agent mode none không tính)
     expect(repoBaseBranches(c, '/srv/agents/NV120/office_game')).toEqual(['developer', 'main']);
     r.runner.base_branch = 'release/2.0';
     expect(bases(parseConfig(r))).toEqual([['developer'], ['release/2.0'], []]);
@@ -45,7 +43,6 @@ describe('config', () => {
       x.agents[0].projects[0].base_branch = bad;
       expect(() => parseConfig(x)).toThrow('projects[0].base_branch phải là tên nhánh');
     }
-    // nhánh gốc đi theo dự án: khai ở cấp agent → lỗi kèm chỗ chuyển tới
     const old: any = baseRaw();
     old.agents[0].base_branch = 'developer';
     expect(() => parseConfig(old)).toThrow(
@@ -67,7 +64,6 @@ describe('config', () => {
     expect(first.projects[0]!.workspace).toEqual(worktree);
     const r: any = baseRaw();
     r.agents[0].workspace = { mode: 'in_place', allow_base_branch: true };
-    // workspace cấp agent là mặc định của mục projects không khai workspace
     expect(parseConfig(r).agents[0]!.projects[0]!.workspace).toEqual({
       mode: 'in_place',
       allowBaseBranch: true,
@@ -80,7 +76,6 @@ describe('config', () => {
     expect(() => parseConfig(r)).toThrow(ConfigError);
     r.agents[0].workspace = { mode: 'in_place', allow_env_files: 'yes' };
     expect(() => parseConfig(r)).toThrow(ConfigError);
-    // hai agent chung repo mà một bên in_place → lỗi
     r.agents[0].workspace = { mode: 'in_place' };
     r.agents.push({
       ...r.agents[0],
@@ -101,9 +96,8 @@ describe('config', () => {
     expect(a.workspace.mode).toBe('none');
     expect(a.projects).toEqual([]);
     expect(defaultWorkspace(a)).toEqual({ projectCode: '', repos: [], baseBranch: '', workspace: a.workspace });
-    // agent nghiệp vụ: mọi dự án dùng chung nơi làm không repo
     expect(workspaceFor(a, '01a1cb11-4644-716a-bf4d-8ab17b2f159b')!.workspace.mode).toBe('none');
-    raw.agents[0].repo = 'tuong/doi'; // không kiểm khi mode none
+    raw.agents[0].repo = 'tuong/doi';
     expect(parseConfig(raw).agents[0]!.projects).toEqual([]);
   });
 
@@ -198,7 +192,6 @@ describe('config', () => {
         },
       },
     ]);
-    // workspace cấp agent là mặc định của mục không khai
     r.agents[0].workspace = { mode: 'in_place', allow_base_branch: true };
     r.agents[0].projects[1] = { project: 'SHOP', repo: '/srv/agents/NV120/shop' };
     r.agents[0].projects[0].workspace = { mode: 'worktree' };
@@ -215,10 +208,10 @@ describe('config', () => {
     const a = parseConfig(r).agents[0]!;
     const SHOP = '01A1CB11-4644-716A-BF4D-000000000001',
       OTHER = '01a1cb11-4644-716a-bf4d-000000000002';
-    expect(workspaceFor(a, SHOP)).toBeNull(); // chưa đổi mã → id (chưa chạy doctor): mục chưa nhận việc
+    expect(workspaceFor(a, SHOP)).toBeNull();
     a.projects[0]!.projectId = SHOP.toLowerCase();
-    expect(workspaceFor(a, SHOP)).toBe(a.projects[0]!); // so id không phân biệt hoa thường
-    expect(workspaceFor(a, OTHER)).toBeNull(); // dự án không khai → không chạy trên máy này
+    expect(workspaceFor(a, SHOP)).toBe(a.projects[0]!);
+    expect(workspaceFor(a, OTHER)).toBeNull();
     a.projects[0]!.problem = 'repo lỗi';
     expect(workspaceFor(a, SHOP)).toBeNull();
   });
@@ -244,7 +237,6 @@ describe('config', () => {
     expect(bad([{ ...ok, base_branch: '--force' }])).toThrow('projects[0].base_branch phải là tên nhánh');
     expect(bad([{ ...ok, workspace: { mode: 'none' } }])).toThrow('mode none không dùng trong projects');
     expect(bad([{ ...ok, workspace: { mode: 'worktree', builtin_tools: true } }])).toThrow('builtin_tools chỉ dùng');
-    // agent nghiệp vụ (mode none) không khai được projects
     expect(bad([ok], { workspace: { mode: 'none' } })).toThrow('không khai được projects');
   });
 
@@ -252,13 +244,11 @@ describe('config', () => {
     const inPlace = { mode: 'in_place' };
     const shop = '/srv/agents/NV120/shop';
     const r: any = baseRaw();
-    // hai mục in_place cùng repo trong một agent
     r.agents[0].projects = [
       { project: 'A', repo: shop, workspace: inPlace },
       { project: 'B', repo: shop, workspace: inPlace },
     ];
     expect(() => parseConfig(r)).toThrow('NV120 (dự án A): workspace in_place nhưng repo /srv/agents/NV120/shop');
-    // mục in_place trùng repo một dự án của agent khác
     r.agents[0].projects = [{ project: 'A', repo: shop, workspace: inPlace }];
     r.agents.push({
       ...baseRaw().agents[0],
@@ -267,7 +257,6 @@ describe('config', () => {
       projects: [{ project: 'A', repo: shop }],
     });
     expect(() => parseConfig(r)).toThrow('dùng chung');
-    // worktree dùng chung repo thì được (mỗi việc một worktree)
     r.agents[0].projects = [{ project: 'A', repo: shop }];
     expect(parseConfig(r).agents).toHaveLength(2);
   });
@@ -284,7 +273,7 @@ describe('config', () => {
       ...baseRaw().agents[0],
       employee_code: 'NV121',
       telegram_bot: 'Agent_Dev02_Bot',
-      projects: [{ project: 'SHOP', repo: shared }], // runner.base_branch: main
+      projects: [{ project: 'SHOP', repo: shared }],
     });
     const c = parseConfig(r);
     expect(repoBaseBranches(c, shared)).toEqual(['developer', 'main', 'release/2.0']);
@@ -313,10 +302,8 @@ describe('config', () => {
     ]);
     expect(shop.baseBranch).toBe('develop');
     expect(multiRepo(shop)).toBe(true);
-    // hook của từng repo chặn nhánh gốc theo path
     expect(repoBaseBranches(c, '/srv/agents/NV120/shop-fe')).toEqual(['develop']);
     expect(repoBaseBranches(c, '/srv/agents/NV120/khac')).toEqual([]);
-    // repo đơn (cấu hình cũ) → một mục, tên = tên thư mục, không phải dự án nhiều repo
     const single = parseConfig(baseRaw()).agents[0]!.projects[0]!;
     expect(single.repos).toEqual([{ name: 'office_game', path: '/srv/agents/NV120/office_game' }]);
     expect(multiRepo(single)).toBe(false);

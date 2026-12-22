@@ -10,43 +10,20 @@ import { buildWorld, textTexture } from './world';
 import { loadFurnitureModels } from './models';
 import { voiceChannelAt, type VoiceChannelInfo } from './voiceChannel';
 
-/**
- * Engine văn phòng 3D (Three.js thuần, không phụ thuộc React — React chỉ vẽ HUD trong OfficeView).
- *  - Camera chéo cố định, xoay từng 90° (Q / R), cuộn để zoom.
- *  - WASD / mũi tên: đi theo hướng màn hình, trượt theo tường (lưới va chạm NavGrid — giống server).
- *  - Bấm chuột lên sàn: tự tìm đường (A*). Bấm vào ghế: đi tới rồi ngồi.
- *  - `toggleSit()` (phím E ở OfficeView): ngồi ghế gần nhất còn trống / đứng dậy.
- */
-const SPEED = 4.2; // m/s — server cho tối đa 7 m/s
-const RADIUS = 0.22; // bán kính va chạm của avatar
+const SPEED = 4.2;
+const RADIUS = 0.22;
 const SEAT_REACH = 1.2;
 const ACTION_REACH = 1.8;
-/** Khoảng đứng cách người khi "Đi tới" từ khung chat (m). */
 const NEAR_GAP = 1;
-/**
- * Phím bấm trong các vùng này không dành cho văn phòng (đi, E, M, Q, R): hộp thoại, menu (… của tin nhắn), danh sách gợi ý (@nhắc)
- * — cùng với ô nhập / textarea / contentEditable. Dùng chung cho `OfficeScene` và phím tắt HUD (`office-view`).
- */
 export const TYPING_SCOPES = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
-/** Đồ vật có `interact` mà HUD xử lý (tủ hồ sơ, kệ thư viện, màn hình phòng, bảng tin) → onNearAction(`interact:<id>`). */
 const HANDLED_INTERACTS = new Set(['documents', 'library', 'screen', 'notices']);
 const INTERACTIVE = OFFICE_MAP.objects.filter((o) => o.action || (o.interact && HANDLED_INTERACTS.has(o.interact)));
-/**
- * Vùng bấm vào avatar (TEST-97 bot, TEST-127 mọi người): trục từ chân tới đỉnh nhãn tên (m) + nửa bề ngang thân (m) chiếu lên màn hình;
- * không nhỏ hơn 18 px (chuột) / 28 px (chạm) để bấm trúng được cả khi thu nhỏ hết cỡ (zoom 40: 0,45 m ≈ 12 px).
- */
 const HIT_HEIGHT = 2.1, HIT_RADIUS = 0.45, HIT_MIN_PX = 18, HIT_MIN_TOUCH_PX = 28;
 const _p = new THREE.Vector3(), _p2 = new THREE.Vector3();
-/**
- * Đo FPS thật (TEST-176): đếm khung đã render trong mỗi cửa sổ ~0,5 s rồi mới báo `onFps` (không báo từng khung → HUD không setState mỗi khung).
- * Hai khung cách nhau quá `FPS_GAP_MS` (tab ẩn / rAF dừng) → bỏ cửa sổ đang đo, đo lại từ đầu.
- */
 const FPS_WINDOW_MS = 500, FPS_GAP_MS = 1000;
-/** Số liệu FPS gửi cho HUD: fps = khung / giây trung bình cửa sổ vừa đo, ms = thời gian trung bình một khung. */
 export interface FpsStats { fps: number; ms: number }
 
 type Other = { avatar: Avatar; tx: number; tz: number; tr: number; name: string; alert: AlertKind | null };
-/** others[].bot = avatar bot; alert = bot cần chú ý (TEST-122) — bản đồ nhỏ tô màu theo đó. */
 export interface MinimapSnapshot {
   me: { x: number; z: number; r: number } | null;
   others: { x: number; z: number; name: string; anim: number; bot: boolean; alert: AlertKind | null }[];
@@ -60,22 +37,18 @@ export class OfficeScene {
   private camera = new THREE.PerspectiveCamera(40, 1, 0.1, 300);
   private clock = new THREE.Clock();
   private keys = new Set<string>();
-  /** Joystick cảm ứng (điện thoại): x phải +, y xuống + (giống S), độ lớn 0..1. */
   private stick = { x: 0, y: 0 };
   private others = new Map<string, Other>();
   private me: Avatar | null = null;
   private raf = 0;
   private disposed = false;
-  /** Số loại đồ đạc đang dùng model GLB (0 = khối dựng tay) — để test / chẩn đoán. */
   furnitureModels = 0;
   private sendAcc = 0;
   private path: [number, number][] = [];
   private sitOnArrive: SitSpot | null = null;
   private seat: SitSpot | null = null;
-  /** Bàn làm việc + ghế / ghế lười / sofa trong objects (sitSpots.ts). */
   private readonly spots = buildSitSpots(OFFICE_MAP);
   private marker: THREE.Mesh;
-  // Camera: góc phương vị (bội số 90°), khoảng cách, góc ngẩng
   private azimuthStep = 0;
   private azimuth = 0;
   private distance = 17;
@@ -89,27 +62,15 @@ export class OfficeScene {
   onMove?: (x: number, z: number, r: number, anim: number) => void;
   onZone?: (zone: string | null) => void;
   private lastZone: string | null = null;
-  /** Đứng gần đồ vật có hành động: máy chấm công → "attendance.checkin"; đồ vật tương tác (tủ hồ sơ…) → "interact:<id object>"; đi xa → null. */
   onNearAction?: (action: string | null) => void;
   private lastAction: string | null = null;
-  /** Ghế gần nhất có thể ngồi (hoặc ghế đang ngồi, kèm `sitting`). */
   onSeat?: (info: { seat: SitSpot; sitting: boolean } | null) => void;
   private lastSeatKey = '';
-  /** Thông báo ngắn cho HUD (vd "Ghế đã có người ngồi"). */
   onHint?: (text: string) => void;
-  /** Kênh voice tại vị trí của mình đổi (đi qua cửa phòng có tường). */
   onVoiceChannel?: (ch: VoiceChannelInfo) => void;
   private lastVoice = '';
-  /**
-   * Bấm / chạm vào avatar người khác (TEST-127; trước là chỉ bot — TEST-97) → HUD mở menu nhỏ cạnh avatar (Nhắn tin riêng / Đi tới cạnh /
-   * Xem bot đang làm gì); KHÔNG đi bộ tới chỗ đó. Bấm sàn / ghế giữ hành vi cũ. Không gán → bấm avatar = bấm sàn (và không đổi con trỏ).
-   * `bot` = avatar bot (người thật cùng tài khoản bot là avatar người → false). Avatar của chính mình không bấm được.
-   */
   onAvatarClick?: (hit: { id: string; bot: boolean }) => void;
   private hoverAvatar = false;
-  /**
-   * FPS thật đang render (TEST-176), gọi mỗi ~0,5 s; `null` = chưa có số / tab vừa bị ẩn (đang đo lại). Gán `undefined` = không đo.
-   */
   onFps?: (stats: FpsStats | null) => void;
   private fpsStart = 0;
   private fpsLast = 0;
@@ -125,7 +86,6 @@ export class OfficeScene {
     this.scene.background = new THREE.Color(P.sky);
     this.scene.fog = new THREE.Fog(P.sky, 45, 90);
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0xb8c2cc, 2.0));
-    // Nắng + khung bóng đổ ±16 × ±12 m đi theo người chơi (sàn 68 × 30 m quá lớn cho một khung bóng cố định)
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -134,7 +94,6 @@ export class OfficeScene {
     this.sun = sun;
     this.moveSun();
     this.scene.add(sun, sun.target);
-    // Hiện ngay bằng khối dựng tay; có model GLB (public/models/furniture) thì thay khi tải xong.
     let world = buildWorld(OFFICE_MAP);
     this.scene.add(world);
     void loadFurnitureModels().then((models) => {
@@ -168,8 +127,6 @@ export class OfficeScene {
     this.loop();
   }
 
-  // ---------- người chơi ----------
-
   spawnMe(id: string, name: string, x: number, z: number, look?: AvatarLook) {
     if (!this.me) {
       this.me = new Avatar(id, name, true, look);
@@ -186,8 +143,6 @@ export class OfficeScene {
     if (this.me) this.me.anim = ANIM.idle;
   }
 
-  /** `bot` = avatar bot (ngồi yên ở bàn, nhãn AI); `status` = đang làm gì (bot) — undefined = giữ nguyên. */
-  /** `alert` = bot cần chú ý (TEST-122) — undefined = giữ nguyên (avatar dựng lại vẫn giữ). */
   upsertOther(id: string, name: string, x: number, z: number, r: number, anim = 0, look?: AvatarLook, bot = false, status?: string | null,
     alert?: AlertKind | null) {
     const prevAlert = this.others.get(id)?.alert ?? null;
@@ -207,7 +162,6 @@ export class OfficeScene {
     o.avatar.setAlert(o.alert);
   }
 
-  /** Bot của tài khoản `id` cần chú ý (BotAlert, TEST-122) — như `setStatus`: avatar bot hoặc avatar người thật cùng tài khoản (kể cả mình). */
   setAlert(id: string, kind: AlertKind | null) {
     if (this.me?.id === id) return this.me.setAlert(kind);
     const o = this.others.get(id);
@@ -216,7 +170,6 @@ export class OfficeScene {
     o.avatar.setAlert(kind);
   }
 
-  /** Đi bộ tới cạnh người / bot `id` (bảng bot cần chú ý). Trả false khi không còn trong văn phòng. */
   walkToPlayer(id: string): boolean {
     const p = this.positionOf(id);
     if (!p) return false;
@@ -224,21 +177,16 @@ export class OfficeScene {
     return true;
   }
 
-  /**
-   * Đi bộ tới ô trống cạnh người `id` (nút "Đi tới" ở khung chat 1-1 — TEST-126): đích lùi ~1 m về phía mình để không giẫm lên họ,
-   * tìm đường tự lấy ô đi được gần nhất; không có đường → `onHint` "Không có đường tới chỗ đó". Trả false khi họ không còn trong văn phòng.
-   */
   walkNear(id: string): boolean {
     const p = this.positionOf(id), me = this.myPosition();
     if (!p) return false;
     if (!me) return this.walkToPlayer(id);
     const dx = me.x - p.x, dz = me.z - p.z, d = Math.hypot(dx, dz);
-    if (d < 1.2) return true; // đã đứng cạnh
+    if (d < 1.2) return true;
     this.walkTo(p.x + (dx / d) * NEAR_GAP, p.z + (dz / d) * NEAR_GAP);
     return true;
   }
 
-  /** Bot của tài khoản `id` đang làm gì (BotStatus) — gắn lên avatar bot hoặc avatar người thật (kể cả mình). */
   setStatus(id: string, text: string | null) {
     if (this.me?.id === id) this.me.setStatus(text);
     else this.others.get(id)?.avatar.setStatus(text);
@@ -251,13 +199,11 @@ export class OfficeScene {
     o.avatar.anim = anim as AnimCode;
   }
 
-  /** Đổi nhân vật của một người (mình hoặc người khác) — sự kiện LookChanged / vừa lưu ở editor. */
   setLook(id: string, look: AvatarLook) {
     if (this.me?.id === id) this.me.setLook(look);
     else this.others.get(id)?.avatar.setLook(look);
   }
 
-  /** Đổi nhãn tên của một người (mình hoặc người khác) — sự kiện NameChanged (HR sửa họ tên). */
   setName(id: string, name: string) {
     if (this.me?.id === id) this.me.setName(name);
     else {
@@ -276,7 +222,6 @@ export class OfficeScene {
     this.others.delete(id);
   }
 
-  /** Đi tới điểm (x, z) bằng tìm đường (bản đồ nhỏ / bấm chuột). */
   walkTo(x: number, z: number, sitAt: SitSpot | null = null) {
     if (!this.me) return;
     this.standUp();
@@ -288,8 +233,6 @@ export class OfficeScene {
     this.marker.position.set(tx, 0.03, tz);
     this.marker.visible = true;
   }
-
-  // ---------- ngồi ----------
 
   private seatTaken(s: SitSpot) {
     for (const o of this.others.values()) if (o.avatar.anim === ANIM.sit && Math.hypot(o.tx - s.x, o.tz - s.z) < 0.15) return true;
@@ -317,7 +260,6 @@ export class OfficeScene {
     this.sendNow();
   }
 
-  /** Đứng dậy: bước ra ô trống gần nhất (ghế có thể chạm cạnh bàn). */
   private standUp() {
     if (!this.me || !this.seat) return;
     const p = this.me.root.position;
@@ -328,7 +270,6 @@ export class OfficeScene {
     this.sendNow();
   }
 
-  /** Phím E: đang ngồi → đứng; đứng gần ghế trống → ngồi. Trả false nếu không có gì để làm. */
   toggleSit(): boolean {
     if (!this.me) return false;
     if (this.seat) { this.standUp(); return true; }
@@ -349,7 +290,6 @@ export class OfficeScene {
     };
   }
 
-  /** Vị trí của mình / người khác (cho voice theo khoảng cách). */
   myPosition() {
     const p = this.me?.root.position;
     return p ? { x: p.x, z: p.z } : null;
@@ -359,23 +299,16 @@ export class OfficeScene {
     return o ? { x: o.avatar.root.position.x, z: o.avatar.root.position.z } : null;
   }
 
-  /** Tên + vị trí của một bot đang hiện trong văn phòng (null = không có / là người thật). */
   botInfo(id: string) {
     const o = this.others.get(id);
     return o?.avatar.bot ? { name: o.name, x: o.avatar.root.position.x, z: o.avatar.root.position.z } : null;
   }
 
-  /** Tên, bot hay người, bong bóng "đang làm gì" của một avatar người khác (menu bấm nhân vật — TEST-127); null = không còn trong văn phòng. */
   avatarInfo(id: string) {
     const o = this.others.get(id);
     return o ? { name: o.name, bot: o.avatar.bot, status: o.avatar.statusLine } : null;
   }
 
-  /**
-   * Avatar người khác dưới điểm (clientX, clientY) của canvas (TEST-127, tổng quát từ `botAt` TEST-97): chiếu trục chân → đỉnh nhãn của
-   * từng avatar lên màn hình, trúng khi cách trục ≤ nửa bề ngang thân (co theo zoom) nhưng không dưới 18 px chuột / 28 px chạm. Nhiều avatar
-   * chồng nhau → avatar gần camera nhất. Không gồm avatar của mình. Dùng ma trận camera của khung hình vừa vẽ.
-   */
   avatarAt(clientX: number, clientY: number, touch = false): { id: string; bot: boolean } | null {
     const rect = this.renderer.domElement.getBoundingClientRect();
     const px = clientX - rect.left, py = clientY - rect.top, minR = touch ? HIT_MIN_TOUCH_PX : HIT_MIN_PX;
@@ -391,16 +324,11 @@ export class OfficeScene {
     return best ? { id: best.id, bot: best.bot } : null;
   }
 
-  /** Bot dưới điểm (clientX, clientY) — giữ cho script e2e cũ; HUD dùng `avatarAt`. */
   botAt(clientX: number, clientY: number, touch = false): string | null {
     const hit = this.avatarAt(clientX, clientY, touch);
     return hit?.bot ? hit.id : null;
   }
 
-  /**
-   * Toạ độ màn hình (client px) của avatar `id` để neo menu (TEST-127): đỉnh nhãn tên + chân + nửa bề ngang thân. null = không còn trong
-   * văn phòng, sau lưng camera hoặc ra khỏi khung canvas (menu tự đóng).
-   */
   screenAnchor(id: string): { x: number; top: number; bottom: number; half: number } | null {
     const o = this.others.get(id);
     if (!o) return null;
@@ -413,10 +341,8 @@ export class OfficeScene {
     return { x: rect.left + (fx + hx) / 2, top: rect.top + Math.min(fy, hy), bottom: rect.top + Math.max(fy, hy), half };
   }
 
-  /** Trục chân → đỉnh nhãn của avatar chiếu lên canvas (px trong rect) + độ sâu NDC của chân; null = sau lưng camera. */
   private projectAxis(o: Other, rect: DOMRect) {
     const p = o.avatar.root.position;
-    // Sau lưng camera → bỏ (project() sẽ lật điểm ra phía trước)
     if (_p.set(p.x, HIT_HEIGHT / 2, p.z).applyMatrix4(this.camera.matrixWorldInverse).z >= 0) return null;
     const foot = _p.set(p.x, 0, p.z).project(this.camera), head = _p2.set(p.x, HIT_HEIGHT, p.z).project(this.camera);
     return {
@@ -425,7 +351,6 @@ export class OfficeScene {
     };
   }
 
-  /** Người đang nói (identity LiveKit = id người chơi) → vòng xanh dưới chân. */
   setSpeaking(ids: Set<string>) {
     if (this.me) this.me.speaking = ids.has(this.me.id);
     for (const [id, o] of this.others) o.avatar.speaking = ids.has(id);
@@ -433,11 +358,6 @@ export class OfficeScene {
 
   private roomSigns = new Map<string, THREE.Sprite>();
 
-  /**
-   * Bảng trạng thái nhỏ ngay phía trên cửa phòng họp (TEST-87): "Đang họp · đến 15:00" (đỏ) / "Trống · 14:00 kế tiếp" (xám); null = gỡ bảng.
-   * Dữ liệu từ /api/meetings/bookings/now (OfficeView hỏi lại mỗi phút). Vẽ có depthTest → người đứng trước che bảng,
-   * renderOrder thấp hơn nhãn tên / bong bóng (10) → không đè lên avatar.
-   */
   setRoomStatus(roomId: string, text: string | null, busy: boolean) {
     const old = this.roomSigns.get(roomId);
     if (old) {
@@ -458,30 +378,23 @@ export class OfficeScene {
     const { x, z } = doorSignSpot(room);
     sprite.position.set(x, 2.5, z);
     sprite.renderOrder = 5;
-    sprite.name = label; // e2e room-sign-e2e.ts đọc chữ đang treo
+    sprite.name = label;
     this.scene.add(sprite);
     this.roomSigns.set(roomId, sprite);
   }
 
-  /** Xoay camera 90° (dir = 1 / -1). */
   rotateCamera(dir: 1 | -1) { this.azimuthStep += dir; }
 
-  /** Joystick ảo (OfficeView → Joystick). (0, 0) = thả tay. */
   setStick(x: number, y: number) { this.stick = { x, y }; }
 
-  /** Phóng to (-1) / thu nhỏ (1) — nút trên màn hình cảm ứng (máy tính dùng cuộn chuột). */
   zoom(dir: 1 | -1) { this.distance = THREE.MathUtils.clamp(this.distance * (1 + dir * 0.15), 8, 40); }
 
-  /** Đặt nắng lệch đông-nam so với điểm camera đang nhìn → bóng luôn có quanh người chơi. */
   private moveSun() {
     const t = this.camTarget;
     this.sun.position.set(t.x + 8, 18, t.z + 10);
     this.sun.target.position.set(t.x, 0, t.z);
   }
 
-  // ---------- input ----------
-
-  /** Đang gõ chữ hoặc thao tác trong hộp thoại / sheet (kho tài liệu…) → không điều khiển nhân vật. */
   private isTyping = (e: Event) => {
     const t = e.target as HTMLElement | null;
     return ['INPUT', 'TEXTAREA', 'SELECT'].includes(t?.tagName ?? '') || !!t?.isContentEditable || !!t?.closest?.(TYPING_SCOPES);
@@ -504,18 +417,15 @@ export class OfficeScene {
     const d = this.downAt;
     this.downAt = null;
     if (!d || e.button !== 0 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) return;
-    // Bấm / chạm vào avatar người khác → HUD mở menu nhân vật, không đi bộ (TEST-127); sàn / ghế giữ hành vi cũ
     const avatar = this.onAvatarClick ? this.avatarAt(e.clientX, e.clientY, e.pointerType === 'touch') : null;
     if (avatar) return this.onAvatarClick!(avatar);
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.ray.setFromCamera(new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1), this.camera);
     const hit = this.ray.ray.intersectPlane(this.groundPlane, new THREE.Vector3());
     if (!hit) return;
-    // Bấm sát một ghế → đi tới cạnh ghế rồi ngồi
     const seat = this.nearestSeat(hit.x, hit.z, 0.45);
     this.walkTo(hit.x, hit.z, seat);
   };
-  /** Rê chuột lên avatar người khác → con trỏ bàn tay (chỉ chuột; cảm ứng không có hover). */
   private pointerMove = (e: PointerEvent) => {
     if (e.pointerType !== 'mouse') return;
     const over = !!this.onAvatarClick && this.avatarAt(e.clientX, e.clientY) !== null;
@@ -539,8 +449,6 @@ export class OfficeScene {
     this.sendAcc = 1;
   }
 
-  // ---------- vòng lặp ----------
-
   private tryMove(dx: number, dz: number) {
     const p = this.me!.root.position;
     let moved = false;
@@ -557,7 +465,7 @@ export class OfficeScene {
     if (this.me) {
       const me = this.me, p = me.root.position, k = this.keys;
       const st = this.stick, stickLen = Math.hypot(st.x, st.y);
-      const useStick = stickLen > 0.15; // vùng chết: chạm nhẹ không làm nhân vật trôi
+      const useStick = stickLen > 0.15;
       const ix = useStick ? st.x : (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0);
       const iz = useStick ? st.y : (k.has('s') || k.has('arrowdown') ? 1 : 0) - (k.has('w') || k.has('arrowup') ? 1 : 0);
       const speedScale = useStick ? Math.min(1, stickLen) : 1;
@@ -566,7 +474,6 @@ export class OfficeScene {
         this.path = [];
         this.marker.visible = false;
         this.standUp();
-        // Đổi hướng phím theo góc camera: "W" luôn là đi lên màn hình
         const len = Math.hypot(ix, iz), c = Math.cos(this.azimuth), s = Math.sin(this.azimuth);
         const dx = ((ix * c + iz * s) / len) * SPEED * speedScale * dt, dz = ((-ix * s + iz * c) / len) * SPEED * speedScale * dt;
         walking = this.tryMove(dx, dz);
@@ -629,7 +536,6 @@ export class OfficeScene {
     this.countFrame();
   };
 
-  /** Đếm khung vừa render; đủ cửa sổ đo → báo `onFps`. Không có người nghe thì bỏ qua (không tốn gì). */
   private countFrame() {
     if (!this.onFps) { this.fpsStart = 0; return; }
     const now = performance.now();
@@ -648,7 +554,6 @@ export class OfficeScene {
     this.fpsLast = now;
   }
 
-  /** Tab bị ẩn → rAF dừng: xoá số cũ (HUD không hiện số sai), quay lại thì đo từ đầu. */
   private visibility = () => {
     if (!document.hidden) return;
     this.fpsStart = 0;
@@ -678,14 +583,12 @@ export class OfficeScene {
   }
 }
 
-/** Khoảng cách (px) từ điểm (px, py) tới đoạn thẳng A–B trên màn hình. */
 function distToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number) {
   const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
   const t = l2 ? THREE.MathUtils.clamp(((px - ax) * dx + (py - ay) * dy) / l2, 0, 1) : 0;
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
-/** Giải phóng geometry / material của một cây đối tượng (bỏ qua model GLB dùng chung — được giữ trong cache models). */
 function disposeMeshes(root: THREE.Object3D) {
   root.traverse((o) => {
     if (o.name === 'glb') return;
@@ -697,10 +600,6 @@ function disposeMeshes(root: THREE.Object3D) {
   });
 }
 
-/**
- * Chỗ treo bảng trạng thái phòng: giữa cửa đầu tiên trên bản đồ, lệch 0,15 m ra phía hành lang (trên khung kính 2,2 m).
- * Phòng không có dữ liệu cửa → giữa cạnh nam (lối vào mặc định của mặt bằng), không treo giữa phòng.
- */
 function doorSignSpot(room: Room): { x: number; z: number } {
   const d = room.doors?.[0] ?? { side: 's' as const, at: (room.x1 - room.x0) / 2, w: 0 };
   const mid = d.at + d.w / 2, out = 0.15;

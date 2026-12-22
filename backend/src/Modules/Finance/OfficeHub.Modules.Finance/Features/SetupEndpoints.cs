@@ -20,7 +20,6 @@ public sealed record AccountDto(Guid Id, string Name, AccountKind Kind, string? 
 public sealed record UpsertAccount(string Name, AccountKind Kind, string? BankName, string? Last4, long OpeningBalance, DateOnly OpeningDate, bool IsActive = true, int SortOrder = 0);
 public sealed record LockDto(DateOnly? LockedThrough);
 
-/// <summary>Cấu hình sổ: mảng kinh doanh, quỹ / tài khoản, danh mục, khoá sổ. Đọc danh mục + mảng: ai cũng được (form đề nghị chi cần); còn lại cần quyền tài chính.</summary>
 internal static class SetupEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -38,7 +37,6 @@ internal static class SetupEndpoints
         g.MapPut("/lock", SetLockAsync).RequireFinance(FinancePermission.Admin);
     }
 
-    // ---------- Mảng kinh doanh ----------
     private static async Task<Ok<List<LineDto>>> ListLinesAsync(FinanceDbContext db, CancellationToken ct) =>
         TypedResults.Ok(await db.Lines.AsNoTracking().OrderBy(x => x.SortOrder).ThenBy(x => x.Name)
             .Select(x => new LineDto(x.Id, x.Code, x.Name, x.SortOrder, x.IsActive)).ToListAsync(ct));
@@ -72,7 +70,6 @@ internal static class SetupEndpoints
         return TypedResults.NoContent();
     }
 
-    // ---------- Danh mục ----------
     private static async Task<Ok<List<CategoryDto>>> ListCategoriesAsync(FinanceDbContext db, CancellationToken ct) =>
         TypedResults.Ok(await db.Categories.AsNoTracking().OrderBy(x => x.Kind).ThenBy(x => x.SortOrder).ThenBy(x => x.Name)
             .Select(x => new CategoryDto(x.Id, x.Name, x.Kind, x.SortOrder, x.IsActive)).ToListAsync(ct));
@@ -108,7 +105,6 @@ internal static class SetupEndpoints
         return TypedResults.NoContent();
     }
 
-    // ---------- Quỹ / tài khoản ----------
     private static async Task<Ok<List<AccountDto>>> ListAccountsAsync(FinanceDbContext db, CancellationToken ct) =>
         TypedResults.Ok(await FinanceQueries.AccountsAsync(db, ct));
 
@@ -143,7 +139,6 @@ internal static class SetupEndpoints
         var v = ValidateAccount(r);
         if (!string.IsNullOrWhiteSpace(r.Name) && await db.Accounts.AnyAsync(a => a.Name == r.Name.Trim() && a.Id != id, ct)) v.Add("name", "Tên quỹ / tài khoản đã tồn tại");
         if (v.Failed) return v.Problem();
-        // Số dư đầu kỳ chỉ sửa được khi quỹ chưa có giao dịch — đổi sau sẽ làm lệch mọi số dư đã báo cáo.
         if ((x.OpeningBalance != r.OpeningBalance || x.OpeningDate != r.OpeningDate)
             && await db.Entries.AnyAsync(e => e.AccountId == id || e.ToAccountId == id, ct))
             return Problems.Conflict("Quỹ đã có giao dịch, không sửa được số dư đầu kỳ / ngày đầu kỳ. Hãy ghi một giao dịch điều chỉnh.");
@@ -153,7 +148,6 @@ internal static class SetupEndpoints
         return TypedResults.NoContent();
     }
 
-    // ---------- Khoá sổ ----------
     private static async Task<Ok<LockDto>> GetLockAsync(FinanceDbContext db, CancellationToken ct) =>
         TypedResults.Ok(new LockDto((await db.Settings.AsNoTracking().FirstOrDefaultAsync(ct))?.LockedThrough));
 

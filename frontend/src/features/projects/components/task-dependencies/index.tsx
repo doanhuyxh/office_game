@@ -13,13 +13,8 @@ import { useProjectMutation, useTasks } from '../../hooks/useProjects';
 import type { ITask, ITaskColumn, ITaskRef } from '../../types/project.types';
 
 const MAX_DEPENDENCIES = 10;
-/** Số gợi ý mỗi lần hiện / "Xem thêm". */
 const STEP = 15;
 
-/**
- * Thứ tự cột trong gợi ý: việc đang làm → cần làm → chờ review (nhận theo tên cột, không dấu), các cột chưa xong khác
- * theo vị trí gần cột hoàn thành trước (vd Lưu trữ → Không làm); cột hoàn thành cuối cùng (chỉ hiện khi bật "Hiện cả việc đã xong").
- */
 const NAME_RANK: [RegExp, number][] = [
   [/dang lam|doing|in progress|dang xu ly|dang thuc hien/, 0],
   [/can lam|to ?do|viec moi|backlog moi/, 1],
@@ -29,7 +24,6 @@ function columnRank(columns: ITaskColumn[]): Map<string, number> {
   const rank = new Map<string, number>();
   for (const c of columns) {
     const byName = c.isDone ? undefined : NAME_RANK.find(([re]) => re.test(fold(c.name)))?.[1];
-    // 0–2: theo tên; 100+: cột chưa xong khác, vị trí cao (gần cột xong) trước; 1000+: cột hoàn thành.
     rank.set(c.id, byName ?? (c.isDone ? 1000 + c.position : 100 + (1000 - c.position)));
   }
   return rank;
@@ -38,7 +32,6 @@ function columnRank(columns: ITaskColumn[]): Map<string, number> {
 function RefLine({ r, onRemove, removing, busy }: { r: ITaskRef; onRemove?: () => void; removing?: boolean; busy?: boolean }) {
   return (
     <li className="flex items-center gap-2 text-sm">
-      {/* TEST-199: "đủ" (ready) = đã xong hoặc đã tới cột "Việc sau được bắt đầu từ cột này"; client cũ không có ready → theo done */}
       {(r.ready ?? r.done) ? <CheckCircle2 className={cn('size-4 shrink-0', r.done ? 'text-success' : 'text-info')} /> : <CircleDashed className="size-4 shrink-0 text-warning" />}
       <span className="font-mono text-xs text-muted-foreground">{r.code}</span>
       <span className={r.done ? 'text-muted-foreground line-through' : ''}>{r.title}</span>
@@ -50,12 +43,6 @@ function RefLine({ r, onRemove, removing, busy }: { r: ITaskRef; onRemove?: () =
   );
 }
 
-/**
- * Việc phải chờ (đủ hết — xong hoặc tới cột "Việc sau được bắt đầu từ cột này", TEST-199 — → người làm nhận thông báo "Sẵn sàng", kể cả bot qua webhook) + việc đang chờ việc này.
- * Ô "Thêm việc phải xong trước" kiểu tìm rồi chọn (TEST-133): gợi ý việc chưa xong (đang làm → cần làm → chờ review → khác, mới nhất trước),
- * gõ mã / tên không dấu (khớp mã xếp trước), 15 dòng + "Xem thêm", không dùng thanh phân trang bảng. Cả dòng là nút, chỉ dòng được bấm xoay;
- * ↑ ↓ Enter, Esc xoá ô tìm. `useTasks` đã tải đủ việc cho kanban nên lọc / sắp ở FE; back-end chặn vòng, việc ngoài dự án, quá 10.
- */
 export function TaskDependencies({ projectId, taskId, dependsOn, blocks, canWork, columns }: {
   projectId: string; taskId: string; dependsOn: ITaskRef[]; blocks: ITaskRef[]; canWork: boolean; columns: ITaskColumn[];
 }) {
@@ -86,7 +73,6 @@ export function TaskDependencies({ projectId, taskId, dependsOn, blocks, canWork
     const byColumn = (a: ITask, b: ITask) =>
       (rank.get(a.columnId) ?? 500) - (rank.get(b.columnId) ?? 500) || b.createdAt.localeCompare(a.createdAt);
     if (!kw) return { candidates: cands, matches: [...pool].sort(byColumn) };
-    // Khớp mã trước (đúng mã → đầu mã), rồi khớp tên.
     const score = (t: ITask) => {
       const code = fold(t.code);
       if (code === kw) return 0;
@@ -97,8 +83,6 @@ export function TaskDependencies({ projectId, taskId, dependsOn, blocks, canWork
     const scored = pool.map((t) => ({ t, s: score(t) })).filter((x) => x.s >= 0);
     scored.sort((a, b) => a.s - b.s || byColumn(a.t, b.t));
     return { candidates: cands, matches: scored.map((x) => x.t) };
-    // current: mảng mới mỗi lần render — so theo nội dung
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tasksQuery.data, columns, taskId, current.join(','), q, showDone]);
 
   const shown = matches.slice(0, limit);
@@ -120,7 +104,7 @@ export function TaskDependencies({ projectId, taskId, dependsOn, blocks, canWork
     if (e.key === 'ArrowDown' && shown.length) { e.preventDefault(); const i = (idx + 1) % shown.length; setActive(i); scrollTo(i); }
     else if (e.key === 'ArrowUp' && shown.length) { e.preventDefault(); const i = (idx - 1 + shown.length) % shown.length; setActive(i); scrollTo(i); }
     else if (e.key === 'Enter') {
-      e.preventDefault(); // nằm trong form của hộp thoại việc: Enter không được lưu + đóng
+      e.preventDefault();
       if (shown[idx]) add(shown[idx]);
     }
   };

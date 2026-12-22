@@ -35,10 +35,8 @@ import { Git } from './workspace';
 
 export { RunnerStopped } from './core/session';
 
-/** Số giai đoạn `start` in ra log (`khởi động n/6`). */
 const STARTUP_PHASES = 6;
 
-/** Kết quả một lần đồng bộ việc đang giao của một agent ({@link Runner.syncTasks}) — số việc theo từng nhóm. */
 export interface SyncResult {
   open: number;
   queued: number;
@@ -53,34 +51,20 @@ export interface SyncResult {
   overLimit: number;
 }
 
-/**
- * Bộ điều phối: Listener (Telegram) → nhận tin (validator + handler của loại job hỏi lại OfficeHub) → Store (hàng đợi + khoá job) →
- * Scheduler → handler chạy job (workspace → phiên CLI → đẩy sản phẩm + bình luận). Lớp này chỉ nối dây: mỗi loại job ở `jobs/`,
- * mỗi mode workspace ở `workspace/`, vòng đời phiên CLI ở `core/session.ts`, kiểm tra agent ở `doctor/`.
- */
 export class Runner {
   readonly agents = new Map<string, AgentState>();
   private readonly abort = new AbortController();
   private readonly running = new Map<number, AbortController>();
-  /** Job người dùng bấm "Dừng" trên giao diện web (TEST-296): phiên bị huỷ → job kết thúc `skipped`, không về hàng đợi. */
   private readonly stopRequested = new Set<number>();
-  /** Tạm dừng nhận job mới (giao diện web): phiên đang chạy làm nốt, hàng đợi giữ nguyên. */
   paused = false;
-  /** Lúc `start` xong khởi động (đang nhận việc); chưa có = runner chưa chạy (lệnh `ui`, `doctor`…). */
   startedAt?: string;
   private usageTimer?: ReturnType<typeof setInterval>;
   private cleanupTimer?: ReturnType<typeof setInterval>;
-  /** Lượt dọn đang chạy — nhịp tới khi lượt trước chưa xong thì bỏ. */
   private cleaning = false;
-  /** Việc đã sang Xong nhưng lúc nhận tin còn job của khoá đó (`<mã NV>\n<id việc>`) → dọn khi job xong (TEST-247). */
   private readonly cleanupAfterJob = new Set<string>();
-  /** Lần thử lại hỏi OfficeHub đang chờ ({@link accept}) — `stop()` huỷ hết. */
   private readonly admitRetries = new Set<ReturnType<typeof setTimeout>>();
-  /** Nhịp thử lại khi không hỏi lại được OfficeHub (ms); test đặt ngắn hơn. */
   admitRetryMs = ADMIT_RETRY_SEC.map((sec) => sec * 1000);
-  /** Bước theo dõi chờ commit của người làm có trên origin (TEST-225): nhịp fetch lại + trần chờ (ms); test đặt ngắn hơn. */
   followCommitWait = { pollMs: FOLLOW_COMMIT_POLL_SEC * 1000, maxMs: FOLLOW_COMMIT_WAIT_SEC * 1000 };
-  /** Git của runner (env của runner); thao tác cho agent dùng `gitFor(agent)` (HOME / PATH của agent). */
   readonly git: Git;
   private readonly handlers: JobHandlers;
 
@@ -117,7 +101,6 @@ export class Runner {
     }
   }
 
-  /** Bộ gửi transcript lên cloud — chỉ khi adapter của CLI biết transcript nằm ở đâu. */
   private transcriptsOf(a: AgentConfig): TranscriptReporter | undefined {
     const locate = adapters[a.executor.kind].transcriptFile;
     if (!locate) return undefined;
@@ -127,12 +110,6 @@ export class Runner {
     );
   }
 
-  // ---------------- Kiểm tra agent ----------------
-
-  /**
-   * Kiểm tra từng agent (lệnh `doctor`, lúc khởi động, lệnh `run`) rồi bật / tắt agent theo kết quả: agent lỗi bị tắt riêng, các agent khác
-   * vẫn chạy. Các bước kiểm tra nằm ở `doctor/agent.ts`. Git của runner không chạy được (TEST-46) → mọi agent có repo tắt.
-   */
   async checkAgents(o: { only?: string } & Partial<DoctorOptions> = {}): Promise<Finding[]> {
     const progress = o.progress;
     const options: DoctorOptions = { telegram: o.telegram ?? true, modelCheck: o.modelCheck ?? true, progress };
@@ -183,24 +160,18 @@ export class Runner {
     };
   }
 
-  /** Biến môi trường cho tiến trình con của agent (xem {@link agentEnv}); `place` = nơi làm của dự án đang chạy → nhánh gốc cho hook. */
   envFor(a: AgentConfig, place?: ProjectWorkspace): Record<string, string> {
     return agentEnv(a, this.git, place?.baseBranch);
   }
 
-  /** Git với HOME / PATH của agent (credential helper, SSH key, user.name của HOME đó). */
   gitFor(a: AgentConfig, place?: ProjectWorkspace) {
     return this.git.withEnv(this.envFor(a, place));
   }
 
-  /** Thư mục chạy của phiên không có repo (mode none, chat, họp) — xem {@link workDir}. */
   workDir(agent: string, name: string) {
     return workDir(this.config.dataDir, agent, name);
   }
 
-  // ---------------- Listener + nhận tin ----------------
-
-  /** Long polling getUpdates cho bot của từng agent; offset lưu SQLite → khởi động lại không xử lý lại tin cũ. */
   async listen(s: AgentState) {
     const bot = s.cfg.telegramBot;
     while (!this.abort.signal.aborted) {
@@ -219,7 +190,6 @@ export class Runner {
     }
   }
 
-  /** Một tin trong nhóm Telegram: không phải tin đánh thức hợp lệ của agent này → bỏ qua (chỉ log); hợp lệ → {@link accept}. */
   async onMessage(s: AgentState, msg: TgMessage): Promise<number | null> {
     const wake = parseWake(msg, { groupChatId: this.config.groupChatId, employeeCode: s.cfg.employeeCode });
     if (!wake.ok) {
@@ -233,10 +203,6 @@ export class Runner {
     return this.accept(s, wake.value);
   }
 
-  /**
-   * Tin `task_closed` (TEST-247): việc vừa sang Xong → dọn ngay worktree / transcript của việc ({@link Cleaner.closeTask}); còn job của việc
-   * đang chờ / chạy → dọn khi job đó xong. `runner.cleanup.enabled: false` → bỏ qua. Lỗi chỉ ghi log.
-   */
   async cleanupClosedTask(s: AgentState, wake: Pick<CleanupWake, 'task_id' | 'task_code'>): Promise<void> {
     if (!this.config.cleanup.enabled) return;
     const fields = { agent: s.cfg.employeeCode, task: wake.task_code };
@@ -252,12 +218,6 @@ export class Runner {
     }
   }
 
-  /**
-   * Nhận một tin đánh thức: handler của loại job hỏi lại OfficeHub bằng token của agent (lớp bảo vệ thật) rồi xếp hàng.
-   * Trả id job; null = bỏ qua, hoặc khoá đã có job đang chờ / chạy (job đang chạy được đánh dấu chạy thêm một lượt).
-   * Không hỏi được OfficeHub (mạng / máy chủ đang deploy) → thử lại nền theo {@link admitRetryMs} (trả null ngay); `retry: false` (lệnh `run`)
-   * thì bỏ luôn.
-   */
   async accept(s: AgentState, wake: Wake, o: { retry?: boolean; attempt?: number } = {}): Promise<number | null> {
     const handler = this.handlerOf(wake.kind);
     const agent = s.cfg.employeeCode;
@@ -293,7 +253,7 @@ export class Runner {
           log('warn', 'thử lại nhận tin lỗi', { ...fields, error: errText(err) }),
         );
       }, delay);
-      timer.unref?.(); // không giữ tiến trình sống chỉ vì lần thử lại (listener / scheduler đã giữ)
+      timer.unref?.();
       this.admitRetries.add(timer);
       return null;
     }
@@ -302,23 +262,11 @@ export class Runner {
     return id;
   }
 
-  /**
-   * Bắt bù lúc khởi động (TEST-158): hỏi OfficeHub các việc đang giao cho agent rồi xếp hàng những việc cần làm ngay, không chờ tin đánh thức
-   * (việc giao trước khi runner chạy, runner tắt quá lâu, tin Telegram gửi lỗi). Lọc bằng {@link pickStartupTasks} — bỏ việc bot đã báo đang
-   * chờ người; mỗi việc còn lại đi qua {@link accept} như một tin đánh thức (hỏi lại `get_task`, khoá theo id việc → trùng job dở / tin
-   * Telegram tồn thì gộp). Tối đa {@link STARTUP_CATCHUP_MAX} việc; việc có job vừa kết thúc trong {@link STARTUP_RECENT_JOB_MIN} phút thì bỏ.
-   * @returns số việc đã xếp hàng; null = không bắt bù được (không hỏi được OfficeHub / bản cũ) — chỉ log, runner vẫn chạy.
-   */
   async catchUp(s: AgentState): Promise<number | null> {
     const r = await this.syncTasks(s, 'bắt bù lúc khởi động');
     return r.ok ? r.value.queued : null;
   }
 
-  /**
-   * Lõi của {@link catchUp}, cũng là nút "Đồng bộ việc" trên giao diện web (gọi được lúc runner đang chạy). Việc đã có job chờ / chạy bị bỏ
-   * TRƯỚC khi qua {@link accept}: `enqueue` trên khoá đang chạy sẽ đánh dấu `rerun`, mỗi lần đồng bộ lại tốn thêm một lượt phiên.
-   * @param label đầu dòng log.
-   */
   async syncTasks(s: AgentState, label: string): Promise<Check<SyncResult>> {
     const agent = s.cfg.employeeCode;
     let list: unknown;
@@ -329,7 +277,6 @@ export class Runner {
       log('warn', `${label}: không hỏi được việc của agent`, { agent, error: errText(e) });
       return { ok: false, reason: `không hỏi được OfficeHub: ${errText(e)}` };
     }
-    // TEST-200: việc của dự án chưa gắn repo trên máy này không vào hàng đợi
     const picked = pickStartupTasks(list, (projectId) => !!workspaceFor(s.cfg, projectId));
     if (!picked.ok) {
       log('warn', `${label}: bỏ qua`, { agent, reason: picked.reason });
@@ -361,9 +308,7 @@ export class Runner {
     const result: SyncResult = {
       open: total,
       queued,
-      // đã có job chờ / chạy cho việc đó
       active: tasks.length - idle.length,
-      // get_task không cho chạy / chưa hỏi được (lý do ở dòng log ngay trên)
       notQueued,
       recent,
       awaitingHuman,
@@ -377,14 +322,10 @@ export class Runner {
     return { ok: true, value: result };
   }
 
-  /** Handler của một loại job. Registry định kiểu theo từng loại; ở đây chỉ cần giao diện chung. */
   private handlerOf(kind: JobKind): JobHandler {
     return this.handlers[currentKind(kind)] as unknown as JobHandler;
   }
 
-  // ---------------- Scheduler ----------------
-
-  /** Lấy job kế nếu còn slot (tổng ≤ max_parallel, mỗi agent 1); không có thì chờ {@link SCHEDULE_POLL_MS}. */
   async schedule() {
     while (!this.abort.signal.aborted) {
       const enabled = [...this.agents.values()].filter((a) => a.enabled).map((a) => a.cfg.employeeCode);
@@ -394,25 +335,18 @@ export class Runner {
     }
   }
 
-  /**
-   * Nhận rồi chạy NGAY một tin đánh thức, chờ xong cả các bộ gửi nền (lệnh `run`: chạy một lần rồi thoát). Vẫn hỏi lại OfficeHub như tin từ
-   * Telegram. Không chạy được → `problem`; chạy được → `job` đã ghi kết quả.
-   */
   async runNow(s: AgentState, wake: Wake): Promise<{ job?: Job; problem?: string }> {
     const agent = s.cfg.employeeCode;
     if (!(await this.accept(s, wake, { retry: false }))) return { problem: 'Việc không chạy được (xem log ở trên)' };
     const job = this.store.claimNext(1, [agent]);
     if (!job) return { problem: 'Agent đang có job khác chạy' };
     await this.process(job);
-    // Job đã ghi xong; tiến trình sắp thoát nên chờ các bộ gửi nền: sự kiện "kết thúc phiên" (tối đa 3 giây), mức dùng AI, transcript.
-    // Gửi lỗi → phần đó còn trong hàng chờ, `start` / `usage push` gửi sau.
     await s.activity.drain();
     await s.usage.flush();
     await s.transcripts?.flush();
     return { job: this.store.getJob(job.id)! };
   }
 
-  /** Chạy một job đã lấy khỏi hàng đợi bằng handler của loại job; lỗi ghi `failed`, runner dừng giữa phiên thì job về hàng đợi. */
   async process(job: Job): Promise<void> {
     const s = this.agents.get(job.agent)!;
     const handler = this.handlerOf(job.kind);
@@ -420,12 +354,10 @@ export class Runner {
     const ctl = new AbortController();
     this.running.set(job.id, ctl);
     try {
-      // Agent đang họp → việc / chat chờ (kiểm tra trước khi ghi log bắt đầu: job hoãn được hỏi lại mỗi 30 giây).
       if (!handler.runsDuringMeeting && (await this.heldByMeeting(s, job))) return;
       log('info', 'bắt đầu job', fields);
       await handler.run(s, job, ctl.signal);
     } catch (e) {
-      // Khởi động lại đã đóng DB trước khi phiên kịp dừng: tiến trình mới tự đưa job về hàng đợi (`recoverRunning`)
       if (this.store.closed) {
         log('warn', 'phiên dừng sau khi runner đã đóng DB — tiến trình mới chạy lại job', fields);
         return;
@@ -440,32 +372,23 @@ export class Runner {
         log('warn', 'runner dừng giữa phiên — job về hàng đợi', fields);
         return;
       }
-      // Lỗi sau khi đã ghi kết quả phiên (vd xếp lượt chat kế) → giữ kết quả + chi phí đã ghi, chỉ log
       if (this.store.getJob(job.id)?.status === 'running') this.store.finish(job.id, 'failed', { reason: errText(e) });
       log('error', 'job lỗi', { job: job.id, task: job.label, error: errText(e) });
     } finally {
       this.running.delete(job.id);
       this.stopRequested.delete(job.id);
-      // DB đã đóng → thư mục job giờ là của tiến trình mới, không dọn
       if (!this.store.closed) this.cleanAfterJob(s, job);
     }
   }
 
-  /** Dọn file tạm của job vừa chạy xong + dữ liệu việc đã sang Xong trong lúc chạy. */
   private cleanAfterJob(s: AgentState, job: Job) {
-    // prompt + cấu hình MCP + plugin skill dự án (TEST-288) chỉ sống trong lúc chạy; giữ output.log / activity.log để tra lỗi
     const dir = jobDir(this.config.dataDir, job.id);
     for (const f of ['prompt.md', 'mcp.json', 'plugins']) rmSync(join(dir, f), { recursive: true, force: true });
-    // Việc đã sang Xong trong lúc job chạy (TEST-247) → dọn ngay sau job (ở nền)
     const taskId = taskIdOf(job);
     if (taskId && this.cleanupAfterJob.delete(`${job.agent}\n${taskId}`))
       void this.cleanupClosedTask(s, { task_id: taskId, task_code: job.label });
   }
 
-  /**
-   * Agent đang dự cuộc họp agent → job việc / chat chưa chạy (mỗi agent một phiên; lượt nói có thể tới bất cứ lúc nào): hoãn
-   * {@link MEETING_HOLD_SEC} giây rồi kiểm tra lại. Không hỏi được (tài khoản không phải bot, OfficeHub bản cũ) → coi như không họp.
-   */
   private async heldByMeeting(s: AgentState, job: Job): Promise<boolean> {
     let meeting: MeetingState | undefined;
     try {
@@ -480,13 +403,6 @@ export class Runner {
     return true;
   }
 
-  // ---------------- Vòng đời ----------------
-
-  /**
-   * Khởi động dịch vụ. Mỗi giai đoạn log một dòng `khởi động n/6: …` TRƯỚC khi làm (TEST-159) — nhìn log biết runner đang ở bước nào, kẹt ở đâu;
-   * bước kiểm tra agent in thêm từng bước con + từng kết quả ngay khi có.
-   * @param o `catchUp: false` (cờ `--no-catchup`) hoặc `runner.startup_catchup: false` → không bắt bù việc lúc khởi động.
-   */
   async start(o: { modelCheck?: boolean; catchUp?: boolean } = {}) {
     const modelCheck = o.modelCheck ?? true;
     const phase = (n: number, text: string, fields: Record<string, unknown> = {}) =>
@@ -516,7 +432,6 @@ export class Runner {
       log('info', '→ đang nghe Telegram (getUpdates)', { agent: s.cfg.employeeCode, bot: s.cfg.telegramBot });
     }
 
-    // Việc đang giao mà chưa có tin đánh thức (TEST-158) — chạy nền, không chặn listener / scheduler
     const catchUp = this.config.startupCatchup && o.catchUp !== false;
     if (catchUp) {
       phase(4, 'bắt bù việc đang giao chưa có tin đánh thức (chạy nền)');
@@ -529,7 +444,6 @@ export class Runner {
       phase(4, `bỏ qua bắt bù việc đang giao (${why})`);
     }
 
-    // Mức dùng AI (TEST-135) + transcript (TEST-144): gửi phần còn tồn từ lần chạy trước, rồi gửi lại theo nhịp (máy chủ tạm lỗi / chưa có bản mới)
     phase(5, 'gửi mức dùng AI + transcript còn tồn từ lần chạy trước (chạy nền)');
     const flushPending = () => {
       for (const s of this.agents.values()) {
@@ -539,7 +453,6 @@ export class Runner {
     };
     flushPending();
     this.usageTimer = setInterval(flushPending, USAGE_RETRY_MS);
-    // Dọn dữ liệu việc đã xong khỏi máy (TEST-247): ngay lúc khởi động rồi theo nhịp, ở nền
     if (this.config.cleanup.enabled) {
       void this.cleanupInBackground();
       this.cleanupTimer = setInterval(() => void this.cleanupInBackground(), CLEANUP_INTERVAL_MIN * 60_000);
@@ -553,10 +466,6 @@ export class Runner {
     await this.schedule();
   }
 
-  /**
-   * Dọn worktree / transcript / thư mục chạy của việc đã xong + log job cũ (TEST-247, `core/cleanup.ts`). Lệnh `cleanup` và nhịp nền của
-   * `start` gọi; `dryRun` chỉ liệt kê.
-   */
   cleanup(o: { dryRun?: boolean; agent?: string } = {}): Promise<CleanupReport> {
     return new Cleaner(this.config, this.store, this.git, this.agents).run(o);
   }
@@ -581,15 +490,10 @@ export class Runner {
     }
   }
 
-  /** Số job đang chạy trong tiến trình này. */
   get runningCount(): number {
     return this.running.size;
   }
 
-  /**
-   * Dừng một job đang chạy (giao diện web, TEST-296): huỷ phiên CLI (SIGTERM rồi SIGKILL cả nhóm tiến trình), job kết thúc `skipped`.
-   * Việc còn giao cho agent thì tin đánh thức / bắt bù sau chạy lại. Job không chạy trong tiến trình này → false.
-   */
   stopJob(id: number): boolean {
     const ctl = this.running.get(id);
     if (!ctl) return false;

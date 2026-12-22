@@ -10,11 +10,7 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Chat.Tests;
 
-/// <summary>
-/// TEST-287: xoá lịch sử trò chuyện — xoá mềm theo mốc <c>Seq</c> cho mọi thành viên. Quyền theo loại hội thoại, mốc + tin hệ thống,
-/// idempotent, và mọi đường đọc đi qua <see cref="ChatStore.AfterClear"/> (danh sách, chưa đọc, @nhắc, kho, tệp). DB = EF InMemory
-/// (khoá dòng <c>FOR UPDATE</c> chỉ chạy trên Postgres — e2e DB tạm). Kiểm quyền HTTP 403 / 404 thật ở e2e <c>chat-settings-e2e.ts</c>.
-/// </summary>
+// EF InMemory không chạy khoá dòng FOR UPDATE (chỉ Postgres) → phần đó kiểm ở e2e
 public class ChatClearHistoryTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 10, 3, 0, 0, TimeSpan.Zero);
@@ -22,15 +18,13 @@ public class ChatClearHistoryTests
         Bob = Guid.Parse("00000000-0000-0000-0000-00000000000b"),
         Carol = Guid.Parse("00000000-0000-0000-0000-00000000000c");
 
-    // ---------------- Quyền ----------------
-
     [Theory]
-    [InlineData(ConversationType.Direct, false, false, true)]   // 1-1: một trong hai người (người thứ ba bị 404 trước đó)
-    [InlineData(ConversationType.Group, true, false, true)]     // nhóm: chủ nhóm
-    [InlineData(ConversationType.Group, false, true, false)]    // nhóm: thành viên thường, kể cả HR → 403
-    [InlineData(ConversationType.Room, false, false, false)]    // kênh phòng: chỉ HR
+    [InlineData(ConversationType.Direct, false, false, true)]
+    [InlineData(ConversationType.Group, true, false, true)]
+    [InlineData(ConversationType.Group, false, true, false)]
+    [InlineData(ConversationType.Room, false, false, false)]
     [InlineData(ConversationType.Room, false, true, true)]
-    [InlineData(ConversationType.Office, false, false, false)]  // Toàn văn phòng: chỉ HR
+    [InlineData(ConversationType.Office, false, false, false)]
     [InlineData(ConversationType.Office, false, true, true)]
     public void Who_can_clear_by_conversation_type(ConversationType type, bool isOwner, bool isHr, bool expected) =>
         Assert.Equal(expected, ChatHistoryRules.CanClear(type, Alice, isOwner ? Alice : Bob, isHr));
@@ -44,8 +38,6 @@ public class ChatClearHistoryTests
     [InlineData(5, 5L, false)]
     [InlineData(6, 5L, true)]
     public void Visible_only_after_mark(long seq, long? cleared, bool expected) => Assert.Equal(expected, ChatHistoryRules.IsVisible(seq, cleared));
-
-    // ---------------- Đặt mốc ----------------
 
     [Fact]
     public async Task Clear_sets_mark_writes_system_message_and_is_idempotent()
@@ -64,16 +56,14 @@ public class ChatClearHistoryTests
         Assert.NotNull(c.ClearedAt);
         Assert.Equal("Alice đã xoá lịch sử trò chuyện", done.SystemMessage.Text);
         Assert.Equal(Guid.Empty, done.SystemMessage.SenderId);
-        Assert.True(done.SystemMessage.Seq > done.ClearedSeq); // tin hệ thống nằm sau mốc nên vẫn hiện
+        Assert.True(done.SystemMessage.Seq > done.ClearedSeq);
         Assert.Equal(done.SystemMessage.Text, c.LastPreview);
-        Assert.Equal(3, db.Messages.Count(m => m.ConversationId == c.Id)); // không xoá dòng tin nào (2 tin + 1 tin hệ thống)
+        Assert.Equal(3, db.Messages.Count(m => m.ConversationId == c.Id));
 
-        // Gọi lại khi chưa có tin mới của người → không làm gì (endpoint 204), không thêm tin hệ thống
         Assert.Null(await history.ClearAsync(c, Bob, "Bob", default));
         Assert.Equal(last.Seq, c.ClearedSeq);
         Assert.Single(db.Messages.Where(m => m.ConversationId == c.Id && m.SenderId == Guid.Empty));
 
-        // Có tin mới → xoá được lần nữa, mốc tiến tới tin mới
         var fresh = Msg(db, c, Bob, "tin mới");
         db.SaveChanges();
         var again = await history.ClearAsync(c, Bob, "Bob", default);
@@ -88,8 +78,6 @@ public class ChatClearHistoryTests
         Assert.Null(await new ChatHistory(db, new Clock()).ClearAsync(c, Alice, "Alice", default));
         Assert.Null(c.ClearedSeq);
     }
-
-    // ---------------- Mọi đường đọc lọc theo mốc ----------------
 
     [Fact]
     public async Task Every_read_path_hides_messages_before_mark_and_shows_new_ones()
@@ -108,22 +96,18 @@ public class ChatClearHistoryTests
 
         var done = await new ChatHistory(db, new Clock()).ClearAsync(g, Alice, "Alice", default);
 
-        // Danh sách tin + tìm + tải tệp / chuyển tiếp / sửa / cảm xúc (đều tra qua Visible / MessagesWithDetails)
         var visible = store.MessagesWithDetails().Where(m => m.ConversationId == g.Id).Select(m => m.Id).ToList();
         Assert.Equal([done!.SystemMessage.Id], visible);
         Assert.False(store.Visible().Any(m => m.Id == old.Id));
-        Assert.True(store.Visible().Any(m => m.Id == otherMsg.Id)); // hội thoại khác không bị ảnh hưởng
+        Assert.True(store.Visible().Any(m => m.Id == otherMsg.Id));
 
-        // Chưa đọc: chỉ còn tin hệ thống (seq > mốc); @nhắc trước mốc không còn tính
         Assert.Equal(1, (await store.UnreadAsync(Bob, [g.Id], default))[g.Id]);
         Assert.False((await store.UnreadMentionsAsync(Bob, [g.Id], default)).ContainsKey(g.Id));
 
-        // Kho: rỗng ở cả 3 loại; hội thoại khác còn link
         foreach (var kind in Enum.GetValues<LibraryKind>())
             Assert.Empty((await Library(db, g, Bob, kind))!.Items);
         Assert.Single((await Library(db, other, Bob, LibraryKind.Links))!.Items);
 
-        // Tin gửi sau mốc hiện bình thường ở mọi đường
         var after = Msg(db, g, Carol, "@NV2 sau khi xoá https://c.test", ("moi.png", true));
         after.MentionedUserIds = [Bob];
         db.SaveChanges();
@@ -134,8 +118,6 @@ public class ChatClearHistoryTests
         Assert.Equal("https://c.test", Assert.Single((await Library(db, g, Bob, LibraryKind.Links))!.Items).Url);
         Assert.Empty((await Library(db, g, Bob, LibraryKind.Files))!.Items);
     }
-
-    // ---------------- Hạ tầng test ----------------
 
     private sealed class Clock : TimeProvider
     {
@@ -164,7 +146,6 @@ public class ChatClearHistoryTests
 
     private long _seq;
 
-    /// <summary>Seq sinh lúc lưu (<see cref="Identity"/>) (tăng dần chung với tin hệ thống, như cột identity trên Postgres).</summary>
     private Message Msg(ChatDbContext db, Conversation c, Guid sender, string text, params (string Name, bool Image)[] files)
     {
         var m = new Message

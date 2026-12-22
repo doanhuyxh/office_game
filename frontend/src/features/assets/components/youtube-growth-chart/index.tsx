@@ -17,7 +17,6 @@ const METRICS = [
 const RANGES = [{ days: 30, label: '30 ngày' }, { days: 90, label: '90 ngày' }, { days: 365, label: '1 năm' }] as const;
 type MetricKey = (typeof METRICS)[number]['key'];
 
-/** Thang trục Y "đẹp" (bước 1 / 2 / 5 × 10^n) phủ [min, max] — KHÔNG ép gồm 0 (số tích luỹ lớn, gồm 0 thì đường gần như phẳng). */
 function niceRange(min: number, max: number, count = 4) {
   const span = max - min || Math.max(1, Math.abs(max) * 0.1);
   const raw = span / count;
@@ -30,13 +29,8 @@ function niceRange(min: number, max: number, count = 4) {
   return { min: lo, max: hi, ticks };
 }
 
-const short = (date: string) => formatDate(date).slice(0, 5); // "17/12"
+const short = (date: string) => formatDate(date).slice(0, 5);
 
-/**
- * Biểu đồ tăng trưởng kênh YouTube (TEST-301) ở trang chi tiết kênh: một số liệu mỗi lần (đăng ký / lượt xem / video — một trục Y), 30 / 90 ngày /
- * 1 năm. Đường SVG thuần, màu `stroke-primary`; trỏ chuột / chạm / phím ← → đổi ngày đang xem ở dòng số liệu phía trên (mặc định ngày mới nhất).
- * Bảng số liệu ẩn cho trình đọc màn hình. Số liệu ghi mỗi lần đồng bộ thành công (một dòng / ngày), ngày thiếu thì nối điểm liền kề.
- */
 export function YouTubeGrowthChart({ channelId }: { channelId: string }) {
   const [metric, setMetric] = useState<MetricKey>('subscriberCount');
   const [days, setDays] = useState<number>(90);

@@ -11,10 +11,6 @@ using OfficeHub.Modules.Identity.Infrastructure;
 
 namespace OfficeHub.Modules.Identity.Features.Auth;
 
-/// <summary>
-/// Nhân vật trong văn phòng 3D: mỗi người chỉ sửa của chính mình (đọc qua <c>GET /api/auth/me</c> → <c>avatar</c>).
-/// Token AI không dùng được (không có trong allowlist AccessTokenAuth). Không khoá theo vai trò (chủ dự án: HR không khoá trang phục).
-/// </summary>
 internal static class AvatarEndpoints
 {
     public static void Map(IEndpointRouteBuilder api)
@@ -24,7 +20,6 @@ internal static class AvatarEndpoints
         g.MapDelete("/", ResetAsync);
     }
 
-    /// <summary>Body = đối tượng ngoại hình (xem AvatarRules). Trả về bản đã chuẩn hoá.</summary>
     private static async Task<Results<Ok<JsonElement>, ValidationProblem>> SaveAsync(JsonElement look, ClaimsPrincipal user,
         OfficeIdentityDbContext db, TimeProvider clock, CancellationToken ct)
     {
@@ -40,7 +35,6 @@ internal static class AvatarEndpoints
         return TypedResults.Ok(JsonDocument.Parse(json).RootElement.Clone());
     }
 
-    /// <summary>Về nhân vật mặc định chung.</summary>
     private static async Task<NoContent> ResetAsync(ClaimsPrincipal user, OfficeIdentityDbContext db, CancellationToken ct)
     {
         var uid = user.GetUserId()!.Value;

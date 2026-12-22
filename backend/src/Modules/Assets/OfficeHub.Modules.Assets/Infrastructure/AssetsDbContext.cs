@@ -301,7 +301,6 @@ public sealed class AssetsDbContext(DbContextOptions<AssetsDbContext> options) :
         ConfigureYouTube(b);
     }
 
-    /// <summary>Kênh YouTube (TEST-297): số liệu kênh 1-1 với social_accounts + video công khai.</summary>
     private static void ConfigureYouTube(ModelBuilder b)
     {
         b.Entity<SocialYouTubeChannel>(e =>
@@ -336,7 +335,6 @@ public sealed class AssetsDbContext(DbContextOptions<AssetsDbContext> options) :
         });
     }
 
-    /// <summary>Số kế tiếp của bộ đếm (nguyên tử: INSERT … ON CONFLICT … RETURNING).</summary>
     public async Task<int> NextAsync(string scope, CancellationToken ct) =>
         (await Database.SqlQuery<int>($"""
             INSERT INTO assets.sequences ("Scope", "Value") VALUES ({scope}, 1)
@@ -353,7 +351,6 @@ public sealed class DesignTimeFactory : IDesignTimeDbContextFactory<AssetsDbCont
             .Options);
 }
 
-/// <summary>Chạy migration + tạo loại thiết bị mặc định (chỉ khi bảng còn trống).</summary>
 internal sealed class AssetsMigrator(IServiceProvider sp, IConfiguration config) : IHostedService
 {
     private static readonly (string Code, string Name)[] DefaultCategories =

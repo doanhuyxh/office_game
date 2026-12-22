@@ -5,7 +5,6 @@ using static OfficeHub.Modules.Sales.Domain.QuoteRules;
 
 namespace OfficeHub.Modules.Sales.Tests;
 
-/// <summary>Nhóm hạng mục + file Excel báo giá theo mẫu công ty (TEST-330).</summary>
 public class QuoteWorkbookTests
 {
     private sealed record L(string Name, string? Group);

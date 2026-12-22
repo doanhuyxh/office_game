@@ -29,10 +29,6 @@ public sealed record CreatePeriodRequest(string Month);
 public sealed record CreateAdjustmentRequest(Guid EmployeeId, string Label, decimal Amount, bool Taxable);
 public sealed record MyPayslipDto(Guid PeriodId, string Month, PayslipData Data);
 
-/// <summary>
-/// Bảng lương. HR: thông số luật, hồ sơ thuế, kỳ lương (tính / khoản cộng trừ / chốt / mở lại / Excel).
-/// Nhân viên: chỉ phiếu lương ĐÃ CHỐT của chính mình. Không có trong danh sách route của token AI.
-/// </summary>
 internal static class PayrollEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -58,16 +54,11 @@ internal static class PayrollEndpoints
 
     private static string? Actor(ClaimsPrincipal u) => u.FindFirstValue(ClaimNames.FullName);
 
-    // ---------------- Thông số ----------------
-
     private static async Task<Ok<List<SettingsDto>>> SettingsAsync(PayrollDbContext db, CancellationToken ct) =>
         TypedResults.Ok((await db.Settings.AsNoTracking().OrderByDescending(s => s.EffectiveFrom).ToListAsync(ct))
             .Select(s => new SettingsDto(s.Id, s.EffectiveFrom, JsonSerializer.Deserialize<PayrollRules>(s.RulesJson, PayrollDbContext.Json)!, s.CreatedAt, s.CreatedByName))
             .ToList());
 
-    /// <summary>
-    /// Lưu bộ thông số mới (hoặc ghi đè bộ cùng ngày hiệu lực khi chưa kỳ đã chốt nào dùng — TEST-314). Mọi lần lưu ghi lịch sử sửa ([Audited]).
-    /// </summary>
     private static async Task<Results<Ok<SettingsDto>, ValidationProblem, ProblemHttpResult>> SaveSettingsAsync(SaveSettingsRequest req,
         ClaimsPrincipal user, PayrollDbContext db, TimeProvider clock, CancellationToken ct)
     {
@@ -86,9 +77,6 @@ internal static class PayrollEndpoints
         return TypedResults.Ok(new SettingsDto(row.Id, row.EffectiveFrom, r, row.CreatedAt, row.CreatedByName));
     }
 
-    // ---------------- Hồ sơ thuế ----------------
-
-    /// <summary>Hồ sơ thuế của mọi người đang làm (theo mã NV). Có <c>page</c> → cắt trang danh sách nhân viên rồi chỉ đọc hồ sơ của trang.</summary>
     private static async Task<Results<Ok<List<ProfileDto>>, Ok<PagedResult<ProfileDto>>>> ProfilesAsync(int? page, int? pageSize, PayrollDbContext db,
         IEmployeeDirectory dir, CancellationToken ct)
     {
@@ -104,7 +92,6 @@ internal static class PayrollEndpoints
         return TypedResults.Ok(paged.With(dtos));
     }
 
-    /// <summary>Tách nhiệm vụ (TEST-315, như khoản cộng trừ): HR không tự sửa hồ sơ thuế của chính mình (người phụ thuộc / đóng BH) — nhờ HR khác hoặc admin.</summary>
     private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> SaveProfileAsync(Guid employeeId, SaveProfileRequest req,
         ClaimsPrincipal user, PayrollDbContext db, IEmployeeDirectory dir, TimeProvider clock, CancellationToken ct)
     {
@@ -125,8 +112,6 @@ internal static class PayrollEndpoints
         return TypedResults.NoContent();
     }
 
-    // ---------------- Kỳ lương ----------------
-
     private static PeriodDto ToDto(PayPeriod p, IReadOnlyList<PayslipData> slips) =>
         new(p.Id, p.Month.ToString("yyyy-MM", CultureInfo.InvariantCulture), p.Status.ToString(), p.CreatedAt, p.ComputedAt, p.LockedAt, p.LockedByName,
             slips.Count, slips.Sum(s => s.Gross), slips.Sum(s => s.Net), slips.Sum(s => s.Tax), slips.Sum(s => s.EmployeeInsurance), slips.Sum(s => s.EmployerCost));
@@ -139,7 +124,6 @@ internal static class PayrollEndpoints
         return TypedResults.Ok(periods.Select(p => ToDto(p, slips[p.Id].Select(svc.Read).ToList())).ToList());
     }
 
-    /// <summary>{ month: "yyyy-MM" } → tạo kỳ + tính bản nháp. Không tạo trước tháng hiện tại quá 1 tháng tới, không trùng tháng.</summary>
     private static async Task<Results<Ok<PeriodDto>, ValidationProblem, ProblemHttpResult>> CreatePeriodAsync(CreatePeriodRequest req, PayrollDbContext db,
         PayrollService svc, TimeProvider clock, CancellationToken ct)
     {
@@ -155,7 +139,6 @@ internal static class PayrollEndpoints
         return TypedResults.Ok(ToDto(period, (await db.Payslips.AsNoTracking().Where(s => s.PeriodId == period.Id).ToListAsync(ct)).Select(svc.Read).ToList()));
     }
 
-    /// <summary>Phiếu lương của một kỳ theo trang (sắp theo mã NV); chỉ giải mã các phiếu trong trang. Tổng của kỳ lấy ở <c>GET /periods/{id}</c>.</summary>
     private static async Task<Results<Ok<PagedResult<PayslipDto>>, NotFound>> PayslipsAsync(Guid id, int? page, int? pageSize, PayrollDbContext db,
         PayrollService svc, IEmployeeDirectory dir, CancellationToken ct)
     {
@@ -192,7 +175,6 @@ internal static class PayrollEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Chốt: tính lại lần cuối rồi khoá; nhân viên thấy phiếu lương + nhận thông báo (chuông).</summary>
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> LockAsync(Guid id, ClaimsPrincipal user, PayrollDbContext db,
         PayrollService svc, IEmployeeDirectory dir, INotifier notifier, TimeProvider clock, CancellationToken ct)
     {
@@ -206,7 +188,6 @@ internal static class PayrollEndpoints
         p.LockedByName = Actor(user);
         await db.SaveChangesAsync(ct);
 
-        // Mỗi người một thông báo trỏ đúng phiếu của mình (TEST-237).
         var slips = await db.Payslips.AsNoTracking().Where(s => s.PeriodId == id).Select(s => new { s.Id, s.EmployeeId }).ToListAsync(ct);
         foreach (var s in slips)
             if ((await dir.GetAsync(s.EmployeeId, ct))?.UserId is { } u)
@@ -264,12 +245,10 @@ internal static class PayrollEndpoints
         return TypedResults.NoContent();
     }
 
-    // ---------------- Nhân viên ----------------
-
     private static async Task<Results<Ok<List<MyPayslipDto>>, NotFound>> MyAsync(ClaimsPrincipal user, IEmployeeDirectory dir, PayrollDbContext db,
         PayrollService svc, CancellationToken ct)
     {
-        if (user.IsAccessToken()) return TypedResults.NotFound(); // lương không qua kênh AI (route cũng bị chặn)
+        if (user.IsAccessToken()) return TypedResults.NotFound();
         if (user.GetUserId() is not { } uid || await dir.GetByUserIdAsync(uid, ct) is not { } me) return TypedResults.NotFound();
         var rows = await (from s in db.Payslips.AsNoTracking()
                           join p in db.Periods.AsNoTracking() on s.PeriodId equals p.Id
@@ -278,8 +257,6 @@ internal static class PayrollEndpoints
                           select new { s, p.Month, p.Id }).Take(24).ToListAsync(ct);
         return TypedResults.Ok(rows.Select(r => new MyPayslipDto(r.Id, r.Month.ToString("yyyy-MM", CultureInfo.InvariantCulture), svc.Read(r.s))).ToList());
     }
-
-    // ---------------- Excel ----------------
 
     private static async Task<Results<FileContentHttpResult, NotFound>> ExportAsync(Guid id, PayrollDbContext db, PayrollService svc, IEmployeeDirectory dir, CancellationToken ct)
     {
@@ -314,7 +291,6 @@ internal static class PayrollEndpoints
         ws.SheetView.Freeze(3, 2);
         ws.Columns(1, head.Length).AdjustToContents(3, Math.Max(3, r), 8, 30);
 
-        // Sheet 2: danh sách chuyển khoản (tài khoản nhân viên tự khai, HR duyệt — module Organization)
         var slipRows = await db.Payslips.AsNoTracking().Where(s => s.PeriodId == id).Select(s => s.EmployeeId).ToListAsync(ct);
         var banks = await dir.GetBankAccountsAsync(slipRows, ct);
         var byCode = (await db.Payslips.AsNoTracking().Where(s => s.PeriodId == id).ToListAsync(ct)).ToDictionary(s => svc.Read(s).EmployeeCode, s => s.EmployeeId);
@@ -329,7 +305,7 @@ internal static class PayrollEndpoints
             tx.Cell(tr, 1).Value = s.EmployeeCode;
             tx.Cell(tr, 2).Value = s.FullName;
             tx.Cell(tr, 3).Value = b?.BankName ?? "";
-            tx.Cell(tr, 4).SetValue(b?.Account ?? "CHƯA KHAI TÀI KHOẢN"); // chữ, giữ số 0 đầu
+            tx.Cell(tr, 4).SetValue(b?.Account ?? "CHƯA KHAI TÀI KHOẢN");
             tx.Cell(tr, 5).Value = b?.Holder ?? "";
             tx.Cell(tr, 6).Value = s.Net;
             tx.Cell(tr, 7).Value = $"Luong thang {p.Month:MM/yyyy} {s.EmployeeCode}";
@@ -344,7 +320,6 @@ internal static class PayrollEndpoints
         return TypedResults.File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"bang-luong-{p.Month:yyyy-MM}.xlsx");
     }
 
-    /// <summary>Tách nhiệm vụ (TEST-10): HR không tự thêm / xoá khoản cộng trừ lương của chính mình. Admin giữ nguyên.</summary>
     private static async Task<bool> IsOwnByNonAdminAsync(ClaimsPrincipal user, Guid employeeId, IEmployeeDirectory dir, CancellationToken ct) =>
         !user.IsInRole(Roles.Admin) && (await dir.GetByUserIdAsync(user.GetUserId()!.Value, ct))?.Id == employeeId;
 

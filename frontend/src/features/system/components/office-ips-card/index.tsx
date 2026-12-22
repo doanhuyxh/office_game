@@ -5,7 +5,6 @@ import { Input } from '@/components/common/input';
 import { SettingsCardShell } from '../settings-card-shell';
 import type { ISettingsGroup, ISettingsIpRange } from '../../types/system.types';
 
-/** Danh sách IP / CIDR văn phòng (chấm công trong dải = tại văn phòng, ngoài = Remote). Server kiểm tra định dạng. */
 export function OfficeIpsCard({ group }: { group: ISettingsGroup }) {
   const initial = (group.values.ranges as ISettingsIpRange[] | undefined) ?? [];
   const [rows, setRows] = useState<ISettingsIpRange[]>(initial);

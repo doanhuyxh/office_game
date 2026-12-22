@@ -19,11 +19,6 @@ using OfficeHub.Modules.Projects.Contracts;
 
 namespace OfficeHub.Modules.Chat.Features;
 
-/// <summary>
-/// Chat: danh sách hội thoại, lịch sử (con trỏ Seq), gửi / thu hồi tin, đã đọc, chọn người nhắn 1-1, tải tệp đính kèm.
-/// Mọi endpoint đòi đăng nhập; người ngoài hội thoại (Direct / Room) nhận 404 — không ai (kể cả admin, HR) có đường đọc tin 1-1 của người khác.
-/// Tin được gửi qua hub Realtime (<c>ChatHub</c>) gọi lại các endpoint này bằng cookie của người dùng rồi phát đi.
-/// </summary>
 public static class ChatEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -56,8 +51,6 @@ public static class ChatEndpoints
 
     private static ProblemHttpResult Unknown() => Problems.NotFound("hội thoại");
 
-    // ---------------- Hội thoại ----------------
-
     private static async Task<Results<Ok<List<ConversationDto>>, ProblemHttpResult>> ListConversationsAsync(ClaimsPrincipal user, ChatDbContext db, ChatStore store,
         IAccountService accounts, CancellationToken ct)
     {
@@ -83,10 +76,6 @@ public static class ChatEndpoints
 
     private static Guid PeerOf(Conversation c, Guid me) => c.UserLowId == me ? c.UserHighId!.Value : c.UserLowId!.Value;
 
-    /// <summary>
-    /// DTO hội thoại theo góc nhìn của <paramref name="me"/> (1-1: tên người kia); nhóm có ảnh → link presigned + chủ nhóm (TEST-286);
-    /// <c>CanClear</c> (TEST-287) theo <see cref="ChatHistoryRules.CanClear"/> — chỉ khi biết <paramref name="user"/> và không phải token AI.
-    /// </summary>
     internal static async Task<ConversationDto> ToDtoAsync(Conversation c, Guid me, ChatStore store, IReadOnlyDictionary<Guid, AccountInfo> peers, int unread,
         ClaimsPrincipal? user = null)
     {
@@ -104,10 +93,6 @@ public static class ChatEndpoints
             CanClear: user is not null && !user.IsAccessToken() && ChatHistoryRules.CanClear(c.Type, me, c.OwnerId, user.IsHr()));
     }
 
-    /// <summary>
-    /// Token AI: chỉ tài khoản bot (cờ HR đặt) được chat — tin 1-1 của người thật không đi ra nhà cung cấp AI. Null = cho phép.
-    /// Danh sách route token được gọi nằm ở AccessTokenAuth (không có tạo 1-1, thu hồi, tìm người; tải tệp lên có từ TEST-152).
-    /// </summary>
     private static async Task<ProblemHttpResult?> AiGuardAsync(ClaimsPrincipal user, IAccountService accounts, CancellationToken ct)
     {
         if (!user.IsAccessToken()) return null;
@@ -115,11 +100,9 @@ public static class ChatEndpoints
         return acc?.IsBot == true ? null : TypedResults.Problem(ChatRules.AiNotBotMessage, statusCode: StatusCodes.Status403Forbidden);
     }
 
-    /// <summary>Người gửi là bot: token AI hoặc tài khoản gắn cờ bot đăng nhập web.</summary>
     private static async Task<bool> SenderIsBotAsync(ClaimsPrincipal user, Guid me, IAccountService accounts, CancellationToken ct) =>
         user.IsAccessToken() || (await accounts.GetAsync(me, ct))?.IsBot == true;
 
-    /// <summary>Bot không thấy kênh phòng (như không tồn tại).</summary>
     private static bool HiddenForAi(ClaimsPrincipal user, Conversation conv) => user.IsAccessToken() && !ChatRules.BotCanUse(conv.Type);
 
     private static async Task<Results<Ok<UnreadDto>, ProblemHttpResult>> UnreadCountAsync(ClaimsPrincipal user, ChatStore store,
@@ -132,8 +115,6 @@ public static class ChatEndpoints
         return TypedResults.Ok(new UnreadDto((await store.UnreadAsync(me, ids, ct)).Values.Sum()));
     }
 
-    /// <summary>Tìm đồng nghiệp (gợi ý @nhắc, chọn người): tìm chung ở Organization (TEST-71) — bỏ dấu, tách từ, xếp hạng, tối đa <see cref="ChatRules.MaxPeople"/>; trừ chính mình.
-    /// Chỉ trả tên, mã, phòng ban, chức danh, ảnh, cờ bot.</summary>
     private static async Task<Ok<List<PersonDto>>> PeopleAsync(string? search, ClaimsPrincipal user, IEmployeeDirectory dir, IAccountService accounts, CancellationToken ct)
     {
         var me = Me(user);
@@ -160,7 +141,7 @@ public static class ChatEndpoints
             conv = new Conversation { Type = ConversationType.Direct, UserLowId = low, UserHighId = high, CreatedAt = clock.GetUtcNow() };
             db.Conversations.Add(conv);
             try { await db.SaveChangesAsync(ct); }
-            catch (DbUpdateException) // hai bên cùng mở lần đầu: bản của bên kia thắng
+            catch (DbUpdateException)
             {
                 db.ChangeTracker.Clear();
                 conv = await db.Conversations.FirstAsync(c => c.UserLowId == low && c.UserHighId == high, ct);
@@ -169,8 +150,6 @@ public static class ChatEndpoints
         var unread = await store.UnreadAsync(me, [conv.Id], ct);
         return TypedResults.Ok(await ToDtoAsync(conv, me, store, new Dictionary<Guid, AccountInfo> { [req.UserId] = peer }, unread.GetValueOrDefault(conv.Id), user));
     }
-
-    // ---------------- Tin nhắn ----------------
 
     private static async Task<Results<Ok<MessagePageDto>, ProblemHttpResult>> ListMessagesAsync(string id, long? before, int? take,
         ClaimsPrincipal user, ChatDbContext db, ChatStore store, IAccountService accounts, CancellationToken ct)
@@ -203,10 +182,8 @@ public static class ChatEndpoints
         var clientId = string.IsNullOrWhiteSpace(req.ClientId) ? null : req.ClientId.Trim();
         if (clientId is { Length: > 64 }) clientId = clientId[..64];
 
-        // Gửi lại cùng ClientId (mạng chập chờn) → trả tin cũ, không tạo bản sao
         if (clientId is not null)
         {
-            // Không lọc mốc xoá lịch sử: ClientId là khoá duy nhất — gửi lại tin đã bị xoá không được tạo bản sao (lỗi unique)
             var dup = await db.Messages.Include(m => m.Attachments).Include(m => m.Reactions).AsSplitQuery().AsNoTracking()
                 .FirstOrDefaultAsync(m => m.ConversationId == conv.Id && m.SenderId == me && m.ClientId == clientId, ct);
             if (dup is not null) return TypedResults.Ok(await ResultAsync(conv, dup, store, ct));
@@ -225,7 +202,6 @@ public static class ChatEndpoints
             if (!ChatRules.BotQuotaLeft(sent))
                 return TypedResults.Problem($"Bot đã gửi {ChatRules.BotMessagesPerHour} tin trong 1 giờ qua — đợi rồi gửi tiếp",
                     statusCode: StatusCodes.Status429TooManyRequests);
-            // Chuyển tiếp = thêm tệp mới vào chat → tính chung hạn mức tệp / giờ của bot như tải lên (TEST-156)
             if (forwardIds.Count > 0)
             {
                 var used = await db.UploadTickets.CountAsync(t => t.UserId == me && t.CreatedAt > since, ct)
@@ -235,7 +211,6 @@ public static class ChatEndpoints
                         statusCode: StatusCodes.Status429TooManyRequests);
             }
         }
-        // Họp agent (TEST-75): kênh phòng đang họp → bot dự họp chỉ nói khi giữ lượt, bot khác không nhắn vào; người thật nhắn tự do
         var gate = conv.Type == ConversationType.Room && conv.RoomId is { } meetingRoom ? await meetings.GateAsync(meetingRoom, me, ct) : null;
         if (gate is { IsAttendee: true, Denied: { } notYourTurn }) return Problems.Conflict(notYourTurn);
         if (gate is { IsAttendee: false } && await SenderIsBotAsync(user, me, accounts, ct)) return Problems.Conflict(AgentMeetingTurnsText.NotAttendee);
@@ -264,7 +239,6 @@ public static class ChatEndpoints
         };
         foreach (var t in tickets)
         {
-            // TEST-13: chép key tạm → key chính + kiểm chữ ký đầu file trên bản đã chép
             var check = await files.PromoteUploadAsync(t.FileKey, t.FileName, ct);
             if (check.Error is { } bad) return new Validation().Add("uploadIds", $"Tệp \"{t.FileName}\": {bad}").Problem();
             var size = check.Size;
@@ -280,7 +254,6 @@ public static class ChatEndpoints
                 IsImage = ChatRules.IsImage(t.ContentType),
             });
         }
-        // Chuyển tiếp (TEST-156): chép sang khoá chat mới — bản trong tin không phụ thuộc vòng đời bản gốc (xoá bình luận / việc xoá file gốc)
         var copied = new List<string>();
         foreach (var f in forwards)
         {
@@ -309,14 +282,10 @@ public static class ChatEndpoints
         await store.MarkReadAsync(conv.Id, me, msg.Seq, ct);
 
         var recipients = await store.RecipientsAsync(conv, ct);
-        // recipients == null ↔ kênh Office (toàn công ty) — không push, quá ồn; Direct/Room/Group thì push cho người nhận (trừ người gửi).
-        // Người được @nhắc nhận push riêng "… nhắc bạn" (kể cả ở Office) ở MentionNotifyAsync — không push hai lần.
         if (recipients is not null)
             await push.PushAsync(recipients.Where(r => r != me && !msg.MentionedUserIds.Contains(r)), msg.SenderName, preview, NotificationTarget.ChatConversation(conv.Id, msg.Id), ct);
-        // Đổi lượt sau khi lưu; bot vừa nhận lượt đã được đánh thức bằng meeting_turn → bỏ chat_mention trùng
         var woken = gate is null ? [] : await meetings.OnMessageAsync(conv.RoomId!, conv.Id, me, msg.MentionedUserIds, ct);
         await MentionNotifyAsync(user, conv, msg, msg.MentionedUserIds, preview, store, push, accounts, webhooks, telegram, ct, woken);
-        // Tin 1-1 → webhook cá nhân của người nhận (đánh thức agent; người không đặt webhook bỏ qua). Office / kênh phòng: không (quá ồn).
         var chatTarget = NotificationTarget.ChatConversation(conv.Id, msg.Id);
         if (conv.Type == ConversationType.Direct && recipients is not null)
             await webhooks.PublishAsync(recipients.Where(r => r != me).ToList(), WebhookEvents.ChatMessage, new
@@ -329,13 +298,11 @@ public static class ChatEndpoints
         return TypedResults.Ok(new SendResultDto(await store.ToDtoAsync(msg), conv.Type, conv.RoomId, store.RoomNameOf(conv), recipients));
     }
 
-    /// <summary>Tệp nguồn để chuyển tiếp (chat hoặc bình luận việc) — chỉ khoá S3 + tên + loại.</summary>
     private sealed record ForwardFile(string FileKey, string FileName, string ContentType);
 
     private static async Task<SendResultDto> ResultAsync(Conversation conv, Message msg, ChatStore store, CancellationToken ct) =>
         new(await store.ToDtoAsync(msg), conv.Type, conv.RoomId, store.RoomNameOf(conv), await store.RecipientsAsync(conv, ct));
 
-    /// <summary>Thu hồi = xoá mềm: ẩn nội dung với mọi người, vẫn giữ trong DB / S3. Chỉ người gửi; thu hồi lại tin đã thu hồi là no-op.</summary>
     private static async Task<Results<Ok<DeleteResultDto>, ProblemHttpResult>> DeleteAsync(Guid id, ClaimsPrincipal user, ChatDbContext db,
         ChatStore store, TimeProvider clock, CancellationToken ct)
     {
@@ -355,7 +322,6 @@ public static class ChatEndpoints
         return TypedResults.Ok(new DeleteResultDto(conv.Id, msg.Id, conv.Type, conv.RoomId, await store.RecipientsAsync(conv, ct)));
     }
 
-    /// <summary>Sửa nội dung tin của chính mình trong 24 giờ (tệp đính kèm giữ nguyên). Tin không có tệp thì phải còn chữ.</summary>
     private static async Task<Results<Ok<SendResultDto>, ProblemHttpResult, ValidationProblem>> EditAsync(Guid id, EditRequest req,
         ClaimsPrincipal user, ChatDbContext db, ChatStore store, IPushSender push, IAccountService accounts, IWebhookPublisher webhooks,
         ITelegramWakeup telegram, IAgentMeetingTurns meetings, TimeProvider clock, CancellationToken ct)
@@ -365,7 +331,6 @@ public static class ChatEndpoints
         if (msg is null || msg.DeletedAt is not null) return Problems.NotFound("tin nhắn");
         var conv = await db.Conversations.FirstAsync(c => c.Id == msg.ConversationId, ct);
         if (!await store.CanAccessAsync(conv, me, ct)) return Problems.NotFound("tin nhắn");
-        // Họp agent (TEST-75): sửa tin không qua lượt nói (đổi @nhắc) → bot không sửa tin trong kênh phòng đang họp
         if (conv.Type == ConversationType.Room && conv.RoomId is { } meetingRoom && await meetings.GateAsync(meetingRoom, me, ct) is not null
             && await SenderIsBotAsync(user, me, accounts, ct))
             return Problems.Conflict(AgentMeetingTurnsText.EditBlocked);
@@ -379,7 +344,6 @@ public static class ChatEndpoints
 
         if (text != msg.Text)
         {
-            // Sửa tin → tính lại @nhắc; chỉ người MỚI được nhắc mới nhận push / đánh thức (người cũ đã nhận lúc gửi)
             var oldMentions = msg.MentionedUserIds;
             msg.Text = text;
             msg.EditedAt = now;
@@ -394,7 +358,6 @@ public static class ChatEndpoints
         return TypedResults.Ok(await ResultAsync(conv, msg, store, ct));
     }
 
-    /// <summary>Thả / gỡ cảm xúc (emoji tự do): người đã thả emoji này rồi → gỡ, chưa → thêm. Mọi thành viên hội thoại, kể cả với tin của mình.</summary>
     private static async Task<Results<Ok<SendResultDto>, ProblemHttpResult, ValidationProblem>> ReactAsync(Guid id, ReactRequest req,
         ClaimsPrincipal user, ChatDbContext db, ChatStore store, TimeProvider clock, CancellationToken ct)
     {
@@ -414,13 +377,12 @@ public static class ChatEndpoints
             db.Reactions.Add(new MessageReaction { MessageId = id, UserId = me, Emoji = emoji, CreatedAt = clock.GetUtcNow() });
         }
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateException) { db.ChangeTracker.Clear(); } // bấm đúp: lần kia đã thêm / gỡ — trả trạng thái hiện tại
+        catch (DbUpdateException) { db.ChangeTracker.Clear(); }
 
         var fresh = await store.MessagesWithDetails().AsNoTracking().FirstAsync(m => m.Id == id, ct);
         return TypedResults.Ok(await ResultAsync(conv, fresh, store, ct));
     }
 
-    /// <summary>Tìm tin (chứa chuỗi, không phân biệt hoa thường) trong một hội thoại mình xem được — mới nhất trước, bỏ tin thu hồi.</summary>
     private static async Task<Results<Ok<List<MessageDto>>, ProblemHttpResult, ValidationProblem>> SearchAsync(string id, string? q,
         ClaimsPrincipal user, ChatStore store, CancellationToken ct)
     {
@@ -440,9 +402,6 @@ public static class ChatEndpoints
         return TypedResults.Ok(items);
     }
 
-    // ---------------- @nhắc (TEST-70) ----------------
-
-    /// <summary>Người được @mã trong tin: chỉ thành viên hội thoại (Office: mọi nhân viên đang làm), bỏ người gửi; 1-1 luôn rỗng.</summary>
     private static async Task<List<Guid>> MentionsOfAsync(string? text, Conversation conv, Guid me, ChatStore store, CancellationToken ct)
     {
         if (!ChatRules.CanMention(conv.Type) || string.IsNullOrEmpty(text) || !text.Contains('@')) return [];
@@ -450,11 +409,6 @@ public static class ChatEndpoints
         return ChatRules.MentionTargets(text, people.Select(e => (e.UserId!.Value, e.Code)), me);
     }
 
-    /// <summary>
-    /// Báo người được @nhắc: push "… nhắc bạn · nơi" (không chuông / email — chat.md). Người gửi không phải bot → thêm webhook <c>chat.mention</c>
-    /// và Telegram đánh thức tài khoản bot được nhắc; người gửi là bot (token AI hoặc tài khoản bot trên web) → không đánh thức (chống vòng lặp bot ↔ bot).
-    /// </summary>
-    /// <param name="woken">Bot vừa được đánh thức bằng <c>meeting_turn</c> (họp agent) — vẫn nhận push, bỏ webhook / Telegram <c>chat_mention</c> trùng.</param>
     private static async Task MentionNotifyAsync(ClaimsPrincipal user, Conversation conv, Message msg, IReadOnlyList<Guid> targets, string preview, ChatStore store,
         IPushSender push, IAccountService accounts, IWebhookPublisher webhooks, ITelegramWakeup telegram, CancellationToken ct, IReadOnlyList<Guid>? woken = null)
     {
@@ -484,10 +438,6 @@ public static class ChatEndpoints
                 await telegram.ChatMentionedAsync(u, e.Code, conv.Id, msg.Id, ct);
     }
 
-    /// <summary>
-    /// Gợi ý khi gõ @ (tối đa <see cref="ChatRules.MaxMentionCandidates"/>, trừ mình; 1-1 → rỗng). Tìm + xếp hạng chung với Bảng tin (TEST-71):
-    /// Office → tìm trong DB qua <see cref="IEmployeeDirectory.SearchActiveAsync"/>; Room / Group → lọc cùng quy tắc trên thành viên hội thoại.
-    /// </summary>
     private static async Task<Results<Ok<List<MentionCandidateDto>>, ProblemHttpResult>> MentionCandidatesAsync(string id, string? search, ClaimsPrincipal user,
         ChatStore store, IEmployeeDirectory dir, IAccountService accounts, CancellationToken ct)
     {
@@ -508,9 +458,6 @@ public static class ChatEndpoints
             accs.TryGetValue(m.Employee.UserId!.Value, out var a) && a.IsBot, m.Employee.AvatarUrl, m.Employee.DepartmentName, m.Title)).ToList());
     }
 
-    // ---------------- Nhóm tuỳ chọn (Group) ----------------
-
-    /// <summary>Ai cũng tạo được nhóm (chủ dự án chốt 2026-11-12) với các đồng nghiệp đang làm việc. Không qua token AI.</summary>
     private static async Task<Results<Ok<ConversationDto>, ProblemHttpResult, ValidationProblem>> CreateGroupAsync(GroupRequest req,
         ClaimsPrincipal user, ChatDbContext db, ChatStore store, IAccountService accounts, TimeProvider clock, CancellationToken ct)
     {
@@ -535,7 +482,6 @@ public static class ChatEndpoints
         return ids.Any(u => !found.TryGetValue(u, out var a) || !a.IsActive);
     }
 
-    /// <summary>Nhóm mình là thành viên (khác → 404, như hội thoại không tồn tại).</summary>
     private static async Task<Conversation?> MyGroupAsync(string id, Guid me, ChatStore store, CancellationToken ct)
     {
         var conv = await store.ResolveAsync(id, ct);
@@ -558,7 +504,6 @@ public static class ChatEndpoints
         return TypedResults.Ok(list);
     }
 
-    /// <summary>Thành viên nào cũng thêm được người vào nhóm; người mới bắt đầu "đã đọc" từ tin mới nhất (không bị tính lịch sử cũ là chưa đọc).</summary>
     private static async Task<Results<NoContent, ProblemHttpResult, ValidationProblem>> AddMembersAsync(string id, MembersRequest req,
         ClaimsPrincipal user, ChatDbContext db, ChatStore store, IAccountService accounts, TimeProvider clock, CancellationToken ct)
     {
@@ -579,15 +524,10 @@ public static class ChatEndpoints
                 db.ReadStates.Add(new ReadState { ConversationId = conv.Id, UserId = u, LastReadSeq = conv.LastSeq, UpdatedAt = now });
         }
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateException) { db.ChangeTracker.Clear(); } // hai người cùng thêm một người — đã là thành viên
+        catch (DbUpdateException) { db.ChangeTracker.Clear(); }
         return TypedResults.NoContent();
     }
 
-    /// <summary>
-    /// Rời nhóm: mất quyền xem nhóm (tin cũ của mình vẫn còn). Chủ nhóm rời → chuyển quyền cho <paramref name="newOwnerId"/> hoặc thành viên vào
-    /// sớm nhất (TEST-286, <see cref="ChatGroups.LeaveAsync"/>); người cuối cùng rời → nhóm không còn ai thấy, không còn chủ.
-    /// Trả hội thoại sau khi đổi + tin hệ thống + thành viên còn lại để Realtime phát <c>ConversationUpdated</c>.
-    /// </summary>
     private static async Task<Results<Ok<GroupChangeResultDto>, ProblemHttpResult, ValidationProblem>> LeaveGroupAsync(string id, Guid? newOwnerId,
         ClaimsPrincipal user, ChatStore store, ChatGroups groups, IAccountService accounts, CancellationToken ct)
     {
@@ -601,7 +541,6 @@ public static class ChatEndpoints
 
     internal static string ActorName(ClaimsPrincipal user) => user.FindFirstValue(ClaimNames.FullName) ?? user.Identity?.Name ?? "?";
 
-    /// <summary>Tên hiện của một tài khoản: nhân viên đang làm → họ tên; không thì tên tài khoản.</summary>
     private static async Task<string> NameOfAsync(Guid userId, ChatStore store, IAccountService accounts, CancellationToken ct)
     {
         if ((await store.PeopleAsync(ct)).TryGetValue(userId, out var e)) return e.FullName;
@@ -609,14 +548,12 @@ public static class ChatEndpoints
         return a is null ? "Người dùng" : string.IsNullOrWhiteSpace(a.FullName) ? a.UserName : a.FullName;
     }
 
-    /// <summary>Lỗi không gắn field (409 chưa tải xong, 422 ảnh hỏng).</summary>
     internal static ProblemHttpResult GroupProblem(GroupError e) => e.Status switch
     {
         StatusCodes.Status409Conflict => Problems.Conflict(e.Message),
         _ => TypedResults.Problem(e.Message, statusCode: e.Status),
     };
 
-    /// <summary>Hội thoại (góc nhìn người thao tác, không kèm số chưa đọc) + tin hệ thống + thành viên hiện tại (người nhận realtime).</summary>
     internal static async Task<GroupChangeResultDto> GroupResultAsync(GroupChange change, Guid me, ChatStore store, CancellationToken ct,
         ClaimsPrincipal? user = null)
     {
@@ -637,12 +574,9 @@ public static class ChatEndpoints
         return TypedResults.NoContent();
     }
 
-    // ---------------- Tệp đính kèm ----------------
-
     private static async Task<Results<Ok<UploadTicketDto>, ProblemHttpResult, ValidationProblem>> CreateUploadAsync(UploadRequest req,
         ClaimsPrincipal user, ChatDbContext db, ChatStore store, IFileStorage files, IAccountService accounts, TimeProvider clock, CancellationToken ct)
     {
-        // Token AI (TEST-152): chỉ tài khoản bot, kênh bot dùng được — như gửi tin; agent PUT file bằng curl rồi gửi tin kèm uploadIds
         if (await AiGuardAsync(user, accounts, ct) is { } denied) return denied;
         var me = Me(user);
         var conv = await store.ResolveAsync(req.ConversationId, ct);
@@ -658,13 +592,12 @@ public static class ChatEndpoints
         }
 
         var name = ChatRules.CleanFileName(req.FileName);
-        var contentType = FileTypes.ContentTypeFor(name); // TEST-13: theo đuôi, không tin trình duyệt
+        var contentType = FileTypes.ContentTypeFor(name);
         var val = new Validation();
         foreach (var (field, message) in ChatRules.ValidateUpload(name, contentType, req.Size)) val.Add(field, message);
         if (val.Failed) return val.Problem();
 
         var now = clock.GetUtcNow();
-        // Dọn vé bỏ dở (đã xin link nhưng không bao giờ gửi tin): xoá cả file mồ côi trên S3 (key chính + key tạm) — TEST-54
         await UploadCleanup.PurgeAsync(db.UploadTickets, t => t.CreatedAt < now - ChatRules.TicketCleanupAfter, t => t.CreatedAt, t => t.FileKey, files, db, ct);
 
         var ticket = new UploadTicket
@@ -678,11 +611,6 @@ public static class ChatEndpoints
         return TypedResults.Ok(new UploadTicketDto(ticket.Id, url, contentType, now + ChatRules.UploadUrlTtl));
     }
 
-    /// <summary>
-    /// Ảnh từ vé tải lên CỦA CHÍNH TÔI (đã PUT xong, chưa gửi kèm tin) → JPEG cạnh dài ≤ <see cref="ChatRules.ScreenMaxSide"/> — tool MCP
-    /// present_screen lấy ảnh chụp màn hình từ S3 thay vì model gửi base64 (TEST-154). Vé người khác / không có → 404; chưa tải lên → 409;
-    /// không phải PNG / JPEG / WebP → 400; hỏng / quá lớn → 422. Không xoá vé (chiếu lỗi thì gọi lại được) — xong thì DELETE /uploads/{id}.
-    /// </summary>
     private static async Task<Results<FileContentHttpResult, ProblemHttpResult, ValidationProblem>> UploadScreenAsync(Guid id, ClaimsPrincipal user,
         HttpContext http, ChatDbContext db, IFileStorage files, IAccountService accounts, CancellationToken ct)
     {
@@ -692,7 +620,6 @@ public static class ChatEndpoints
         if (t is null) return Problems.NotFound("tệp tải lên");
         if (!ChatRules.IsScreenImage(t.ContentType))
             return TypedResults.Problem("Chỉ chiếu được ảnh PNG / JPEG / WebP", statusCode: StatusCodes.Status400BadRequest);
-        // TEST-13: chép key tạm → key chính + kiểm chữ ký đầu file (gọi lại được — đã chép thì kiểm bản chính)
         var check = await files.PromoteUploadAsync(t.FileKey, t.FileName, ct);
         if (check.Error is { } bad) return new Validation().Add("uploadId", bad).Problem();
         if (check.Size is not { } size) return Problems.Conflict("Ảnh chưa tải lên xong — chạy lệnh curl của create_upload rồi thử lại");
@@ -705,7 +632,6 @@ public static class ChatEndpoints
         return TypedResults.File(frame.Data, frame.ContentType);
     }
 
-    /// <summary>Huỷ vé tải lên của chính tôi (chưa gửi kèm tin): xoá file trên S3 (key chính + key tạm) rồi xoá vé. Không có → 404 (TEST-154).</summary>
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteUploadAsync(Guid id, ClaimsPrincipal user, ChatDbContext db,
         IFileStorage files, IAccountService accounts, CancellationToken ct)
     {
@@ -724,10 +650,6 @@ public static class ChatEndpoints
         return TypedResults.Ok(new UrlDto(url));
     }
 
-    /// <summary>
-    /// Thông tin một tệp + link presigned hạn ngắn (<see cref="ChatRules.AiAttachmentUrlTtl"/>) — cho tool MCP view_attachment (TEST-151).
-    /// Cùng quyền như <c>/url</c>: thành viên hội thoại, tin chưa thu hồi; token AI phải là tài khoản bot.
-    /// </summary>
     private static async Task<Results<Ok<AttachmentDto>, ProblemHttpResult>> AttachmentInfoAsync(Guid id, ClaimsPrincipal user,
         ChatDbContext db, ChatStore store, IFileStorage files, IAccountService accounts, CancellationToken ct)
     {
@@ -738,11 +660,6 @@ public static class ChatEndpoints
         return TypedResults.Ok(new AttachmentDto(att.Id, att.FileName, att.ContentType, att.Size, att.IsImage, url));
     }
 
-    /// <summary>
-    /// Ảnh đính kèm thu nhỏ thành JPEG cạnh dài ≤ <paramref name="max"/> (mặc định / tối đa <see cref="ChatRules.PreviewMaxSide"/>) — trợ lý AI
-    /// nhìn trực tiếp qua MCP (TEST-151). Quyền như <see cref="AttachmentInfoAsync"/>. Tệp không phải ảnh → 400; ảnh hỏng / quá lớn → 422.
-    /// Không lưu ảnh thu nhỏ (thu nhỏ mỗi lần gọi; DB chỉ giữ khoá S3).
-    /// </summary>
     private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> AttachmentPreviewAsync(Guid id, int? max, ClaimsPrincipal user,
         HttpContext http, ChatDbContext db, ChatStore store, IFileStorage files, IAccountService accounts, CancellationToken ct)
     {
@@ -759,7 +676,6 @@ public static class ChatEndpoints
         return TypedResults.File(thumb.Data, thumb.ContentType);
     }
 
-    /// <summary>Tệp của tin chưa thu hồi trong hội thoại tôi xem được (bot: chỉ loại hội thoại bot dùng được); không → null (trả 404).</summary>
     private static async Task<MessageAttachment?> VisibleAttachmentAsync(Guid id, ClaimsPrincipal user, ChatDbContext db, ChatStore store, CancellationToken ct)
     {
         var att = await db.Attachments.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, ct);

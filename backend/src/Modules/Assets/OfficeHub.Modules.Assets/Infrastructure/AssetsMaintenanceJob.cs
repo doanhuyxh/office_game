@@ -12,12 +12,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Assets.Infrastructure;
 
-/// <summary>
-/// Mỗi giờ (host Api, giả định một instance): (1) nhắc HR + người quản trị dịch vụ khi thiết bị sắp hết bảo hành / dịch vụ sắp gia hạn (30 / 7 ngày);
-/// (2) báo HR + quản lý cũ khi nhân viên đã nghỉ mà còn giữ thiết bị / tài khoản (một lần mỗi người);
-/// (3) nhắc người rà soát một lần khi đợt rà soát tới hạn mà còn mục chưa quyết;
-/// (4) nhắc nhân viên một lần khi biên bản giao nhận chưa xác nhận sau 3 ngày.
-/// </summary>
 internal sealed class AssetsMaintenanceJob(IServiceScopeFactory scopes, ILogger<AssetsMaintenanceJob> log, JobMonitor monitor) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
@@ -48,7 +42,6 @@ internal sealed class AssetsMaintenanceJob(IServiceScopeFactory scopes, ILogger<
         if (hr.Count == 0) hr = await accounts.ListByRoleAsync(Roles.Admin, ct);
         var hrIds = hr.Select(a => a.Id).ToList();
 
-        // (1a) Bảo hành
         var horizon = today.AddDays(AssetRules.ReminderDays);
         var devices = await db.Devices.Where(d => d.Status != DeviceStatus.Retired && d.Status != DeviceStatus.Lost && d.WarrantyUntil != null
                                                   && d.WarrantyUntil <= horizon && d.WarrantyUntil >= today).ToListAsync(ct);
@@ -64,7 +57,6 @@ internal sealed class AssetsMaintenanceJob(IServiceScopeFactory scopes, ILogger<
             if (due == AssetRules.UrgentReminderDays) d.WarrantyReminded7At = now;
         }
 
-        // (1b) Gia hạn dịch vụ
         var services = await db.Services.Where(s => s.Status == ServiceStatus.Active && s.RenewalDate != null && s.RenewalDate <= horizon && s.RenewalDate >= today)
             .ToListAsync(ct);
         foreach (var s in services)
@@ -82,7 +74,6 @@ internal sealed class AssetsMaintenanceJob(IServiceScopeFactory scopes, ILogger<
         }
         if (devices.Count + services.Count > 0) await db.SaveChangesAsync(ct);
 
-        // (2) Nhân viên nghỉ việc còn giữ tài sản
         var notified = (await db.OffboardingNotices.AsNoTracking().Select(n => n.EmployeeId).ToListAsync(ct)).ToHashSet();
         foreach (var r in (await HoldingEndpoints.ResignedHoldingAsync(db, emps, ct)).Where(r => !notified.Contains(r.EmployeeId)))
         {
@@ -96,7 +87,6 @@ internal sealed class AssetsMaintenanceJob(IServiceScopeFactory scopes, ILogger<
             await db.SaveChangesAsync(ct);
         }
 
-        // (3) Nhắc rà soát tới hạn
         var reviews = await db.Reviews.Include(r => r.Items).Where(r => r.Status == ReviewStatus.Open && r.RemindedAt == null && r.DueDate <= today).ToListAsync(ct);
         foreach (var r in reviews)
         {
@@ -110,7 +100,6 @@ internal sealed class AssetsMaintenanceJob(IServiceScopeFactory scopes, ILogger<
         }
         if (reviews.Count > 0) await db.SaveChangesAsync(ct);
 
-        // (4) Biên bản giao nhận chưa xác nhận
         var cutoff = clock.Now.AddDays(-AssetRules.HandoverRemindAfterDays);
         var handovers = await db.Handovers.Where(h => h.RequiresConfirmation && h.ConfirmedAt == null && h.RemindedAt == null && h.CreatedAt <= cutoff)
             .ToListAsync(ct);

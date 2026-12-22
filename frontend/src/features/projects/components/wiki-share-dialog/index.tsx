@@ -20,7 +20,6 @@ import { flattenWikiTree, type IWikiNode } from '../../utils/wiki-tree';
 import { WikiSharePagePicker } from '../wiki-share-page-picker';
 import { WikiShareViewsDialog } from '../wiki-share-views-dialog';
 
-/** Hạn chọn sẵn (ngày) — khớp `WikiShareRules.AllowedDays`; 'custom' = chọn ngày (hết hiệu lực cuối ngày đó, ≤ 90 ngày). */
 const LIFETIMES = [
   { key: '1', label: '1 ngày' },
   { key: '7', label: '7 ngày' },
@@ -41,19 +40,10 @@ const SCOPES: { key: WikiShareScope; label: string; hint: string; icon: typeof B
   { key: 'pages', label: 'Chọn trang', hint: 'Một hoặc nhiều trang, ở nhánh nào cũng được', icon: FileStack },
 ];
 
-/** Nhãn phạm vi trong danh sách: "Toàn bộ sổ tay" / "N trang". */
 const scopeLabel = (s: Pick<IWikiShare, 'scope' | 'pageCount'>) => (s.scope === 'all' ? 'Toàn bộ sổ tay' : `${s.pageCount} trang`);
 
-/**
- * "Chia sẻ" sổ tay cho khách (TEST-229 / TEST-230, API TEST-228 / TEST-230) — chỉ quản lý dự án / HR (nút hiện theo `canManage`; server vẫn kiểm).
- * Mở từ thanh công cụ tab Sổ tay (`pageId` null → mọi link của dự án) hoặc từ một trang (phạm vi "Chọn trang" tích sẵn trang đó + cây con, danh sách lọc theo trang).
- * Form: phạm vi Toàn bộ sổ tay / Chọn trang (cây có ô tích, tìm theo tiêu đề, "Đã chọn N trang"), người nhận, nhãn, hạn 1 / 7 / 30 ngày hoặc chọn ngày (≤ 90 ngày),
- * mật khẩu tuỳ chọn → tạo xong hiện URL `/s/{token}` + sao chép + QR (token chỉ hiện MỘT lần). Dưới là danh sách link: phạm vi (rê chuột xem tên trang),
- * người nhận, hạn, mật khẩu, lượt xem, lần xem cuối, Thu hồi (xác nhận), Nhật ký xem.
- */
 export function WikiShareDialog({ projectId, tree, pageId, open, onClose }: {
   projectId: string; tree: IWikiNode[];
-  /** Mở từ một trang → tích sẵn trang đó (kèm cây con) + lọc danh sách link theo trang; null = từ thanh công cụ sổ tay. */
   pageId: string | null; open: boolean; onClose: () => void;
 }) {
   const flat = useMemo(() => flattenWikiTree(tree), [tree]);
@@ -74,14 +64,12 @@ export function WikiShareDialog({ projectId, tree, pageId, open, onClose }: {
   const create = useWikiShareMutation(projectId, (b: IWikiShareCreate) => wikiShareApi.create(projectId, b));
   const revoke = useWikiShareMutation(projectId, (id: string) => wikiShareApi.revoke(projectId, id));
 
-  /** Form trống (mở hộp thoại / "Tạo link khác") — không mang người nhận, nhãn, mật khẩu của link trước sang link sau. */
   const resetForm = () => {
     setCreated(null); setScope(pageId ? 'pages' : 'all'); setSelected(initialSelection()); setRecipient(''); setLabel(''); setLifetime('7'); setExpiresOn('');
     setPassword(''); setErrors({}); create.reset();
   };
   useEffect(() => {
     if (open) { resetForm(); setFilterPage(pageId); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, pageId]);
   const filterTitle = filterPage ? flat.find((n) => n.page.id === filterPage)?.page.title : undefined;
 
@@ -191,7 +179,6 @@ export function WikiShareDialog({ projectId, tree, pageId, open, onClose }: {
           ) : (
             <div className="grid justify-items-center gap-3" data-testid="wiki-share-created">
               <p className="w-full rounded-md bg-warning/15 px-3 py-2 text-sm text-warning">Link chỉ hiện <b>một lần</b> — sao chép hoặc quét mã QR ngay. Đóng hộp thoại là không xem lại được.</p>
-              {/* Màu cứng có chủ đích (TEST-318): nền trắng cố định cho mã QR — máy quét cần tương phản, kể cả chế độ tối. */}
               <div className="rounded-lg bg-white p-3" data-testid="wiki-share-qr">
                 <QRCodeSVG value={url} size={176} marginSize={0} title="Mã QR link chia sẻ sổ tay" />
               </div>
@@ -257,7 +244,6 @@ export function WikiShareDialog({ projectId, tree, pageId, open, onClose }: {
   );
 }
 
-/** Cột "Phạm vi" của một link: "Toàn bộ sổ tay" / "N trang" — rê chuột (hoặc focus) xem tên các trang được chọn. */
 function ScopeBadge({ s }: { s: IWikiShare }) {
   const badge = (
     <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground" data-testid="wiki-share-scope" data-scope={s.scope}>

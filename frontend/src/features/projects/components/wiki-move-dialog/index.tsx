@@ -8,10 +8,6 @@ import { wikiApi } from '../../api/wiki.api';
 import { useWikiMutation } from '../../hooks/useWiki';
 import { flattenWikiTree, subtreeHeight, subtreeIds, type IWikiNode } from '../../utils/wiki-tree';
 
-/**
- * Chuyển trang sang trang cha khác (TEST-217): danh sách chọn bỏ chính trang + con cháu và các trang cha làm cây vượt `maxDepth` cấp
- * (server vẫn kiểm). Trang được đặt cuối danh sách của cha mới.
- */
 export function WikiMoveDialog({ projectId, node, tree, maxDepth, open, onClose }: {
   projectId: string; node: IWikiNode; tree: IWikiNode[]; maxDepth: number; open: boolean; onClose: () => void;
 }) {

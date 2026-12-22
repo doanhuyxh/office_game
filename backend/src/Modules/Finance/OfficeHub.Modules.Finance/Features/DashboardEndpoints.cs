@@ -13,17 +13,9 @@ namespace OfficeHub.Modules.Finance.Features;
 
 public sealed record DashboardMonth(DateOnly Month, long Income, long Expense, long Profit, List<LineSummary> ByLine);
 public sealed record DashboardTotals(long Income, long Expense, long Profit, List<LineSummary> ByLine);
-/// <param name="From">Ngày đầu tháng đầu tiên (giờ VN).</param>
-/// <param name="Today">Hôm nay (giờ VN) — tháng cuối tính đến hôm nay.</param>
-/// <param name="Monthly">Đủ <c>months</c> dòng, cũ → mới, tháng không có giao dịch = 0.</param>
 public sealed record FinanceDashboardDto(DateOnly From, DateOnly Today, int Months, List<DashboardMonth> Monthly, DashboardTotals Totals,
     ReceivablesOutlook Receivables, PipelineOutlook Pipeline);
 
-/// <summary>
-/// Tổng quan giám đốc 1/3 (TEST-220): thu / chi / lãi nhiều tháng theo mảng (tiền thực thu / thực chi của sổ, không tính chuyển quỹ, bỏ dòng đã huỷ)
-/// + công nợ quá hạn + pipeline có trọng số (module Sales qua <see cref="ISalesOutlook"/>). Tính khi đọc, không lưu. Chỉ quyền Xem tài chính;
-/// token AI không có route này (không nằm trong allowlist <c>AccessTokenAuth</c>). <c>/overview</c> giữ nguyên cho tool MCP.
-/// </summary>
 internal static class DashboardEndpoints
 {
     public static void Map(RouteGroupBuilder g) => g.MapGet("/dashboard", DashboardAsync).RequireFinance(FinancePermission.View);

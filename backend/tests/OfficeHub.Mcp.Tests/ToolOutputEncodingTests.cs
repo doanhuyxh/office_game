@@ -3,7 +3,6 @@ using OfficeHub.Mcp.Tools;
 
 namespace OfficeHub.Mcp.Tests;
 
-/// <summary>TEST-256: kết quả tool giữ nguyên chữ tiếng Việt (không escape \uXXXX) — ít token hơn cho agent, JSON vẫn hợp lệ.</summary>
 public class ToolOutputEncodingTests
 {
     [Fact]

@@ -10,7 +10,6 @@ import type { IWikiShare } from '../../types/wiki-share.types';
 
 const PAGE_SIZE = 20;
 
-/** Nhật ký mở một link chia sẻ sổ tay (TEST-229): thời điểm (giờ VN), IP, trình duyệt — mới nhất trước, 20 dòng / trang. */
 export function WikiShareViewsDialog({ projectId, share, onClose }: { projectId: string; share: IWikiShare | null; onClose: () => void }) {
   const [page, setPage] = useState(1);
   useEffect(() => setPage(1), [share?.id]);

@@ -14,7 +14,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Documents.Features;
 
-/// <summary>Kho (công ty / phòng ban / dự án), thư mục. Dự án do module Projects quản lý.</summary>
 internal static class SpaceEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -28,9 +27,6 @@ internal static class SpaceEndpoints
         g.MapDelete("/folders/{id:guid}", DeleteFolderAsync);
     }
 
-    // ---------------- Kho ----------------
-
-    /// <summary>Các kho người gọi vào được: công ty, phòng ban (HR: tất cả), dự án (HR: tất cả, người khác: dự án mình là thành viên).</summary>
     private static async Task<Ok<List<SpaceDto>>> SpacesAsync(ClaimsPrincipal user, DocumentAccess access, DocumentsDbContext db, CancellationToken ct)
     {
         var v = await access.ViewerAsync(user, ct);
@@ -44,10 +40,6 @@ internal static class SpaceEndpoints
                 DocumentAccess.CanManage(v, SpaceKind.Project, p.Id), !p.IsActive));
         return TypedResults.Ok(list);
     }
-
-    // Dự án + thành viên: module Projects (/api/projects) từ 2026-11-08.
-
-    // ---------------- Thư mục ----------------
 
     private static async Task<Results<Ok<List<FolderDto>>, ProblemHttpResult>> FoldersAsync(SpaceKind spaceKind, Guid? spaceId, ClaimsPrincipal user,
         DocumentAccess access, DocumentsDbContext db, CancellationToken ct)
@@ -78,7 +70,6 @@ internal static class SpaceEndpoints
         return TypedResults.Ok(new FolderDto(f.Id, f.ParentId, f.Name, 0));
     }
 
-    /// <summary>Đảm bảo có chuỗi thư mục "a/b/c" (tạo phần còn thiếu) — FE gọi tuần tự cho từng thư mục khi nhập cả thư mục từ máy.</summary>
     private static async Task<Results<Ok<FolderDto>, ValidationProblem, ProblemHttpResult>> EnsureFolderAsync(EnsureFolderRequest req,
         ClaimsPrincipal user, DocumentAccess access, DocumentsDbContext db, DocClock clock, CancellationToken ct)
     {
@@ -104,7 +95,7 @@ internal static class SpaceEndpoints
                 try { await db.SaveChangesAsync(ct); }
                 catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
                 {
-                    db.Entry(current).State = EntityState.Detached; // request khác vừa tạo cùng thư mục → dùng thư mục đó
+                    db.Entry(current).State = EntityState.Detached;
                     current = await db.Folders.FirstAsync(f => f.SpaceKind == req.SpaceKind && f.SpaceId == req.SpaceId && f.ParentId == parent && f.Name == part, ct);
                 }
             }
@@ -130,7 +121,6 @@ internal static class SpaceEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Chỉ xoá thư mục trống (không thư mục con, không tài liệu — kể cả trong thùng rác).</summary>
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteFolderAsync(Guid id, ClaimsPrincipal user, DocumentAccess access,
         DocumentsDbContext db, CancellationToken ct)
     {
@@ -149,7 +139,6 @@ internal static class SpaceEndpoints
     private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 }
 
-/// <summary>Tra tên nhân viên theo Id (gồm cả người đã nghỉ).</summary>
 internal static class People
 {
     public static async Task<IReadOnlyDictionary<Guid, EmployeeRef>> LoadAsync(IEmployeeDirectory dir, IEnumerable<Guid> ids, CancellationToken ct)

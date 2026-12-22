@@ -3,38 +3,24 @@ using OfficeHub.BuildingBlocks.Ai;
 
 namespace OfficeHub.Modules.Audit.Domain;
 
-/// <summary>Một dòng (phiên × model) đưa vào tổng hợp — <see cref="AiSessionLedger.Summarize"/>.</summary>
 public sealed record AiUsageRow(Guid SessionId, DateTimeOffset FinishedAt, decimal? SessionCostUsd, string Model,
     long? InputTokens, long? OutputTokens, long? CacheReadTokens, long? CacheWriteTokens, decimal? ModelCostUsd);
 
-/// <param name="Bucket">yyyy-MM-dd | yyyy-MM | yyyy theo giờ văn phòng.</param>
-/// <param name="CostUsd">Tổng các chi phí có; <paramref name="CostMissing"/> = số phiên (của model này) không có chi phí.</param>
 public sealed record AiUsageGroup(string Bucket, string Model, int Sessions, long InputTokens, long OutputTokens,
     long CacheReadTokens, long CacheWriteTokens, decimal CostUsd, int CostMissing);
 
-/// <summary>Tổng một kỳ (Bucket) hoặc toàn khoảng (Bucket = null): đếm theo PHIÊN, chi phí = chi phí phiên.</summary>
 public sealed record AiUsageTotal(string? Bucket, int Sessions, long InputTokens, long OutputTokens, long CacheReadTokens, long CacheWriteTokens,
     decimal CostUsd, int CostMissing);
 
 public sealed record AiUsageSummaryData(IReadOnlyList<AiUsageGroup> Groups, IReadOnlyList<AiUsageTotal> Buckets, AiUsageTotal Total);
 
-/// <summary>
-/// Quy tắc thuần của mức dùng AI theo phiên agent (TEST-134): chuẩn hoá phiên runner gửi, khoảng ngày, gộp ngày / tháng / năm theo giờ VN, quyền xem.
-/// </summary>
 public static class AiSessionLedger
 {
     public const string Day = "day", Month = "month", Year = "year";
-    /// <summary>Khoảng xem tối đa (ngày).</summary>
     public const int MaxRangeDays = 366 * 10;
 
-    /// <summary>Phiên đã chuẩn hoá để lưu.</summary>
     public sealed record Normalized(string SourceId, string Kind, string Executor, string? TaskCode, decimal? CostUsd, IReadOnlyList<AiSessionModel> Models);
 
-    /// <summary>
-    /// Chuẩn hoá phiên đã qua <see cref="AiUsageRoute.Validate"/>: cắt khoảng trắng, mặc định kind / executor, gộp model trùng tên,
-    /// không có model → một dòng <see cref="AiUsageRoute.UnknownModel"/>. Chi phí: phiên một model mà model không báo → lấy chi phí phiên;
-    /// phiên không báo mà mọi model đều có → tổng các model.
-    /// </summary>
     public static Normalized Normalize(AiUsageSession s)
     {
         var models = new List<AiSessionModel>();
@@ -67,31 +53,23 @@ public static class AiSessionLedger
             string.IsNullOrWhiteSpace(s.TaskCode) ? null : s.TaskCode.Trim(), cost, models);
     }
 
-    /// <summary>Cộng hai giá trị có thể trống: cả hai trống → trống.</summary>
     private static long? Add(long? a, long? b) => a is null && b is null ? null : (a ?? 0) + (b ?? 0);
     private static decimal? Add(decimal? a, decimal? b) => a is null && b is null ? null : (a ?? 0) + (b ?? 0);
 
     public static bool IsGroup(string? group) => group is Day or Month or Year;
 
-    /// <summary>Bộ lọc loại phiên (TEST-136): trống → null (mọi loại); khác <see cref="AiUsageRoute.Kinds"/> → false.</summary>
     public static bool TryKind(string? kind, out string? value)
     {
         value = string.IsNullOrWhiteSpace(kind) ? null : kind.Trim().ToLowerInvariant();
         return value is null || AiUsageRoute.Kinds.Contains(value);
     }
 
-    /// <summary>Bộ lọc trạng thái phiên (TEST-195): trống → null (mọi trạng thái); khác <see cref="AiUsageRoute.Statuses"/> → false.</summary>
     public static bool TryStatus(string? status, out string? value)
     {
         value = string.IsNullOrWhiteSpace(status) ? null : status.Trim().ToLowerInvariant();
         return value is null || AiUsageRoute.Statuses.Contains(value);
     }
 
-    /// <summary>
-    /// Khoảng ngày (lịch VN, gồm 2 đầu) từ <c>from</c>/<c>to</c> yyyy-MM-dd. Trống: <c>to</c> = hôm nay; <c>from</c> theo nhóm —
-    /// day: 30 ngày, month: đầu tháng 11 tháng trước (12 tháng), year: 1/1 bốn năm trước (5 năm).
-    /// Sai định dạng / from &gt; to / quá <see cref="MaxRangeDays"/> ngày → null + field lỗi.
-    /// </summary>
     public static (DateOnly From, DateOnly To)? ParseRange(string? from, string? to, string group, DateOnly today, out string? errorField)
     {
         errorField = null;
@@ -114,7 +92,6 @@ public static class AiSessionLedger
     private static bool TryDate(string s, out DateOnly d) =>
         DateOnly.TryParseExact(s.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out d);
 
-    /// <summary>Kỳ của thời điểm kết thúc phiên theo giờ văn phòng: yyyy-MM-dd | yyyy-MM | yyyy.</summary>
     public static string BucketOf(DateTimeOffset finishedAt, TimeZoneInfo tz, string group)
     {
         var local = TimeZoneInfo.ConvertTime(finishedAt, tz);
@@ -126,10 +103,6 @@ public static class AiSessionLedger
         };
     }
 
-    /// <summary>
-    /// Gộp theo (kỳ, model) + tổng từng kỳ + tổng cả khoảng. Một phiên nhiều model → đếm ở mỗi model, nhưng tổng kỳ / tổng chung đếm một lần
-    /// với chi phí của phiên. Sắp theo kỳ tăng dần, rồi chi phí giảm dần, rồi tên model.
-    /// </summary>
     public static AiUsageSummaryData Summarize(IEnumerable<AiUsageRow> rows, string group, TimeZoneInfo tz)
     {
         var list = rows.Select(r => (Bucket: BucketOf(r.FinishedAt, tz, group), Row: r)).ToList();
@@ -155,13 +128,8 @@ public static class AiSessionLedger
             sessions.Sum(c => c ?? 0), sessions.Count(c => c is null));
     }
 
-    /// <summary>Kết quả quyền xem: <see cref="UserId"/> null = mọi người.</summary>
     public sealed record Scope(Guid? UserId);
 
-    /// <summary>
-    /// Ai được xem mức dùng của ai: không có <paramref name="userId"/> = của mình; id người khác hoặc <c>all</c> → chỉ admin / HR.
-    /// Trả (scope, null) hoặc (null, lỗi): "invalid" (userId sai định dạng) | "forbidden".
-    /// </summary>
     public static (Scope? Scope, string? Error) ResolveScope(Guid me, bool isAdminOrHr, string? userId)
     {
         if (string.IsNullOrWhiteSpace(userId)) return (new Scope(me), null);

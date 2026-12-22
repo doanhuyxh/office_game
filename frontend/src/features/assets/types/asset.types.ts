@@ -1,4 +1,3 @@
-// Khớp DTO back-end `OfficeHub.Modules.Assets/Features/Dtos.cs` (camelCase; enum = chuỗi; DateOnly = yyyy-MM-dd).
 export type DeviceStatus = 'InStock' | 'InUse' | 'Repair' | 'Retired' | 'Lost';
 export type BillingCycle = 'None' | 'Monthly' | 'Yearly';
 export type ServiceStatus = 'Active' | 'Cancelled';
@@ -8,7 +7,6 @@ export type StocktakeResult = 'Pending' | 'Found' | 'Missing';
 export type AttachmentKind = 'Photo' | 'Invoice' | 'Other';
 export type HandoverKind = 'Assign' | 'Return';
 
-/** `depreciationMonths`: số tháng khấu hao đường thẳng mặc định của loại (null = không khấu hao). */
 export interface ICategory { id: string; code: string; name: string; sortOrder: number; isActive: boolean; depreciationMonths: number | null }
 export interface ICategoryRequest { code: string; name: string; sortOrder: number; isActive: boolean; depreciationMonths: number | null }
 
@@ -17,9 +15,7 @@ export interface IDevice {
   serialNumber: string | null; purchaseDate: string | null; purchasePrice: number | null; warrantyUntil: string | null;
   status: DeviceStatus; statusReason: string | null; holderEmployeeId: string | null; holderName: string | null; holderCode: string | null;
   note: string | null; createdAt: string;
-  /** Số tháng khấu hao riêng (null = theo loại, 0 = không khấu hao). */
   depreciationMonths: number | null;
-  /** Số tháng áp dụng (riêng hoặc theo loại); giá trị còn lại = null khi thiếu giá / ngày mua. */
   effectiveDepreciationMonths: number | null; monthsUsed: number | null; accumulatedDepreciation: number | null; bookValue: number | null;
 }
 export interface IAssignment {
@@ -62,7 +58,6 @@ export interface IHeldDevice { id: string; code: string; name: string; categoryN
 export interface IHeldSeat { id: string; serviceId: string; serviceName: string; accountLogin: string; role: string | null; url: string | null; grantedAt: string }
 export interface IHeldSocial {
   id: string; platform: SocialPlatform; name: string; externalId: string | null; loginHint: string | null; pageCount: number; assignedAt: string;
-  /** YouTube (TEST-297): null = chưa đồng bộ / Facebook. */
   handle: string | null; videoCount: number | null; thumbnailUrl: string | null;
 }
 export interface IHoldings { devices: IHeldDevice[]; seats: IHeldSeat[]; socials: IHeldSocial[] }
@@ -73,7 +68,6 @@ export interface IResignedHolding { employeeId: string; code: string; fullName: 
 export interface IOverview {
   deviceCounts: Record<string, number>; deviceTotal: number; totalPurchaseValue: number; activeServices: number; monthlyServiceCost: number;
   seatsInUse: number; warrantiesDue: IWarrantyDue[]; renewalsDue: IRenewalDue[]; resignedHolding: IResignedHolding[];
-  /** Tổng giá trị còn lại (sau khấu hao) của thiết bị chưa thanh lý / mất. */
   totalBookValue: number; unconfirmedHandovers: number;
 }
 
@@ -98,8 +92,6 @@ export interface IStocktakeItem {
 }
 export interface IStocktakeDetail { stocktake: IStocktake; items: IStocktakeItem[] }
 
-// ---------------- Tài khoản mạng xã hội (dùng chung các nền tảng; phần riêng Facebook BM: facebook.types.ts) ----------------
 export type SocialPlatform = 'Facebook' | 'YouTube';
 export type SocialAccountStatus = 'Active' | 'Disabled';
-/** None: chưa nhập token · Valid: dùng được · Invalid: Facebook từ chối (xem `tokenError`). */
 export type SocialTokenStatus = 'None' | 'Valid' | 'Invalid';

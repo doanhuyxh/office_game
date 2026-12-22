@@ -10,7 +10,6 @@ import type { IRecurringItem } from '../../types/finance.types';
 import { BlockState } from '../block-state';
 import { RecurringItemFormDialog } from '../recurring-item-form-dialog';
 
-/** Danh sách "Khoản định kỳ dự kiến" (thuê văn phòng, thuế, điện nước…) — chỉ Quản trị tài chính mở. Thêm / sửa / ngừng; không xoá. */
 export function RecurringItemsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const q = useRecurring(open);
   const rows = q.data ?? [];

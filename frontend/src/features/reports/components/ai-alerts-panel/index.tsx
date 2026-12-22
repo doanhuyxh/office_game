@@ -15,10 +15,6 @@ const RULE: Record<string, { label: string; tone: StatusTone }> = {
   chat_spam: { label: 'Nhắn tin dồn dập', tone: 'warning' },
 };
 
-/**
- * Cảnh báo trợ lý AI bất thường (job quét 5 phút / lần, cửa sổ 15 phút; admin nhận chuông). Phạm vi như báo cáo:
- * HR / admin mọi người, quản lý bản thân + cấp dưới. Bấm "Chi tiết" → sheet hoạt động của người đó; HR / admin có link thu hồi kết nối.
- */
 export function AiAlertsPanel({ canRevoke, onOpen }: { canRevoke: boolean; onOpen: (a: IAiAlert) => void }) {
   const pg = usePageState('report-ai-alerts', '');
   const { data, isLoading } = useAiAlertsPage(pg.query);

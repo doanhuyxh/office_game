@@ -21,7 +21,6 @@ public class BotWaitRulesTests
     public void Human_event_after_bot_stops_waiting()
     {
         Assert.Null(BotWaitRules.WaitingSince([Bot(1), Person(2)], BotA));
-        // người thật sửa nội dung / đổi hạn / xoá bình luận cũng tính là đã xem (Counts = false nhưng !ByBot)
         Assert.Null(BotWaitRules.WaitingSince([Bot(1), new WaitEvent(T0.AddMinutes(3), false, Human, false)], BotA));
     }
 
@@ -35,9 +34,7 @@ public class BotWaitRulesTests
     [Fact]
     public void Bot_non_counting_events_are_ignored()
     {
-        // bot sửa nội dung / đổi hạn sau khi bình luận → vẫn chờ, tính từ bình luận
         Assert.Equal(T0.AddMinutes(1), BotWaitRules.WaitingSince([Bot(1), Bot(4, counts: false), Bot(6, BotB, counts: false)], BotA));
-        // chỉ có sự kiện bot không tính (tạo việc, phụ thuộc) → không chờ
         Assert.Null(BotWaitRules.WaitingSince([Bot(0, counts: false), Bot(1, counts: false)], BotA));
     }
 
@@ -56,7 +53,7 @@ public class BotWaitRulesTests
         var pid = Guid.NewGuid();
         TaskColumn Col(string name, int pos, bool approver = false) => new() { ProjectId = pid, Name = name, Position = pos, ApproverOnly = approver };
         var todo = Col("Cần làm", 0); var doing = Col("Đang làm", 1); var review = Col("Chờ review", 2); var done = Col("Xong", 3, true);
-        var cols = new[] { done, todo, review, doing }; // không theo thứ tự — hàm tự sắp theo Position
+        var cols = new[] { done, todo, review, doing };
         Assert.True(BotWaitRules.AwaitingApproval(cols, review.Id));
         Assert.False(BotWaitRules.AwaitingApproval(cols, doing.Id));
         Assert.False(BotWaitRules.AwaitingApproval(cols, todo.Id));
@@ -67,15 +64,10 @@ public class BotWaitRulesTests
     [Fact]
     public void Awaiting_human_for_tasks_mine()
     {
-        // người thật vừa giao việc cho bot → chưa chờ
         Assert.False(BotWaitRules.AwaitingHuman([Person(0)], BotA, true));
-        // bot bình luận / chuyển sang Chờ review → chờ
         Assert.True(BotWaitRules.AwaitingHuman([Person(0), Bot(5)], BotA, true));
-        // sau đó người thật bình luận hoặc trả việc về → hết chờ
         Assert.False(BotWaitRules.AwaitingHuman([Person(0), Bot(5), Person(9)], BotA, true));
-        // bot khác giao việc cho bot này → không chờ
         Assert.False(BotWaitRules.AwaitingHuman([Bot(1, BotB)], BotA, true));
-        // người làm là người thật (thao tác qua token AI vẫn ByBot) → luôn false
         Assert.False(BotWaitRules.AwaitingHuman([Bot(5, Human)], Human, false));
     }
 }

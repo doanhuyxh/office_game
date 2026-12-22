@@ -7,13 +7,10 @@ using OfficeHub.Modules.Notification.Contracts;
 
 namespace OfficeHub.Modules.Settings.Domain;
 
-/// <summary>Định nghĩa nhóm: tên hiển thị + khoá bí mật (không bao giờ trả ra API).</summary>
 public sealed record SettingsGroupDef(string Group, string Name, string[] SecretKeys);
 
-/// <summary>Kết quả chuẩn hoá một lần lưu: giá trị thường + bí mật cuối cùng (đã gộp giá trị cũ khi ô bí mật để trống).</summary>
 public sealed record NormalizedSettings(JsonObject Values, Dictionary<string, string> Secrets);
 
-/// <summary>Kiểm tra + chuẩn hoá cấu hình admin gửi lên (TEST-41). Hàm thuần — test ở OfficeHub.Modules.Settings.Tests.</summary>
 public static partial class SettingsRules
 {
     public static readonly IReadOnlyList<SettingsGroupDef> Groups =
@@ -34,8 +31,6 @@ public static partial class SettingsRules
 
     public const int MaxIpRanges = 100;
 
-    /// <param name="currentSecret">Bí mật đang có hiệu lực (DB / .env) — ô bí mật để trống thì giữ giá trị này.</param>
-    /// <param name="stored">Giá trị đang lưu trong DB (null = chưa lưu) — trường chỉ endpoint riêng được đặt (logo công ty) lấy từ đây, không từ body.</param>
     public static NormalizedSettings Normalize(SettingsGroupDef def, JsonObject? input, IReadOnlyDictionary<string, string?>? secretsIn,
         IReadOnlyCollection<string>? clear, Func<string, string?> currentSecret, Validation v, JsonObject? stored = null)
     {
@@ -125,7 +120,6 @@ public static partial class SettingsRules
         return new() { ["projectId"] = projectId };
     }
 
-    /// <summary>Bật thì bắt buộc chat id + bot token đúng dạng; tắt thì được để trống (lưu sẵn để bật sau).</summary>
     private static JsonObject Telegram(JsonObject i, Dictionary<string, string> secrets, Validation v)
     {
         var enabled = Bool(i, "enabled") ?? false;
@@ -139,10 +133,6 @@ public static partial class SettingsRules
         return new() { ["enabled"] = enabled, ["chatId"] = chatId };
     }
 
-    /// <summary>
-    /// Khoá YouTube Data API (TEST-298): bắt buộc có khoá. Lần lưu đầu (chưa có dòng DB) phải gõ khoá — không chép ngầm khoá .env vào DB
-    /// (đổi .env sau đó vẫn có tác dụng khi chưa lưu trên trang). Đã lưu rồi thì để trống = giữ khoá cũ. Khoá Google Cloud: chữ, số, "-", "_".
-    /// </summary>
     private static JsonObject YouTube(IReadOnlyDictionary<string, string?>? typed, JsonObject? stored, Dictionary<string, string> secrets, Validation v)
     {
         if (stored is null && string.IsNullOrWhiteSpace(typed?.GetValueOrDefault("apiKey"))) secrets.Remove("apiKey");
@@ -154,7 +144,6 @@ public static partial class SettingsRules
     [GeneratedRegex("^[A-Za-z0-9_-]{20,200}$")]
     private static partial Regex YouTubeKeyRegex();
 
-    /// <summary>Phạm vi bắt buộc 2FA (TEST-258): admin_hr / managers / all. Admin + HR luôn bắt buộc — không có lựa chọn bỏ.</summary>
     private static JsonObject TwoFactor(JsonObject i, Validation v)
     {
         var scope = Str(i, "scope") ?? TwoFactorScopes.AdminHr;
@@ -162,7 +151,6 @@ public static partial class SettingsRules
         return new() { ["scope"] = scope };
     }
 
-    /// <summary>Thời hạn phiên (TEST-259): idleHours 1–720 (mặc định 168); maxDays 0–365 (0 = không giới hạn), nếu đặt thì ≥ thời gian không hoạt động.</summary>
     private static JsonObject Session(JsonObject i, Validation v)
     {
         var idle = Int(i, "idleHours") ?? SessionSettings.DefaultIdleHours;
@@ -174,7 +162,6 @@ public static partial class SettingsRules
         return new() { ["idleHours"] = idle, ["maxDays"] = max };
     }
 
-    /// <summary>Chính sách mật khẩu (TEST-260): độ dài 8–64, 4 loại ký tự bật / tắt, số lần sai 3–20, thời gian chặn 1–1440 phút.</summary>
     private static JsonObject Password(JsonObject i, Validation v)
     {
         var d = new PasswordPolicySettings();
@@ -196,14 +183,9 @@ public static partial class SettingsRules
         };
     }
 
-    /// <summary>Mã số thuế VN: 10 số, chi nhánh thêm "-" + 3 số.</summary>
     [GeneratedRegex(@"^\d{10}(-\d{3})?$")]
     private static partial Regex TaxCodeRegex();
 
-    /// <summary>
-    /// Thông tin công ty (TEST-261): tên hiển thị bắt buộc ≤ 100; tên pháp lý ≤ 200; MST 10 số (+ "-xxx"); địa chỉ ≤ 300; điện thoại ≤ 30;
-    /// email; website http(s). <c>logoKey</c> KHÔNG lấy từ body (không cho trỏ sang file S3 khác) — giữ giá trị đang lưu.
-    /// </summary>
     private static JsonObject Company(JsonObject i, JsonObject? stored, Validation v)
     {
         var name = Str(i, "name"); var legal = Str(i, "legalName"); var tax = Str(i, "taxCode"); var address = Str(i, "address");

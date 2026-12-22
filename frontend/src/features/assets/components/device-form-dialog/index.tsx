@@ -17,7 +17,6 @@ const empty = (): IDeviceRequest => ({
   depreciationMonths: null,
 });
 
-/** Thêm / sửa thiết bị (HR). Mã thiết bị do hệ thống cấp theo loại. */
 export function DeviceFormDialog({ open, onOpenChange, device }: { open: boolean; onOpenChange: (o: boolean) => void; device?: IDevice | null }) {
   const { data: categories = [] } = useCategories();
   const [form, setForm] = useState<IDeviceRequest>(empty);
@@ -34,7 +33,6 @@ export function DeviceFormDialog({ open, onOpenChange, device }: { open: boolean
     } : empty());
     setPrice(device?.purchasePrice ?? null);
     setMonths(device?.depreciationMonths != null ? String(device.depreciationMonths) : '');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, device?.id]);
   const set = <K extends keyof IDeviceRequest>(k: K, v: IDeviceRequest[K]) => setForm((f) => ({ ...f, [k]: v }));
   const text = (k: 'brand' | 'model' | 'serialNumber' | 'note') => (e: { target: { value: string } }) => set(k, e.target.value || null);

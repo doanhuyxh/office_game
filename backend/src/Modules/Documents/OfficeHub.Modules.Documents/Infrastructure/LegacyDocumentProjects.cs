@@ -3,7 +3,6 @@ using OfficeHub.Modules.Documents.Contracts;
 
 namespace OfficeHub.Modules.Documents.Infrastructure;
 
-/// <summary>Đọc bảng dự án cũ (documents.projects / project_members) cho module Projects chép sang. Gồm cả dự án đã xoá mềm? Không — bỏ qua.</summary>
 internal sealed class LegacyDocumentProjects(DocumentsDbContext db) : ILegacyDocumentProjects
 {
     public async Task<IReadOnlyList<LegacyProject>> ListAsync(CancellationToken ct = default) =>

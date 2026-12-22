@@ -15,7 +15,6 @@ import { assetApi } from '../../api/asset.api';
 import { useAssetMutation, useStocktake, useStocktakes } from '../../hooks/useAssets';
 import { CHECK_RESULT, REVIEW_STATUS } from '../../utils/labels';
 
-/** Tab Kiểm kê (HR): các đợt kiểm kê thiết bị. Đánh dấu từng thiết bị Có / Không thấy, đóng đợt (tuỳ chọn chuyển "Không thấy" thành Mất). */
 export function StocktakesTab({ creating, onCreatedClose }: { creating: boolean; onCreatedClose: () => void }) {
   const { data = [], isLoading } = useStocktakes();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -55,7 +54,6 @@ function StartDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
     start.reset();
     const t = todayVn();
     setTitle(`Kiểm kê thiết bị ${t.slice(5, 7)}/${t.slice(0, 4)}`);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   const errors = fieldErrors(start.error);
   return (

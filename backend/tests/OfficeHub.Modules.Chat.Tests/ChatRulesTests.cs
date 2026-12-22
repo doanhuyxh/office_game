@@ -59,7 +59,7 @@ public class ChatRulesTests
     [Theory]
     [InlineData("image/jpeg", true)]
     [InlineData("IMAGE/PNG; charset=x", true)]
-    [InlineData("image/svg+xml", false)] // SVG có thể chứa script → luôn coi là tệp tải về
+    [InlineData("image/svg+xml", false)]
     [InlineData("application/pdf", false)]
     [InlineData("", false)]
     public void Detects_inline_images(string contentType, bool expected) => Assert.Equal(expected, ChatRules.IsImage(contentType));
@@ -109,7 +109,7 @@ public class ChatRulesTests
         Assert.False(InternalEndpoints.KeyMatches(key + "x", key));
         Assert.False(InternalEndpoints.KeyMatches("", key));
         Assert.False(InternalEndpoints.KeyMatches(null, key));
-        Assert.False(InternalEndpoints.KeyMatches("anything", "")); // chưa cấu hình khoá → không bao giờ khớp
+        Assert.False(InternalEndpoints.KeyMatches("anything", ""));
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public class ChatRulesTests
         var b = Guid.NewGuid();
         Assert.True(throttle.TryAcquire(a));
         Assert.False(throttle.TryAcquire(a));
-        Assert.True(throttle.TryAcquire(b)); // người khác không bị ảnh hưởng
+        Assert.True(throttle.TryAcquire(b));
         clock.Advance(TimeSpan.FromMilliseconds(999));
         Assert.False(throttle.TryAcquire(a));
         clock.Advance(TimeSpan.FromMilliseconds(1));

@@ -1,5 +1,3 @@
-// Test tích hợp cuộc họp agent (TEST-84), KHÔNG cần mạng / OfficeHub thật: MCP giả giữ trạng thái cuộc họp (ai giữ lượt) + CLI agent giả
-// "phát biểu" bằng cách gọi điểm điều khiển của MCP giả. Hai agent mode none (không repo / git).
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,10 +21,8 @@ const dataDir = join(root, 'data');
 let server: ReturnType<typeof Bun.serve>;
 let runner: Runner, store: Store;
 
-/** Trạng thái cuộc họp trên "OfficeHub": ai dự, ai giữ lượt; `next` = thứ tự nhận lượt sau mỗi lần nói / bỏ lượt. */
 let meeting: { active: boolean; bots: string[]; speaker: string | null; next: (string | null)[] };
 let spoken: string[], passes: string[], comments: string[], presence: any[], activity: any[];
-/** Phiên mức dùng AI runner gửi (TEST-135) — không reset giữa các test. */
 const usage: any[] = [];
 const advance = () => {
   meeting.speaker = meeting.next.shift() ?? null;
@@ -37,7 +33,6 @@ beforeAll(async () => {
     port: 0,
     async fetch(req) {
       const url = new URL(req.url);
-      // CLI giả "phát biểu": chỉ nhận khi đúng lượt (như Api chặn 409)
       if (url.pathname === '/ctl/speak') {
         const agent = url.searchParams.get('agent')!;
         if (meeting.active && meeting.speaker === agent) {
@@ -106,7 +101,6 @@ beforeAll(async () => {
     },
   });
 
-  // CLI giả: ghi tham số + prompt; có file "speak" → phát biểu; có file "slow" → chạy 1 giây
   const bin = join(root, 'fake-agent.sh');
   writeFileSync(
     bin,
@@ -132,7 +126,6 @@ echo '{"session_id":"sess-'$OFFICEHUB_AGENT'","model":"fake-model-1","cost_usd":
     token: Object.keys(TOKENS)[n - 1],
     env_file: envFile,
     workspace: { mode: 'none' },
-    // TEST-141: model chính cho việc, `light.model` cho lượt họp ({model} ở cuối args — CLI giả đọc tham số theo vị trí)
     executor: {
       kind: 'custom',
       bin,
@@ -195,9 +188,8 @@ test('hai agent nói lần lượt: mỗi lượt một phiên ngắn chỉ tool
   writeFileSync(join(root, 'speak'), '');
   meeting.next = ['NV121', 'NV120', null];
 
-  // lượt 1: chủ trì NV120
-  expect(await runner.onMessage(agentOf('NV121'), turnMsg('NV120'))).toBeNull(); // tin của agent khác → bỏ
-  expect(await runner.onMessage(agentOf('NV121'), turnMsg('NV121'))).toBeNull(); // chưa tới lượt NV121
+  expect(await runner.onMessage(agentOf('NV121'), turnMsg('NV120'))).toBeNull();
+  expect(await runner.onMessage(agentOf('NV121'), turnMsg('NV121'))).toBeNull();
   const id = await runner.onMessage(agentOf('NV120'), turnMsg('NV120'));
   expect(id).not.toBeNull();
   const first = await runNext();
@@ -212,35 +204,32 @@ test('hai agent nói lần lượt: mỗi lượt một phiên ngắn chỉ tool
   expect(spoken).toEqual(['NV120']);
   expect(file(first, 'args.txt')).toContain(join(dataDir, 'work/NV120', `meeting-${S}`));
   expect(file(first, 'args.txt')).not.toContain('--session');
-  expect(file(first, 'args.txt')).toContain('--model small-model'); // TEST-141: lượt họp dùng executor.light
-  expect(JSON.parse(file(first, 'mcp-copy.json')).mcpServers.officehub.url).toEndWith('/mcp?profile=meeting'); // TEST-143
+  expect(file(first, 'args.txt')).toContain('--model small-model');
+  expect(JSON.parse(file(first, 'mcp-copy.json')).mcpServers.officehub.url).toEndWith('/mcp?profile=meeting');
   const prompt = file(first, 'prompt-copy.md');
   for (const r of ['get_my_meeting', 'speak_in_meeting', 'pass_turn', 'get_my_role', S]) expect(prompt).toContain(r);
   expect(prompt).not.toContain('NỐI TIẾP');
 
-  // lượt 2: NV121; lượt 3: NV120 nối phiên cũ của chính cuộc họp này
   await runner.onMessage(agentOf('NV121'), turnMsg('NV121'));
-  expect(await runNext()).toMatchObject({ agent: 'NV121', key: `NV121:${S}`, status: 'done' }); // khoá riêng từng agent: không giẫm job / phiên của NV120
+  expect(await runNext()).toMatchObject({ agent: 'NV121', key: `NV121:${S}`, status: 'done' });
   await runner.onMessage(agentOf('NV120'), turnMsg('NV120'));
   const third = await runNext();
   expect(spoken).toEqual(['NV120', 'NV121', 'NV120']);
   expect(file(third, 'args.txt')).toContain('--session sess-NV120');
   expect(file(third, 'prompt-copy.md')).toContain('NỐI TIẾP');
 
-  expect(passes).toEqual([]); // ai cũng dùng lượt của mình → runner không bỏ lượt thay
+  expect(passes).toEqual([]);
   expect(comments).toEqual([]);
   await Bun.sleep(200);
   expect(presence.some((p) => p.state === 'working')).toBe(false);
-  // Xem trực tiếp (TEST-99): mỗi lượt nói là một phiên có nhãn chung, không có nội dung cuộc họp
   expect(activity.filter((e) => e.kind === 'session_start').map((e) => `${e.agent} ${e.task}`)).toEqual([
     'NV120 Phát biểu trong cuộc họp',
     'NV121 Phát biểu trong cuộc họp',
     'NV120 Phát biểu trong cuộc họp',
   ]);
-  for (let i = 0; i < 30 && activity.filter((e) => e.kind === 'session_end').length < 3; i++) await Bun.sleep(100); // bộ gửi chạy ở nền
+  for (let i = 0; i < 30 && activity.filter((e) => e.kind === 'session_end').length < 3; i++) await Bun.sleep(100);
   expect(activity.filter((e) => e.kind === 'session_end').length).toBe(3);
   expect(store.costsByKind('2000-01-01')).toMatchObject([{ kind: 'meeting', jobs: 3, cost: 0.15000000000000002 }]);
-  // Mức dùng AI (TEST-135): mỗi lượt nói một phiên kind meeting, gửi bằng token của đúng bot, không có id / mã việc
   for (let i = 0; i < 30 && usage.length < 3; i++) await Bun.sleep(100);
   expect(usage.map((u) => `${u.agent} ${u.kind} ${u.status} ${u.costUsd}`)).toEqual([
     'NV120 meeting done 0.05',
@@ -253,7 +242,6 @@ test('hai agent nói lần lượt: mỗi lượt một phiên ngắn chỉ tool
 }, 30000);
 
 test('agent không nói trong lượt → runner bỏ lượt thay; lượt đã qua / họp đã dừng → bỏ job, không gọi CLI', async () => {
-  // CLI chạy xong mà không phát biểu (không có file speak)
   meeting.next = ['NV121'];
   await runner.onMessage(agentOf('NV120'), turnMsg('NV120'));
   const job = await runNext();
@@ -262,34 +250,32 @@ test('agent không nói trong lượt → runner bỏ lượt thay; lượt đã
   expect(passes).toEqual(['NV120']);
   expect(meeting.speaker).toBe('NV121');
 
-  // lượt hết hạn trước khi job tới lượt chạy
   await runner.onMessage(agentOf('NV121'), turnMsg('NV121'));
   meeting.speaker = 'NV120';
   const late = await runNext();
   expect(late).toMatchObject({ status: 'skipped', reason: 'không phải lượt của agent' });
   expect(existsSync(join(dataDir, 'jobs', String(late.id), 'args.txt'))).toBe(false);
-  expect(passes).toEqual(['NV120']); // không bỏ lượt của người khác
+  expect(passes).toEqual(['NV120']);
 
-  // người thật đã dừng họp / tin của phiên khác
   expect(await runner.onMessage(agentOf('NV120'), turnMsg('NV120', '01a1d500-0000-7000-8000-0000000000ff'))).toBeNull();
   meeting.active = false;
   expect(await runner.onMessage(agentOf('NV120'), turnMsg('NV120'))).toBeNull();
 });
 
 test('một lượt họp tối đa 2,5 phút dù executor.timeout_min dài hơn; job họp được lấy trước job khác', () => {
-  expect(MEETING_TURN_MAX_MIN).toBeLessThan(3); // hạn nói của OfficeHub là 3 phút
+  expect(MEETING_TURN_MAX_MIN).toBeLessThan(3);
   const t = store.enqueue('NV120', T1, 'TEST-45', P)!;
   const m = store.enqueue('NV120', `NV120:${S}`, 'meeting:x', '', 'meeting')!;
-  expect(store.enqueue('NV121', `NV121:${S}`, 'meeting:x', '', 'meeting')).not.toBeNull(); // bot khác cùng cuộc họp có job riêng
+  expect(store.enqueue('NV121', `NV121:${S}`, 'meeting:x', '', 'meeting')).not.toBeNull();
   store.db.run(`DELETE FROM jobs WHERE agent = 'NV121'`);
   expect(store.claimNext(2, ['NV120'])!.id).toBe(m);
-  expect(store.claimNext(2, ['NV120'])).toBeNull(); // mỗi agent một phiên
+  expect(store.claimNext(2, ['NV120'])).toBeNull();
   store.finish(m, 'done');
   expect(store.claimNext(2, ['NV120'])!.id).toBe(t);
 });
 
 test('đang họp thì không chạy việc: job việc hoãn tới khi cuộc họp kết thúc', async () => {
-  meeting.speaker = 'NV121'; // NV120 dự họp nhưng chưa tới lượt
+  meeting.speaker = 'NV121';
   const id = (await runner.accept(agentOf('NV120'), {
     kind: 'task',
     employee_code: 'NV120',
@@ -300,30 +286,28 @@ test('đang họp thì không chạy việc: job việc hoãn tới khi cuộc h
   const held = await runNext();
   expect(held).toMatchObject({ id, status: 'queued', reason: 'agent đang họp — chờ hết cuộc họp' });
   expect(Date.parse(held.not_before!)).toBeGreaterThan(Date.now() + 20_000);
-  expect(existsSync(join(dataDir, 'jobs', String(id), 'args.txt'))).toBe(false); // CLI chưa chạy
-  expect(store.claimNext(2, ['NV120', 'NV121'])).toBeNull(); // chưa tới giờ kiểm tra lại
+  expect(existsSync(join(dataDir, 'jobs', String(id), 'args.txt'))).toBe(false);
+  expect(store.claimNext(2, ['NV120', 'NV121'])).toBeNull();
   await Bun.sleep(200);
   expect(presence.some((p) => p.state === 'working')).toBe(false);
 
-  // tới lượt NV120 trong lúc việc đang hoãn → lượt họp vẫn chạy
   writeFileSync(join(root, 'speak'), '');
   meeting.speaker = 'NV120';
   await runner.onMessage(agentOf('NV120'), turnMsg('NV120'));
   expect((await runNext()).kind).toBe('meeting');
   expect(spoken).toEqual(['NV120']);
 
-  // hết họp → tới nhịp kiểm tra lại thì việc chạy bình thường
   meeting.active = false;
   store.db.run(`UPDATE jobs SET not_before = ? WHERE id = ?`, [new Date(Date.now() - 1000).toISOString(), id]);
   const done = await runNext();
   expect(done).toMatchObject({ id, status: 'done', kind: 'task' });
-  expect(file(done, 'args.txt')).toContain('--model big-model'); // TEST-141: job việc vẫn dùng model chính
-  expect(JSON.parse(file(done, 'mcp-copy.json')).mcpServers.officehub.url).toEndWith('/mcp?profile=task'); // TEST-143
+  expect(file(done, 'args.txt')).toContain('--model big-model');
+  expect(JSON.parse(file(done, 'mcp-copy.json')).mcpServers.officehub.url).toEndWith('/mcp?profile=task');
   expect(comments.length).toBe(1);
 }, 30000);
 
 test('agent đang chạy job việc mà tới lượt họp → runner bỏ lượt ngay, không xếp hàng', async () => {
-  meeting.active = false; // việc bắt đầu khi chưa có cuộc họp
+  meeting.active = false;
   writeFileSync(join(root, 'slow'), '');
   await runner.accept(agentOf('NV120'), {
     kind: 'task',
@@ -335,19 +319,19 @@ test('agent đang chạy job việc mà tới lượt họp → runner bỏ lư�
   const job = store.claimNext(2, ['NV120'])!;
   const running = runner.process(job);
   await Bun.sleep(300);
-  meeting = { active: true, bots: ['NV120', 'NV121'], speaker: 'NV120', next: ['NV121'] }; // người thật mở họp, NV120 chủ trì
+  meeting = { active: true, bots: ['NV120', 'NV121'], speaker: 'NV120', next: ['NV121'] };
   expect(await runner.onMessage(agentOf('NV120'), turnMsg('NV120'))).toBeNull();
   expect(passes).toEqual(['NV120']);
   expect(meeting.speaker).toBe('NV121');
   expect(store.db.query<any, []>(`SELECT COUNT(*) n FROM jobs WHERE kind = 'meeting'`).get()!.n).toBe(0);
   await running;
-  expect(store.getJob(job.id)!.status).toBe('done'); // việc đang làm không bị ngắt
+  expect(store.getJob(job.id)!.status).toBe('done');
 }, 30000);
 
 test('lượt mới tới khi job họp của cùng phiên đang chạy → xong thì xếp thêm một job (không bỏ lượt mới)', async () => {
   writeFileSync(join(root, 'speak'), '');
   writeFileSync(join(root, 'slow'), '');
-  meeting.next = ['NV120', null]; // nói xong lượt lại quay về NV120 (vd chủ trì, không ai chờ)
+  meeting.next = ['NV120', null];
   const id = (await runner.accept(agentOf('NV120'), {
     kind: 'meeting',
     employee_code: 'NV120',
@@ -368,7 +352,7 @@ test('lượt mới tới khi job họp của cùng phiên đang chạy → xong
   expect(store.getJob(id)!.rerun).toBe(1);
   await running;
   expect(spoken).toEqual(['NV120']);
-  expect(passes).toEqual([]); // lượt mới không bị runner bỏ
+  expect(passes).toEqual([]);
   const next = store.db
     .query<any, [string]>(`SELECT * FROM jobs WHERE task_id = ? AND status = 'queued'`)
     .get(`NV120:${S}`);
@@ -384,15 +368,15 @@ test('TEST-142: họp nối phiên tối đa MEETING_RESUME_MAX lượt liên ti
     expect(await runner.onMessage(agentOf('NV120'), turnMsg('NV120'))).not.toBeNull();
     return file(await runNext(), 'args.txt');
   };
-  expect(await turn()).not.toContain('--session'); // lượt đầu
-  expect(await turn()).toContain('--session sess-NV120'); // nối
+  expect(await turn()).not.toContain('--session');
+  expect(await turn()).toContain('--session sess-NV120');
   expect(store.session(key)!.resumes).toBe(1);
   store.db.run(`UPDATE task_sessions SET resumes = ? WHERE task_id = ?`, [MEETING_RESUME_MAX, key]);
-  expect(await turn()).not.toContain('--session'); // đủ trần → phiên mới, đếm lại
+  expect(await turn()).not.toContain('--session');
   expect(store.session(key)!.resumes).toBe(0);
   store.db.run(`UPDATE task_sessions SET updated_at = ? WHERE task_id = ?`, [
     new Date(Date.now() - 11 * 60_000).toISOString(),
     key,
   ]);
-  expect(await turn()).not.toContain('--session'); // cách > 10 phút
+  expect(await turn()).not.toContain('--session');
 }, 30000);

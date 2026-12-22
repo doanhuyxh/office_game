@@ -10,11 +10,6 @@ using OfficeHub.Modules.Documents.Infrastructure;
 
 namespace OfficeHub.Modules.Documents.Features;
 
-/// <summary>
-/// Cấu hình kho tài liệu (TEST-111): "Duyệt trước khi ban hành tài liệu". GET — ai đăng nhập cũng đọc (FE hiện đúng nút / ghi chú);
-/// PUT — chỉ admin (<see cref="AuthPolicies.Admin"/>, HR → 403). Bảng một dòng <c>documents.settings</c>, <c>[Audited]</c> → Lịch sử thay đổi.
-/// Đổi cấu hình không đụng tài liệu đã có và đơn đang chờ duyệt (handler duyệt không đọc cấu hình).
-/// </summary>
 internal static class SettingsEndpoints
 {
     public static void Map(RouteGroupBuilder g)

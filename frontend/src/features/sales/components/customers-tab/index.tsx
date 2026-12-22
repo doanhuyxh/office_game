@@ -15,7 +15,6 @@ import { CustomerFormDialog } from '../customer-form-dialog';
 
 const ALL = '__all__';
 
-/** Danh sách khách (của tôi + cấp dưới; Ban giám đốc / kế toán thấy tất cả) + việc chăm sóc đã hẹn. */
 export function CustomersTab({ creating, onCreatedClose, onOpen }: { creating: boolean; onCreatedClose: () => void; onOpen: (id: string) => void }) {
   const [search, setSearch] = useState('');
   const [inactive, setInactive] = useState(false);

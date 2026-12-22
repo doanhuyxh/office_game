@@ -8,7 +8,6 @@ import { formatMoney } from '@/utils/money';
 import { useAllFinancials } from '../../hooks/useProjects';
 import { PROJECT_STATUS } from '../../utils/labels';
 
-/** Lãi / lỗ mọi dự án (quyền Xem tài chính). Dự án lỗ / vượt ngân sách ngày công được đánh dấu. Bấm dòng → tab Tài chính của dự án. */
 export function ProfitTable() {
   const [showClosed, setShowClosed] = useState(false);
   const { data = [], isLoading, error } = useAllFinancials(showClosed ? undefined : 'Active', true);

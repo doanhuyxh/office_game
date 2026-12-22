@@ -13,12 +13,6 @@ public sealed record StorageReportDto(DateTimeOffset GeneratedAt, string KeyPref
     bool Truncated, decimal EstimatedUsdPerMonth, IReadOnlyList<StorageGroupDto> Groups, IReadOnlyList<StorageCountDto> ByClass,
     IReadOnlyList<StorageCountDto> Monthly, IReadOnlyList<StorageObjectDto> Largest);
 
-/// <summary>
-/// Báo cáo dung lượng S3 của OfficeHub (trang Hệ thống, chỉ admin): liệt kê mọi object dưới <c>{S3__KeyPrefix}</c> ở các bucket
-/// <c>S3__BucketFiles</c> / <c>S3__BucketBackup</c> / <c>S3__BucketWeb</c> (trùng thì quét 1 lần), gom theo mục đích (2 cấp thư mục đầu),
-/// lớp lưu trữ, tháng tải lên (12 tháng), 15 file lớn nhất. Quét tối đa <see cref="MaxObjects"/> object; kết quả giữ 10 phút (nút "Quét lại" bỏ qua).
-/// Chi phí chỉ là ước tính theo giá S3 Standard tham khảo (<see cref="UsdPerGbMonth"/>), chưa gồm request / băng thông.
-/// </summary>
 public sealed class StorageReport(S3ClientProvider s3Provider, IConfiguration cfg, TimeProvider clock, ILogger<StorageReport> log)
 {
     public const int MaxObjects = 200_000;
@@ -27,7 +21,6 @@ public sealed class StorageReport(S3ClientProvider s3Provider, IConfiguration cf
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private static StorageReportDto? _cached;
 
-    /// <summary>Nhãn tiếng Việt theo thư mục (sau KeyPrefix) — khớp key mà code / script đang ghi.</summary>
     private static readonly (string Prefix, string Label)[] Labels =
     [
         ("files/documents", "Kho tài liệu (tài sản số)"),

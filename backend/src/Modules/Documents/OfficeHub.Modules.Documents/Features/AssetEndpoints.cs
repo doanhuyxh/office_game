@@ -16,10 +16,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Documents.Features;
 
-/// <summary>
-/// Tài liệu: tải lên thẳng S3 (vé + presigned PUT → đăng ký), danh sách / tìm, chi tiết, phiên bản, xem / tải (presigned GET, ghi nhật ký),
-/// sửa thông tin, thùng rác, gửi duyệt ban hành, lưu trữ, đổi người phụ trách.
-/// </summary>
 internal static class AssetEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -46,22 +42,18 @@ internal static class AssetEndpoints
         g.MapGet("/recent", RecentAsync);
     }
 
-    // ---------------- Tải lên ----------------
-
     private static async Task<Results<Ok<UploadTicketDto>, ValidationProblem>> CreateUploadAsync(UploadRequest req, ClaimsPrincipal user,
         DocumentAccess access, DocumentsDbContext db, IFileStorage files, DocClock clock, CancellationToken ct)
     {
         var v = await access.ViewerAsync(user, ct);
         var name = DocumentRules.CleanFileName(req.FileName ?? "");
         var val = new Validation().Required(name, "fileName", "Tên file");
-        // TEST-13: danh sách đuôi được phép (không còn danh sách chặn) — kiểu file do server quyết, không tin ContentType trình duyệt gửi
         if (name.Length > 0 && !FileTypes.IsAllowed(name)) val.Add("fileName", $"Không nhận loại file {Path.GetExtension(name)} — chỉ tài liệu văn phòng, ảnh, video, âm thanh, file nén, thiết kế");
         if (req.Size <= 0) val.Add("size", "File rỗng");
         else if (req.Size > DocumentRules.MaxFileSize) val.Add("size", "File tối đa 5 GB");
         if (val.Failed) return val.Problem();
 
         var now = clock.Now;
-        // Hạn mức vé chưa dùng / người (vé + PUT thẳng lên S3 không đi qua Api → không giới hạn thì lấp đầy bucket được)
         var since = now - DocumentRules.TicketCleanupAfter;
         var pending = await db.UploadTickets.Where(x => x.UserId == v.UserId && x.CreatedAt >= since)
             .GroupBy(_ => 1).Select(g => new { Count = g.Count(), Size = g.Sum(x => x.Size) }).FirstOrDefaultAsync(ct);
@@ -77,13 +69,11 @@ internal static class AssetEndpoints
         return TypedResults.Ok(new UploadTicketDto(t.Id, url, contentType, now + DocumentRules.UploadUrlTtl));
     }
 
-    /// <summary>Lấy vé của chính người gọi + kiểm tra file đã thật sự nằm trên S3 (HEAD). Trả (vé, kích thước thật) hoặc lỗi.</summary>
     private static async Task<(UploadTicket? Ticket, long Size, ProblemHttpResult? Error)> ClaimTicketAsync(Guid ticketId, Viewer v,
         DocumentsDbContext db, IFileStorage files, CancellationToken ct)
     {
         var t = await db.UploadTickets.FirstOrDefaultAsync(x => x.Id == ticketId && x.UserId == v.UserId, ct);
         if (t is null) return (null, 0, Problems.NotFound("phiên tải lên (đã hết hạn hoặc đã dùng)"));
-        // TEST-13: chép key tạm → key chính rồi kiểm cỡ + chữ ký đầu file trên bản đã chép (link PUT cũ không thay được nữa)
         var check = await files.PromoteUploadAsync(t.FileKey, t.FileName, ct);
         if (check.Error is { } bad)
         {
@@ -100,12 +90,6 @@ internal static class AssetEndpoints
         return (t, size, null);
     }
 
-    // ---------------- Danh sách ----------------
-
-    /// <summary>
-    /// Danh sách theo trang (luôn trả PagedResult). Có kho: không tìm → tài liệu trong <paramref name="folderId"/> (null = gốc kho);
-    /// có <paramref name="search"/> → tìm cả kho. Không truyền kho: bắt buộc có từ khoá → tìm mọi kho người gọi vào được.
-    /// </summary>
     private static async Task<Results<Ok<PagedResult<AssetRowDto>>, ProblemHttpResult>> ListAsync(SpaceKind? spaceKind, Guid? spaceId, Guid? folderId,
         string? search, Guid? docTypeId, AssetKind? kind, AssetStatus? status, int? page, int? pageSize, ClaimsPrincipal user, DocumentAccess access,
         DocumentsDbContext db, CancellationToken ct)
@@ -159,12 +143,6 @@ internal static class AssetEndpoints
             a.Tags, a.CustodianName, a.CreatedByName, a.CreatedAt, a.UpdatedAt, a.DocumentNumber, a.RetentionUntil, a.DeletedAt);
     }
 
-    // ---------------- Tạo / sửa ----------------
-
-    /// <summary>
-    /// Tạo tài liệu Nháp từ nội dung chữ (md / txt / csv, ≤ 1 triệu ký tự): Api ghi file thẳng lên S3 (khoá <c>documents/…</c>), cùng quyền kho
-    /// như tải lên thường. Mức luôn Nội bộ. Dành cho trợ lý AI (token được gọi), web cũng dùng được.
-    /// </summary>
     private static async Task<Results<Ok<AssetDetailDto>, ValidationProblem, ProblemHttpResult>> CreateTextAsync(CreateTextAssetRequest req, ClaimsPrincipal user,
         DocumentAccess access, DocumentsDbContext db, IFileStorage files, IEmployeeDirectory dir, DocClock clock, CancellationToken ct)
     {
@@ -214,10 +192,6 @@ internal static class AssetEndpoints
         return TypedResults.Ok(await DetailAsync(a, v, access, db, dir, ct));
     }
 
-    /// <summary>
-    /// Đăng ký file đã PUT lên S3. Cấu hình "Duyệt trước khi ban hành" tắt (mặc định, TEST-111) → ban hành ngay (số hiệu, hạn lưu trữ từ
-    /// ngày ban hành, <see cref="Asset.AutoPublished"/>); bật → Nháp như trước.
-    /// </summary>
     private static async Task<Results<Ok<AssetDetailDto>, ValidationProblem, ProblemHttpResult>> CreateAsync(CreateAssetRequest req, ClaimsPrincipal user,
         DocumentAccess access, DocumentsDbContext db, IFileStorage files, IEmployeeDirectory dir, AssetPublisher publisher, DocClock clock, CancellationToken ct)
     {
@@ -266,7 +240,6 @@ internal static class AssetEndpoints
         return TypedResults.Ok(await DetailAsync(a, v, access, db, dir, ct));
     }
 
-    /// <summary>Loại mặc định theo nhóm file: ảnh → HA, video → VD, còn lại → VB (nếu HR đã đổi / tắt mã thì lấy loại đầu tiên đang dùng).</summary>
     private static async Task<DocType?> DefaultTypeAsync(DocumentsDbContext db, AssetKind kind, CancellationToken ct)
     {
         var code = kind switch { AssetKind.Image => "HA", AssetKind.Video => "VD", _ => "VB" };
@@ -306,7 +279,6 @@ internal static class AssetEndpoints
         return TypedResults.Ok(await DetailAsync(a, v, access, db, dir, ct));
     }
 
-    /// <summary>Phiên bản mới (khi còn nháp, hoặc đã ban hành tự động — giữ số hiệu; ban hành qua duyệt thì khoá nội dung). Bản cũ vẫn giữ trên S3.</summary>
     private static async Task<Results<Ok<AssetDetailDto>, ProblemHttpResult>> AddVersionAsync(Guid id, NewVersionRequest req, ClaimsPrincipal user,
         DocumentAccess access, DocumentsDbContext db, IFileStorage files, IEmployeeDirectory dir, DocClock clock, CancellationToken ct)
     {
@@ -332,8 +304,6 @@ internal static class AssetEndpoints
         return TypedResults.Ok(await DetailAsync(a, v, access, db, dir, ct));
     }
 
-    // ---------------- Chi tiết / xem ----------------
-
     private static async Task<Results<Ok<AssetDetailDto>, ProblemHttpResult>> GetAsync(Guid id, ClaimsPrincipal user, DocumentAccess access,
         DocumentsDbContext db, IEmployeeDirectory dir, CancellationToken ct)
     {
@@ -343,7 +313,6 @@ internal static class AssetEndpoints
         return TypedResults.Ok(await DetailAsync(a, v, access, db, dir, ct));
     }
 
-    /// <summary>Xem được kho, HOẶC là quản lý trực tiếp của người gửi khi tài liệu đang chờ mình duyệt ban hành. Thùng rác: chỉ chủ / người quản lý kho.</summary>
     private static async Task<bool> CanSeeAsync(Viewer v, Asset a, DocumentAccess access, IEmployeeDirectory dir, CancellationToken ct)
     {
         if (a.DeletedAt is not null) return await access.CanActAsync(v, a, ct);
@@ -366,7 +335,6 @@ internal static class AssetEndpoints
             path = string.Join(" / ", parts);
         }
         var manage = DocumentAccess.CanManage(v, a.SpaceKind, a.SpaceId);
-        // "owner" = người tạo / phụ trách CÒN quyền ghi kho (mất quyền kho thì mất quyền chủ) — DocumentAccess.CanActAsync
         var owner = !manage && DocumentAccess.IsOwner(v, a) && await access.CanWriteAsync(v, a.SpaceKind, a.SpaceId, ct);
         var write = a.Status != AssetStatus.Destroyed && a.DeletedAt is null && (owner || manage);
         var can = new AssetPermissions(
@@ -385,11 +353,6 @@ internal static class AssetEndpoints
             a.RejectReason, a.DestroyedAt, a.DestroyReason, a.DestroyedByName, a.DeletedByName, versions, can, a.AutoPublished);
     }
 
-    /// <summary>
-    /// Link presigned để xem / tải (ghi nhật ký). Mặc định bản hiện tại; xem trong trình duyệt với ảnh / video / âm thanh / PDF / văn bản thuần,
-    /// còn lại tải về. Link video / âm thanh sống 3 giờ (tua khi đang xem), loại khác 15 phút. <c>present</c> = chiếu lên màn hình phòng trong
-    /// văn phòng 3D (Realtime gọi bằng cookie người chiếu, phát qua link Realtime kiểm người xem) → mọi loại 30 phút, Realtime tự làm mới.
-    /// </summary>
     private static async Task<Results<Ok<FileUrlDto>, ProblemHttpResult>> FileAsync(Guid id, int? version, bool? download, bool? present, ClaimsPrincipal user,
         HttpContext http, DocumentAccess access, DocumentsDbContext db, IFileStorage files, IEmployeeDirectory dir, DocClock clock, CancellationToken ct)
     {
@@ -402,7 +365,6 @@ internal static class AssetEndpoints
         var kind = DocumentRules.KindOf(ver.ContentType, ver.FileName);
         if (DocumentRules.IsProtected(a.Classification))
         {
-            // Hạn chế / Mật: không ra trợ lý AI, không chiếu lên TV phòng họp; PDF → link Api trả bản đóng dấu (không presigned S3)
             if (user.IsAccessToken()) return Http.Forbidden("Tài liệu Hạn chế / Mật không mở qua trợ lý AI");
             if (present == true) return Http.Forbidden("Tài liệu Hạn chế / Mật không chiếu lên màn hình phòng họp");
             if (DocumentRules.CanWatermark(ver.FileName))
@@ -413,13 +375,10 @@ internal static class AssetEndpoints
                 return TypedResults.Ok(new FileUrlDto(wm, ver.FileName, ver.ContentType, kind, ver.Number, download != true, Watermarked: true));
             }
         }
-        // HTML: xem trong app = trang dựng thật qua Api (CSP sandbox, script chạy ở origin rỗng). Trợ lý AI / chiếu TV / tải về / file quá lớn → link S3 như cũ.
         if (download != true && present != true && !user.IsAccessToken() && DocumentRules.IsHtml(ver.FileName) && ver.Size <= DocumentRules.MaxHtmlPreviewBytes)
             return TypedResults.Ok(new FileUrlDto($"/api/documents/assets/{a.Id}/html?version={ver.Number}", ver.FileName, ver.ContentType, kind, ver.Number, Inline: true));
-        // TEST-13: xem trực tiếp theo đuôi file (khớp header S3 do FileStorage ép) — không theo MIME cũ do trình duyệt gửi (vd SVG từng lưu image/svg+xml)
         var previewable = FileTypes.IsInlineSafe(FileTypes.ContentTypeFor(ver.FileName));
         var inline = download != true && previewable;
-        // Chiếu lên TV phòng: 30 phút — Realtime phát qua link riêng của nó và tự xin link mới khi gần hết hạn (TEST-30, trước 3 giờ)
         var ttl = present == true ? TimeSpan.FromMinutes(30) : kind is AssetKind.Video or AssetKind.Audio ? TimeSpan.FromHours(3) : TimeSpan.FromMinutes(15);
         var url = await files.GetDownloadUrlAsync(ver.FileKey, ver.FileName, inline, ttl);
         db.AccessLogs.Add(new AccessLog { AssetId = a.Id, VersionNumber = ver.Number, UserId = v.UserId, UserName = v.Name,
@@ -428,10 +387,6 @@ internal static class AssetEndpoints
         return TypedResults.Ok(new FileUrlDto(url, ver.FileName, ver.ContentType, kind, ver.Number, inline));
     }
 
-    /// <summary>
-    /// PDF Hạn chế / Mật đã đóng dấu (mã nhân viên + giờ VN) trên mọi trang — đọc từ S3 vào bộ nhớ, đóng dấu, trả thẳng (cookie, không link S3).
-    /// Mỗi lần gọi ghi nhật ký. PDF có mật khẩu / hỏng → 422.
-    /// </summary>
     private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> ProtectedFileAsync(Guid id, int? version, bool? download, ClaimsPrincipal user,
         HttpContext http, DocumentAccess access, DocumentsDbContext db, IFileStorage files, IEmployeeDirectory dir, DocClock clock, CancellationToken ct)
     {
@@ -458,10 +413,6 @@ internal static class AssetEndpoints
         return TypedResults.File(stamped, "application/pdf", inline ? null : ver.FileName);
     }
 
-    /// <summary>
-    /// Bản xem HTML dựng thật (FE nhúng iframe sandbox): text/html UTF-8 + CSP <see cref="DocumentRules.HtmlPreviewCsp"/> (origin rỗng kể cả mở tab mới,
-    /// chặn fetch ra ngoài / gửi form). Chỉ phiên cookie (không token AI); mỗi lần mở ghi 1 dòng "Xem". File không phải HTML / quá 20 MB → 404 / 413.
-    /// </summary>
     private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> HtmlAsync(Guid id, int? version, ClaimsPrincipal user,
         HttpContext http, DocumentAccess access, DocumentsDbContext db, IFileStorage files, IEmployeeDirectory dir, DocClock clock, CancellationToken ct)
     {
@@ -488,7 +439,6 @@ internal static class AssetEndpoints
         return TypedResults.File(html, "text/html; charset=utf-8");
     }
 
-    /// <summary>Nhật ký xem / tải: người phụ trách, người tạo, người quản lý kho, HR.</summary>
     private static async Task<Results<Ok<PagedResult<AccessLogDto>>, ProblemHttpResult>> AccessLogAsync(Guid id, int? page, int? pageSize, ClaimsPrincipal user,
         DocumentAccess access, DocumentsDbContext db, CancellationToken ct)
     {
@@ -500,8 +450,6 @@ internal static class AssetEndpoints
             .ToPagedAsync(page ?? 1, pageSize, ct);
         return TypedResults.Ok(paged.Map(x => new AccessLogDto(x.At, x.UserName, x.Action, x.VersionNumber, x.Ip)));
     }
-
-    // ---------------- Thùng rác ----------------
 
     private static async Task<Results<NoContent, ProblemHttpResult>> TrashAsync(Guid id, ClaimsPrincipal user, DocumentAccess access,
         DocumentsDbContext db, DocClock clock, CancellationToken ct)
@@ -532,7 +480,6 @@ internal static class AssetEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Xoá hẳn khỏi thùng rác: xoá mọi phiên bản trên S3 + hồ sơ (không khôi phục được).</summary>
     private static async Task<Results<NoContent, ProblemHttpResult>> PurgeAsync(Guid id, ClaimsPrincipal user, DocumentAccess access,
         DocumentsDbContext db, IFileStorage files, CancellationToken ct)
     {
@@ -546,7 +493,6 @@ internal static class AssetEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Thùng rác: HR thấy tất cả; người khác thấy tài liệu mình tạo / phụ trách và tài liệu trong kho mình quản lý.</summary>
     private static async Task<Ok<PagedResult<AssetRowDto>>> TrashListAsync(int? page, int? pageSize, ClaimsPrincipal user, DocumentAccess access,
         DocumentsDbContext db, CancellationToken ct)
     {
@@ -566,10 +512,6 @@ internal static class AssetEndpoints
         return TypedResults.Ok(paged.Map(a => Row(a, types)));
     }
 
-    /// <summary>
-    /// Tài liệu mới ban hành trong các kho người gọi vào được (bảng tin trong văn phòng 3D): <paramref name="days"/> ngày gần nhất
-    /// (mặc định 60), mới nhất trước, tối đa <paramref name="take"/> (≤ 50).
-    /// </summary>
     private static async Task<Ok<List<AssetRowDto>>> RecentAsync(int? days, int? take, ClaimsPrincipal user, DocumentAccess access,
         DocumentsDbContext db, DocClock clock, CancellationToken ct)
     {
@@ -590,11 +532,6 @@ internal static class AssetEndpoints
         return TypedResults.Ok(rows.Select(a => Row(a, types)).ToList());
     }
 
-    /// <summary>
-    /// Người duyệt ban hành — cùng luật với luồng duyệt (bước [Manager]): đang chờ duyệt → tính theo người đã gửi; còn nháp → tính theo người
-    /// đang xem (nếu họ bấm gửi). Quản lý trực tiếp còn làm việc → người đó (admin cũng duyệt thay được); không có → HR (trừ người gửi;
-    /// không còn HR nào khác → admin). Để người tải lên biết cần nhắc ai.
-    /// </summary>
     private static async Task<Results<Ok<ApproversDto>, ProblemHttpResult>> ApproversAsync(Guid id, ClaimsPrincipal user, DocumentAccess access,
         DocumentsDbContext db, IEmployeeDirectory dir, IAccountService accounts, CancellationToken ct)
     {
@@ -637,9 +574,6 @@ internal static class AssetEndpoints
             [.. hr.OrderBy(x => x.FullName).Select(x => new ApproverDto(x.FullName is { Length: > 0 } n ? n : x.UserName, x.Email, role))]));
     }
 
-    // ---------------- Vòng đời ----------------
-
-    /// <summary>Gửi duyệt ban hành: bước Quản lý trực tiếp (không có → HR). Duyệt xong mới có số hiệu (DocumentPublishHandler).</summary>
     private static async Task<Results<Ok<AssetDetailDto>, ProblemHttpResult>> SubmitAsync(Guid id, ClaimsPrincipal user, DocumentAccess access,
         DocumentsDbContext db, IApprovalService approvals, IEmployeeDirectory dir, AssetPublisher publisher, DocClock clock, CancellationToken ct)
     {
@@ -649,7 +583,6 @@ internal static class AssetEndpoints
         if (!DocumentRules.CanSubmit(a.Status)) return Problems.Conflict("Chỉ gửi duyệt được tài liệu nháp");
         if (!await access.CanActAsync(v, a, ct)) return Http.Forbidden("Chỉ người phụ trách / quản lý kho được gửi duyệt");
         if (v.Employee is not { } me) return Http.NoProfile();
-        // Cấu hình "Duyệt trước khi ban hành" tắt (TEST-111) → web ban hành luôn (vd nháp tạo trước khi đổi cấu hình). Token AI vẫn tạo đơn bên dưới.
         if (!user.IsAccessToken() && !await db.RequirePublishApprovalAsync(ct))
         {
             a.SubmittedByEmployeeId = me.Id;
@@ -657,8 +590,6 @@ internal static class AssetEndpoints
             await publisher.PublishAsync(a, ct);
             return TypedResults.Ok(await DetailAsync(a, v, access, db, dir, ct));
         }
-        // Chức vụ được tự ban hành (cấp Chuyên viên trở lên, HR bật ở tab Chức vụ) → ban hành ngay, không tạo đơn duyệt.
-        // Qua trợ lý AI (token) LUÔN tạo đơn cho người duyệt — chủ dự án chốt 2026-11-12 (TEST-54).
         if (!user.IsAccessToken() && (await dir.GetPositionAsync(me.Id, ct))?.SelfPublishDocuments == true)
         {
             a.SubmittedByEmployeeId = me.Id;

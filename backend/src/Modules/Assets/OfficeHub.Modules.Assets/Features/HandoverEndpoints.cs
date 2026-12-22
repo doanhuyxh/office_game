@@ -13,10 +13,6 @@ using OfficeHub.Modules.Assets.Infrastructure;
 
 namespace OfficeHub.Modules.Assets.Features;
 
-/// <summary>
-/// Biên bản giao nhận thiết bị: nhân viên xem + bấm xác nhận biên bản của mình (ghi thời điểm + IP), tải Word (HR hoặc chính chủ).
-/// HR: danh sách biên bản chưa xác nhận, mẫu Word riêng của công ty (Danh mục → Mẫu biên bản).
-/// </summary>
 internal static class HandoverEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -34,7 +30,6 @@ internal static class HandoverEndpoints
         hr.MapDelete("/settings/handover-template", DeleteTemplateAsync);
     }
 
-    /// <summary>Biên bản của chính mình — chờ xác nhận lên đầu.</summary>
     private static async Task<Ok<List<HandoverDto>>> MyAsync(ClaimsPrincipal user, AssetsDbContext db, AssetAccess access, CancellationToken ct)
     {
         var me = await access.ViewerAsync(user, ct);
@@ -44,7 +39,6 @@ internal static class HandoverEndpoints
         return TypedResults.Ok(rows.Select(DeviceEndpoints.ToDto).ToList());
     }
 
-    /// <summary>HR: biên bản gần đây; <paramref name="unconfirmed"/> = chỉ biên bản đang chờ nhân viên xác nhận.</summary>
     private static async Task<Ok<List<HandoverDto>>> ListAsync(bool? unconfirmed, AssetsDbContext db, CancellationToken ct)
     {
         var q = db.Handovers.AsNoTracking();
@@ -52,7 +46,6 @@ internal static class HandoverEndpoints
         return TypedResults.Ok((await q.OrderByDescending(h => h.CreatedAt).Take(200).ToListAsync(ct)).Select(DeviceEndpoints.ToDto).ToList());
     }
 
-    /// <summary>Nhân viên xác nhận đã nhận / đã trả thiết bị. Chỉ đúng người trong biên bản (người khác: 404).</summary>
     private static async Task<Results<Ok<HandoverDto>, NotFound, ProblemHttpResult>> ConfirmAsync(Guid id, HttpContext http, AssetsDbContext db,
         AssetAccess access, AssetClock clock, CancellationToken ct)
     {
@@ -66,7 +59,6 @@ internal static class HandoverEndpoints
         return TypedResults.Ok(DeviceEndpoints.ToDto(h));
     }
 
-    /// <summary>File Word biên bản theo mẫu công ty (nếu có) hoặc mẫu mặc định. HR hoặc chính nhân viên trong biên bản.</summary>
     private static async Task<Results<FileContentHttpResult, NotFound, ProblemHttpResult>> DocxAsync(Guid id, ClaimsPrincipal user, AssetsDbContext db,
         AssetAccess access, AssetClock clock, IFileStorage storage, CancellationToken ct)
     {
@@ -101,7 +93,6 @@ internal static class HandoverEndpoints
         return s;
     }
 
-    /// <summary>Mẫu Word riêng (HR). Kiểm tra mở được + có ít nhất một trường dạng <c>{{SoBienBan}}</c>.</summary>
     private static async Task<Results<NoContent, ValidationProblem>> UploadTemplateAsync(IFormFile file, ClaimsPrincipal user, AssetsDbContext db,
         AssetAccess access, IFileStorage storage, AssetClock clock, CancellationToken ct)
     {
@@ -127,7 +118,6 @@ internal static class HandoverEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Quay về mẫu mặc định (file cũ giữ trên S3).</summary>
     private static async Task<NoContent> DeleteTemplateAsync(ClaimsPrincipal user, AssetsDbContext db, AssetAccess access, AssetClock clock, CancellationToken ct)
     {
         var me = await access.ViewerAsync(user, ct);

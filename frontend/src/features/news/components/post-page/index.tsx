@@ -9,7 +9,6 @@ import { ApiError } from '@/services/api-client';
 import { usePost } from '../../hooks/useNews';
 import { PostCard } from '../post-card';
 
-/** Một bài (link từ email / thông báo): `?comment=<id>` cuộn tới bình luận. Bài ngoài phạm vi / đã xoá → 404. */
 export function PostPage() {
   const { postId } = useParams({ strict: false }) as { postId: string };
   const search = useSearch({ strict: false }) as { comment?: unknown };

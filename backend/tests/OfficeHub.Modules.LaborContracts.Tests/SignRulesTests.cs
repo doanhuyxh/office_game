@@ -15,12 +15,12 @@ public class SignRulesTests
         var a = Req(); var b = Req();
         a.OtpHash = SignRules.HashOtp(a.Id, otp); a.OtpExpiresAt = Now.AddMinutes(10);
         b.OtpHash = SignRules.HashOtp(b.Id, otp); b.OtpExpiresAt = Now.AddMinutes(10);
-        Assert.NotEqual(a.OtpHash, b.OtpHash);                    // cùng mã, khác yêu cầu → hash khác
+        Assert.NotEqual(a.OtpHash, b.OtpHash);
         Assert.True(SignRules.OtpMatches(a, otp, Now));
         Assert.False(SignRules.OtpMatches(a, otp == "000000" ? "111111" : "000000", Now));
-        Assert.False(SignRules.OtpMatches(a, otp, Now.AddMinutes(11)));   // hết hạn
-        Assert.False(SignRules.OtpMatches(a, "12345", Now));              // sai độ dài
-        Assert.False(SignRules.OtpMatches(Req(), otp, Now));               // chưa gửi mã
+        Assert.False(SignRules.OtpMatches(a, otp, Now.AddMinutes(11)));
+        Assert.False(SignRules.OtpMatches(a, "12345", Now));
+        Assert.False(SignRules.OtpMatches(Req(), otp, Now));
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public class SignRulesTests
         new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }.CopyTo(png, 0);
         Assert.NotNull(SignRules.ParseSignaturePng("data:image/png;base64," + Convert.ToBase64String(png)));
         Assert.Null(SignRules.ParseSignaturePng("data:image/jpeg;base64," + Convert.ToBase64String(png)));
-        Assert.Null(SignRules.ParseSignaturePng("data:image/png;base64," + Convert.ToBase64String(new byte[200])));   // không phải PNG
+        Assert.Null(SignRules.ParseSignaturePng("data:image/png;base64," + Convert.ToBase64String(new byte[200])));
         Assert.Null(SignRules.ParseSignaturePng("data:image/png;base64,@@@"));
         Assert.Null(SignRules.ParseSignaturePng(null));
         var big = new byte[SignRules.MaxSignatureBytes + 1];

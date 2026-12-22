@@ -1,10 +1,8 @@
 namespace OfficeHub.Modules.Meetings.Domain;
 
-/// <summary>Lịch đặt phòng họp. Huỷ = đặt <see cref="CancelledAt"/> (giữ lịch sử). Thời điểm lưu UTC.</summary>
 public sealed class Booking
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
-    /// <summary>Id phòng trong shared/office-map.json (rooms[kind = meeting]).</summary>
     public required string RoomId { get; set; }
     public required string Title { get; set; }
     public DateTimeOffset StartAt { get; set; }
@@ -26,20 +24,16 @@ public sealed class BookingAttendee
     public required string Name { get; set; }
 }
 
-/// <summary>Phòng họp lấy từ bản đồ văn phòng (cùng nguồn với văn phòng 3D).</summary>
 public sealed record MeetingRoom(string Id, string Name, int Capacity);
 
-/// <summary>Quy tắc đặt phòng — hàm thuần, test ở tests/OfficeHub.Modules.Meetings.Tests.</summary>
 public static class BookingRules
 {
     public static readonly TimeSpan MinDuration = TimeSpan.FromMinutes(15);
     public static readonly TimeSpan MaxDuration = TimeSpan.FromHours(8);
     public const int MaxDaysAhead = 60;
-    /// <summary>Cho đặt lịch đã bắt đầu tối đa 5 phút trước (đặt gấp khi đang vào họp).</summary>
     public static readonly TimeSpan StartGrace = TimeSpan.FromMinutes(5);
     public const int MaxAttendees = 50;
 
-    /// <summary>Lỗi theo field (rỗng = hợp lệ).</summary>
     public static List<(string Field, string Message)> Validate(DateTimeOffset start, DateTimeOffset end, DateTimeOffset now)
     {
         var e = new List<(string, string)>();
@@ -51,7 +45,6 @@ public static class BookingRules
         return e;
     }
 
-    /// <summary>Hai khoảng [aStart, aEnd) và [bStart, bEnd) giao nhau — sát nhau (10:00 kết thúc / 10:00 bắt đầu) không tính trùng.</summary>
     public static bool Overlaps(DateTimeOffset aStart, DateTimeOffset aEnd, DateTimeOffset bStart, DateTimeOffset bEnd) =>
         aStart < bEnd && bStart < aEnd;
 }

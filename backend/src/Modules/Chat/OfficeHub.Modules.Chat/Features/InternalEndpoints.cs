@@ -13,10 +13,6 @@ using OfficeHub.Modules.Chat.Infrastructure;
 
 namespace OfficeHub.Modules.Chat.Features;
 
-/// <summary>
-/// Đường nội bộ Realtime → Api, KHÔNG dùng cookie mà dùng khoá <c>Chat__RealtimeToApiKey</c> (trống = <c>Chat__InternalKey</c>, header X-Chat-Key):
-/// chỉ Realtime biết người này đang đứng trong phòng nào ở văn phòng 3D nên chỉ Realtime được cấp quyền xem kênh phòng.
-/// </summary>
 public static class InternalEndpoints
 {
     public const string KeyHeader = "X-Chat-Key";
@@ -37,14 +33,12 @@ public static class InternalEndpoints
 
         var now = clock.GetUtcNow();
         db.RoomMembers.Add(new RoomMember { ConversationId = conv.Id, UserId = req.UserId, JoinedAt = now });
-        // Xem được lịch sử cũ nhưng không bị "hàng loạt tin chưa đọc" từ trước khi vào phòng
         db.ReadStates.Add(new ReadState { ConversationId = conv.Id, UserId = req.UserId, LastReadSeq = conv.LastSeq, UpdatedAt = now });
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateException) { /* hai lần báo cùng lúc — bản còn lại đã ghi */ }
+        catch (DbUpdateException) { }
         return TypedResults.NoContent();
     }
 
-    /// <summary>So sánh thời gian cố định (không lộ độ dài khớp qua thời gian phản hồi).</summary>
     public static bool KeyMatches(string? provided, string expected) =>
         !string.IsNullOrEmpty(provided) && !string.IsNullOrEmpty(expected)
         && CryptographicOperations.FixedTimeEquals(SHA256.HashData(Encoding.UTF8.GetBytes(provided)), SHA256.HashData(Encoding.UTF8.GetBytes(expected)));

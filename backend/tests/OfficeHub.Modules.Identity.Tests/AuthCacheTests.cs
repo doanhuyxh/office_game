@@ -16,10 +16,7 @@ using OfficeHub.Modules.Identity.Infrastructure;
 
 namespace OfficeHub.Modules.Identity.Tests;
 
-/// <summary>
-/// Cache xác thực (TEST-244): đọc lần 2 lấy từ cache; đổi stamp / vai trò / khoá / mật khẩu tạm / thu hồi token → xoá cache ngay
-/// (interceptor SaveChanges), ảnh chụp đọc từ DB trước lần xoá bị bỏ. DB = EF InMemory (ExecuteUpdate không hỗ trợ → e2e).
-/// </summary>
+// EF InMemory không hỗ trợ ExecuteUpdate → phần đó kiểm ở e2e
 public sealed class AuthCacheTests : IAsyncLifetime
 {
     private ServiceProvider _sp = null!;
@@ -37,7 +34,6 @@ public sealed class AuthCacheTests : IAsyncLifetime
         s.AddSingleton<AuthCacheSaveChangesInterceptor>();
         s.AddScoped<AuthCache>();
         s.AddScoped<CachedSecurityStampValidator>();
-        // RuntimeConfig không có ISystemSettingsStore → chính sách bảo mật mặc định (2FA: admin + HR).
         s.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         s.AddSingleton<IHostEnvironment>(new HostingEnvironment { ContentRootPath = AppContext.BaseDirectory });
         s.AddSingleton<RuntimeConfig>();
@@ -94,7 +90,7 @@ public sealed class AuthCacheTests : IAsyncLifetime
     public async Task Security_stamp_change_invalidates_immediately()
     {
         var before = await GetUser();
-        await UpdateUser((u, user) => u.UpdateSecurityStampAsync(user)); // đăng xuất / đăng nhập thiết bị khác / đổi mật khẩu
+        await UpdateUser((u, user) => u.UpdateSecurityStampAsync(user));
         var after = await GetUser();
         Assert.NotEqual(before!.SecurityStamp, after!.SecurityStamp);
         Assert.Equal(after.SecurityStamp, await InScope(async sp =>
@@ -108,7 +104,7 @@ public sealed class AuthCacheTests : IAsyncLifetime
         await UpdateUser((u, user) => u.AddToRoleAsync(user, Roles.Hr));
         var after = await GetUser();
         Assert.Contains(Roles.Hr, after!.Roles);
-        Assert.Contains(after.Claims, c => c.Type == ClaimNames.MustSetupTwoFactor); // HR chưa bật 2FA → cờ có ngay
+        Assert.Contains(after.Claims, c => c.Type == ClaimNames.MustSetupTwoFactor);
     }
 
     [Fact]
@@ -143,7 +139,7 @@ public sealed class AuthCacheTests : IAsyncLifetime
         await InScope(async sp =>
         {
             var db = sp.GetRequiredService<OfficeIdentityDbContext>();
-            (await db.AccessTokens.FindAsync(tokenId))!.RevokedAt = DateTimeOffset.UtcNow; // như DELETE /auth/access-tokens/{id}
+            (await db.AccessTokens.FindAsync(tokenId))!.RevokedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync();
         });
         var after = await InScope(sp => sp.GetRequiredService<AuthCache>().GetTokenAsync(hash));
@@ -160,7 +156,6 @@ public sealed class AuthCacheTests : IAsyncLifetime
     [Fact]
     public async Task User_invalidation_also_drops_token_snapshots()
     {
-        // AiAccessRevoker (ExecuteUpdate) chỉ gọi InvalidateUserAsync → ảnh chụp token của user phải đọc lại.
         const string hash = "def456";
         await InScope(async sp =>
         {
@@ -182,7 +177,7 @@ public sealed class AuthCacheTests : IAsyncLifetime
         var loadedBefore = AuthCacheInvalidator.Now();
         await inv.InvalidateAsync(tags);
         var loadedAfter = AuthCacheInvalidator.Now();
-        Assert.True(inv.IsStale(loadedBefore, tags));   // factory đọc DB trước khi ghi xong → không được dùng
+        Assert.True(inv.IsStale(loadedBefore, tags));
         Assert.False(inv.IsStale(loadedAfter, tags));
         Assert.False(inv.IsStale(loadedBefore, [AuthCacheTags.User(Guid.NewGuid())]));
     }
@@ -209,10 +204,10 @@ public sealed class AuthCacheTests : IAsyncLifetime
         });
         Assert.True(await Validate(oldPrincipal) is { } ok && ok.IsInRole(Roles.Employee));
 
-        await UpdateUser((u, user) => u.AddToRoleAsync(user, Roles.Manager)); // vai trò mới có ngay ở request kế tiếp
+        await UpdateUser((u, user) => u.AddToRoleAsync(user, Roles.Manager));
         Assert.True(await Validate(oldPrincipal) is { } refreshed && refreshed.IsInRole(Roles.Manager));
 
-        await UpdateUser((u, user) => u.UpdateSecurityStampAsync(user)); // đăng xuất / đăng nhập thiết bị khác → cookie cũ bị từ chối
+        await UpdateUser((u, user) => u.UpdateSecurityStampAsync(user));
         Assert.Null(await Validate(oldPrincipal));
     }
 
@@ -226,17 +221,14 @@ public sealed class AuthCacheTests : IAsyncLifetime
         });
         var now = DateTimeOffset.UtcNow;
 
-        // Hoạt động 1 giờ trước, cookie cũ chưa có mốc đăng nhập → hợp lệ, ghi mốc, hạn = lần hoạt động + 7 ngày (mặc định).
         var fresh = new AuthenticationProperties { IssuedUtc = now.AddHours(-1), ExpiresUtc = now.AddDays(30) };
         Assert.NotNull(await Validate(principal, fresh));
-        Assert.Equal(fresh.IssuedUtc!.Value.AddDays(7), fresh.ExpiresUtc); // AuthenticationProperties làm tròn tới giây
+        Assert.Equal(fresh.IssuedUtc!.Value.AddDays(7), fresh.ExpiresUtc);
         Assert.NotNull(SessionRules.ReadLoginAt(fresh.Items));
 
-        // Không hoạt động quá 7 ngày → từ chối.
         Assert.Null(await Validate(principal, new AuthenticationProperties { IssuedUtc = now.AddDays(-8), ExpiresUtc = now.AddDays(1) }));
     }
 
-    /// <summary>Chạy validator như CookieAuthenticationHandler: trả principal mới, null = bị từ chối.</summary>
     private Task<ClaimsPrincipal?> Validate(ClaimsPrincipal principal, AuthenticationProperties? props = null) => InScope(async sp =>
     {
         var http = new DefaultHttpContext { RequestServices = sp };

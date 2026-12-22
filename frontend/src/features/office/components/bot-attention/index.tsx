@@ -4,13 +4,10 @@ import type { OfficeScene } from '../../engine/OfficeScene';
 import { useOffice, type BotAttention } from '../../store/office.store';
 import type { BotAlertDto, BotAlertItemDto } from '../../types/office.types';
 
-/** Chỉ mở link nội bộ dạng "/projects/…" (server đặt) — chặn "//host" / "javascript:" phòng dữ liệu lạ. */
 const safeLink = (link?: string | null) => (link && link.startsWith('/') && !link.startsWith('//') ? link : null);
 
-/** "WEB-12 · Tên việc" → "Tên việc" khi đầu chuỗi là mã việc. */
 const stripCode = (title: string, code?: string | null) => (code && title.startsWith(`${code} · `) ? title.slice(code.length + 3) : title);
 
-/** Loại lỗi ngắn lấy từ dòng bong bóng "⚠ WEB-12 · Hết giờ" / "⚠ Hết giờ" (BotPresence.AttentionBubble). */
 function errorType(alert: BotAlertDto, code?: string | null) {
   const t = alert.text.replace(/^⚠\s*/, '');
   return code && t.startsWith(`${code} · `) ? t.slice(code.length + 3) : t || 'Lỗi';
@@ -22,7 +19,6 @@ function itemLabel(alert: BotAlertDto, it: BotAlertItemDto) {
   return errorType(alert, it.code);
 }
 
-/** Đếm cho thanh trạng thái: số bot lỗi, số bot chỉ chờ người (+ tất cả đều chờ duyệt?). */
 export function countAttention(alerts: Record<string, BotAttention>) {
   let errors = 0, waiting = 0, allApproval = true;
   for (const { alert } of Object.values(alerts)) {
@@ -33,13 +29,6 @@ export function countAttention(alerts: Record<string, BotAttention>) {
   return { errors, waiting, waitingLabel: allApproval ? 'chờ duyệt' : 'chờ người' };
 }
 
-/**
- * Bot cần chú ý trên thanh trạng thái (TEST-122): "· 1 lỗi · 2 chờ duyệt" (chỉ phần > 0, đỏ / vàng) — bấm mở bảng nhỏ liệt kê bot: tên,
- * ⚠ / ⏳, các việc (mã · tên · Chờ duyệt / Chờ phản hồi / loại lỗi). Bấm tên bot → đi bộ tới cạnh bot; bấm việc → mở việc ở tab mới (văn phòng
- * giữ kết nối, như chuông TEST-109). Nội dung tên / việc là dữ liệu người dùng → chỉ render văn bản thuần. Đóng bằng ✕ / Esc / bấm ra ngoài.
- * TEST-130: bảng render vào `.hud` (portal — thẻ trạng thái có backdrop-filter nên con fixed / absolute bị neo theo thẻ) và mở sang trái cột
- * bản đồ nhỏ / camera, không che; bấm bản đồ nhỏ / nút camera khi bảng mở không đóng bảng (vừa xem danh sách vừa bấm bản đồ đi tới).
- */
 export function BotAttentionStatus({ scene }: { scene: OfficeScene | null }) {
   const alerts = useOffice((s) => s.alerts);
   const [open, setOpen] = useState(false);

@@ -10,7 +10,6 @@ const longDate = (date: string) => {
   return `${WEEKDAY[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}, ${dm(date)}/${date.slice(0, 4)}`;
 };
 
-/** Ba phần của một cột: thành công · lỗi · bị chặn (thứ tự hiện trong thẻ nổi). */
 const parts = (d: IAiUsageDay) => [
   { key: 'ok', label: 'Thành công', color: 'bg-primary', value: d.total - d.errors - d.blocked },
   { key: 'err', label: 'Lỗi', color: 'bg-destructive', value: d.errors },
@@ -18,13 +17,9 @@ const parts = (d: IAiUsageDay) => [
 ];
 const share = (v: number, total: number) => (total > 0 ? `${formatNumber((v / total) * 100, 1)} %` : '');
 
-/**
- * Cột chồng theo ngày (lịch VN): thành công · lỗi · bị chặn. Vẽ bằng CSS — không cần thư viện biểu đồ.
- * Trỏ / chạm / focus một cột → thẻ nổi `ChartHoverCard` (TEST-224): ngày, tổng request, từng phần kèm ô màu + %.
- */
 export function AiUsageChart({ days }: { days: IAiUsageDay[] }) {
   const max = Math.max(1, ...days.map((d) => d.total));
-  const step = Math.max(1, Math.ceil(days.length / 10)); // tối đa ~10 nhãn ngày
+  const step = Math.max(1, Math.ceil(days.length / 10));
   const hover = useChartHover<string>();
   const active = hover.activeKey ? days.find((d) => d.date === hover.activeKey) : undefined;
   return (

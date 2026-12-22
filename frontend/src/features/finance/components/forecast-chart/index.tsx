@@ -12,10 +12,6 @@ const SERIES = [
   { key: 'closingExpected', label: 'Kỳ vọng', line: 'stroke-chart-2', dot: 'fill-chart-2', swatch: 'bg-chart-2', dash: '6 4' },
 ] as const;
 
-/**
- * Hai đường số dư cuối tuần (Thận trọng · Kỳ vọng) qua 13 tuần, vạch 0 đậm; điểm âm tô màu destructive. SVG thuần, màu token.
- * Di chuột / Tab vào một tuần → dòng giá trị phía trên hiện số tuần đó.
- */
 export function ForecastChart({ weeks }: { weeks: IForecastWeek[] }) {
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);

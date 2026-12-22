@@ -60,7 +60,6 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
             e.HasIndex(x => new { x.Date, x.CreatedAt }).HasDatabaseName("ix_entries_date");
             e.HasIndex(x => x.AccountId).HasDatabaseName("ix_entries_account");
             e.HasIndex(x => x.ProjectId).HasDatabaseName("ix_entries_project").HasFilter("\"ProjectId\" IS NOT NULL");
-            // Một nguồn (vd đề nghị chi) chỉ có một dòng sổ còn hiệu lực → bấm "Đã chi" hai lần không ghi trùng.
             e.HasIndex(x => new { x.SourceType, x.SourceId }).IsUnique().HasDatabaseName("ux_entries_source")
                 .HasFilter("\"SourceId\" IS NOT NULL AND \"Status\" = 'Active'");
             e.HasOne<MoneyAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
@@ -120,7 +119,6 @@ public sealed class DesignTimeFactory : IDesignTimeDbContextFactory<FinanceDbCon
             .Options);
 }
 
-/// <summary>Chạy migration + tạo mảng kinh doanh và danh mục thu chi mặc định (chỉ khi bảng còn trống). Quỹ tiền do quản trị tài chính tự tạo.</summary>
 internal sealed class FinanceMigrator(IServiceProvider sp, IConfiguration config) : IHostedService
 {
     private static readonly (string Code, string Name)[] DefaultLines =

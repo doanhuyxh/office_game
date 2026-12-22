@@ -14,7 +14,6 @@ using OfficeHub.Modules.Audit.Infrastructure;
 
 namespace OfficeHub.Modules.Audit;
 
-/// <summary>Nhật ký: mọi request của trợ lý AI + lịch sử sửa dữ liệu nhân sự (entity [Audited] ở các module, đổi vai trò).</summary>
 public sealed class AuditModule : IModule
 {
     public string Name => "audit";
@@ -27,11 +26,9 @@ public sealed class AuditModule : IModule
         services.AddHostedService<AuditMigrator>();
         services.AddHostedService<AiAuditWriter>();
         services.AddHostedService<AiAlertMonitor>();
-        // Transcript phiên agent (TEST-144): nội dung mã hoá như lương rồi lên S3; job xoá bản hết hạn.
         services.AddFieldEncryption(config);
         services.AddScoped<AgentTranscriptStore>();
         services.AddHostedService<AgentTranscriptCleanup>();
-        // Lịch sử sửa: thay NullChangeAuditSink mặc định (BuildingBlocks) bằng hàng đợi ghi DB.
         services.AddSingleton<ChangeAuditQueue>();
         services.AddSingleton<IChangeAuditSink>(sp => sp.GetRequiredService<ChangeAuditQueue>());
         services.AddHostedService<ChangeAuditWriter>();
@@ -44,13 +41,11 @@ public sealed class AuditModule : IModule
         AiRequestEndpoints.Map(g);
         AiUsageEndpoints.Map(g);
         AiAlertEndpoints.Map(g);
-        AiAlertSettingsEndpoints.Map(g); // /ai-alert-settings — ngưỡng cảnh báo AI, chỉ admin trên web (TEST-232)
+        AiAlertSettingsEndpoints.Map(g);
         ChangeEndpoints.Map(g);
-        // Mức dùng AI theo phiên agent (TEST-134): đọc bằng cookie; ghi qua đường nội bộ Mcp → Api (nginx chặn /api/audit/internal/ từ ngoài).
         AiSessionUsageEndpoints.Map(api.MapGroup("/ai-usage").WithTags("Audit").RequireAuthorization());
         AiSessionUsageEndpoints.MapInternal(api.MapGroup("/audit/internal").WithTags("Audit").AllowAnonymous()
             .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(AiUsageRoute.MaxBodyBytes + 16 * 1024)));
-        // Transcript phiên agent (TEST-144): ghi / đọc nội bộ (body lớn hơn — nhóm riêng), tra soát chỉ admin / HR.
         AgentTranscriptEndpoints.MapInternal(api.MapGroup("/audit/internal").WithTags("Audit").AllowAnonymous()
             .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(AgentTranscriptRoute.MaxBodyBytes + 64 * 1024)));
         AgentTranscriptEndpoints.Map(api.MapGroup("/agent-transcripts").WithTags("Audit").RequireAuthorization());

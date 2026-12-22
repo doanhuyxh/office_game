@@ -45,3 +45,4 @@ Bản mới khác dữ liệu huấn luyện (TypeScript 7 bỏ `baseUrl`, Vite 
   `outline-hidden`, `shadow-xs`, `rounded-xs`; `!important` đặt cuối (`text-destructive!`, không `!text-destructive`).
 - Thuộc tính data / aria dạng boolean: `data-disabled:` / `aria-invalid:` thay `data-[disabled]:`; có giá trị thì giữ `data-[state=open]:`.
 - Sửa / thêm class → không để cảnh báo `suggestCanonicalClasses` của Tailwind IntelliSense trong file đã đụng.
+- **Comment (luật 11)**: không viết comment (kể cả JSDoc, `{/* */}` trong JSX). Chỉ giữ một dòng nêu bẫy / ràng buộc không hiển nhiên của thư viện, nền tảng ngoài (ghi rõ tên) hoặc URL tham chiếu ngoài; chỉ thị `@ts-expect-error`, `modal-scroll-ok:` vẫn dùng được (không dùng `eslint-disable` — dự án không có ESLint). Lý do nghiệp vụ → `.claude/business/`, bẫy đã gặp → `pitfalls.md`, lý do thay đổi → commit. `bun scripts/check-comments.ts` phải pass.

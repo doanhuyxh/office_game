@@ -13,7 +13,6 @@ import { PersonAvatar } from '@/components/common/PersonAvatar';
 type Mode = 'department' | 'manager';
 const NO_DEPT = '__none__';
 
-/** Sắp theo cấp bậc (1 = cao nhất, chưa có chức vụ xuống cuối) rồi tên. */
 const byRank = (a: IEmployee, b: IEmployee) => (a.positionLevel ?? 99) - (b.positionLevel ?? 99) || a.fullName.localeCompare(b.fullName, 'vi');
 const roleLine = (e: IEmployee) => [e.jobTitle, e.positionName].filter(Boolean).join(' · ') || 'Chưa có chức vụ';
 
@@ -30,15 +29,10 @@ function Person({ e, compact, highlight }: { e: IEmployee; compact?: boolean; hi
   );
 }
 
-// ---------------- Theo phòng ban ----------------
-// Cấp 1 xếp ngang dưới "Công ty", phòng con xếp DỌC dưới phòng cha (thụt lề + đường kẻ trái)
-// → sơ đồ chỉ rộng bằng số phòng cấp 1, đọc được ở 100% thay vì một hàng ngang hàng chục thẻ.
-
 interface DeptNode { dept: IDepartment | null; children: DeptNode[] }
 interface DeptCtx { byDept: Map<string, IEmployee[]>; empById: Map<string, IEmployee>; showMembers: boolean; full: boolean }
 
 const ownMembers = (n: DeptNode, c: DeptCtx) => c.byDept.get(n.dept?.id ?? NO_DEPT) ?? [];
-/** Số người của phòng, tính cả các phòng con. */
 const totalMembers = (n: DeptNode, c: DeptCtx): number => ownMembers(n, c).length + n.children.reduce((s, x) => s + totalMembers(x, c), 0);
 const headOf = (n: DeptNode, c: DeptCtx) => (n.dept?.headEmployeeId ? c.empById.get(n.dept.headEmployeeId) : undefined);
 
@@ -58,7 +52,6 @@ function HeadLine({ e }: { e: IEmployee }) {
   );
 }
 
-/** Nhân viên (trừ trưởng phòng): danh sách gọn, hoặc "+ N nhân viên" khi tắt "Hiện nhân viên". */
 function MemberList({ members, head, ctx }: { members: IEmployee[]; head?: IEmployee; ctx: DeptCtx }) {
   const others = members.filter((m) => m.id !== head?.id).sort(byRank);
   if (!others.length) return null;
@@ -83,7 +76,6 @@ function ToggleChildren({ count, open, onClick, className }: { count: number; op
   );
 }
 
-/** Phòng con (cấp ≥ 2): thẻ viền trái, các phòng con của nó lại xếp dọc thụt vào trong. */
 function SubDept({ node, ctx }: { node: DeptNode; ctx: DeptCtx }) {
   const [open, setOpen] = useState(true);
   const head = headOf(node, ctx);
@@ -117,7 +109,6 @@ function SubStack({ nodes, ctx }: { nodes: DeptNode[]; ctx: DeptCtx }) {
   );
 }
 
-/** Phòng cấp 1: thẻ có viền trên (đậm = có trưởng phòng, cam = chưa có), phòng con xếp dọc bên dưới. */
 function TopDept({ node, ctx }: { node: DeptNode; ctx: DeptCtx }) {
   const [open, setOpen] = useState(true);
   const d = node.dept;
@@ -146,8 +137,6 @@ function TopDept({ node, ctx }: { node: DeptNode; ctx: DeptCtx }) {
   );
 }
 
-// ---------------- Theo quản lý trực tiếp ----------------
-
 function PersonCard({ e, lead, dashed }: { e: IEmployee; lead?: boolean; dashed?: boolean }) {
   return (
     <div className={cn('w-52 rounded-lg border bg-card p-2.5 shadow-sm', dashed && 'border-dashed')} data-testid="org-person">
@@ -157,10 +146,6 @@ function PersonCard({ e, lead, dashed }: { e: IEmployee; lead?: boolean; dashed?
   );
 }
 
-/**
- * Một người + cấp dưới. Cấp dưới có người dưới quyền → nhánh ngang như cây; cấp dưới không quản lý ai → xếp thành cột dọc
- * (> 8 người thì 2 cột) dưới quản lý, để sơ đồ không trải thành một hàng ngang dài hàng chục thẻ.
- */
 function ManagerBranch({ e, reports, depth }: { e: IEmployee; reports: Map<string, IEmployee[]>; depth: number }) {
   const kids = (reports.get(e.id) ?? []).slice().sort(byRank);
   const leads = kids.filter((k) => reports.get(k.id)?.length);
@@ -192,7 +177,6 @@ function ManagerBranch({ e, reports, depth }: { e: IEmployee; reports: Map<strin
   );
 }
 
-/** Sơ đồ tổ chức (HR): theo cây phòng ban (trưởng phòng + nhân viên) hoặc theo quan hệ quản lý trực tiếp. Chỉ hiển thị, dữ liệu từ API sẵn có. */
 export function OrgChart() {
   const { data: departments = [], isLoading: l1 } = useDepartments();
   const { data: employees = [], isLoading: l2 } = useEmployees();
@@ -205,10 +189,6 @@ export function OrgChart() {
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   const inner = useRef<HTMLDivElement>(null);
-  /**
-   * Vừa khung. Thường: vừa chiều ngang (≤ 100%, cuộn dọc). Toàn màn hình: vừa cả ngang lẫn dọc, được phóng tới 150% để lấp màn hình;
-   * sơ đồ quá cao (vd hiện đủ nhân viên mọi phòng) → không thu dưới 60% chiều ngang cho vừa, phần còn lại cuộn / kéo.
-   */
   const fit = () => {
     if (!box.current || !inner.current) return;
     const current = Number(inner.current.style.zoom) || 1;
@@ -219,7 +199,6 @@ export function OrgChart() {
     setZoom(Math.max(0.3, +z.toFixed(2)));
   };
 
-  /** Toàn màn hình: phủ cả cửa sổ + Fullscreen API của trình duyệt (không hỗ trợ / bị chặn → vẫn phủ cửa sổ). Esc để thoát. */
   const toggleFull = useCallback(() => {
     if (full) {
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
@@ -231,7 +210,6 @@ export function OrgChart() {
   }, [full]);
   useEffect(() => {
     if (!full) return;
-    // Trình duyệt đổi kích thước sau khi vào fullscreen (bất đồng bộ) → vừa khung lại theo kích thước mới
     const refit = () => requestAnimationFrame(fit);
     const onFs = () => { if (!document.fullscreenElement) setFull(false); else refit(); };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFull(false); };
@@ -243,15 +221,13 @@ export function OrgChart() {
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', refit);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [full]);
   useEffect(() => () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); }, []);
 
-  /** Kéo nền để di chuyển sơ đồ (bỏ qua nút / ô chọn). */
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || e.pointerType === 'touch' || !box.current || (e.target as HTMLElement).closest('button, input, label, a')) return;
     drag.current = { x: e.clientX, y: e.clientY, left: box.current.scrollLeft, top: box.current.scrollTop };
-    e.preventDefault(); // không bôi đen chữ khi kéo
+    e.preventDefault();
     window.getSelection()?.removeAllRanges();
     box.current.setPointerCapture(e.pointerId);
     setDragging(true);
@@ -272,7 +248,6 @@ export function OrgChart() {
       const k = e.departmentId && departments.some((d) => d.id === e.departmentId) ? e.departmentId : NO_DEPT;
       byDept.set(k, [...(byDept.get(k) ?? []), e]);
     }
-    // cây phòng ban theo thứ tự departmentTree (đã chống vòng lặp)
     const nodes = new Map<string, DeptNode>();
     const deptRoots: DeptNode[] = [];
     for (const { dept, depth } of departmentTree(departments)) {
@@ -290,7 +265,6 @@ export function OrgChart() {
       else managerRoots.push(e);
     }
     managerRoots.sort(byRank);
-    // Gốc thật = người cấp cao nhất không có quản lý; người cấp thấp hơn mà chưa có quản lý → nhóm riêng (thiếu dữ liệu)
     const topLevel = managerRoots[0]?.positionLevel ?? 1;
     const noManager = managerRoots.filter((e) => (e.positionLevel ?? 99) > topLevel);
     const noHead = departments.filter((d) => !d.headEmployeeId || !empById.has(d.headEmployeeId));
@@ -298,12 +272,10 @@ export function OrgChart() {
   }, [employees, departments]);
 
   const loaded = !l1 && !l2;
-  // Tự vừa khung khi mở / đổi chế độ / bật tắt danh sách nhân viên (đợi 1 khung hình để bố cục xong)
   useEffect(() => {
     if (!loaded) return;
     const id = requestAnimationFrame(fit);
     return () => cancelAnimationFrame(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, mode, showMembers, full]);
 
   if (l1 || l2) return <Spinner />;
@@ -336,7 +308,6 @@ export function OrgChart() {
       ))}
       <div ref={box} className={cn('overflow-auto rounded-xl border bg-muted/20 p-6', full ? 'min-h-0 flex-1' : 'max-h-[75vh]', 'select-none', dragging ? 'cursor-grabbing' : 'cursor-grab')}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag} data-testid="org-chart">
-        {/* CSS zoom (khác transform) đổi cả kích thước bố cục → thanh cuộn đúng khi phóng / thu */}
         <div ref={inner} className="org-tree mx-auto w-max" style={{ zoom }}>
           {mode === 'department' ? (
             deptRoots.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có phòng ban.</p> : (

@@ -15,7 +15,6 @@ import { usePeople } from '../../hooks/useNews';
 import { EMOJIS, MAX_POST_CHARS } from '../../utils/labels';
 import '../rich-content/rich-content.css';
 
-/** Người được @nhắc: span[data-mention=<userId>] (BE chỉ giữ thuộc tính khi là Guid). */
 const Mention = TiptapNode.create({
   name: 'mention',
   group: 'inline',
@@ -36,7 +35,6 @@ const Mention = TiptapNode.create({
   },
 });
 
-/** Từ khoá @nhắc ngay trước con trỏ + vị trí dấu @ trong tài liệu, hoặc null. `prev` = từ khoá đang mở (cho phép gõ họ tên có dấu cách). */
 function editorMentionQuery(editor: Editor, prev: string | null): { query: string; from: number } | null {
   const { $from, empty } = editor.state.selection;
   if (!empty) return null;
@@ -44,7 +42,6 @@ function editorMentionQuery(editor: Editor, prev: string | null): { query: strin
   return query !== null ? { query, from: $from.pos - query.length - 1 } : null;
 }
 
-/** Trình soạn thảo bài viết (Tiptap): đậm / nghiêng / gạch chân / tiêu đề / danh sách / trích dẫn / link / emoji / @nhắc. Ảnh, video, tệp đính kèm đi riêng (không chèn vào thân bài). */
 export function PostEditor({ value, onChange, placeholder = 'Bạn muốn chia sẻ điều gì?', autoFocus }: {
   value: string;
   onChange: (html: string, plain: string) => void;
@@ -58,7 +55,6 @@ export function PostEditor({ value, onChange, placeholder = 'Bạn muốn chia s
   const found: IMentionOption[] = mention
     ? (people.data ?? []).map((p) => ({ key: p.userId, name: p.fullName, hint: mentionHint(p.code, p.departmentName, p.title), avatarUrl: p.avatarUrl, isBot: p.isBot }))
     : [];
-  // Gõ họ tên có dấu cách mà không còn ai khớp → đóng gợi ý
   const live = mention && mention.query.includes(' ') && !loading && found.length === 0 ? null : mention;
   const list = live ? found : [];
   const nav = useMentionNav(list, (p) => pick(p), () => setMention(null));
@@ -85,7 +81,6 @@ export function PostEditor({ value, onChange, placeholder = 'Bạn muốn chia s
     onSelectionUpdate: ({ editor: ed }) => setMention(editorMentionQuery(ed, mentionRef.current?.query ?? null)),
   });
 
-  // Nội dung đổi từ ngoài (mở lại hộp soạn khác) → nạp lại. Bỏ qua editor đã huỷ (StrictMode dựng lại editor → getHTML lỗi schema null khi mở "Sửa bài")
   useEffect(() => {
     if (editor && !editor.isDestroyed && value !== (editor.isEmpty ? '' : editor.getHTML())) editor.commands.setContent(value, { emitUpdate: false });
   }, [value, editor]);
@@ -130,7 +125,6 @@ function Toolbar({ editor }: { editor: Editor }) {
     if (url.trim() === '' || url.trim() === 'https://') { editor.chain().focus().unsetLink().run(); return; }
     editor.chain().focus().extendMarkRange('link').setLink({ href: /^(https?:|mailto:|tel:)/i.test(url.trim()) ? url.trim() : `https://${url.trim()}` }).run();
   }
-  // Điện thoại: một hàng cuộn ngang (không tràn hộp) · sm+: xuống dòng
   return (
     <div className="flex items-center gap-0.5 overflow-x-auto border-b px-1.5 py-1 *:shrink-0 sm:flex-wrap sm:overflow-x-visible">
       {btn('In đậm', editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), <Bold />)}

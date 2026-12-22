@@ -72,13 +72,11 @@ public class AiRequestSummaryTests
     [Fact]
     public void Shrinks_strings_then_gives_up_when_still_too_big()
     {
-        // 10 trường × 500 ký tự > 4 KB → thu chuỗi còn 100 ký tự, vừa.
         var ten = Enumerable.Range(0, 10).ToDictionary(i => $"f{i}", _ => new string('x', 600));
         var s = Sum(JsonSerializer.Serialize(ten))!;
         Assert.True(Encoding.UTF8.GetByteCount(s) <= AiRequestSummary.MaxBytes);
         Assert.Contains(new string('x', 100) + "…", s);
 
-        // Quá nhiều trường → chỉ ghi kích thước.
         var many = Enumerable.Range(0, 20).ToDictionary(i => $"field_{i}", i => Enumerable.Range(0, 20).Select(_ => new string('y', 50)).ToArray());
         var raw = JsonSerializer.Serialize(many);
         Assert.Equal($$"""{"_type":"truncated","bytes":{{Encoding.UTF8.GetByteCount(raw)}}}""", Sum(raw));

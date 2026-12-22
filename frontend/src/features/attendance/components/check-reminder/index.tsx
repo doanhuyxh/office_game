@@ -11,10 +11,8 @@ import { useCheck, useToday } from '../../hooks/useAttendance';
 import type { IToday } from '../../types/attendance.types';
 import { isCheckoutSnoozed, snoozeCheckout } from '../../utils/checkout-snooze';
 
-/** Thời gian giữ dòng "Đã chấm công…" sau khi bấm. */
 const DONE_MS = 5_000;
 
-/** Dòng chính + dòng phụ của khung nhắc; `extra` = phần bỏ được khi hẹp (điện thoại). */
 function reminderText({ reminder, shift, serverTime }: IToday): { title: string; detail: string; extra: string } | null {
   if (!reminder) return null;
   const at = reminder.at && formatTime(reminder.at);
@@ -24,10 +22,6 @@ function reminderText({ reminder, shift, serverTime }: IToday): { title: string;
   return { title: 'Bạn chưa chấm công', detail: `${start} lúc ${at}`, extra: passed > 0 ? `, đã qua ${formatMinutes(passed)}` : '' };
 }
 
-/**
- * Khung nhắc chấm công vào / ra (TEST-334), hiện ở mọi trang có header trừ trang Chấm công. Lúc nào nhắc do back-end quyết định (`today.reminder`).
- * `header` = khung giữa header khi vùng nội dung ≥ 62rem (dòng phụ từ @6xl); `band` = dải dưới header khi hẹp — hai bản luôn cùng render, CSS chỉ hiện một.
- */
 export function CheckReminder({ variant }: { variant: 'header' | 'band' }) {
   const { data: today } = useToday();
   const check = useCheck();

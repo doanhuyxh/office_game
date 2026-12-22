@@ -18,22 +18,14 @@ import { MarkdownEditor } from '../markdown-editor';
 
 const LEAVE = { title: 'Bỏ nội dung chưa lưu?', description: 'Trang đang soạn có thay đổi chưa lưu — rời đi sẽ mất phần này.', confirmText: 'Bỏ thay đổi', destructive: true };
 
-/** 409 sửa đồng thời (có `version` trong ProblemDetails) → thông tin bản mới nhất; 409 khác (dự án đóng…) → null. */
 function conflictOf(err: unknown): IWikiConflict | null {
   if (!(err instanceof ApiError) || err.status !== 409) return null;
   const p = err.problem as Record<string, unknown>;
   return typeof p.version === 'number' ? { version: p.version, updatedByName: String(p.updatedByName ?? ''), updatedAt: String(p.updatedAt ?? ''), updatedByBot: p.updatedByBot === true } : null;
 }
 
-/**
- * Soạn / sửa một trang sổ tay (TEST-217): tiêu đề, tóm tắt, nội dung Markdown (Viết / Xem trước), ghi chú thay đổi.
- * Sửa gửi `baseVersion`; người khác đã lưu trước → 409: báo ai vừa sửa, GIỮ NGUYÊN bản đang soạn, cho xem bản mới nhất để tự gộp —
- * chỉ khi người dùng bấm "Lấy bản N làm gốc" thì lần Lưu sau mới ghi lên bản N (không tự ghi đè).
- * Còn thay đổi chưa lưu mà rời trang / đổi trang / đổi tab / đóng tab trình duyệt → hỏi xác nhận (`useBlocker`).
- */
 export function WikiPageEditor({ projectId, page, parentId, parentTitle, maxContent, onSaved, onCancel }: {
   projectId: string;
-  /** Trang đang sửa; không có = tạo trang mới dưới `parentId`. */
   page?: IWikiPage;
   parentId?: string | null;
   parentTitle?: string;
@@ -55,7 +47,6 @@ export function WikiPageEditor({ projectId, page, parentId, parentTitle, maxCont
   const [latestRaw, setLatestRaw] = useState(false);
 
   const dirty = title !== (page?.title ?? '') || summary !== (page?.summary ?? '') || content !== (page?.content ?? '') || note.trim() !== '';
-  // Ref: shouldBlockFn đọc giá trị mới nhất; `doneRef` — đã lưu / đã huỷ → không chặn nữa (cha đổi URL ngay sau đó)
   const dirtyRef = useRef(dirty);
   const doneRef = useRef(false);
   useEffect(() => { dirtyRef.current = dirty; }, [dirty]);

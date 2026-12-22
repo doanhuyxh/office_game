@@ -13,11 +13,9 @@ namespace OfficeHub.Modules.Sales.Features;
 
 public sealed record OpportunityDto(Guid Id, Guid CustomerId, string CustomerName, string Title, Guid? BusinessLineId, OpportunityStage Stage, long Value, int Probability,
     long Weighted, DateOnly? ExpectedCloseOn, string? LostReason, Guid OwnerEmployeeId, string OwnerName, DateTimeOffset CreatedAt, DateTimeOffset? ClosedAt);
-/// <param name="Probability">null = mặc định theo giai đoạn.</param>
 public sealed record UpsertOpportunity(Guid CustomerId, string Title, OpportunityStage Stage = OpportunityStage.Lead, long Value = 0, int? Probability = null,
     Guid? BusinessLineId = null, DateOnly? ExpectedCloseOn = null, string? LostReason = null, Guid? OwnerEmployeeId = null);
 
-/// <summary>Cơ hội bán (pipeline). Giá trị là dự kiến; Thắng / Thua = đóng.</summary>
 internal static class OpportunityEndpoints
 {
     public static void Map(RouteGroupBuilder g)

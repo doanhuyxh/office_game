@@ -41,9 +41,8 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options) : D
             e.Property(x => x.Email).HasMaxLength(200);
             e.Property(x => x.Source).HasMaxLength(100);
             e.Property(x => x.Attribution).HasColumnType("jsonb");
-            e.HasIndex(x => x.Attribution).HasMethod("gin").HasDatabaseName("ix_customers_attribution"); // lọc kênh / nền tảng / chiến dịch bằng @>
+            e.HasIndex(x => x.Attribution).HasMethod("gin").HasDatabaseName("ix_customers_attribution");
             e.Property(x => x.DuplicateReason).HasMaxLength(500);
-            // Chống trùng khách theo SĐT (E.164) / email (chữ thường) — TEST-322
             e.HasIndex(x => x.Phone).HasDatabaseName("ix_customers_phone");
             e.HasIndex(x => x.Email).HasDatabaseName("ix_customers_email");
             e.HasIndex(x => x.MergedIntoId).HasDatabaseName("ix_customers_merged_into").HasFilter("\"MergedIntoId\" IS NOT NULL");
@@ -156,7 +155,6 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options) : D
             e.Property(x => x.CancelReason).HasMaxLength(500);
             e.Property(x => x.CreatedByName).HasMaxLength(200);
             e.HasIndex(x => new { x.ContractId, x.Code }).IsUnique().HasDatabaseName("ux_contract_appendices_code");
-            // Một CR chỉ một phụ lục còn hiệu lực.
             e.HasIndex(x => x.ChangeRequestId).IsUnique().HasDatabaseName("ux_contract_appendices_cr").HasFilter("\"ChangeRequestId\" IS NOT NULL AND NOT \"Cancelled\"");
         });
         b.Entity<Installment>(e =>
@@ -173,7 +171,6 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options) : D
             e.ToTable("collections");
             e.Property(x => x.CreatedByName).HasMaxLength(200);
         });
-        // Webhook nhận khách hàng từ hệ thống ngoài
         b.Entity<InboundWebhook>(e =>
         {
             e.ToTable("inbound_webhooks");
@@ -197,7 +194,6 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options) : D
             e.Property(x => x.Message).HasMaxLength(1000);
             e.Property(x => x.Payload).HasMaxLength(InboundWebhookRules.MaxPayloadLog);
             e.HasIndex(x => new { x.WebhookId, x.At }).HasDatabaseName("ix_inbound_webhook_calls_webhook_at");
-            // Gửi lại cùng externalId → không tạo khách lần hai
             e.HasIndex(x => new { x.WebhookId, x.ExternalId }).HasDatabaseName("ix_inbound_webhook_calls_external").HasFilter("\"ExternalId\" IS NOT NULL");
             e.HasOne<InboundWebhook>().WithMany().HasForeignKey(x => x.WebhookId).OnDelete(DeleteBehavior.Cascade);
         });

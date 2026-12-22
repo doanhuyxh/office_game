@@ -4,7 +4,6 @@ using OfficeHub.Mcp.Tools;
 
 namespace OfficeHub.Mcp.Tests;
 
-/// <summary>TEST-216: tool Sổ tay dự án — mục lục theo cây, tìm trang theo tiêu đề, kết quả ghi không kèm lại nội dung, lỗi sửa đồng thời.</summary>
 public class ProjectWikiToolsTests
 {
     private static readonly Guid A = Guid.Parse("00000000-0000-0000-0000-00000000000a"), B = Guid.Parse("00000000-0000-0000-0000-00000000000b"),
@@ -17,13 +16,12 @@ public class ProjectWikiToolsTests
     [Fact]
     public void Outline_is_depth_first_with_depth_and_no_position()
     {
-        // Api trả theo (ParentId, Position): con có thể đứng trước cha; trang D có cha không còn (mồ côi) → coi như gốc
         var pages = new JsonArray(Page(C, A, "Con 2", 1), Page(D, X, "Mồ côi", 1), Page(B, A, "Con 1", 0), Page(A, null, "Gốc", 0));
         var r = ProjectWikiTools.Outline(pages).OfType<JsonObject>().ToList();
         Assert.Equal(["Gốc", "Con 1", "Con 2", "Mồ côi"], r.Select(p => (string)p["title"]!).ToArray());
         Assert.Equal([1, 2, 2, 1], r.Select(p => p["depth"]!.GetValue<int>()).ToArray());
         Assert.All(r, p => Assert.False(p.ContainsKey("position")));
-        Assert.Equal(4, pages.Count); // không sửa mảng gốc
+        Assert.Equal(4, pages.Count);
     }
 
     [Fact]
@@ -49,13 +47,12 @@ public class ProjectWikiToolsTests
         Assert.False(compact.ContainsKey("summary"));
         Assert.Equal(["depth", "id", "title", "version"], compact.Select(kv => kv.Key).Order().ToArray());
         var full = (JsonObject)ProjectWikiTools.Outline(new JsonArray(a.DeepClone()), detail: true, withSummary: false)[0]!;
-        Assert.Equal("Tóm tắt", (string)full["summary"]!); // detail luôn đủ trường
+        Assert.Equal("Tóm tắt", (string)full["summary"]!);
     }
 
     [Fact]
     public void Outline_subtree_and_max_depth()
     {
-        // A ─ B ─ D ; A ─ C ; X (gốc khác)
         var pages = new JsonArray(Page(A, null, "Gốc", 0), Page(B, A, "B", 0), Page(C, A, "C", 1), Page(D, B, "D", 0), Page(X, null, "Khác", 1));
         var sub = ProjectWikiTools.Outline(pages, root: A).OfType<JsonObject>().ToList();
         Assert.Equal(["B", "D", "C"], sub.Select(p => (string)p["title"]!).ToArray());
@@ -95,7 +92,7 @@ public class ProjectWikiToolsTests
         Assert.Contains("get_wiki_page", Assert.Throws<McpException>(() => ProjectWikiTools.ApplyEdit("abc", "x", "y", false)).Message);
         Assert.Contains("khớp 2 chỗ", Assert.Throws<McpException>(() => ProjectWikiTools.ApplyEdit("ab ab", "ab", "cd", false)).Message);
         Assert.Contains("phân biệt", ProjectWikiTools.ApplyEdit("phân biệt", "phân", "phân", false).Content);
-        Assert.Throws<McpException>(() => ProjectWikiTools.ApplyEdit("Ab", "ab", "x", false)); // phân biệt hoa thường
+        Assert.Throws<McpException>(() => ProjectWikiTools.ApplyEdit("Ab", "ab", "x", false));
         var (c, n) = ProjectWikiTools.ApplyEdit("ab ab", "ab", "cd", true);
         Assert.Equal(("cd cd", 2), (c, n));
     }
@@ -103,13 +100,12 @@ public class ProjectWikiToolsTests
     [Fact]
     public void Position_after_sibling()
     {
-        // A: con B (0), C (1), D (2); X gốc khác
         var pages = new List<JsonObject> { Page(A, null, "Gốc", 0), Page(B, A, "B", 0), Page(C, A, "C", 1), Page(D, A, "D", 2), Page(X, null, "Khác", 1) };
         Assert.Null(ProjectWikiTools.PositionAfter(pages, A, null, null));
         Assert.Equal(0, ProjectWikiTools.PositionAfter(pages, A, null, "first"));
-        Assert.Equal(2, ProjectWikiTools.PositionAfter(pages, A, null, "C"));            // tạo mới sau C
-        Assert.Equal(1, ProjectWikiTools.PositionAfter(pages, A, D, B.ToString()));     // chuyển D lên sau B (bỏ D khỏi danh sách)
-        Assert.Equal(1, ProjectWikiTools.PositionAfter(pages, null, null, "Gốc"));      // cấp gốc
+        Assert.Equal(2, ProjectWikiTools.PositionAfter(pages, A, null, "C"));
+        Assert.Equal(1, ProjectWikiTools.PositionAfter(pages, A, D, B.ToString()));
+        Assert.Equal(1, ProjectWikiTools.PositionAfter(pages, null, null, "Gốc"));
         Assert.Contains("cùng trang cha", Assert.Throws<McpException>(() => ProjectWikiTools.PositionAfter(pages, A, null, "Khác")).Message);
         Assert.Throws<McpException>(() => ProjectWikiTools.PositionAfter(pages, A, C, "C"));
     }

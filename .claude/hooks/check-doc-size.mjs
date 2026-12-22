@@ -1,12 +1,3 @@
-// Tài liệu cho agent (AGENTS.md, CLAUDE.md, .claude/{architecture,business,rules,agents,skills,commands}/**/*.md) tối đa 8 KB.
-//  - File mới / đang dưới ngưỡng mà vượt 8 KB → báo để tách theo domain con.
-//  - File đã quá cỡ từ trước (ghi trong doc-size-baseline.json) → chỉ báo khi to hơn mốc đã ghi.
-//    Tách xong một file → xoá dòng của nó khỏi baseline (mốc chỉ được giảm, không được tăng).
-//
-// Hai cách chạy:
-//  - Hook PostToolUse (stdin JSON của Claude Code): kiểm file vừa sửa; vi phạm → exit 2 (phản hồi cho Claude, không chặn).
-//  - `node .claude/hooks/check-doc-size.mjs --all` (dùng trong /verify): quét mọi tài liệu; vi phạm → in danh sách, exit 1;
-//    kèm nhắc file đã dưới 8 KB mà vẫn còn trong baseline.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 
@@ -23,7 +14,6 @@ function loadBaseline() {
   try { return JSON.parse(readFileSync(path.join(root, '.claude/hooks/doc-size-baseline.json'), 'utf8')) } catch { return {} }
 }
 
-/** Trả câu báo lỗi nếu file vi phạm, ngược lại null. */
 function check(rel, size, baseline) {
   if (size <= MAX_BYTES) return null
   const allowed = baseline[rel]

@@ -8,7 +8,6 @@ using OfficeHub.Modules.Organization.Domain;
 
 namespace OfficeHub.Modules.Organization.Infrastructure;
 
-/// <summary>Chạy migration schema "org" khi khởi động (nếu Database__MigrateOnStartup=true), rồi chuẩn hoá thang cấp bậc + đồng bộ họ tên tài khoản.</summary>
 internal sealed class OrgMigrator(IServiceProvider sp, IConfiguration config, TimeProvider clock, ILogger<OrgMigrator> log) : IHostedService
 {
     public async Task StartAsync(CancellationToken ct)
@@ -21,10 +20,6 @@ internal sealed class OrgMigrator(IServiceProvider sp, IConfiguration config, Ti
         await SyncAccountNamesAsync(db, scope.ServiceProvider.GetRequiredService<IAccountService>(), log, ct);
     }
 
-    /// <summary>
-    /// TEST-69: trước đây sửa họ tên nhân viên không đổi họ tên tài khoản (nhãn 3D, tên người gửi chat… vẫn tên cũ).
-    /// Mỗi lần khởi động: tài khoản nào lệch họ tên với hồ sơ nhân viên thì sửa theo hồ sơ. Idempotent, lỗi chỉ ghi log.
-    /// </summary>
     internal static async Task SyncAccountNamesAsync(OrgDbContext db, IAccountService accounts, ILogger log, CancellationToken ct)
     {
         try
@@ -40,11 +35,6 @@ internal sealed class OrgMigrator(IServiceProvider sp, IConfiguration config, Ti
         }
     }
 
-    /// <summary>
-    /// Chạy một lần: khi chưa có chức vụ nào, hoặc còn chức vụ cũ chưa có cấp (Level = 0). Thêm các bậc mặc định còn thiếu,
-    /// gán cấp cho chức vụ cũ, chuyển chức vụ thực chất là chức danh (vd "Lễ Tân") sang JobTitle của nhân viên + cấp Nhân viên.
-    /// Ghi qua EF nên có trong lịch sử sửa (nguồn "system"). Sau lần đầu HR toàn quyền thêm / xoá — không seed lại.
-    /// </summary>
     internal static async Task EnsurePositionLadderAsync(OrgDbContext db, TimeProvider clock, ILogger log, CancellationToken ct)
     {
         var all = await db.Positions.ToListAsync(ct);

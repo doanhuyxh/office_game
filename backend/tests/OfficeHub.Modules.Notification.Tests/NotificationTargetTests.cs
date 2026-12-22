@@ -5,7 +5,6 @@ using OfficeHub.Modules.Notification.Infrastructure;
 
 namespace OfficeHub.Modules.Notification.Tests;
 
-/// <summary>TEST-237 (G1): target → link giữ đúng như link cũ module tự ghép; tách link cũ (backfill); data push FCM.</summary>
 public class NotificationTargetTests
 {
     private static readonly Guid P = Guid.NewGuid(), T = Guid.NewGuid(), C = Guid.NewGuid(), X = Guid.NewGuid();
@@ -14,7 +13,6 @@ public class NotificationTargetTests
     {
         var d = new TheoryData<string, string>
         {
-            // Link cũ của từng module (trước TEST-237) — client cũ chỉ đọc link phải thấy y như trước.
             { Build(NotificationTarget.ProjectTask(P, T)), $"/projects/{P}?task={T}" },
             { Build(NotificationTarget.ProjectTask(P, T, C)), $"/projects/{P}?task={T}&comment={C}" },
             { Build(NotificationTarget.Project(P)), $"/projects/{P}" },
@@ -65,7 +63,7 @@ public class NotificationTargetTests
         Assert.Null(NotificationLinkBuilder.Build(new NotificationTarget("khong_co", X)));
         Assert.Null(NotificationLinkBuilder.Build(NotificationTarget.Page("//evil.example")));
         Assert.Null(NotificationLinkBuilder.Build(NotificationTarget.Page("https://evil.example")));
-        Assert.Null(NotificationLinkBuilder.Build(new NotificationTarget(NotificationTargetTypes.ProjectTask, T))); // thiếu projectId
+        Assert.Null(NotificationLinkBuilder.Build(new NotificationTarget(NotificationTargetTypes.ProjectTask, T)));
     }
 
     [Fact]
@@ -80,7 +78,6 @@ public class NotificationTargetTests
 
     public static TheoryData<string?, string, Guid?, string?> OldLinks() => new()
     {
-        // link cũ → (type, id, params JSON)
         { $"/projects/{P}?task={T}", NotificationTargetTypes.ProjectTask, T, $"{{\"projectId\":\"{P}\"}}" },
         { $"/projects/{P}?task={T}&comment={C}", NotificationTargetTypes.ProjectTask, T, $"{{\"projectId\":\"{P}\",\"commentId\":\"{C}\"}}" },
         { $"/projects/{P}", NotificationTargetTypes.Project, P, null },
@@ -91,8 +88,7 @@ public class NotificationTargetTests
         { $"/news/{X}?comment={C}", NotificationTargetTypes.NewsPost, X, $"{{\"commentId\":\"{C}\"}}" },
         { $"/documents?asset={X}", NotificationTargetTypes.DocumentAsset, X, null },
         { $"/sales?customer={X}", NotificationTargetTypes.SalesCustomer, X, null },
-        { $"/sales/customers?customer={X}", NotificationTargetTypes.SalesCustomer, X, null }, // TEST-319
-        // không khớp mẫu → page + key từ path (+ query)
+        { $"/sales/customers?customer={X}", NotificationTargetTypes.SalesCustomer, X, null },
         { "/approvals", NotificationTargetTypes.Page, null, "{\"key\":\"approvals\"}" },
         { "/reports?tab=ai", NotificationTargetTypes.Page, null, "{\"key\":\"reports\",\"tab\":\"ai\"}" },
         { "/assets?tab=social&platform=facebook", NotificationTargetTypes.Page, null, "{\"key\":\"assets\",\"tab\":\"social\",\"platform\":\"facebook\"}" },
@@ -145,7 +141,7 @@ public class NotificationTargetTests
         Assert.Equal(NotificationTargetTypes.ProjectTask, d["targetType"]);
         Assert.Equal(T.ToString(), d["targetId"]);
         Assert.Equal(C.ToString(), JsonSerializer.Deserialize<Dictionary<string, string>>(d["targetParams"])!["commentId"]);
-        Assert.False(d.ContainsKey("link")); // TEST-238: không còn link
+        Assert.False(d.ContainsKey("link"));
         var page = PushSender.Data(NotificationTarget.Page("attendance"));
         Assert.False(page.ContainsKey("targetId"));
         Assert.Equal("attendance", JsonSerializer.Deserialize<Dictionary<string, string>>(page["targetParams"])!["key"]);

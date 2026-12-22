@@ -19,7 +19,6 @@ import { ProjectsOverview } from '../projects-overview';
 import { ProfitTable } from '../profit-table';
 import { ProjectFormDialog } from '../project-form-dialog';
 
-/** Danh sách dự án (của tôi / tất cả với HR, Ban giám đốc) + việc được giao cho tôi ở mọi dự án · Tổng quan tiến độ · Lãi / lỗ (chỉ quyền Xem tài chính). */
 export function ProjectsPage() {
   const me = useMe();
   const roles = me.data?.roles ?? [];
@@ -31,7 +30,6 @@ export function ProjectsPage() {
   const myTasks = useMyTasks().data ?? [];
   const [creating, setCreating] = useState(false);
   const navigate = useNavigate();
-  // TEST-241: rê chuột / focus thẻ dự án → tải trước chunk trang chi tiết + chi tiết dự án + danh sách việc (còn mới < 30 giây thì không gọi lại)
   const qc = useQueryClient();
   const router = useRouter();
   const prefetch = (projectId: string) => {

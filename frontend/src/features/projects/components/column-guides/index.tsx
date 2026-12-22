@@ -4,10 +4,6 @@ import type { IMember, ITaskColumn } from '../../types/project.types';
 import { columnGuideId, guidedColumns } from '../../utils/column-guides';
 import { ColumnBadge } from '../column-badge';
 
-/**
- * Hướng dẫn riêng từng cột (TEST-186) dưới hướng dẫn chung ở tab Hướng dẫn: tiêu đề = nhãn màu cột + bot được chọn (hoặc "mọi bot theo dõi"),
- * nội dung Markdown — người thật đọc đủ ở một chỗ, bot chỉ đọc hướng dẫn của cột hiện tại (get_task → columnGuide).
- */
 export function ColumnGuides({ columns, members }: { columns: ITaskColumn[]; members: IMember[] }) {
   const list = guidedColumns(columns);
   if (list.length === 0) return null;

@@ -13,17 +13,10 @@ using OfficeHub.Modules.Projects.Infrastructure;
 
 namespace OfficeHub.Modules.Projects.Features;
 
-/// <param name="Url">Link presigned (hạn <see cref="CommentFileRules.AttachmentUrlTtl"/>) — ảnh xem trong trình duyệt, tệp khác tải về.</param>
-/// <param name="PreviewKind">Cách xem trước trên web (<see cref="MilestoneFileRules.PreviewKind"/>): image · pdf · docx · html · text · none (chỉ tải về).</param>
 public sealed record MilestoneAttachmentDto(Guid Id, string FileName, string ContentType, long Size, bool IsImage, string PreviewKind, string Url, string UploadedByName,
     DateTimeOffset UploadedAt);
 public sealed record MilestoneAttachRequest(List<Guid>? UploadIds);
 
-/// <summary>
-/// Biên bản / ảnh nghiệm thu mốc (TEST-277), dùng lại cơ chế tệp bình luận việc (TEST-153): xin vé → PUT thẳng S3 → gắn <c>uploadIds</c> vào mốc
-/// (ở đây hoặc trong <c>POST /milestones/{mid}/accept</c>). DB chỉ giữ khoá S3. Thêm / xoá: quản lý dự án + HR, dự án đang chạy (đóng → 409);
-/// xem / tải: ai xem được dự án. Tối đa <see cref="MilestoneFileRules.MaxAttachments"/> tệp / mốc; được thêm cả sau khi đã nghiệm thu.
-/// </summary>
 internal static class MilestoneFileEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -36,9 +29,6 @@ internal static class MilestoneFileEndpoints
         g.MapDelete("/milestone-attachments/{id:guid}", DeleteAsync);
     }
 
-    /// <summary>
-    /// Mốc mà người gọi được thêm / xoá tệp: không thấy → <c>M</c> null (404); không phải quản lý / HR → 403; dự án đóng → 409 (ở <c>Problem</c>).
-    /// </summary>
     private static async Task<(Milestone? M, ProblemHttpResult? Problem)> EditableAsync(Guid mid, ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access,
         CancellationToken ct)
     {
@@ -61,13 +51,12 @@ internal static class MilestoneFileEndpoints
             return new Validation().Add("uploadIds", MilestoneFileRules.TooMany).Problem();
 
         var name = CommentFileRules.CleanFileName(req.FileName);
-        var contentType = FileTypes.ContentTypeFor(name); // theo đuôi, không tin trình duyệt (TEST-13)
+        var contentType = FileTypes.ContentTypeFor(name);
         var val = new Validation();
         foreach (var (field, message) in CommentFileRules.ValidateUpload(name, contentType, req.Size)) val.Add(field, message);
         if (val.Failed) return val.Problem();
 
         var now = clock.Now;
-        // Vé bỏ dở (xin link nhưng không gắn vào mốc): xoá vé + file mồ côi (key chính + key tạm)
         await UploadCleanup.PurgeAsync(db.MilestoneUploadTickets, x => x.CreatedAt < now - CommentFileRules.TicketCleanupAfter, x => x.CreatedAt, x => x.FileKey, files, db, ct);
         var v = await access.ViewerAsync(user, ct);
         var ticket = new MilestoneUploadTicket { MilestoneId = mid, UserId = v.UserId, FileName = name, ContentType = contentType, Size = req.Size, CreatedAt = now, FileKey = "" };
@@ -94,10 +83,6 @@ internal static class MilestoneFileEndpoints
         return TypedResults.Ok((await ListAsync([mid], db, files, ct)).GetValueOrDefault(mid) ?? []);
     }
 
-    /// <summary>
-    /// Gắn các vé của tôi (<paramref name="uploadIds"/>) vào mốc — kiểm số tệp, xác nhận từng tệp đã PUT (<see cref="CommentFileEndpoints.PromoteAsync"/>),
-    /// thêm dòng tệp + xoá vé vào change tracker (nơi gọi SaveChanges). Lỗi → <c>Invalid</c> (400) / <c>NotReady</c> (409), chưa ghi gì. Quyền / trạng thái dự án đã kiểm ở nơi gọi.
-    /// </summary>
     internal static async Task<(ValidationProblem? Invalid, ProblemHttpResult? NotReady)> AttachTicketsAsync(Guid mid, List<Guid> uploadIds, ProjectViewer v, ProjectsDbContext db, IFileStorage files, DateTimeOffset now,
         CancellationToken ct)
     {
@@ -136,7 +121,6 @@ internal static class MilestoneFileEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Thông tin một tệp + link hạn ngắn (<see cref="CommentFileRules.AiAttachmentUrlTtl"/>). Người xem được dự án.</summary>
     private static async Task<Results<Ok<MilestoneAttachmentDto>, NotFound>> InfoAsync(Guid id, ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access,
         IFileStorage files, CancellationToken ct)
     {
@@ -146,7 +130,6 @@ internal static class MilestoneFileEndpoints
         return TypedResults.Ok(ToDto(a, url));
     }
 
-    /// <summary>Ảnh thu nhỏ JPEG cạnh dài ≤ <paramref name="max"/> (mặc định / tối đa 1280). Không phải ảnh → 400; ảnh hỏng → 422.</summary>
     private static async Task<Results<FileContentHttpResult, NotFound, ProblemHttpResult>> PreviewAsync(Guid id, int? max, ClaimsPrincipal user, HttpContext http,
         ProjectsDbContext db, ProjectAccess access, IFileStorage files, CancellationToken ct)
     {
@@ -160,13 +143,7 @@ internal static class MilestoneFileEndpoints
         return TypedResults.File(thumb.Data, thumb.ContentType);
     }
 
-    /// <summary>
-    /// Nội dung để xem trước trên web (TEST-284), cùng domain + cookie (iframe PDF / fetch). Quyền như <see cref="VisibleAsync"/> (không xem được dự án → 404).
-    /// pdf → <c>application/pdf</c> inline (trình xem PDF của trình duyệt; nginx cho đúng đường này nhúng SAMEORIGIN) · docx → byte gốc
-    /// <c>application/octet-stream</c> (FE dựng bằng docx-preview) · html → bản đã làm sạch <see cref="HtmlPreview"/> dạng <c>text/plain</c>
-    /// (<c>raw=true</c> = mã gốc) · text → <c>text/plain</c>. Ảnh / loại khác → 400; HTML / chữ &gt; 2 MB → 400. Không bao giờ trả <c>text/html</c>
-    /// (giữ ràng buộc TEST-13); <c>nosniff</c> + <c>no-store</c>; CSP <c>sandbox</c> trừ PDF (Chrome không chạy trình xem PDF trong tài liệu sandbox).
-    /// </summary>
+    // CSP sandbox trừ PDF: Chrome không chạy trình xem PDF trong tài liệu sandbox
     private static async Task<Results<FileContentHttpResult, NotFound, ProblemHttpResult>> ContentAsync(Guid id, bool? raw, ClaimsPrincipal user, HttpContext http,
         ProjectsDbContext db, ProjectAccess access, IFileStorage files, CancellationToken ct)
     {
@@ -186,7 +163,7 @@ internal static class MilestoneFileEndpoints
         {
             case MilestoneFileRules.Preview.Pdf:
                 var cd = new Microsoft.Net.Http.Headers.ContentDispositionHeaderValue("inline");
-                cd.SetHttpFileName(a.FileName); // filename (ASCII) + filename*=UTF-8'' (tên tiếng Việt) — tab mới / lưu từ trình xem PDF đúng tên
+                cd.SetHttpFileName(a.FileName);
                 h.ContentDisposition = cd.ToString();
                 return TypedResults.File(bytes, "application/pdf");
             case MilestoneFileRules.Preview.Docx:
@@ -196,21 +173,19 @@ internal static class MilestoneFileEndpoints
                 var html = HtmlPreview.Decode(bytes);
                 if (raw == true) return TypedResults.File(System.Text.Encoding.UTF8.GetBytes(html), text);
                 var (clean, removed) = HtmlPreview.Sanitize(html);
-                h[RemovedHeader] = removed.ToString(System.Globalization.CultureInfo.InvariantCulture); // dải "Chế độ an toàn … (N mục)"
+                h[RemovedHeader] = removed.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 return TypedResults.File(System.Text.Encoding.UTF8.GetBytes(clean), text);
-            default: // text
+            default:
                 if (bytes.LongLength > MilestoneFileRules.MaxTextPreviewSize) return TypedResults.Problem(MilestoneFileRules.TooLargeToPreview, statusCode: StatusCodes.Status400BadRequest);
                 return TypedResults.File(System.Text.Encoding.UTF8.GetBytes(HtmlPreview.Decode(bytes)), text);
         }
     }
 
-    /// <summary>Số mục bản xem HTML đã bỏ (script, thẻ, thuộc tính, CSS, link, ảnh ngoài) — FE hiện "(N mục)".</summary>
     internal const string RemovedHeader = "X-Preview-Removed";
 
     private static MilestoneAttachmentDto ToDto(MilestoneAttachment a, string url) =>
         new(a.Id, a.FileName, a.ContentType, a.Size, a.IsImage, MilestoneFileRules.PreviewKind(a.FileName), url, a.UploadedByName, a.UploadedAt);
 
-    /// <summary>Tệp của mốc thuộc dự án tôi xem được; không → null (404, không lộ tệp tồn tại).</summary>
     private static async Task<MilestoneAttachment?> VisibleAsync(Guid id, ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access, CancellationToken ct)
     {
         var row = await (from a in db.MilestoneAttachments.AsNoTracking()
@@ -222,7 +197,6 @@ internal static class MilestoneFileEndpoints
         return v.CanSee(row.ProjectId) ? row.a : null;
     }
 
-    /// <summary>Tệp của các mốc kèm link presigned web (60 phút), theo thứ tự tải lên.</summary>
     internal static async Task<Dictionary<Guid, List<MilestoneAttachmentDto>>> ListAsync(IReadOnlyCollection<Guid> milestoneIds, ProjectsDbContext db, IFileStorage files,
         CancellationToken ct)
     {

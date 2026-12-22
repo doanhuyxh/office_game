@@ -10,7 +10,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace OfficeHub.BuildingBlocks.Caching;
 
-/// <summary>Khai báo bảng nguồn của từng tag cache danh mục: entity <typeparamref name="TEntity"/> bị ghi → xoá các tag.</summary>
 public sealed class CatalogCacheRules
 {
     internal Dictionary<Type, string[]> ByEntity { get; } = [];
@@ -24,10 +23,6 @@ public sealed class CatalogCacheRules
 
 public static class CatalogCacheExtensions
 {
-    /// <summary>
-    /// Bật cache danh mục cho module có DbContext <typeparamref name="TContext"/> (gọi SAU <c>AddModuleDbContext</c>):
-    /// đăng ký <see cref="CatalogCache"/> (singleton dùng chung) + interceptor xoá tag khi bảng nguồn bị ghi.
-    /// </summary>
     public static IServiceCollection AddCatalogCache<TContext>(this IServiceCollection services, Action<CatalogCacheRules> rules)
         where TContext : DbContext
     {
@@ -41,16 +36,6 @@ public static class CatalogCacheExtensions
     }
 }
 
-/// <summary>
-/// Điểm chung xoá cache danh mục (TEST-245) cho một DbContext module — mọi đường ghi, không phải nhớ gọi tay:
-/// <list type="bullet">
-/// <item>SaveChanges: entity được khai báo ở <see cref="CatalogCacheRules"/> thêm / sửa / xoá → xoá tag SAU khi ghi (cả khi lỗi / huỷ).</item>
-/// <item>ExecuteUpdate / ExecuteDelete / SQL thô (không qua ChangeTracker): câu <c>INSERT INTO / UPDATE / DELETE FROM / TRUNCATE</c>
-///   vào bảng của entity đó → xoá tag sau khi chạy.</item>
-/// <item>Đang trong transaction: xoá ngay VÀ xoá lần nữa khi commit / rollback — request khác đọc DB lúc transaction chưa commit
-///   (thấy dữ liệu cũ) không giữ ảnh chụp cũ tới hết TTL.</item>
-/// </list>
-/// </summary>
 public sealed class CatalogCacheInvalidation<TContext> where TContext : DbContext
 {
     private readonly CatalogCache _cache;
@@ -68,7 +53,6 @@ public sealed class CatalogCacheInvalidation<TContext> where TContext : DbContex
 
     public IInterceptor[] Interceptors { get; }
 
-    /// <summary>Tag cần xoá cho các thay đổi đang chờ ghi của context (tách riêng để unit test).</summary>
     public HashSet<string> TagsFor(DbContext context)
     {
         if (context.ChangeTracker.AutoDetectChangesEnabled) context.ChangeTracker.DetectChanges();
@@ -79,7 +63,6 @@ public sealed class CatalogCacheInvalidation<TContext> where TContext : DbContex
         return tags;
     }
 
-    /// <summary>Tag cần xoá cho một câu SQL ghi trực tiếp (ExecuteUpdate / ExecuteDelete / SQL thô). Câu SELECT → rỗng.</summary>
     public HashSet<string> TagsForSql(DbContext context, string sql)
     {
         var tags = new HashSet<string>();
@@ -184,7 +167,6 @@ public sealed class CatalogCacheInvalidation<TContext> where TContext : DbContex
             return result;
         }
 
-        // Lỗi / huỷ giữa chừng vẫn xoá: thừa một lần đọc lại DB còn hơn giữ ảnh chụp có thể đã cũ.
         public override void SaveChangesFailed(DbContextErrorEventData eventData) => Wait(o.FlushSaving(eventData.Context));
 
         public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default) =>
@@ -211,7 +193,6 @@ public sealed class CatalogCacheInvalidation<TContext> where TContext : DbContex
             return result;
         }
 
-        // UPDATE … RETURNING / FromSql ghi dữ liệu đi qua reader; câu SELECT bị bỏ qua ngay ở TagsForSql.
         public override DbDataReader ReaderExecuted(DbCommand command, CommandExecutedEventData eventData, DbDataReader result)
         {
             Wait(o.CommandExecuted(command, eventData));

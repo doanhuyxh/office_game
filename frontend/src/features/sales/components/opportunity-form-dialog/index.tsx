@@ -12,10 +12,6 @@ import { useCustomers, useSalesMutation } from '../../hooks/useSales';
 import type { IOpportunity, IOpportunityRequest, OpportunityStage } from '../../types/sales.types';
 import { STAGE } from '../../utils/labels';
 
-/**
- * Thêm / sửa cơ hội. `opportunity`: undefined = đóng, null = thêm mới. `customerId` cố định khi mở từ trang khách; không có thì chọn khách.
- * Bỏ trống xác suất = mặc định theo giai đoạn (Tiềm năng 10 % … Đàm phán 70 %).
- */
 export function OpportunityFormDialog({ opportunity, customerId, onClose }: { opportunity: IOpportunity | null | undefined; customerId?: string; onClose: () => void }) {
   const open = opportunity !== undefined;
   const lines = (useLines().data ?? []).filter((l) => l.isActive);
@@ -30,7 +26,6 @@ export function OpportunityFormDialog({ opportunity, customerId, onClose }: { op
     setF(o ? { customerId: o.customerId, title: o.title, stage: o.stage, value: o.value, businessLineId: o.businessLineId, expectedCloseOn: o.expectedCloseOn ?? '', lostReason: o.lostReason ?? '' }
       : { customerId: customerId ?? '', title: '', stage: 'Lead', value: 0, businessLineId: null, expectedCloseOn: '', lostReason: '' });
     setProb(o ? String(o.probability) : '');
-    /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [open, opportunity?.id]);
   const errors = fieldErrors(save.error);
   const set = <K extends keyof IOpportunityRequest>(k: K, v: IOpportunityRequest[K]) => setF((x) => ({ ...x, [k]: v }));

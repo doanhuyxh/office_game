@@ -3,7 +3,6 @@ export type MediaKind = { kind: 'image' } | { kind: 'video' } | { kind: 'embed';
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i;
 const VIDEO_EXT = /\.(mp4|webm|ogg|ogv|mov|m4v)$/i;
 
-/** Nhận dạng link (chỉ hiển thị — back-end đã chặn mọi scheme ngoài http/https). */
 export function mediaKind(url: string): MediaKind {
   let u: URL;
   try { u = new URL(url); } catch { return { kind: 'link' }; }

@@ -17,7 +17,6 @@ function Stat({ label, value, sub, tone }: { label: string; value: string; sub?:
 
 const pct = (n: number, total: number) => (total ? `${formatNumber((n / total) * 100, 1)}%` : '0%');
 
-/** Ô số liệu tổng của báo cáo AI. `single` = đang xem một người (bỏ ô "Số người"). */
 export function AiUsageStats({ s, single }: { s: IAiUsageSummary; single?: boolean }) {
   return (
     <div className={`grid grid-cols-2 gap-3 ${single ? 'xl:grid-cols-4 @min-[112rem]/content:grid-cols-[repeat(4,minmax(0,28rem))]' : 'lg:grid-cols-3 xl:grid-cols-5 @min-[140rem]/content:grid-cols-[repeat(5,minmax(0,28rem))]'}`}>

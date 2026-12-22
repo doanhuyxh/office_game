@@ -9,10 +9,6 @@ import { formatDateTime } from '@/utils/date';
 import { errorMessage, fieldErrors } from '@/utils/errors';
 import { useAgentMeetingSettings, useSaveAgentMeetingSettings } from '../../hooks/useMeetings';
 
-/**
- * "Cuộc họp với AI" (trang Hệ thống → Cấu hình, TEST-83): trần lượt phát biểu / số phút của một phiên họp agent. Chỉ admin — back-end
- * (`AuthPolicies.Admin`) trả 403 cho người khác. Áp dụng cho phiên mở sau đó; phiên đang họp giữ trần lúc mở.
- */
 export function AgentMeetingSettingsCard() {
   const { data, isLoading, error } = useAgentMeetingSettings();
   const [f, setF] = useState({ maxTurns: 0, maxMinutes: 0 });

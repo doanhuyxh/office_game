@@ -106,7 +106,6 @@ function NavUser() {
   );
 }
 
-/** Sidebar kiểu shadcn-admin: thu gọn thành icon (Ctrl/⌘ + B), trên mobile là ngăn kéo. */
 export function AppSidebar() {
   const groups = useNavigation();
   const pathname = useLocation({ select: (l) => l.pathname });

@@ -10,10 +10,6 @@ using OfficeHub.Modules.Sales.Infrastructure;
 
 namespace OfficeHub.Modules.Sales;
 
-/// <summary>
-/// Kinh doanh (CRM): khách hàng, người liên hệ, chăm sóc, cơ hội bán, hợp đồng bán, lịch thu + công nợ. Tiền thu ghi vào sổ module Finance.
-/// Người thấy = người phụ trách + quản lý của họ + người có quyền Xem tài chính theo chức vụ. Token AI: chỉ các GET đọc trong <c>AccessTokenAuth</c> (TEST-77), ghi chỉ trên web.
-/// </summary>
 public sealed class SalesModule : IModule
 {
     public string Name => "sales";
@@ -30,7 +26,7 @@ public sealed class SalesModule : IModule
         services.AddScoped<OfficeHub.Modules.Sales.Contracts.ISalesOutlook, SalesOutlook>();
         services.AddHostedService<SalesMigrator>();
         services.AddHostedService<SalesReminderJob>();
-        InboundWebhookEndpoints.AddRateLimit(services); // webhook nhận khách hàng — endpoint công khai theo IP
+        InboundWebhookEndpoints.AddRateLimit(services);
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)
@@ -43,8 +39,7 @@ public sealed class SalesModule : IModule
         ContractEndpoints.Map(g);
         AppendixEndpoints.Map(g);
         QuoteEndpoints.Map(g);
-        InboundWebhookEndpoints.Map(g); // /webhooks — kết nối webhook nhận khách hàng (quản lý trên web)
-        // Hệ thống ngoài đẩy khách vào: không cookie, khoá trong header X-Webhook-Key; giới hạn theo IP + body ≤ 32 KB
+        InboundWebhookEndpoints.Map(g);
         InboundWebhookEndpoints.MapPublic(api.MapGroup("/sales/public/webhooks").WithTags("Sales").AllowAnonymous()
             .RequireRateLimiting(InboundWebhookEndpoints.RateLimitPolicy)
             .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(Domain.InboundWebhookRules.MaxBodyBytes)));

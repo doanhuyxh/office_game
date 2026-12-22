@@ -15,17 +15,12 @@ interface Item {
   size: number;
   progress: number;
   state: 'queued' | 'uploading' | 'done' | 'error';
-  /** Tài liệu tạo xong đã Ban hành luôn (cấu hình "Duyệt trước khi ban hành" tắt — TEST-111) hay còn Nháp. */
   published?: boolean;
   error?: string;
 }
 
 const CONCURRENCY = 3;
 
-/**
- * Hàng đợi tải lên kho: tạo trước các thư mục (giữ cấu trúc khi chọn / kéo cả thư mục), rồi tải 3 file song song:
- * xin vé → PUT thẳng S3 (có % tiến độ) → đăng ký tài liệu (loại mặc định theo nhóm file, sửa sau trong chi tiết).
- */
 export function useUploadQueue() {
   const qc = useQueryClient();
   const [items, setItems] = useState<Item[]>([]);
@@ -39,7 +34,6 @@ export function useUploadQueue() {
       ...batch.map((b) => ({ key: b.key, name: b.file.name, path: b.dir, size: b.file.size, progress: 0, state: 'queued' as const }))]);
     running.current = true;
 
-    // 1) Thư mục: tạo tuần tự (tránh hai request cùng tạo một thư mục)
     const folderOf = new Map<string, string | null>([['', folderId]]);
     for (const dir of [...new Set(batch.map((b) => b.dir))].filter(Boolean).sort()) {
       try {
@@ -50,7 +44,6 @@ export function useUploadQueue() {
     }
     qc.invalidateQueries({ queryKey: documentKeys.folders(space) });
 
-    // 2) File: 3 luồng song song
     const queue = batch.filter((b) => folderOf.has(b.dir));
     const worker = async () => {
       for (let b = queue.shift(); b; b = queue.shift()) {

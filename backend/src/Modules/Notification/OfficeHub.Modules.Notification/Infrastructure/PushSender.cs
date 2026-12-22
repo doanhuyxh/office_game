@@ -9,13 +9,8 @@ using FbNotification = FirebaseAdmin.Messaging.Notification;
 
 namespace OfficeHub.Modules.Notification.Infrastructure;
 
-/// <summary>
-/// FirebaseMessaging theo cấu hình FCM đang có hiệu lực (<see cref="RuntimeConfig.Fcm"/>: DB, chưa có thì <c>Firebase__CredentialsPath</c>).
-/// Cấu hình đổi → tạo FirebaseApp mới (tên riêng), xoá app cũ. Lỗi khởi tạo → log một lần cho mỗi cấu hình, push tắt tới khi sửa cấu hình.
-/// </summary>
 internal sealed class FirebaseProvider(RuntimeConfig config, TimeProvider clock, ILogger<FirebaseProvider> log)
 {
-    /// <summary>Lần gửi push thành công / lỗi gần nhất (RAM, tính từ lúc Api khởi động) — trang Hệ thống → Kênh thông báo (TEST-43).</summary>
     public sealed record PushStats(DateTimeOffset Since, DateTimeOffset? LastSuccessAt, DateTimeOffset? LastFailureAt, string? LastError);
     private PushStats _stats = new(clock.GetUtcNow(), null, null, null);
     public PushStats Stats => _stats;
@@ -29,7 +24,6 @@ internal sealed class FirebaseProvider(RuntimeConfig config, TimeProvider clock,
     private string? _error;
     private int _seq;
 
-    /// <summary>(messaging, lỗi khởi tạo). Cả hai null = chưa cấu hình FCM.</summary>
     public (FirebaseMessaging? Messaging, string? Error) Get()
     {
         var cfg = config.Fcm;
@@ -61,10 +55,6 @@ internal sealed class FirebaseProvider(RuntimeConfig config, TimeProvider clock,
     }
 }
 
-/// <summary>
-/// Gửi push qua FCM tới các thiết bị đã đăng ký (<see cref="Domain.PushToken"/>). Best-effort: lỗi SDK/mạng chỉ log, không ném;
-/// token bị FCM báo không còn tồn tại thì xoá luôn. Chưa cấu hình FCM → không làm gì.
-/// </summary>
 internal sealed class PushSender(NotificationDbContext db, FirebaseProvider firebase, ILogger<PushSender> log) : IPushSender
 {
     private readonly NotificationDbContext _db = db;
@@ -109,7 +99,6 @@ internal sealed class PushSender(NotificationDbContext db, FirebaseProvider fire
         }
     }
 
-    /// <summary>FCM <c>data</c> (map chuỗi — TEST-237): targetType, targetId, targetParams (JSON). Không có link (TEST-238): client tự định tuyến theo target.</summary>
     internal static Dictionary<string, string> Data(NotificationTarget target)
     {
         var d = new Dictionary<string, string> { ["targetType"] = target.Type };

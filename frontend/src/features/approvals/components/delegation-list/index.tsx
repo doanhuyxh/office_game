@@ -10,7 +10,6 @@ import { DELEGATION_STATUS } from '../../utils/labels';
 
 const person = (p: IPersonBrief) => `${p.code} · ${p.fullName}`;
 
-/** Bảng uỷ quyền duyệt. `show` = cột người cần hiện (đã giao → người nhận; được nhận → người uỷ quyền; HR → cả hai). */
 export function DelegationList({ items, loading, empty, show }: {
   items: IDelegation[];
   loading: boolean;

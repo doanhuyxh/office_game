@@ -3,12 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace OfficeHub.BuildingBlocks.Storage;
 
-/// <summary>
-/// Dọn vé tải lên bỏ dở (đã xin presigned PUT nhưng không bao giờ gắn vào tin / bài): xoá file trên S3 — cả key chính lẫn key tạm
-/// (<see cref="S3FileStorage.StagingPrefix"/>) — rồi xoá dòng vé. Mỗi lần tối đa <paramref name="batch"/> vé để không làm chậm request.
-/// Xoá key không tồn tại trên S3 vẫn thành công; lỗi S3 → giữ vé lại cho lần sau.
-/// <paramref name="oldestFirst"/>: thứ tự lấy lô (vé cũ dọn trước); EF cần OrderBy trước Take, thiếu thì log cảnh báo 10102 (TEST-282).
-/// </summary>
+// S3 xoá key không tồn tại vẫn thành công; EF cần OrderBy trước Take, thiếu thì log cảnh báo 10102
 public static class UploadCleanup
 {
     public static async Task<int> PurgeAsync<T>(DbSet<T> tickets, Expression<Func<T, bool>> stale, Expression<Func<T, DateTimeOffset>> oldestFirst,
@@ -25,7 +20,7 @@ public static class UploadCleanup
                 await files.DeleteAsync(S3FileStorage.StagingPrefix + keyOf(t), ct);
                 done.Add(t);
             }
-            catch (Exception) when (!ct.IsCancellationRequested) { /* S3 lỗi tạm → lần sau dọn tiếp */ }
+            catch (Exception) when (!ct.IsCancellationRequested) { }
         }
         if (done.Count == 0) return 0;
         tickets.RemoveRange(done);

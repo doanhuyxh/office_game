@@ -15,7 +15,6 @@ export const reportKeys = {
   aiAlertSettings: ['reports', 'ai-alert-settings'] as const,
 };
 
-/** Query string bộ lọc báo cáo AI (bỏ giá trị trống). */
 const aiUsageQs = (f: IAiUsageFilter, extra: Record<string, string | null | undefined> = {}) => {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries({ ...f, ...extra })) if (v) p.set(k, String(v));
@@ -33,11 +32,9 @@ export const reportApi = {
   aiAlertSettings: () => http<IAiAlertSettings>('/api/audit/ai-alert-settings'),
   saveAiAlertSettings: (b: IAiAlertSettingsRequest) =>
     http<IAiAlertSettings>('/api/audit/ai-alert-settings', { method: 'PUT', body: JSON.stringify(b) }),
-  /** Khôi phục mặc định (xoá dòng cấu hình). */
   resetAiAlertSettings: () => http<IAiAlertSettings>('/api/audit/ai-alert-settings', { method: 'DELETE' }),
 };
 
-/** Link tải Excel (GET, cookie cùng origin). */
 export const excelUrl = {
   timesheet: (month: string) => `/api/reports/timesheet.xlsx?month=${month}`,
   overtimePay: (month: string) => `/api/reports/overtime-pay.xlsx?month=${month}`,

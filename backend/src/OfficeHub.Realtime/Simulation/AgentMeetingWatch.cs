@@ -8,11 +8,6 @@ using OfficeHub.Realtime.Hubs;
 
 namespace OfficeHub.Realtime.Simulation;
 
-/// <summary>
-/// Họp agent trong văn phòng 3D (TEST-76): mỗi <see cref="AgentMeetingLiveRoute.PollSeconds"/> giây hỏi Api các phiên đang họp
-/// (<see cref="AgentMeetingLiveRoute.Path"/>, khoá chiều Realtime → Api) rồi <see cref="BotPresence.SyncMeetings"/> — bot đi vào / rời phòng họp,
-/// bong bóng lượt nói. Api lỗi → giữ nguyên trạng thái cũ (không kéo bot ra khỏi phòng), thử lại lần sau.
-/// </summary>
 public sealed class AgentMeetingWatch(IHttpClientFactory http, IOptions<ChatSettings> settings, BotPresence bots, Presence presence, OfficeMap map,
     IHubContext<OfficeRoomHub, IOfficeClient> hub, TimeProvider clock, ILogger<AgentMeetingWatch> log) : BackgroundService
 {
@@ -61,7 +56,6 @@ public sealed class AgentMeetingWatch(IHttpClientFactory http, IOptions<ChatSett
         }
     }
 
-    /// <summary>Chỉ ghi log lần đầu lỗi (hỏi mỗi 3 giây — tránh tràn log khi Api tắt).</summary>
     private List<AgentMeetingLive>? Fail(string reason)
     {
         if (!_failing) log.LogWarning("Không hỏi được phiên họp agent từ Api: {Reason}", reason);

@@ -9,7 +9,6 @@ const send = <T>(method: string, url: string, body?: unknown) => http<T>(url, { 
 
 export const projectKeys = {
   all: ['projects'] as const,
-  /** Tiền tố mọi danh sách dự án — invalidate sau khi làm việc trong dự án (thứ tự theo lần làm gần nhất, TEST-275). */
   lists: ['projects', 'list'] as const,
   list: (mine: boolean) => ['projects', 'list', mine] as const,
   detail: (id: string) => ['projects', 'detail', id] as const,
@@ -49,19 +48,14 @@ export const projectApi = {
   addMilestone: (id: string, b: IMilestoneRequest) => httpPost<string>(`${base}/${id}/milestones`, b),
   updateMilestone: (mid: string, b: IMilestoneRequest) => send<void>('PUT', `${base}/milestones/${mid}`, b),
   deleteMilestone: (mid: string) => send<void>('DELETE', `${base}/milestones/${mid}`),
-  /** uploadIds: vé tệp biên bản / ảnh (createMilestoneUpload, đã PUT) gắn ngay khi nghiệm thu — TEST-277. */
   acceptMilestone: (mid: string, acceptedOn: string, note: string | null, force = false, uploadIds: string[] = []) =>
     httpPost<void>(`${base}/milestones/${mid}/accept`, { acceptedOn, note, force, uploadIds }),
-  /** Huỷ nghiệm thu (bấm nhầm — TEST-278): lý do bắt buộc; đợt thu đã có tiền thu → 409. */
   unacceptMilestone: (mid: string, reason: string) => httpPost<void>(`${base}/milestones/${mid}/unaccept`, { reason }),
-  /** Vé tải lên tệp nghiệm thu: PUT tệp thẳng lên `url` (putToS3) rồi gắn bằng attachMilestoneFiles / acceptMilestone. */
   createMilestoneUpload: (mid: string, file: File) =>
     httpPost<ICommentUploadTicket>(`${base}/milestones/${mid}/uploads`, { fileName: file.name, contentType: file.type || null, size: file.size }),
   attachMilestoneFiles: (mid: string, uploadIds: string[]) => httpPost<IMilestoneAttachment[]>(`${base}/milestones/${mid}/attachments`, { uploadIds }),
   deleteMilestoneAttachment: (id: string) => send<void>('DELETE', `${base}/milestone-attachments/${id}`),
-  /** Nội dung xem trước (cùng domain, cookie): PDF inline, byte .docx, HTML đã làm sạch (raw = mã gốc), chữ thuần — TEST-284. */
   milestoneAttachmentContentUrl: (id: string, raw?: boolean) => `${base}/milestone-attachments/${id}/content${raw ? '?raw=true' : ''}`,
-  /** Bản gọn (TEST-240): description = null, mediaLinks rỗng, chỉ mediaCount — hộp thoại việc lấy chi tiết qua `task(tid)`. */
   tasks: (id: string) => http<ITask[]>(`${base}/${id}/tasks?summary=true`),
   bulkTasks: (projectId: string, b: IBulkTasksRequest) => httpPost<IBulkTasksResult>(`${base}/${projectId}/tasks/bulk`, b),
   myTasks: () => http<ITask[]>(`${base}/tasks/mine`),
@@ -72,18 +66,14 @@ export const projectApi = {
   updateColumn: (cid: string, b: ITaskColumnRequest) => send<void>('PUT', `${base}/columns/${cid}`, b),
   reorderColumns: (id: string, ids: string[]) => send<void>('PUT', `${base}/${id}/columns/order`, { ids }),
   deleteColumn: (cid: string, moveTo?: string | null) => send<void>('DELETE', `${base}/columns/${cid}${moveTo ? `?moveTo=${moveTo}` : ''}`),
-  /** Chi tiết việc KHÔNG kèm bình luận (`comments` rỗng) — web tải bình luận riêng qua `comments` (TEST-194); MCP get_task vẫn có bình luận. */
   task: (tid: string) => http<ITaskDetail>(`${base}/tasks/${tid}?comments=false`),
   deleteTask: (tid: string) => send<void>('DELETE', `${base}/tasks/${tid}`),
   comments: (tid: string) => http<IComment[]>(`${base}/tasks/${tid}/comments`),
-  /** Bình luận có thể chỉ có tệp (content rỗng) khi có uploadIds; tối đa 5 tệp. */
   addComment: (tid: string, content: string, uploadIds: string[] = []) =>
     httpPost<string>(`${base}/tasks/${tid}/comments`, uploadIds.length ? { content, uploadIds } : { content }),
-  /** Xin vé tải tệp đính kèm bình luận (rồi PUT tệp lên url — `putToS3` ở utils/attachments). */
   createUpload: (tid: string, file: File) =>
     httpPost<ICommentUploadTicket>(`${base}/tasks/${tid}/uploads`, { fileName: file.name, contentType: file.type || null, size: file.size }),
   deleteComment: (commentId: string) => send<void>('DELETE', `${base}/comments/${commentId}`),
-  /** Link tải tệp từ thiết bị khác (TEST-175): hạn 15 / 60 / 1440 phút. */
   createUploadLink: (tid: string, minutes: number) => httpPost<IUploadLinkCreated>(`${base}/tasks/${tid}/upload-links`, { minutes }),
   uploadLinks: (tid: string) => http<IUploadLink[]>(`${base}/tasks/${tid}/upload-links`),
   revokeUploadLink: (id: string) => send<void>('DELETE', `${base}/upload-links/${id}`),

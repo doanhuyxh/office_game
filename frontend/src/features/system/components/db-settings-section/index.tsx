@@ -5,10 +5,6 @@ import { useSystemSettings } from '../../hooks/useSystem';
 import type { ISettingsGroup, SettingsGroupKey } from '../../types/system.types';
 import { isDefaultsGroup } from '../../utils/settings-groups';
 
-/**
- * Khung chung của mục cấu hình lưu trong DB (`/api/system/settings`: S3, SMTP, FCM, IP văn phòng, Telegram, YouTube):
- * dùng chung một query `useSystemSettings()` (các mục khác đọc cache), vẽ trạng thái tải / lỗi + ghi chú "ưu tiên hơn .env".
- */
 export function DbSettingsSection({ group, children }: { group: SettingsGroupKey; children: (g: ISettingsGroup) => ReactNode }) {
   const { data, isLoading, error } = useSystemSettings();
   if (isLoading) return <Spinner />;

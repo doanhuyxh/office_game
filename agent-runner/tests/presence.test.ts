@@ -1,4 +1,3 @@
-// PresenceReporter: trạng thái bot trong văn phòng 3D (đang làm / rảnh / lỗi).
 import { describe, expect, test } from 'bun:test';
 
 describe('presence (văn phòng 3D: đang làm / rảnh)', () => {
@@ -37,21 +36,21 @@ describe('presence (văn phòng 3D: đang làm / rảnh)', () => {
       p.activity('Sửa a.ts');
       p.activity('Sửa b.ts');
       await Bun.sleep(50);
-      expect(got).toEqual([{ state: 'working', task: 'WEB-12 · Sửa form' }]); // chưa tới nhịp
+      expect(got).toEqual([{ state: 'working', task: 'WEB-12 · Sửa form' }]);
       await Bun.sleep(400);
-      expect(got.at(-1)).toEqual({ state: 'working', task: 'WEB-12 · Sửa form', activity: 'Sửa code' }); // chỉ nhãn mới nhất
+      expect(got.at(-1)).toEqual({ state: 'working', task: 'WEB-12 · Sửa form', activity: 'Sửa code' });
       expect(got.length).toBe(2);
       p.idle();
       await Bun.sleep(50);
       expect(got.at(-1)).toEqual({ state: 'idle' });
-      p.activity('Đọc a.ts'); // rảnh → bỏ qua thao tác
+      p.activity('Đọc a.ts');
       status = 403;
       p.working('WEB-13');
       await Bun.sleep(50);
       const n = got.length;
       p.idle();
       await Bun.sleep(50);
-      expect(got.length).toBe(n); // đã ngừng báo
+      expect(got.length).toBe(n);
       p.stop();
     } finally {
       PresenceReporter.minGapMs = gap;
@@ -74,7 +73,6 @@ test('presence: lỗi job → error gửi ngay, giữ qua idle() và nhịp còn
   });
   const beat = PresenceReporter.heartbeatMs;
   PresenceReporter.heartbeatMs = 150;
-  /** Chờ tới khi điều kiện đúng (request tới máy chủ giả có độ trễ, CI chậm) — trần 3 giây; trả kết quả cuối. */
   const until = async (cond: () => boolean) => {
     for (let i = 0; i < 300 && !cond(); i++) await Bun.sleep(10);
     return cond();
@@ -94,22 +92,22 @@ test('presence: lỗi job → error gửi ngay, giữ qua idle() và nhịp còn
     const err = { state: 'error' as const, task: 'WEB-12 · Sửa form', error: 'Hết giờ', taskId: 't1', projectId: 'p1' };
     await last(err);
     expect(got.at(-1)).toEqual(err);
-    p.idle(); // finally của job
+    p.idle();
     p.activity('Đọc a.ts');
     await Bun.sleep(30);
     expect(got.at(-1)).toEqual(err);
     expect(p.state).toEqual(err);
-    p.start(); // khởi động: báo rảnh + nhịp
+    p.start();
     await last({ state: 'idle' });
     expect(got.at(-1)).toEqual({ state: 'idle' });
-    p.error('x'.repeat(100)); // chỉ loại lỗi ngắn
+    p.error('x'.repeat(100));
     await last({ state: 'error', error: 'x'.repeat(40) });
     expect(got.at(-1)).toEqual({ state: 'error', error: 'x'.repeat(40) });
     const n = got.length;
-    await until(() => got.length > n); // nhịp còn sống gửi lại lỗi
+    await until(() => got.length > n);
     expect(got.length).toBeGreaterThan(n);
     expect(got.at(-1)).toEqual({ state: 'error', error: 'x'.repeat(40) });
-    p.working('WEB-13'); // job kế → hết lỗi
+    p.working('WEB-13');
     await last({ state: 'working', task: 'WEB-13' });
     expect(got.at(-1)).toEqual({ state: 'working', task: 'WEB-13' });
     p.error('Lỗi');
@@ -118,7 +116,7 @@ test('presence: lỗi job → error gửi ngay, giữ qua idle() và nhịp còn
     await last({ state: 'idle' });
     expect(got.at(-1)).toEqual({ state: 'idle' });
 
-    rejectError = true; // máy chủ bản cũ
+    rejectError = true;
     p.error('Hết giờ');
     await until(() => Bun.deepEquals(got.slice(-2), [{ state: 'error', error: 'Hết giờ' }, { state: 'idle' }]));
     expect(got.slice(-2)).toEqual([{ state: 'error', error: 'Hết giờ' }, { state: 'idle' }]);
@@ -128,8 +126,8 @@ test('presence: lỗi job → error gửi ngay, giữ qua idle() và nhịp còn
     p.error('Mã thoát 1');
     const warned = () => logs.some((l) => l.includes('chưa nhận trạng thái lỗi'));
     await until(() => warned() && Bun.deepEquals(got.at(-1), { state: 'idle' }));
-    await Bun.sleep(50); // không gửi thêm gì sau khi đã báo rảnh
-    expect(got.at(-1)).toEqual({ state: 'idle' }); // vẫn báo trạng thái
+    await Bun.sleep(50);
+    expect(got.at(-1)).toEqual({ state: 'idle' });
     expect(logs.filter((l) => l.includes('chưa nhận trạng thái lỗi')).length).toBe(1);
     p.stop();
   } finally {
@@ -170,7 +168,7 @@ test('presence: máy chủ chưa có endpoint (405) → ghi log một lần, v�
       p.working(s);
       await Bun.sleep(30);
     }
-    expect(hits).toBe(3); // không bị tắt như 403
+    expect(hits).toBe(3);
     expect(logs.filter((l) => l.includes('chưa có endpoint')).length).toBe(1);
     status = 204;
     p.idle();

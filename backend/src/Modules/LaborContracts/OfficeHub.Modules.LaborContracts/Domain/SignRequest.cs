@@ -6,10 +6,6 @@ namespace OfficeHub.Modules.LaborContracts.Domain;
 
 public enum SignStatus { Pending = 0, Signed = 1, Cancelled = 2, Expired = 3 }
 
-/// <summary>
-/// Yêu cầu nhân viên ký điện tử file PDF của hợp đồng (chủ dự án chốt 2026-11-06: ký nội bộ + OTP email, không chữ ký số CA).
-/// Giữ khoá file gốc + SHA-256 lúc gửi → lúc ký so lại (file bị thay giữa chừng → từ chối). OTP chỉ lưu hash.
-/// </summary>
 [Audited]
 public sealed class SignRequest
 {
@@ -38,7 +34,6 @@ public sealed class SignRequest
     public string? SignatureImageKey { get; set; }
 }
 
-/// <summary>Quy tắc ký — hàm thuần, test ở tests/OfficeHub.Modules.LaborContracts.Tests/SignRulesTests.cs.</summary>
 public static class SignRules
 {
     public static readonly TimeSpan RequestLifetime = TimeSpan.FromDays(7);
@@ -50,7 +45,6 @@ public static class SignRules
 
     public static string NewOtp() => RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
 
-    /// <summary>Hash gắn với mã yêu cầu (cùng OTP ở yêu cầu khác cho hash khác).</summary>
     public static string HashOtp(Guid requestId, string otp) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{requestId:N}:{otp.Trim()}")));
 
@@ -60,10 +54,8 @@ public static class SignRules
         r.OtpHash is not null && r.OtpExpiresAt > now && otp is { Length: 6 } && otp.All(char.IsAsciiDigit)
         && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(r.OtpHash), Encoding.ASCII.GetBytes(HashOtp(r.Id, otp)));
 
-    /// <summary>Thông báo khi yêu cầu ký trỏ tới hợp đồng đã bị xoá mềm (TEST-307).</summary>
     public const string ContractDeleted = "Hợp đồng đã bị xoá — yêu cầu ký không còn hiệu lực";
 
-    /// <summary>Huỷ các yêu cầu đang chờ ký (xoá hợp đồng — TEST-307): Pending → Cancelled, bỏ OTP. Trả số yêu cầu đã huỷ.</summary>
     public static int CancelPending(IEnumerable<SignRequest> requests)
     {
         var n = 0;
@@ -76,7 +68,6 @@ public static class SignRules
         return n;
     }
 
-    /// <summary>Lý do không gửi OTP được (null = được gửi).</summary>
     public static string? CannotSendOtp(SignRequest r, DateTimeOffset now) =>
         r.Status != SignStatus.Pending ? "Yêu cầu ký không còn hiệu lực"
         : r.ExpiresAt <= now ? "Yêu cầu ký đã hết hạn — đề nghị HR gửi lại"
@@ -84,7 +75,6 @@ public static class SignRules
         : r.OtpSentAt is { } at && now - at < OtpResendGap ? $"Đợi {(int)Math.Ceiling((OtpResendGap - (now - at)).TotalSeconds)} giây rồi gửi lại mã"
         : null;
 
-    /// <summary>Ảnh chữ ký: PNG (đúng chữ ký file), ≤ 300 KB.</summary>
     public static byte[]? ParseSignaturePng(string? dataUrl)
     {
         const string prefix = "data:image/png;base64,";

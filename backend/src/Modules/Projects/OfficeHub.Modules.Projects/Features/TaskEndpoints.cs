@@ -16,50 +16,23 @@ using OfficeHub.Modules.Projects.Infrastructure;
 
 namespace OfficeHub.Modules.Projects.Features;
 
-/// <param name="CreatedByBot">Tạo qua token AI / MCP (nhãn BOT).</param>
-/// <param name="WaitingOn">Số việc phải chờ chưa "đủ" (0 = bắt đầu được) — đủ = đã xong hoặc ở cột "Việc sau được bắt đầu từ cột này" (TEST-199, <see cref="DependencyRules.IsReady"/>).</param>
-/// <param name="Done">Đang ở cột hoàn thành.</param>
-/// <param name="AwaitingHuman">Chỉ <c>/tasks/mine</c> (TEST-157): người làm là bot và đã báo, đang chờ người duyệt / trả lời (<see cref="BotWaitRules.AwaitingHuman"/>).</param>
-/// <param name="ProjectActive">Chỉ <c>/tasks/mine</c> tính thật (nơi khác mặc định true): dự án đang chạy.</param>
-/// <param name="FollowerCount">Số người theo dõi (TEST-160).</param>
-/// <param name="MediaCount">Số link ảnh / video (TEST-240) — luôn có; bản gọn <c>?summary=true</c> để <c>Description</c> = null, <c>MediaLinks</c> rỗng.</param>
 public sealed record TaskDto(Guid Id, Guid ProjectId, string Code, string Title, string? Description, Guid ColumnId, string ColumnName, string ColumnColor, bool Done, double Rank, Guid? AssigneeEmployeeId, string? AssigneeName,
     Guid? MilestoneId, DateOnly? DueOn, decimal? EstimateDays, bool Overdue, int CommentCount, DateTimeOffset CreatedAt, string CreatedByName, DateTimeOffset? CompletedAt,
     List<string> MediaLinks, string? ProjectName = null, bool CreatedByBot = false, int WaitingOn = 0,
     bool AwaitingHuman = false, bool ProjectActive = true, int FollowerCount = 0, int MediaCount = 0);
-/// <summary>Việc liên quan (chờ / đang chặn) — mã, tên, đã xong chưa.</summary>
-/// <param name="Ready">TEST-199: việc này "đủ" cho việc đang chờ nó (đã xong, hoặc đã tới cột "Việc sau được bắt đầu từ cột này") — <see cref="DependencyRules.IsReady"/>.</param>
 public sealed record TaskRefDto(Guid Id, string Code, string Title, bool Done, bool Ready);
-/// <param name="DependsOn">Mã / id các việc phải xong trước (tối đa 10, cùng dự án) — thay toàn bộ danh sách; rỗng = bỏ hết.</param>
 public sealed record SetDependencies(List<Guid> DependsOn);
-/// <param name="ColumnId">Cột trạng thái — tạo: bỏ trống = cột đầu; sửa: bỏ trống = giữ nguyên.</param>
-/// <param name="Note">Lý do khi chuyển lùi — bắt buộc nếu dự án đi lần lượt.</param>
 public sealed record UpsertTask(string Title, string? Description = null, Guid? ColumnId = null, Guid? AssigneeEmployeeId = null, Guid? MilestoneId = null,
     DateOnly? DueOn = null, decimal? EstimateDays = null, List<string>? MediaLinks = null, string? Note = null);
 public sealed record MoveTask(Guid ColumnId, double? Rank = null, string? Note = null);
-/// <param name="CanDelete">Người xem được xoá (chỉ chính người viết, trên web — TEST-39; dự án đã đóng vẫn xoá được — TEST-213).</param>
-/// <param name="Attachments">Ảnh / tệp đính kèm (TEST-153) — link presigned cấp mỗi lần đọc.</param>
-/// <param name="ViaUploadLink">Gửi qua link tải lên từ thiết bị khác (TEST-175) — nhãn "Qua link tải lên".</param>
 public sealed record CommentDto(Guid Id, string Content, string AuthorName, DateTimeOffset CreatedAt, bool ByBot, bool CanDelete = false,
     List<CommentAttachmentDto>? Attachments = null, bool ViaUploadLink = false);
-/// <summary>Nguồn bình luận gửi qua link tải lên (TEST-175): id link + IP / User-Agent lần tải (tra soát, không trả ra API).</summary>
 internal sealed record CommentVia(Guid LinkId, string? Ip, string? UserAgent);
-/// <param name="Content">Bỏ trống được khi có <paramref name="UploadIds"/>.</param>
-/// <param name="UploadIds">Vé từ <c>POST /tasks/{tid}/uploads</c> (đã PUT file xong), ≤ <see cref="CommentFileRules.MaxAttachments"/>.</param>
 public sealed record NewComment(string? Content, List<Guid>? UploadIds = null);
 public sealed record TaskActivityDto(Guid Id, TaskActivityKind Kind, string? From, string? To, string? Note, string ActorName, bool ByBot, DateTimeOffset At);
-/// <param name="Sequential">Dự án đi lần lượt (tiến từng cột, lùi phải có lý do).</param>
-/// <param name="CanApprove">Người xem được chuyển việc vào / lùi ra khỏi cột cần người duyệt (quản lý dự án / HR).</param>
-/// <param name="DependsOn">Việc phải xong trước việc này.</param><param name="Blocks">Việc đang chờ việc này.</param>
-/// <param name="Followers">Người theo dõi việc (TEST-160).</param>
-/// <param name="ColumnGuide">TEST-186: hướng dẫn của cột hiện tại của việc (null khi cột không có / không bật đánh thức bot theo dõi).</param>
 public sealed record TaskDetailDto(TaskDto Task, List<CommentDto> Comments, List<TaskActivityDto> Activities, bool Sequential, bool CanApprove, List<TaskColumnDto> Columns,
     List<TaskRefDto>? DependsOn = null, List<TaskRefDto>? Blocks = null, List<TaskFollowerDto>? Followers = null, string? ColumnGuide = null);
 
-/// <summary>
-/// Công việc dạng kanban theo cột trạng thái tự do của dự án (<see cref="TaskColumn"/>). Thành viên tạo / sửa / kéo; xoá: người tạo hoặc quản lý dự án.
-/// Quy trình (đi lần lượt, cột cần người duyệt): <see cref="TaskWorkflow"/>. Mọi thay đổi ghi <see cref="TaskActivity"/>; qua token AI → BOT.
-/// </summary>
 internal static class TaskEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -77,16 +50,11 @@ internal static class TaskEndpoints
         g.MapPut("/tasks/{tid:guid}/dependencies", SetDependenciesAsync);
     }
 
-    /// <summary>Một dòng việc đã chiếu từ DB (TEST-240): tên cột / mã dự án + đếm bình luận / theo dõi / việc còn chờ trong CÙNG truy vấn (subquery).</summary>
     private sealed record TaskRow(Guid Id, Guid ProjectId, string ProjectCode, string ProjectName, int Number, string Title, string? Description, Guid ColumnId,
         string? ColumnName, string? ColumnColor, double Rank, Guid? AssigneeEmployeeId, Guid? MilestoneId, DateOnly? DueOn, decimal? EstimateDays,
         DateTimeOffset CreatedAt, string CreatedByName, DateTimeOffset? CompletedAt, List<string>? MediaLinks, int MediaCount, bool CreatedByBot,
         int CommentCount, int FollowerCount, int WaitingOn);
 
-    /// <summary>
-    /// Chiếu <paramref name="tasks"/> (đã lọc + sắp xếp) sang <see cref="TaskDto"/> — TEST-240: 1 truy vấn cột "đủ" của các dự án liên quan + 1 truy vấn việc gộp
-    /// (projection, subquery Count) + 1 tra tên người làm theo id. <paramref name="summary"/> = true (danh sách web): không đọc Description / MediaLinks, chỉ MediaCount.
-    /// </summary>
     private static async Task<List<TaskDto>> ToDtosAsync(IQueryable<TaskItem> tasks, IReadOnlyCollection<Guid> projectIds, ProjectsDbContext db, ProjectAccess access,
         ProjectClock clock, CancellationToken ct, bool withProject = false, bool summary = false)
     {
@@ -116,23 +84,16 @@ internal static class TaskEndpoints
             FollowerCount: t.FollowerCount, MediaCount: t.MediaCount)).ToList();
     }
 
-    /// <summary>
-    /// Việc của một dự án. <paramref name="summary"/> = true (web: kanban / danh sách, TEST-240): bỏ <c>description</c> / <c>mediaLinks</c> (chỉ <c>mediaCount</c>) —
-    /// hộp thoại việc lấy chi tiết riêng qua <c>GET /tasks/{tid}</c>. Mặc định false giữ nguyên cho MCP (list_project_tasks, create_task).
-    /// </summary>
     private static async Task<Results<Ok<List<TaskDto>>, NotFound>> ListAsync(Guid id, ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access, ProjectClock clock,
         CancellationToken ct, bool summary = false)
     {
         var v = await access.ViewerAsync(user, ct);
         if (!v.CanSee(id)) return TypedResults.NotFound();
         var dtos = await ToDtosAsync(db.Tasks.Where(t => t.ProjectId == id).OrderBy(t => t.Rank).ThenBy(t => t.Number), [id], db, access, clock, ct, summary: summary);
-        // Dự án chưa có việc: chỉ lúc này mới kiểm tra dự án có tồn tại (dự án có việc thì chắc chắn tồn tại).
         if (dtos.Count == 0 && !await db.Projects.AnyAsync(p => p.Id == id, ct)) return TypedResults.NotFound();
         return TypedResults.Ok(dtos);
     }
 
-    /// <summary>Việc chưa xong được giao cho tôi, ở mọi dự án. Thêm <c>awaitingHuman</c> + <c>projectActive</c> để agent-runner bỏ qua việc
-    /// đang chờ người / dự án đã đóng khi bắt bù lúc khởi động (TEST-157) — tính theo lô, chỉ ở đây.</summary>
     private static async Task<Ok<List<TaskDto>>> MineAsync(ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access, ProjectClock clock,
         IAccountService accounts, CancellationToken ct)
     {
@@ -155,10 +116,6 @@ internal static class TaskEndpoints
         }).ToList());
     }
 
-    /// <summary>
-    /// Một việc + bình luận + lịch sử (hộp thoại việc trên web, tool MCP get_task). <paramref name="comments"/> = false (web, TEST-194):
-    /// bỏ tải bình luận (trả danh sách rỗng) vì web tải riêng qua <c>GET /tasks/{tid}/comments</c>; mặc định giữ nguyên cho MCP.
-    /// </summary>
     private static async Task<Results<Ok<TaskDetailDto>, NotFound>> DetailAsync(Guid tid, ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access, ProjectClock clock,
         IFileStorage files, IAccountService accounts, CancellationToken ct, bool comments = true)
     {
@@ -201,7 +158,6 @@ internal static class TaskEndpoints
         return v;
     }
 
-    /// <summary>Được duyệt (vào / ra cột cần người duyệt): quản lý dự án / HR và KHÔNG qua token AI (<see cref="AgentTeamRules"/>).</summary>
     private static bool CanApprove(ProjectViewer v, ClaimsPrincipal user, Guid projectId) => v.CanManage(projectId) && !user.IsAccessToken();
 
     internal static TaskActivity Activity(TaskItem t, TaskActivityKind kind, ProjectViewer v, ClaimsPrincipal user, DateTimeOffset now,
@@ -216,20 +172,17 @@ internal static class TaskEndpoints
     private static async Task<Guid?> UserOfAsync(IEmployeeDirectory dir, Guid? employeeId, CancellationToken ct) =>
         employeeId is { } id ? (await dir.GetAsync(id, ct))?.UserId : null;
 
-    /// <returns>Tài khoản đã nhận chuông (null = không gửi).</returns>
     private static async Task<Guid?> NotifyAssignedAsync(INotifier notifier, IEmployeeDirectory dir, ITelegramWakeup telegram, Project p, TaskItem t, ProjectViewer v,
         CancellationToken ct)
     {
         if (t.AssigneeEmployeeId is not { } a || a == v.Employee?.Id) return null;
         if (await dir.GetAsync(a, ct) is not { UserId: { } uid } emp) return null;
-        // TEST-42: tài khoản bot có bot Telegram → một tin đánh thức vào nhóm (Notification tự kiểm tra kênh bật / IsBot / username).
         if (ClosedProjectRules.WakesBots(p.Status == ProjectStatus.Active)) await telegram.TaskAssignedAsync(uid, emp.Code, p.Id, t.Id, EffortRules.TaskCode(p.Code, t.Number), ct);
         await notifier.NotifyAsync(new NotificationRequest([uid], NotificationCategories.ProjectTask, $"Bạn được giao việc {EffortRules.TaskCode(p.Code, t.Number)}: {t.Title}",
             $"{v.Name} giao trong dự án {p.Name}{(t.DueOn is { } d ? $", hạn {d:dd/MM/yyyy}" : "")}.", NotificationTarget.ProjectTask(p.Id, t.Id), SendEmail: false), ct);
         return uid;
     }
 
-    /// <summary>Chuông chung cho mọi thành viên dự án, trừ người thao tác và <paramref name="alreadyNotified"/> (<see cref="TaskNotifyRules"/>).</summary>
     private static async Task NotifyMembersAsync(INotifier notifier, ProjectAccess access, Project p, ProjectViewer v, IEnumerable<Guid> alreadyNotified,
         string title, string body, NotificationTarget target, CancellationToken ct)
     {
@@ -249,11 +202,6 @@ internal static class TaskEndpoints
             $"{t.Title} ({Name(from)} → {Name(t.ColumnId)}), dự án {p.Name}.{(note is null ? "" : $" Lý do: {note}")}", NotificationTarget.ProjectTask(p.Id, t.Id), ct);
     }
 
-    /// <summary>
-    /// Báo theo quy trình (<see cref="TaskWorkflow.Notice"/>): vào cột ngay trước cột cần duyệt → quản lý dự án; vào cột cần duyệt → người làm (đã duyệt);
-    /// lùi kèm lý do → người làm. Bỏ chính người thao tác.
-    /// </summary>
-    /// <returns>Tài khoản đã nhận chuông.</returns>
     private static async Task<List<Guid>> NotifyMovedAsync(INotifier notifier, IEmployeeDirectory dir, ITelegramWakeup telegram, Project p, TaskItem t, List<ColumnInfo> cols, Guid from, string? note,
         ProjectViewer v, CancellationToken ct)
     {
@@ -272,7 +220,6 @@ internal static class TaskEndpoints
         else if (t.AssigneeEmployeeId != v.Employee?.Id && await UserOfAsync(dir, t.AssigneeEmployeeId, ct) is { } u)
         {
             to.Add(u);
-            // Trả lại việc (lùi kèm lý do) cho bot → đánh thức lại qua Telegram (cùng tin JSON; runner kiểm tra lại việc qua MCP).
             if (kind != MoveNotice.Approved && ClosedProjectRules.WakesBots(p.Status == ProjectStatus.Active)) await telegram.TaskReturnedAsync(u, (await dir.GetAsync(t.AssigneeEmployeeId!.Value, ct))!.Code, p.Id, t.Id, code, ct);
             (title, body) = kind == MoveNotice.Approved
                 ? ($"Đã duyệt: {code} {t.Title}", $"{v.Name} chuyển sang \"{Name(t.ColumnId)}\" trong dự án {p.Name}.")
@@ -292,7 +239,7 @@ internal static class TaskEndpoints
         var p = await db.Projects.AsNoTracking().Include(x => x.Members).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (p is null || !v.CanSee(id)) return TypedResults.NotFound();
         if (!v.CanWork(id)) return ProjectEndpoints.Forbidden("Chỉ thành viên dự án được tạo việc");
-        if (v.ClosedError(p.Id, p.Status == ProjectStatus.Active) is { } closed) return Problems.Conflict(closed); // TEST-213: dự án đóng → chỉ quản lý dự án / HR
+        if (v.ClosedError(p.Id, p.Status == ProjectStatus.Active) is { } closed) return Problems.Conflict(closed);
         var val = await ValidateAsync(r, p, db, clock.Today, null, ct);
         var cols = TaskColumnEndpoints.Infos(await TaskColumnEndpoints.LoadAsync(db, id, ct));
         if (cols.Count == 0) return Problems.Conflict("Dự án chưa có trạng thái công việc");
@@ -324,7 +271,7 @@ internal static class TaskEndpoints
             var created = Activity(t, TaskActivityKind.Created, v, user, clock.Now, to: column.Name);
             db.Activities.Add(created);
             try { await db.SaveChangesAsync(ct); }
-            catch (DbUpdateException) when (attempt < 3) { db.Tasks.Remove(t); db.Activities.Remove(created); continue; } // hai người tạo cùng lúc → số trùng, thử số kế
+            catch (DbUpdateException) when (attempt < 3) { db.Tasks.Remove(t); db.Activities.Remove(created); continue; }
             await ProjectRecents.TouchAsync(db, v.Employee?.Id, p.Id, clock.Now, ct);
             var assigned = await NotifyAssignedAsync(notifier, dir, telegram, p, t, v, ct);
             await NotifyMembersAsync(notifier, access, p, v, assigned is { } au ? [au] : [], $"Việc mới {EffortRules.TaskCode(p.Code, t.Number)}: {t.Title}",
@@ -339,7 +286,6 @@ internal static class TaskEndpoints
         return t is null ? (null, null) : (t, await db.Projects.Include(p => p.Members).FirstOrDefaultAsync(p => p.Id == t.ProjectId, ct));
     }
 
-    /// <summary>Đổi cột theo quy trình + ghi lịch sử (lý do khi lùi cũng thành bình luận để cả nhóm thấy). Trả lỗi (409) nếu sai quy trình.</summary>
     private static string? ApplyColumn(TaskItem t, Project p, List<ColumnInfo> cols, Guid to, string? note, ProjectViewer v, ClaimsPrincipal user, ProjectsDbContext db,
         DateTimeOffset now)
     {
@@ -355,7 +301,7 @@ internal static class TaskEndpoints
                 TaskId = t.Id, AuthorEmployeeId = v.Employee?.Id, AuthorName = v.Name, ByBot = user.IsAccessToken(), CreatedAt = now,
                 Content = $"**{src} → {dst.Name}:** {note}",
             });
-        t.CompletedAt = dst.IsDone ? t.CompletedAt ?? now : null; // giữa hai cột hoàn thành: giữ ngày xong cũ
+        t.CompletedAt = dst.IsDone ? t.CompletedAt ?? now : null;
         t.ColumnId = to;
         return null;
     }
@@ -368,7 +314,7 @@ internal static class TaskEndpoints
         var (t, p) = await LoadAsync(tid, db, ct);
         if (t is null || p is null || !v.CanSee(p.Id)) return TypedResults.NotFound();
         if (!v.CanWork(p.Id)) return ProjectEndpoints.Forbidden("Chỉ thành viên dự án được sửa việc");
-        if (v.ClosedError(p.Id, p.Status == ProjectStatus.Active) is { } closed) return Problems.Conflict(closed); // TEST-213: dự án đóng → chỉ quản lý dự án / HR
+        if (v.ClosedError(p.Id, p.Status == ProjectStatus.Active) is { } closed) return Problems.Conflict(closed);
         var val = await ValidateAsync(r, p, db, clock.Today, t.DueOn, ct);
         if (val.Failed) return val.Problem();
         var changesFlow = (r.ColumnId is { } nc && nc != t.ColumnId) || r.AssigneeEmployeeId != t.AssigneeEmployeeId;
@@ -385,12 +331,12 @@ internal static class TaskEndpoints
             db.Activities.Add(Activity(t, TaskActivityKind.Assigned, v, user, now, await NameOfAsync(access, t.AssigneeEmployeeId, ct), await NameOfAsync(access, r.AssigneeEmployeeId, ct)));
         if (r.DueOn != t.DueOn)
             db.Activities.Add(Activity(t, TaskActivityKind.DueChanged, v, user, now, t.DueOn?.ToString("yyyy-MM-dd"), r.DueOn?.ToString("yyyy-MM-dd")));
-        var links = r.MediaLinks is null ? t.MediaLinks : TaskRules.NormalizeLinks(r.MediaLinks); // null (client cũ) → giữ nguyên
+        var links = r.MediaLinks is null ? t.MediaLinks : TaskRules.NormalizeLinks(r.MediaLinks);
         var title = r.Title.Trim();
         var description = ProjectEndpoints.Clean(r.Description);
         if (title != t.Title || description != t.Description || r.EstimateDays != t.EstimateDays || r.MilestoneId != t.MilestoneId || !links.SequenceEqual(t.MediaLinks))
             db.Activities.Add(Activity(t, TaskActivityKind.Edited, v, user, now));
-        if (r.DueOn != t.DueOn || reassigned) t.DueRemindedAt = null; // đổi hạn / người → nhắc lại theo hạn mới
+        if (r.DueOn != t.DueOn || reassigned) t.DueRemindedAt = null;
         t.Title = title; t.Description = description; t.AssigneeEmployeeId = r.AssigneeEmployeeId; t.MilestoneId = r.MilestoneId;
         t.DueOn = r.DueOn; t.EstimateDays = r.EstimateDays; t.MediaLinks = links;
         await db.SaveChangesAsync(ct);
@@ -416,7 +362,7 @@ internal static class TaskEndpoints
         var (t, p) = await LoadAsync(tid, db, ct);
         if (t is null || p is null || !v.CanSee(p.Id)) return TypedResults.NotFound();
         if (!v.CanWork(p.Id)) return ProjectEndpoints.Forbidden("Chỉ thành viên dự án được chuyển việc");
-        if (v.ClosedError(p.Id, p.Status == ProjectStatus.Active) is { } closed) return Problems.Conflict(closed); // TEST-213: dự án đóng → chỉ quản lý dự án / HR
+        if (v.ClosedError(p.Id, p.Status == ProjectStatus.Active) is { } closed) return Problems.Conflict(closed);
         if (r.Note is { Length: > TaskWorkflow.MaxNote }) return Problems.Conflict($"Lý do dài quá {TaskWorkflow.MaxNote} ký tự");
         var cols = TaskColumnEndpoints.Infos(await TaskColumnEndpoints.LoadAsync(db, p.Id, ct));
         if (cols.All(c => c.Id != r.ColumnId)) return Problems.Conflict("Trạng thái không thuộc dự án");
@@ -440,7 +386,6 @@ internal static class TaskEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Bot đưa việc còn chờ ra khỏi cột đầu → lỗi (<see cref="DependencyRules.StartError"/>).</summary>
     private static async Task<string?> StartErrorAsync(ClaimsPrincipal user, TaskItem t, List<ColumnInfo> cols, Guid to, ProjectsDbContext db, CancellationToken ct)
     {
         if (!user.IsAccessToken() || cols.Count == 0 || t.ColumnId != cols[0].Id || to == t.ColumnId) return null;
@@ -450,11 +395,6 @@ internal static class TaskEndpoints
         return DependencyRules.StartError(unfinished, leavingFirstColumn: true, byBot: true);
     }
 
-    /// <summary>
-    /// TEST-199: việc <paramref name="t"/> vừa đổi cột (đã lưu). Chuyển từ chưa "đủ" sang "đủ" (<see cref="DependencyRules.IsReady"/> — tới cột hoàn thành hoặc cột
-    /// "Việc sau được bắt đầu từ cột này") → các việc đang chờ nó mà nay hết chờ: báo "Sẵn sàng" (<see cref="NotifyReadyAsync"/>). Đi tiếp trong vùng "đủ" (vd Deploy → Xong)
-    /// không báo lại. Bị kéo lùi ra khỏi vùng "đủ" → việc đang chờ đã bắt đầu thì chỉ chuông người làm kiểm tra lại đầu vào (<see cref="NotifyRegressedAsync"/>).
-    /// </summary>
     private static async Task NotifyReadinessChangedAsync(INotifier notifier, IEmployeeDirectory dir, ITelegramWakeup telegram, ProjectsDbContext db, Project p, TaskItem t,
         List<ColumnInfo> cols, bool wasReady, bool isReady, ProjectViewer v, CancellationToken ct)
     {
@@ -464,10 +404,6 @@ internal static class TaskEndpoints
         else await NotifyRegressedAsync(notifier, dir, db, p, t, cols, column, v, ct);
     }
 
-    /// <summary>
-    /// <paramref name="done"/> vừa "đủ" → các việc đang chờ nó mà nay đã hết chờ: báo người làm (chưa giao → quản lý dự án).
-    /// Chuông + webhook → agent được giao tự bắt đầu, không cần ai điều phối.
-    /// </summary>
     private static async Task NotifyUnblockedAsync(INotifier notifier, IEmployeeDirectory dir, ITelegramWakeup telegram, ProjectsDbContext db, Project p, TaskItem done,
         string what, ProjectViewer v, CancellationToken ct)
     {
@@ -483,10 +419,6 @@ internal static class TaskEndpoints
         }
     }
 
-    /// <summary>
-    /// TEST-199: <paramref name="back"/> bị kéo lùi khỏi vùng "đủ" → việc đang chờ nó còn ở cột đầu tự bị chặn lại (<c>waitingOn</c> tăng, không báo); việc đã rời cột đầu
-    /// (<see cref="DependencyRules.ShouldWarnRegressed"/>) không dừng, chỉ chuông người làm kiểm tra lại đầu vào. Không Telegram (không đánh thức bot làm lại).
-    /// </summary>
     private static async Task NotifyRegressedAsync(INotifier notifier, IEmployeeDirectory dir, ProjectsDbContext db, Project p, TaskItem back, List<ColumnInfo> cols,
         string column, ProjectViewer v, CancellationToken ct)
     {
@@ -503,10 +435,6 @@ internal static class TaskEndpoints
         }
     }
 
-    /// <summary>
-    /// Một việc vừa hết phải chờ (<see cref="DependencyRules.BecameReady"/>) — dùng chung cho 3 đường: việc trước xong, sửa danh sách việc phải chờ,
-    /// xoá việc đứng trước (TEST-198). Chuông "Sẵn sàng" cho người làm (chưa giao → quản lý dự án) + Telegram <c>ready</c> cho người làm; bỏ người thao tác.
-    /// </summary>
     private static async Task NotifyReadyAsync(INotifier notifier, IEmployeeDirectory dir, ITelegramWakeup telegram, Project p, TaskItem x, string reason,
         ProjectViewer v, CancellationToken ct)
     {
@@ -516,7 +444,6 @@ internal static class TaskEndpoints
             if (await dir.GetAsync(a, ct) is { UserId: { } u } emp)
             {
                 to.Add(u);
-                // TEST-86: đánh thức bot làm việc này qua Telegram (runner chỉ nghe Telegram). Việc chưa giao → không gửi.
                 if (u != v.UserId && ClosedProjectRules.WakesBots(p.Status == ProjectStatus.Active)) await telegram.TaskReadyAsync(u, emp.Code, p.Id, x.Id, EffortRules.TaskCode(p.Code, x.Number), ct);
             }
         }
@@ -530,16 +457,10 @@ internal static class TaskEndpoints
             $"{reason} — việc này hết phải chờ, có thể bắt đầu.", NotificationTarget.ProjectTask(p.Id, x.Id), SendEmail: false), ct);
     }
 
-    /// <summary>
-    /// TEST-178: việc vừa vào cột "Đánh thức bot theo dõi" (<see cref="FollowerWakeRules.ShouldWake"/>) → mỗi bot đang theo dõi việc (bỏ người thao tác;
-    /// cột có chọn bot — TEST-184 — thì chỉ bot được chọn, còn là thành viên dự án)
-    /// nhận Telegram <c>column_entered</c> + webhook <see cref="WebhookEvents.TaskColumnEntered"/>; bot tự đọc hướng dẫn chức vụ + workGuide để biết
-    /// ở cột này mình có việc không. Người theo dõi là người thật không có chuông riêng (đã có chuông hoạt động chung của thành viên).
-    /// </summary>
     private static async Task WakeFollowersAsync(IEmployeeDirectory dir, ITelegramWakeup telegram, IWebhookPublisher webhooks, IAccountService accounts,
         ProjectAccess access, ProjectsDbContext db, Project p, TaskItem t, List<ColumnInfo> cols, ProjectViewer v, ClaimsPrincipal user, CancellationToken ct)
     {
-        if (!ClosedProjectRules.WakesBots(p.Status == ProjectStatus.Active)) return; // TEST-213: dự án đã đóng không đánh thức bot
+        if (!ClosedProjectRules.WakesBots(p.Status == ProjectStatus.Active)) return;
         var ids = await db.Followers.AsNoTracking().Where(f => f.TaskId == t.Id).Select(f => f.EmployeeId).ToListAsync(ct);
         if (ids.Count == 0) return;
         var emps = await access.EmployeesAsync(ct);
@@ -547,7 +468,6 @@ internal static class TaskEndpoints
             .GroupBy(e => e.UserId!.Value).ToDictionary(g => g.Key, g => g.First());
         if (byUser.Count == 0) return;
         var accs = await accounts.GetManyAsync(byUser.Keys.ToList(), ct);
-        // TEST-184: cột có chọn bot → chỉ bot được chọn còn là thành viên dự án (đã rời dự án → không đánh thức, không quay về "tất cả").
         var chosen = cols.FirstOrDefault(c => c.Id == t.ColumnId)?.WakeBotIds ?? [];
         if (chosen.Count > 0)
         {
@@ -570,10 +490,6 @@ internal static class TaskEndpoints
         }, ct);
     }
 
-    /// <summary>
-    /// TEST-247: việc vừa sang hoàn thành (<see cref="ClosedTaskWakeRules.ShouldWake"/>) → người làm + người theo dõi là bot nhận Telegram <c>task_closed</c>:
-    /// bộ điều phối trên máy agent dọn worktree / transcript của việc ngay. Không chuông, không webhook; gửi cả người vừa chuyển, cả dự án đã đóng.
-    /// </summary>
     private static async Task WakeClosedAsync(ITelegramWakeup telegram, IAccountService accounts, ProjectAccess access, ProjectsDbContext db, Project p, TaskItem t,
         CancellationToken ct)
     {
@@ -591,7 +507,6 @@ internal static class TaskEndpoints
         foreach (var u in targets) await telegram.TaskClosedAsync(u, byUser[u].Code, p.Id, t.Id, code, ct);
     }
 
-    /// <summary>Đặt danh sách việc phải chờ (thay toàn bộ). Thành viên (dự án đã đóng: quản lý dự án / HR trên web — TEST-213); cùng dự án, không vòng, ≤ 10.</summary>
     private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> SetDependenciesAsync(Guid tid, SetDependencies r, ClaimsPrincipal user,
         ProjectsDbContext db, ProjectAccess access, ProjectClock clock, BotStreakGuard streak, IEmployeeDirectory dir, INotifier notifier, ITelegramWakeup telegram,
         CancellationToken ct)
@@ -600,7 +515,7 @@ internal static class TaskEndpoints
         var (t, p) = await LoadAsync(tid, db, ct);
         if (t is null || p is null || !v.CanSee(p.Id)) return TypedResults.NotFound();
         if (!v.CanWork(p.Id)) return ProjectEndpoints.Forbidden("Chỉ thành viên dự án được sửa việc phải chờ");
-        if (v.ClosedError(p.Id, p.Status == ProjectStatus.Active) is { } closed) return Problems.Conflict(closed); // TEST-213: dự án đóng → chỉ quản lý dự án / HR
+        if (v.ClosedError(p.Id, p.Status == ProjectStatus.Active) is { } closed) return Problems.Conflict(closed);
         if (await streak.ErrorAsync(user.IsAccessToken(), t, p, v, ct) is { } streakErr) return Problems.Conflict(streakErr);
         var wanted = (r.DependsOn ?? []).Where(x => x != Guid.Empty).Distinct().ToList();
         var projectTasks = (await db.Tasks.AsNoTracking().Where(x => x.ProjectId == p.Id).Select(x => new { x.Id, x.Number }).ToListAsync(ct));
@@ -612,7 +527,6 @@ internal static class TaskEndpoints
         var current = await db.Dependencies.Where(d => d.TaskId == tid).ToListAsync(ct);
         var before = current.Select(d => d.DependsOnId).ToHashSet();
         if (before.SetEquals(wanted)) return TypedResults.NoContent();
-        // TEST-198: bỏ hết việc chưa "đủ" (TEST-199) khỏi danh sách → việc hết chờ, báo "Sẵn sàng" như khi việc trước xong
         var all = before.Concat(wanted).ToList();
         var readyCols = await db.UnblockingColumnIdsAsync(ct);
         var unfinished = (await db.Tasks.AsNoTracking().Where(x => all.Contains(x.Id) && x.CompletedAt == null && !readyCols.Contains(x.ColumnId))
@@ -635,8 +549,6 @@ internal static class TaskEndpoints
         var v = await access.ViewerAsync(user, ct);
         var (t, p) = await LoadAsync(tid, db, ct);
         if (t is null || p is null || !v.CanSee(p.Id)) return TypedResults.NotFound();
-        // TEST-14: so người tạo bằng Id nhân viên (hoạt động "Created"), không bằng tên — hai người trùng tên từng xoá được việc của nhau.
-        // Việc tạo trước khi có lịch sử (không có hoạt động Created) → chỉ quản lý dự án xoá. Người tạo phải còn là thành viên (CanWork).
         if (!v.CanManage(p.Id))
         {
             var creator = await db.Activities.AsNoTracking().Where(a => a.TaskId == t.Id && a.Kind == TaskActivityKind.Created)
@@ -644,13 +556,11 @@ internal static class TaskEndpoints
             if (!v.CanWork(p.Id) || v.Employee?.Id is not { } me || creator != me)
                 return ProjectEndpoints.Forbidden("Chỉ người tạo việc hoặc quản lý dự án được xoá");
         }
-        if (v.ClosedError(p.Id, p.Status == ProjectStatus.Active) is { } closed) return Problems.Conflict(closed); // TEST-213: dự án đóng → chỉ quản lý dự án / HR
-        // TEST-153: bình luận + tệp xoá theo cascade trong DB → xoá file S3 sau khi lưu
+        if (v.ClosedError(p.Id, p.Status == ProjectStatus.Active) is { } closed) return Problems.Conflict(closed);
         var keys = await (from a in db.CommentAttachments.AsNoTracking() join c in db.Comments.AsNoTracking() on a.CommentId equals c.Id
                           where c.TaskId == t.Id select a.FileKey).ToListAsync(ct);
-        // TEST-198: việc đang chờ việc bị xoá (lấy TRƯỚC khi cascade xoá task_dependencies) + số việc chưa xong mỗi việc đang chờ
         var readyCols = await db.UnblockingColumnIdsAsync(ct);
-        var open = !DependencyRules.IsReady(t.CompletedAt != null, t.ColumnId, readyCols.ToHashSet()); // việc đã "đủ" thì không ai đang chờ nó (TEST-199)
+        var open = !DependencyRules.IsReady(t.CompletedAt != null, t.ColumnId, readyCols.ToHashSet());
         var dependents = await (
             from d in db.Dependencies.AsNoTracking() join x in db.Tasks.AsNoTracking() on d.TaskId equals x.Id
             where open && d.DependsOnId == t.Id && x.CompletedAt == null
@@ -678,7 +588,6 @@ internal static class TaskEndpoints
         return TypedResults.Ok(await CommentListAsync(db, files, tid, CommentDeleter(v, user), ct));
     }
 
-    /// <summary>Nhân viên được xoá bình luận CỦA CHÍNH MÌNH (null = không xoá được gì): trên web (không qua token AI), kể cả dự án đã đóng (TEST-213).</summary>
     private static Guid? CommentDeleter(ProjectViewer v, ClaimsPrincipal user) => !user.IsAccessToken() ? v.Employee?.Id : null;
 
     private static async Task<List<CommentDto>> CommentListAsync(ProjectsDbContext db, IFileStorage files, Guid tid, Guid? deleter, CancellationToken ct)
@@ -691,10 +600,6 @@ internal static class TaskEndpoints
         return list;
     }
 
-    /// <summary>
-    /// TEST-39: chỉ chính người viết xoá được bình luận (so <c>AuthorEmployeeId</c>) — không ngoại lệ cho quản lý dự án / HR / admin. Bình luận viết qua token AI
-    /// của mình thì chủ token xoá được trên web; token AI không gọi được (ngoài allowlist). Xoá cứng + ghi lịch sử CommentDeleted (không chép nội dung).
-    /// </summary>
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteCommentAsync(Guid cid, ClaimsPrincipal user, ProjectsDbContext db, ProjectAccess access,
         ProjectClock clock, IFileStorage files, CancellationToken ct)
     {
@@ -709,7 +614,7 @@ internal static class TaskEndpoints
         db.Activities.Add(Activity(t, TaskActivityKind.CommentDeleted, v, user, clock.Now));
         await db.SaveChangesAsync(ct);
         await ProjectRecents.TouchAsync(db, me, t.ProjectId, clock.Now, ct);
-        await CommentFileEndpoints.DeleteFilesAsync(files, keys, ct); // TEST-153: xoá bình luận → xoá file S3
+        await CommentFileEndpoints.DeleteFilesAsync(files, keys, ct);
         return TypedResults.NoContent();
     }
 
@@ -724,10 +629,6 @@ internal static class TaskEndpoints
         return await PostCommentAsync(t, p, v, user.IsAccessToken(), r, null, db, access, dir, notifier, telegram, clock, files, streak, ct);
     }
 
-    /// <summary>
-    /// Đăng bình luận (nội dung + tệp đã PUT) thay mặt <paramref name="v"/> — dùng chung cho web / token AI và link tải lên từ thiết bị khác
-    /// (<paramref name="via"/>, TEST-175: vé phải xin qua đúng link đó; bình luận đứng tên người tạo link). Quyền đã kiểm ở nơi gọi.
-    /// </summary>
     internal static async Task<Results<Created<Guid>, NotFound, ValidationProblem, ProblemHttpResult>> PostCommentAsync(TaskItem t, Project p, ProjectViewer v, bool byBot,
         NewComment r, CommentVia? via, ProjectsDbContext db, ProjectAccess access, IEmployeeDirectory dir, INotifier notifier, ITelegramWakeup telegram, ProjectClock clock,
         IFileStorage files, BotStreakGuard streak, CancellationToken ct)
@@ -738,7 +639,6 @@ internal static class TaskEndpoints
         var val = new Validation();
         foreach (var (field, message) in CommentFileRules.ValidateComment(r.Content, uploadIds.Count)) val.Add(field, message);
         if (val.Failed) return val.Problem();
-        // TEST-213: dự án đóng vẫn bình luận kèm tệp được, trừ qua link tải lên từ thiết bị khác
         if (uploadIds.Count > 0 && !ClosedProjectRules.CanAttachFiles(p.Status == ProjectStatus.Active, via is not null)) return Problems.Conflict(ClosedProjectRules.Closed);
         if (await streak.ErrorAsync(byBot, t, p, v, ct) is { } streakErr) return Problems.Conflict(streakErr);
         var tickets = uploadIds.Count == 0 ? []
@@ -752,7 +652,6 @@ internal static class TaskEndpoints
         };
         foreach (var x in tickets.OrderBy(x => uploadIds.IndexOf(x.Id)))
         {
-            // Chép key tạm → key chính + kiểm chữ ký đầu file trên bản đã chép (TEST-13)
             var (size, invalid, notReady) = await CommentFileEndpoints.PromoteAsync(files, x.FileKey, x.FileName, x.ContentType, ct);
             if (invalid is not null) return new Validation().Add("uploadIds", invalid).Problem();
             if (notReady is not null) return Problems.Conflict(notReady);
@@ -775,7 +674,6 @@ internal static class TaskEndpoints
                 preview, NotificationTarget.ProjectTask(p.Id, t.Id, c.Id), SendEmail: false), ct);
             notified.Add(uid);
         }
-        // @mã-nhân-viên → báo thành viên dự án được nhắc (trừ người viết và người làm việc — đã nhận chuông bình luận ở trên)
         var codes = AgentTeamRules.MentionedCodes(c.Content);
         if (codes.Count > 0)
         {
@@ -786,8 +684,7 @@ internal static class TaskEndpoints
                 await notifier.NotifyAsync(new NotificationRequest(mentioned, NotificationCategories.ProjectTask, $"{v.Name} nhắc bạn trong việc {code}",
                     preview, NotificationTarget.ProjectTask(p.Id, t.Id, c.Id), SendEmail: false), ct);
             notified.AddRange(mentioned);
-            // Telegram đánh thức bot được nhắc (TEST-63) — gồm cả người làm việc là bot; người không phải bot / đã khoá bị bỏ trong ITelegramWakeup
-            if (ClosedProjectRules.WakesBots(p.Status == ProjectStatus.Active)) // TEST-213: dự án đã đóng không đánh thức bot
+            if (ClosedProjectRules.WakesBots(p.Status == ProjectStatus.Active))
                 foreach (var (botUid, botCode) in AgentTeamRules.MentionWakeTargets(members, codes, v.Employee?.Id))
                     await telegram.TaskMentionedAsync(botUid, botCode, p.Id, t.Id, code, c.Id, ct);
         }

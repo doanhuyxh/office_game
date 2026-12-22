@@ -10,8 +10,6 @@ using OfficeHub.BuildingBlocks.Office;
 using OfficeHub.BuildingBlocks.Hosting;
 using OfficeHub.Mcp.Infrastructure;
 
-// OfficeHub.Mcp: máy chủ MCP (Streamable HTTP, stateless) cho trợ lý AI của nhân viên (Claude, Cursor, Codex, GitHub Copilot…).
-// Không đọc DB: mọi tool gọi lại REST /api/* của OfficeHub.Api bằng token của chính người dùng (xem OfficeHubApi).
 EnvLoader.Load();
 var builder = WebApplication.CreateBuilder(args);
 builder.AddOfficeHubDefaults("officehub-mcp");
@@ -22,17 +20,15 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient(OfficeHubApi.HttpClientName, c => { c.BaseAddress = new Uri(apiBase); c.Timeout = TimeSpan.FromSeconds(30); });
 builder.Services.AddHttpClient<OfficeHubApi>(c => { c.BaseAddress = new Uri(apiBase); c.Timeout = TimeSpan.FromSeconds(30); });
-// Bot (tài khoản HR đánh dấu) gọi tool → báo Realtime hiện bot trong văn phòng 3D. Dùng chung khoá nội bộ Chat__InternalKey (thiếu → tắt).
 builder.Services.AddOptions<ChatSettings>().Bind(builder.Configuration.GetSection(ChatSettings.Section));
 var realtimeBase = builder.Configuration.GetSection(McpSettings.Section).Get<McpSettings>()?.RealtimeBaseUrl ?? new McpSettings().RealtimeBaseUrl;
 builder.Services.AddHttpClient(BotPresenceReporter.RealtimeClientName, c => { c.BaseAddress = new Uri(realtimeBase); c.Timeout = TimeSpan.FromSeconds(5); });
 builder.Services.AddSingleton<BotPresenceReporter>();
 builder.Services.AddSingleton<AiUsageRelay>();
 builder.Services.AddSingleton<AgentTranscriptRelay>();
-// Bot không chạy qua agent-runner: tự phát sự kiện "tool" / session vào luồng hoạt động (TEST-96); sweeper gửi session_end khi bot rảnh.
 builder.Services.AddSingleton<BotToolFeed>();
 builder.Services.AddHostedService<BotToolFeedSweeper>();
-builder.Services.AddSingleton<ChatRelay>(); // bot gửi tin chat → Realtime phát ngay (cùng khoá nội bộ)
+builder.Services.AddSingleton<ChatRelay>();
 
 builder.Services.AddMcpServer(o =>
     {
@@ -43,8 +39,6 @@ builder.Services.AddMcpServer(o =>
     .WithToolsFromAssembly()
     .WithRequestFilters(f => f.AddListToolsFilter(next => async (ctx, ct) =>
     {
-        // TEST-143: /mcp?profile=chat|meeting|task (agent-runner) → chỉ trả tool hợp loại phiên, bớt token schema mỗi lượt gọi model.
-        // TEST-272: + ?codemode=1 → search_tools + execute thay cho tool đọc (tool ghi của hồ sơ vẫn trả để gọi trực tiếp).
         var result = await next(ctx, ct);
         var query = ctx.Services?.GetService<IHttpContextAccessor>()?.HttpContext?.Request.Query;
         var profile = ToolProfiles.Parse(query?[ToolProfiles.QueryKey]);
@@ -52,26 +46,19 @@ builder.Services.AddMcpServer(o =>
         result.Tools = result.Tools.Where(t => ToolProfiles.Listed(profile, codeMode, t.Name, t.Annotations?.ReadOnlyHint == true)).ToList();
         return result;
     }).AddCallToolFilter(next => (ctx, ct) =>
-        // Tên tool → header X-Mcp-Tool khi gọi Api (audit) + presence / luồng hoạt động 3D + log thời gian chạy. Tool con trong execute đi cùng đường (CodeModeTools).
         new ValueTask<CallToolResult>(ToolCallObserver.RunAsync(ctx.Services, ctx.Params?.Name, ctx.Params?.Arguments, () => next(ctx, ct).AsTask()))));
 
 var app = builder.Build();
 app.UseOfficeHubDefaults();
 
-// OAuth discovery (MCP Authorization): client đọc 2 tài liệu này để tìm trang đăng nhập / endpoint token của OfficeHub.Api.
-// RFC 9728 cho phép cả /.well-known/oauth-protected-resource và bản có hậu tố đường dẫn tài nguyên (/mcp).
 app.MapGet(OAuthMetadata.ProtectedResourcePath, (IOptions<AppSettings> o) => Results.Json(OAuthMetadata.ProtectedResource(o.Value.BaseUrl)));
 app.MapGet(OAuthMetadata.ProtectedResourcePath + "/mcp", (IOptions<AppSettings> o) => Results.Json(OAuthMetadata.ProtectedResource(o.Value.BaseUrl)));
 app.MapGet(OAuthMetadata.AuthorizationServerPath, (IOptions<AppSettings> o) => Results.Json(OAuthMetadata.AuthorizationServer(o.Value.BaseUrl)));
 
 app.UseWhen(ctx => ctx.Request.Path.StartsWithSegments("/mcp"), b => b.UseMiddleware<BearerGate>());
 app.MapMcp("/mcp");
-// agent-runner báo bot đang làm / rảnh / lỗi (văn phòng 3D: bàn ↔ Khu nghỉ; lỗi — TEST-118). Sau BearerGate (cùng token AI); chỉ tài khoản bot.
-// Api / Realtime tạm không phản hồi → 503 + Retry-After ở mọi đường agent-runner gọi (RunnerResults, TEST-281).
 app.MapPost(BotWork.PresencePath, RunnerResults.PresenceAsync);
 
-// agent-runner gửi lô sự kiện "agent đang làm gì" (lệnh, diff, suy nghĩ — TEST-94) → chuyển sang Realtime phát cho người xem trong 3D.
-// Sau BearerGate (cùng token AI); chỉ tài khoản bot. Mcp không lưu sự kiện và không ghi nội dung vào log / nhật ký AI (chỉ đếm).
 app.MapPost(BotActivityFeedRoute.McpPath, async (HttpContext http, BotPresenceReporter reporter, IMemoryCache cache, TimeProvider clock) =>
 {
     var authorization = http.Request.Headers.Authorization.ToString();
@@ -81,7 +68,7 @@ app.MapPost(BotActivityFeedRoute.McpPath, async (HttpContext http, BotPresenceRe
     if (http.Request.ContentLength > BotActivityFeedRoute.McpMaxBodyBytes)
         return Results.Problem($"Thân request tối đa {BotActivityFeedRoute.McpMaxBodyBytes / 1024} KB", statusCode: StatusCodes.Status400BadRequest);
     if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
-        size.MaxRequestBodySize = BotActivityFeedRoute.McpMaxBodyBytes; // chặn cả body chunked không khai Content-Length
+        size.MaxRequestBodySize = BotActivityFeedRoute.McpMaxBodyBytes;
     BotActivityFeedReport? body;
     try { body = await http.Request.ReadFromJsonAsync<BotActivityFeedReport>(OfficeHubApi.Json); }
     catch (Exception e) when (e is JsonException or BadHttpRequestException or InvalidDataException or InvalidOperationException)
@@ -104,14 +91,12 @@ app.MapPost(BotActivityFeedRoute.McpPath, async (HttpContext http, BotPresenceRe
     }
 });
 
-// agent-runner gửi chi phí / token của từng phiên agent (TEST-134) → Api lưu (audit.ai_usage_sessions). Sau BearerGate (cùng token AI); chỉ tài khoản bot.
-// Gửi lại cùng sourceId = cập nhật. Mcp không lưu, chỉ gắn userId của token rồi chuyển sang Api.
 app.MapPost(AiUsageRoute.McpPath, async (HttpContext http, AiUsageRelay relay, TimeProvider clock) =>
 {
     if (http.Request.ContentLength > AiUsageRoute.MaxBodyBytes)
         return Results.Problem($"Thân request tối đa {AiUsageRoute.MaxBodyBytes / 1024} KB", statusCode: StatusCodes.Status400BadRequest);
     if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
-        size.MaxRequestBodySize = AiUsageRoute.MaxBodyBytes; // chặn cả body chunked không khai Content-Length
+        size.MaxRequestBodySize = AiUsageRoute.MaxBodyBytes;
     AiUsageUpload? body;
     try { body = await http.Request.ReadFromJsonAsync<AiUsageUpload>(AiUsageRelay.Json); }
     catch (Exception e) when (e is JsonException or BadHttpRequestException or InvalidDataException or InvalidOperationException)
@@ -132,8 +117,6 @@ app.MapPost(AiUsageRoute.McpPath, async (HttpContext http, AiUsageRelay relay, T
     }
 });
 
-// agent-runner lưu / đọc lại transcript phiên agent (TEST-144) → Api (mã hoá, S3, 90 ngày). Sau BearerGate (cùng token AI); chỉ tài khoản bot,
-// mỗi bot chỉ bản của mình (userId gắn theo token). Body lớn (transcript gzip base64 ≤ 9 MB) — nginx `location = /mcp/transcripts` cùng giới hạn.
 app.MapPost(AgentTranscriptRoute.McpPath, async (HttpContext http, AgentTranscriptRelay relay) =>
 {
     if (http.Request.ContentLength > AgentTranscriptRoute.MaxBodyBytes)

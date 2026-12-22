@@ -4,7 +4,6 @@ using OfficeHub.Modules.Projects.Infrastructure;
 
 namespace OfficeHub.Modules.Projects.Tests;
 
-/// <summary>TEST-40: xem dự án nhờ phòng ban (chỉ đọc) + bảng quyền hạn của tab Phụ lục sinh từ ProjectViewer.</summary>
 public class ProjectDepartmentAccessTests
 {
     private static readonly Guid P = Guid.NewGuid(), Other = Guid.NewGuid();
@@ -22,7 +21,7 @@ public class ProjectDepartmentAccessTests
         Assert.True(v.ViaDepartment(P));
         Assert.False(v.CanWork(P));
         Assert.False(v.CanManage(P));
-        Assert.False(v.CanManageColumns(P)); // kể cả chức vụ có cờ "Quản lý trạng thái công việc"
+        Assert.False(v.CanManageColumns(P));
         Assert.False(v.CanSeeEffort(P));
         Assert.False(v.CanSeeDocuments(P));
         Assert.False(v.CanSee(Other));
@@ -39,7 +38,6 @@ public class ProjectDepartmentAccessTests
     [Fact]
     public void No_department_projects_is_the_old_behaviour() => Assert.False(Viewer().CanSee(P));
 
-    // Kỳ vọng từng vai trò — đổi quy tắc ProjectViewer thì test này fail, nhắc kiểm tra lại phụ lục / tài liệu.
     [Theory]
     [InlineData("manager", "view,work,manage,effort,documents,wiki,wikiEdit,wikiManage")]
     [InlineData("member", "view,work,documents,wiki,wikiEdit")]

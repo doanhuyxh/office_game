@@ -8,7 +8,6 @@ const TEXT: Record<ResourceLevel, string> = { ok: '', warn: 'text-warning', dang
 const num = (v: number, digits = 0) => v.toLocaleString('vi-VN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const pct = (v: number) => `${num(Math.round(v))}%`;
 
-/** Một dòng cùng khung với Row của thẻ "Thông tin máy chủ": thanh % màu theo mức (back-end tính) + số cụ thể; không có số → "—". */
 function ResourceRow({ label, percent, level, testId, children }: {
   label: string; percent: number | null; level: ResourceLevel | null; testId: string; children: React.ReactNode;
 }) {
@@ -28,7 +27,6 @@ function ResourceRow({ label, percent, level, testId, children }: {
   );
 }
 
-/** CPU / RAM / ổ cứng trong thẻ "Thông tin máy chủ" (Hệ thống → Tổng quan). Chỉ tải cùng /api/system/info (mở trang / "Kiểm tra lại"). */
 export function ServerResourceRows({ resources }: { resources: IServerResources }) {
   const { cpu, memory, disks } = resources;
   const cpuText = cpu.percent === null && !cpu.load

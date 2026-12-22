@@ -1,7 +1,6 @@
 import type { StatusTone } from '@/components/common/StatusBadge';
 import { formatDate, formatDateTime } from '@/utils/date';
 
-/** Loại dữ liệu được ghi lịch sử (entity [Audited] ở back-end). */
 export const ENTITY_LABEL: Record<string, string> = {
   Employee: 'Nhân viên', Department: 'Phòng ban', Position: 'Chức vụ', AppUser: 'Tài khoản',
   LaborContract: 'Hợp đồng', ContractAmendment: 'Phụ lục HĐ', ContractTemplate: 'Mẫu hợp đồng',
@@ -57,7 +56,6 @@ const INSTANT = /^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d{2}:\d{2})$/;
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WEEKDAY = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
 
-/** Giá trị hiển thị: ngày dd/MM/yyyy, thời điểm giờ VN, enum tiếng Việt, Id → tên (nếu tra được). */
 export function formatValue(field: string, v: string | null, names: Map<string, string>): string {
   if (v == null || v === '') return '—';
   if (field === 'DayOfWeek' && /^\d$/.test(v)) return WEEKDAY[Number(v)];

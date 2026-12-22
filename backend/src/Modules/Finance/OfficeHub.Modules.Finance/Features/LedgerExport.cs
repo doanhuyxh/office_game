@@ -9,11 +9,6 @@ using OfficeHub.Modules.Projects.Contracts;
 
 namespace OfficeHub.Modules.Finance.Features;
 
-/// <summary>
-/// Excel sổ thu chi cho kế toán dịch vụ / kế toán thuế (công ty không dùng phần mềm kế toán) — quyền Xem tài chính. Dòng đã huỷ không xuất.
-/// Sheet "Sổ thu chi" (theo bộ lọc), "Sổ quỹ" (mỗi quỹ: đầu kỳ, phát sinh, luỹ kế, cuối kỳ — bỏ qua lọc mảng / dự án vì số dư là của cả quỹ),
-/// "Tổng hợp" (theo danh mục, theo mảng; không tính chuyển quỹ).
-/// </summary>
 internal static class LedgerExport
 {
     private const string Money = "#,##0";
@@ -40,7 +35,6 @@ internal static class LedgerExport
         var counts = await AttachmentEndpoints.CountsAsync(db, [.. rows.Select(e => e.Id), .. expIds], ct);
 
         using var wb = new XLWorkbook();
-        // ---------- Sổ thu chi ----------
         var ws = wb.AddWorksheet("Sổ thu chi");
         ws.Cell(1, 1).Value = $"SỔ THU CHI từ {f:dd/MM/yyyy} đến {t:dd/MM/yyyy}";
         ws.Cell(1, 1).Style.Font.Bold = true;
@@ -74,7 +68,6 @@ internal static class LedgerExport
         ws.Range(4, 3, r, 5).Style.NumberFormat.Format = Money;
         Finish(ws, 3);
 
-        // ---------- Sổ quỹ ----------
         var cash = wb.AddWorksheet("Sổ quỹ");
         cash.Cell(1, 1).Value = $"SỔ QUỸ từ {f:dd/MM/yyyy} đến {t:dd/MM/yyyy} (mọi giao dịch của quỹ, không theo lọc mảng / dự án)";
         cash.Cell(1, 1).Style.Font.Bold = true;
@@ -121,7 +114,6 @@ internal static class LedgerExport
         cash.Range(3, 3, Math.Max(3, r), 5).Style.NumberFormat.Format = Money;
         cash.Columns().AdjustToContents(1, Math.Max(1, r), 8, 70);
 
-        // ---------- Tổng hợp ----------
         var sum = wb.AddWorksheet("Tổng hợp");
         sum.Cell(1, 1).Value = $"TỔNG HỢP từ {f:dd/MM/yyyy} đến {t:dd/MM/yyyy} (không tính chuyển quỹ)";
         sum.Cell(1, 1).Style.Font.Bold = true;

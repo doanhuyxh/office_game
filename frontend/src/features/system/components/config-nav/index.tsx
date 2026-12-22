@@ -2,10 +2,6 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrig
 import { cn } from '@/utils/cn';
 import { CONFIG_GROUPS, CONFIG_SECTIONS } from '../../utils/config-sections';
 
-/**
- * Menu mục của tab Cấu hình: vùng nội dung rộng (≥ 48rem) → danh sách dọc bên trái có tiêu đề nhóm, mục đang mở được tô;
- * hẹp (điện thoại) → `Select` có nhóm ở đầu nội dung, không cuộn ngang.
- */
 export function ConfigNav({ value, onChange }: { value: string; onChange: (id: string) => void }) {
   const groups = CONFIG_GROUPS.map((g) => ({ group: g, items: CONFIG_SECTIONS.filter((s) => s.group === g) })).filter((g) => g.items.length);
   return (

@@ -11,11 +11,6 @@ using Serilog;
 
 namespace OfficeHub.BuildingBlocks.Persistence;
 
-/// <summary>
-/// Cấu hình đo số truy vấn DB theo request (TEST-243). Không bắt buộc trong .env:
-/// <c>Diagnostics__DbQueryStats</c> (mặc định true) — đếm + ghi <c>DbQueries</c> / <c>DbMs</c> / <c>Route</c> / <c>Auth</c> vào dòng log request sẵn có;
-/// <c>Diagnostics__DbQueryWarnAt</c> (mặc định 0 = tắt) — request có ≥ N câu thì dòng log request lên mức Warning (lọc nhanh trong Seq).
-/// </summary>
 public sealed class DiagnosticsSettings
 {
     public const string Section = "Diagnostics";
@@ -25,11 +20,6 @@ public sealed class DiagnosticsSettings
     public static DiagnosticsSettings From(IConfiguration cfg) => cfg.GetSection(Section).Get<DiagnosticsSettings>() ?? new();
 }
 
-/// <summary>
-/// Bộ đếm truy vấn DB của MỘT request: số câu lệnh + tổng thời gian chờ DB (cộng dồn, các câu chạy song song cộng cả hai).
-/// Gắn vào luồng async bằng <see cref="Begin"/> (middleware <see cref="DbQueryStatsExtensions.UseDbQueryStats"/>);
-/// <see cref="DbQueryCountInterceptor"/> cộng vào bộ đếm đang gắn — job nền / ngoài request không có bộ đếm thì bỏ qua.
-/// </summary>
 public sealed class DbQueryStats
 {
     public const string ItemKey = "officehub.db_query_stats";
@@ -42,7 +32,6 @@ public sealed class DbQueryStats
     public int Count => Volatile.Read(ref _count);
     public double Milliseconds => TimeSpan.FromTicks(Interlocked.Read(ref _ticks)).TotalMilliseconds;
 
-    /// <summary>Tạo bộ đếm mới cho luồng async hiện tại (và các lời gọi con).</summary>
     public static DbQueryStats Begin() => CurrentSlot.Value = new DbQueryStats();
 
     public void Add(TimeSpan duration)
@@ -52,7 +41,6 @@ public sealed class DbQueryStats
     }
 }
 
-/// <summary>Đếm mọi câu lệnh EF Core (đọc / ghi / scalar, cả câu lỗi) vào <see cref="DbQueryStats.Current"/>. Gắn cho mọi DbContext module ở <see cref="DbContextExtensions.AddModuleDbContext{TContext}"/>.</summary>
 public sealed class DbQueryCountInterceptor : DbCommandInterceptor
 {
     private static void Count(TimeSpan duration) => DbQueryStats.Current?.Add(duration);
@@ -83,10 +71,6 @@ public sealed class DbQueryCountInterceptor : DbCommandInterceptor
 
 public static class DbQueryStatsExtensions
 {
-    /// <summary>
-    /// Middleware đặt TRƯỚC <c>UseSerilogRequestLogging</c>: mở bộ đếm cho request; Development thêm header
-    /// <c>Server-Timing: db;dur=…;desc="N queries"</c> (xem trong DevTools → Network → Timing). Tắt bằng <c>Diagnostics__DbQueryStats=false</c>.
-    /// </summary>
     public static IApplicationBuilder UseDbQueryStats(this IApplicationBuilder app, DiagnosticsSettings settings, IWebHostEnvironment env)
     {
         if (!settings.DbQueryStats) return app;
@@ -108,13 +92,11 @@ public static class DbQueryStatsExtensions
 
     public static DbQueryStats? GetDbQueryStats(this HttpContext ctx) => ctx.Items.TryGetValue(DbQueryStats.ItemKey, out var v) ? v as DbQueryStats : null;
 
-    /// <summary>Kiểu xác thực của request cho log: token (token AI / MCP), cookie, anonymous.</summary>
     public static string AuthKind(this HttpContext ctx) =>
         ctx.User.Identity is not { IsAuthenticated: true } id ? "anonymous"
         : ctx.User.IsAccessToken() ? "token"
-        : "cookie"; // mọi scheme còn lại của Api / Realtime / Mcp là cookie đăng nhập (Identity.Application / AuthCookie)
+        : "cookie";
 
-    /// <summary>Thêm DbQueries / DbMs / Route / Auth vào dòng log request của Serilog (gọi trong EnrichDiagnosticContext).</summary>
     public static void EnrichDbQueryStats(IDiagnosticContext diag, HttpContext ctx)
     {
         diag.Set("Route", (ctx.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "");

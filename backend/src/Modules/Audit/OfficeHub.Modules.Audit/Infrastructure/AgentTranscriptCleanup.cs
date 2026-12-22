@@ -6,10 +6,6 @@ using OfficeHub.BuildingBlocks.Hosting;
 
 namespace OfficeHub.Modules.Audit.Infrastructure;
 
-/// <summary>
-/// Mỗi 6 giờ xoá transcript phiên agent hết hạn (<see cref="AgentTranscriptRoute.RetentionDays"/> ngày từ lần gửi cuối): file S3 rồi dòng DB,
-/// tối đa 500 bản / lượt (TEST-144). Hiện ở Hệ thống → Vận hành (job nền).
-/// </summary>
 internal sealed class AgentTranscriptCleanup(IServiceScopeFactory scopes, ILogger<AgentTranscriptCleanup> log, JobMonitor monitor) : BackgroundService
 {
     internal static readonly TimeSpan Interval = TimeSpan.FromHours(6);
@@ -17,7 +13,7 @@ internal sealed class AgentTranscriptCleanup(IServiceScopeFactory scopes, ILogge
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         var job = monitor.Register("audit.agent-transcripts", $"Xoá transcript phiên agent quá {AgentTranscriptRoute.RetentionDays} ngày", Interval);
-        await Task.Delay(TimeSpan.FromSeconds(70), stop); // đợi migration xong
+        await Task.Delay(TimeSpan.FromSeconds(70), stop);
         using var timer = new PeriodicTimer(Interval);
         do
         {

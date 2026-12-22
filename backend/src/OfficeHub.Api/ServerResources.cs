@@ -3,20 +3,11 @@ using System.Globalization;
 
 namespace OfficeHub.Api;
 
-/// <summary>CPU cả máy. Cores = số nhân (dòng cpuN trong /proc/stat, không đọc được thì Environment.ProcessorCount); Load = load average 1 / 5 / 15 phút.</summary>
 public sealed record CpuInfoDto(int Cores, double? Percent, string? Level, IReadOnlyList<double>? Load);
-/// <summary>RAM cả máy (/proc/meminfo: Used = MemTotal − MemAvailable) + RAM riêng tiến trình Api + giới hạn container (null = không giới hạn / không đọc được).</summary>
 public sealed record MemoryInfoDto(long? TotalBytes, long? UsedBytes, long? AvailableBytes, double? Percent, string? Level, long ProcessBytes, long? ContainerLimitBytes);
-/// <summary>Một phân vùng: Free = dung lượng còn dùng được (cột Avail của df); Percent = Used / (Used + Free) như df.</summary>
 public sealed record DiskInfoDto(string Path, long TotalBytes, long UsedBytes, long FreeBytes, double Percent, string Level);
-/// <summary>Disks rỗng = không đọc được ổ cứng.</summary>
 public sealed record ServerResourcesDto(CpuInfoDto Cpu, MemoryInfoDto Memory, IReadOnlyList<DiskInfoDto> Disks);
 
-/// <summary>
-/// Tài nguyên của máy chạy container Api (TEST-124, thẻ "Thông tin máy chủ" ở Hệ thống → Tổng quan). Chỉ đo khi có request, không job nền.
-/// Đọc /proc (Linux; container thấy /proc của máy chủ) — chạy Windows / macOS hay file thiếu / định dạng lạ thì mục đó null, không làm lỗi cả trang.
-/// Ngưỡng: &lt; 80% "ok", 80–90% "warn", ≥ 90% "danger".
-/// </summary>
 public static class ServerResources
 {
     public const string Ok = "ok", Warn = "warn", Danger = "danger";
@@ -45,7 +36,6 @@ public static class ServerResources
         return new ServerResourcesDto(cpu, memory, ReadDisks(keysPath));
     }
 
-    /// <summary>Mức cảnh báo theo %: &lt; 80 ok, 80–90 warn, ≥ 90 danger; null → null.</summary>
     public static string? LevelOf(double? percent) => percent switch
     {
         null => null,
@@ -54,7 +44,6 @@ public static class ServerResources
         _ => Ok,
     };
 
-    /// <summary>Một lần đọc /proc/stat: Idle = idle + iowait; Total = user..steal (guest đã nằm trong user nên không cộng).</summary>
     public sealed record CpuStatSample(long Idle, long Total, int Cores);
 
     public static CpuStatSample? ParseCpuStat(string? text)
@@ -81,7 +70,6 @@ public static class ServerResources
         return sample is null ? null : sample with { Cores = cores > 0 ? cores : Environment.ProcessorCount };
     }
 
-    /// <summary>% CPU bận giữa hai lần đọc; bộ đếm không tăng / lùi → null.</summary>
     public static double? CpuPercent(CpuStatSample a, CpuStatSample b)
     {
         var total = b.Total - a.Total;
@@ -90,7 +78,6 @@ public static class ServerResources
         return Round((double)(total - idle) / total * 100);
     }
 
-    /// <summary>"0.42 0.38 0.31 1/234 5678" → [0.42, 0.38, 0.31].</summary>
     public static IReadOnlyList<double>? ParseLoadAvg(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
@@ -102,7 +89,6 @@ public static class ServerResources
         return load;
     }
 
-    /// <summary>MemTotal + MemAvailable (kB → byte); thiếu một trong hai hay sai định dạng → null.</summary>
     public static (long Total, long Available)? ParseMemInfo(string? text)
     {
         if (string.IsNullOrEmpty(text)) return null;
@@ -122,14 +108,12 @@ public static class ServerResources
         return total is > 0 && available is >= 0 && available <= total ? (total.Value, available.Value) : null;
     }
 
-    /// <summary>cgroup v2 memory.max: số byte → giới hạn; "max" (không giới hạn), thiếu file, sai định dạng → null.</summary>
     public static long? ParseMemoryMax(string? text)
     {
         var v = text?.Trim();
         return !string.IsNullOrEmpty(v) && long.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out var bytes) && bytes > 0 ? bytes : null;
     }
 
-    /// <summary>Phân vùng "/" + phân vùng chứa thư mục khoá (volume keys) nếu khác. Không đọc được → bỏ qua phân vùng đó.</summary>
     private static List<DiskInfoDto> ReadDisks(string? keysPath)
     {
         var disks = new List<DiskInfoDto>();
@@ -145,7 +129,6 @@ public static class ServerResources
         return disks;
     }
 
-    /// <summary>Điểm mount dài nhất là tiền tố của path (theo DriveInfo.GetDrives = /proc/self/mountinfo).</summary>
     private static string? MountPointOf(string path)
     {
         try

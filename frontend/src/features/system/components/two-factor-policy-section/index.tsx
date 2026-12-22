@@ -40,7 +40,6 @@ function TwoFactorPolicyCard({ group }: { group: ISettingsGroup }) {
   );
 }
 
-/** Mục Bảo mật → Xác thực 2 lớp của tab Cấu hình (TEST-258): phạm vi bắt buộc 2FA. */
 export function TwoFactorPolicySection() {
   return <DbSettingsSection group="two_factor">{(g) => <TwoFactorPolicyCard group={g} />}</DbSettingsSection>;
 }

@@ -14,7 +14,6 @@ import { fold } from '../../utils/labels';
 export function ConversationIcon({ c, className }: { c: IConversation; className?: string }) {
   if (c.type === 'Direct') return <PersonAvatar name={c.title} className={cn('size-10', className)} />;
   const Icon = c.type === 'Office' ? Building2 : c.type === 'Group' ? Users : DoorOpen;
-  // Nhóm có ảnh (TEST-286) → ảnh tròn; tải lỗi / chưa có ảnh → biểu tượng cũ
   if (c.type === 'Group' && c.avatarUrl) return (
     <Avatar className={cn('size-10', className)} data-testid="chat-group-avatar">
       <AvatarImage src={c.avatarUrl} alt={c.title} className="object-cover" />
@@ -36,11 +35,6 @@ const UnreadBadge = ({ c, className }: { c: IConversation; className?: string })
   </span>
 );
 
-/**
- * Cột trái trang chat: ô tìm, nút "Tin nhắn mới", danh sách hội thoại (Office ghim đầu). Dùng chung cho khung chat văn phòng 3D (TEST-126):
- * `pinnedId` = hội thoại xếp lên đầu kèm nhãn `pinnedLabel` (kênh phòng đang đứng); `compact` = cột biểu tượng 60 px (tên ở tooltip,
- * số chưa đọc trên biểu tượng); `onToggleCompact` có → hiện nút thu gọn / mở rộng.
- */
 export function ConversationList({ conversations, loading, selectedId, onSelect, onNew, pinnedId, pinnedLabel, compact, onToggleCompact }: {
   conversations: IConversation[] | undefined;
   loading: boolean;

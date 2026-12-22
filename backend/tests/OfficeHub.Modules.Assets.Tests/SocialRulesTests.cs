@@ -110,7 +110,6 @@ public class SocialRulesTests
     [InlineData(403, 200, false)]
     public void IsTransient(int http, int? code, bool expected) => Assert.Equal(expected, SocialRules.IsTransient(http, code));
 
-    // TEST-209: đăng bài chỉ tự thử lại khi chắc Facebook chưa nhận; 5xx / mã 1 / 2 → không rõ kết quả; 368 → lỗi ngay
     [Theory]
     [InlineData(429, null, SocialPublishError.Retry)]
     [InlineData(400, 4, SocialPublishError.Retry)]
@@ -135,7 +134,7 @@ public class SocialRulesTests
     [Fact]
     public void ClassifyPublishError_NoHttpStatus()
     {
-        Assert.Equal(SocialPublishError.Fail, SocialRules.ClassifyPublishError(null, null)); // dữ liệu lạ từ Facebook
+        Assert.Equal(SocialPublishError.Fail, SocialRules.ClassifyPublishError(null, null));
         Assert.Equal(SocialPublishError.Retry, SocialRules.ClassifyPublishError(null, 32));
     }
 
@@ -248,7 +247,6 @@ public class SocialRulesTests
     public void SamePermissions_ComparesContent_NotJsonbFormatting()
     {
         var fresh = SocialRules.SerializePermissions([P("pages_show_list"), P("ads_read", "declined")]);
-        // Postgres jsonb: khoá sắp lại (status trước permission) + dấu cách
         const string stored = """[{"status": "declined", "permission": "ads_read"}, {"status": "granted", "permission": "pages_show_list"}]""";
         Assert.True(SocialRules.SamePermissions(stored, fresh));
         Assert.True(SocialRules.SamePermissions(fresh, fresh));
@@ -257,8 +255,6 @@ public class SocialRulesTests
         Assert.False(SocialRules.SamePermissions(null, fresh));
         Assert.False(SocialRules.SamePermissions("hỏng", fresh));
     }
-
-    // ---------------- Kiểm tra token định kỳ (TEST-205) ----------------
 
     [Fact]
     public void TokenCheck_EveryFiveHours() => Assert.Equal(TimeSpan.FromHours(5), SocialRules.TokenCheckInterval);
@@ -277,7 +273,6 @@ public class SocialRulesTests
     [InlineData(500, 1, false)]
     [InlineData(400, 4, false)]
     [InlineData(429, null, false)]
-    // TEST-209 tách hàm đăng bài: kiểm tra token giữ nguyên hành vi cũ (5xx / 2 / 368 không đánh dấu token lỗi)
     [InlineData(503, null, false)]
     [InlineData(400, 2, false)]
     [InlineData(400, 368, false)]
@@ -304,11 +299,8 @@ public class SocialRulesTests
     [Fact]
     public void Facebook_routes_and_notification_links_are_per_platform()
     {
-        // TEST-207: mỗi nền tảng một tiền tố API + trang riêng; link chuông sinh từ target ở module Notification (TEST-237, NotificationLinkBuilderTests).
         Assert.Equal("/social/facebook", SocialRules.FacebookApiPrefix);
     }
-
-    // ---------------- TEST-206: bài viết hiện có của Fanpage ----------------
 
     [Fact]
     public void PostsSyncTooSoon_OneMinuteCooldown()
@@ -333,8 +325,6 @@ public class SocialRulesTests
     [Fact]
     public void RequiredPermissions_IncludeReadUserContentForPostSync() =>
         Assert.True(SocialRules.IsRequiredPermission("pages_read_user_content"));
-
-    // ---------------- Sửa bài đã hẹn (TEST-208) ----------------
 
     private static (SocialTargetStatus, int) T(SocialTargetStatus s, int attempts = 0) => (s, attempts);
 
@@ -371,14 +361,12 @@ public class SocialRulesTests
         var author = Guid.NewGuid();
         Assert.True(SocialRules.CanEditAuthor(false, author, author));
         Assert.True(SocialRules.CanEditAuthor(true, Guid.NewGuid(), author));
-        Assert.False(SocialRules.CanEditAuthor(false, Guid.NewGuid(), author)); // người giữ BM không phải tác giả: chỉ huỷ
+        Assert.False(SocialRules.CanEditAuthor(false, Guid.NewGuid(), author));
     }
-
-    // ---------------- Xoá mềm bài ở /social/facebook (TEST-214) ----------------
 
     [Theory]
     [InlineData(new[] { SocialTargetStatus.Published })]
-    [InlineData(new[] { SocialTargetStatus.Published, SocialTargetStatus.Failed })] // lỗi một phần
+    [InlineData(new[] { SocialTargetStatus.Published, SocialTargetStatus.Failed })]
     [InlineData(new[] { SocialTargetStatus.Failed })]
     [InlineData(new[] { SocialTargetStatus.Cancelled })]
     [InlineData(new[] { SocialTargetStatus.Published, SocialTargetStatus.Cancelled })]
@@ -397,8 +385,8 @@ public class SocialRulesTests
     {
         var author = Guid.NewGuid();
         Assert.True(SocialRules.CanDeletePost(false, author, author));
-        Assert.True(SocialRules.CanDeletePost(true, Guid.NewGuid(), author)); // HR / Quản trị viên (IsHr gồm admin)
-        Assert.False(SocialRules.CanDeletePost(false, Guid.NewGuid(), author)); // người giữ BM không phải tác giả → 403
+        Assert.True(SocialRules.CanDeletePost(true, Guid.NewGuid(), author));
+        Assert.False(SocialRules.CanDeletePost(false, Guid.NewGuid(), author));
     }
 
     [Fact]
@@ -408,17 +396,15 @@ public class SocialRulesTests
         Assert.False(SocialRules.CanViewDeletedPosts(false));
     }
 
-    // ---------------- Ẩn / hiện / xoá bài của Fanpage (TEST-211) ----------------
-
     [Fact]
     public void CanModeratePagePost_HolderHrAdminOnly()
     {
         var other = Guid.NewGuid();
-        Assert.True(SocialRules.CanModeratePagePost(true, null, SocialAccountStatus.Active, Emp)); // HR / Quản trị viên (IsHr gồm admin)
+        Assert.True(SocialRules.CanModeratePagePost(true, null, SocialAccountStatus.Active, Emp));
         Assert.True(SocialRules.CanModeratePagePost(true, null, SocialAccountStatus.Disabled, null));
-        Assert.True(SocialRules.CanModeratePagePost(false, Emp, SocialAccountStatus.Active, Emp)); // người đang giữ BM
-        Assert.False(SocialRules.CanModeratePagePost(false, Emp, SocialAccountStatus.Disabled, Emp)); // BM ngừng dùng: người giữ cũ không còn quyền
-        Assert.False(SocialRules.CanModeratePagePost(false, other, SocialAccountStatus.Active, Emp)); // người ngoài
+        Assert.True(SocialRules.CanModeratePagePost(false, Emp, SocialAccountStatus.Active, Emp));
+        Assert.False(SocialRules.CanModeratePagePost(false, Emp, SocialAccountStatus.Disabled, Emp));
+        Assert.False(SocialRules.CanModeratePagePost(false, other, SocialAccountStatus.Active, Emp));
         Assert.False(SocialRules.CanModeratePagePost(false, null, SocialAccountStatus.Active, null));
     }
 
@@ -448,7 +434,6 @@ public class SocialRulesTests
         Assert.DoesNotContain("pages_manage_posts", SocialRules.ModerationError(100, "Invalid parameter"));
         Assert.Contains("Invalid parameter", SocialRules.ModerationError(100, "Invalid parameter"));
     }
-    // ---------------- Bình luận + trả lời bình luận (TEST-212) ----------------
 
     [Fact]
     public void RequiredPermissions_IncludeManageEngagementForReplies() =>
@@ -476,10 +461,10 @@ public class SocialRulesTests
     {
         var at = new DateTimeOffset(2026, 11, 22, 3, 0, 0, TimeSpan.Zero);
         Assert.True(SocialRules.IsDuplicateReply("Cảm ơn", at, "Cảm ơn", at.AddSeconds(1)));
-        Assert.True(SocialRules.IsDuplicateReply("Cảm ơn", at, "  Cảm ơn \n", at.AddSeconds(29))); // khác khoảng trắng đầu / cuối vẫn trùng
-        Assert.False(SocialRules.IsDuplicateReply("Cảm ơn", at, "Cảm ơn", at.AddSeconds(30))); // hết 30 giây: gửi được
-        Assert.False(SocialRules.IsDuplicateReply("Cảm ơn", at, "Cảm ơn bạn", at.AddSeconds(5))); // nội dung khác: gửi được
-        Assert.False(SocialRules.IsDuplicateReply("cảm ơn", at, "Cảm ơn", at.AddSeconds(5))); // phân biệt hoa thường
+        Assert.True(SocialRules.IsDuplicateReply("Cảm ơn", at, "  Cảm ơn \n", at.AddSeconds(29)));
+        Assert.False(SocialRules.IsDuplicateReply("Cảm ơn", at, "Cảm ơn", at.AddSeconds(30)));
+        Assert.False(SocialRules.IsDuplicateReply("Cảm ơn", at, "Cảm ơn bạn", at.AddSeconds(5)));
+        Assert.False(SocialRules.IsDuplicateReply("cảm ơn", at, "Cảm ơn", at.AddSeconds(5)));
     }
 
     [Fact]
@@ -487,7 +472,7 @@ public class SocialRulesTests
     {
         var granted = new[] { P("pages_manage_engagement"), P("pages_show_list") };
         Assert.Null(SocialRules.CannotReply(true, true, false, SocialTokenStatus.Valid, granted));
-        Assert.Null(SocialRules.CannotReply(true, true, false, SocialTokenStatus.Valid, null)); // chưa lấy được danh sách quyền: cứ gửi
+        Assert.Null(SocialRules.CannotReply(true, true, false, SocialTokenStatus.Valid, null));
         Assert.Contains("pages_manage_engagement", SocialRules.CannotReply(true, true, false, SocialTokenStatus.Valid, [P("pages_show_list")]));
         Assert.Contains("pages_manage_engagement",
             SocialRules.CannotReply(true, true, false, SocialTokenStatus.Valid, [P("pages_manage_engagement", "declined")]));

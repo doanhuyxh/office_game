@@ -22,7 +22,6 @@ const range = (r: ILeaveRequest) =>
 
 const StatusBadge = ({ s }: { s: ILeaveRequest['status'] }) => <Badge tone={LEAVE_STATUS[s].tone}>{LEAVE_STATUS[s].label}</Badge>;
 
-/** Đơn nghỉ của tôi; đơn chờ duyệt có nút huỷ (huỷ qua luồng phê duyệt). */
 export function MyLeavesTable() {
   const pg = usePageState('my-leaves');
   const { data, isLoading } = useMyLeavesPage(pg.query);
@@ -63,7 +62,6 @@ export function MyLeavesTable() {
   );
 }
 
-/** Lịch nghỉ của team trong tháng (quản lý: bản thân + cấp dưới; HR: cả công ty). */
 export function TeamCalendar() {
   const [month, setMonth] = useState(currentMonthVn);
   const from = `${month}-01`;
@@ -97,7 +95,6 @@ export function TeamCalendar() {
   );
 }
 
-/** HR: số dư phép năm của mọi người + điều chỉnh tay. */
 const BALANCE_COLUMNS: ColumnDef[] = [
   { id: 'employee', label: 'Nhân viên', required: true }, { id: 'accrued', label: 'Tích luỹ năm nay' }, { id: 'carried', label: 'Chuyển từ năm trước' },
   { id: 'adjusted', label: 'Điều chỉnh' }, { id: 'used', label: 'Đã nghỉ' }, { id: 'pending', label: 'Chờ duyệt' }, { id: 'available', label: 'Còn lại' },

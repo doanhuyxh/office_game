@@ -26,14 +26,6 @@ import {
 } from './handler';
 import { presenceFailure, resultComment } from './task';
 
-/**
- * Job `follow` (TEST-180) — tin `column_entered`: việc bot đang THEO DÕI vừa vào cột "Đánh thức bot theo dõi". Runner không biết bot phải làm gì
- * ở cột đó (review, deploy, đăng bài…): agent tự đọc hướng dẫn chức vụ + workGuide; cột không phải bước của mình thì dừng, không bình luận.
- *
- * Hỏi lại OfficeHub (còn theo dõi, việc còn ở cột đánh thức) → nơi chạy + công cụ theo cấu hình agent ({@link toolsOf}) → phiên CLI → bình
- * luận chi phí CHỈ khi agent đã để lại dấu vết trên việc hoặc phiên lỗi ({@link actedOnTask}); phiên tự dừng thì chỉ gửi mức dùng AI.
- * Khoá riêng từng agent (`<mã NV>:<id việc>`) — không đụng job việc của người làm. Thay job review (TEST-167) + deploy (TEST-168).
- */
 export function followJobs(services: JobServices): JobHandler<WakeOf<'follow'>> {
   const { config, store, sessions } = services;
 
@@ -47,7 +39,6 @@ export function followJobs(services: JobServices): JobHandler<WakeOf<'follow'>> 
     let before = await s.hub.getTask(wake.task_id);
     let checked = checkFollow(before, wake, s.employeeId!);
     if (!checked.ok) return skipJob(store, job, checked.reason);
-    // TEST-200: nơi chạy + công cụ theo DỰ ÁN của việc; dự án chưa gắn repo trên máy này → bỏ (lúc nhận tin đã lọc, đây là lần kiểm tra lại).
     const place = workspaceFor(s.cfg, job.project_id);
     if (!place) return skipJob(store, job, noWorkspaceReason(s.cfg, job));
     const tools = toolsOf(place.workspace);
@@ -63,26 +54,19 @@ export function followJobs(services: JobServices): JobHandler<WakeOf<'follow'>> 
 
     const git = services.gitFor(s.cfg, place);
     let cwd: string;
-    /** Mode review: ref đã checkout ở thư mục review (prompt ghi cho agent). */
     let reviewAt: string | undefined;
     const review = place.workspace.mode === 'review';
-    // Dự án nhiều repo (TEST-271): worktree chỉ đọc cho MỌI repo dưới FOLLOW-<việc>/, CLI chạy ở thư mục cha; hook chặn push từng repo.
     const multi = multiRepo(place);
     if (tools === 'repo') {
       const repos = place.repos.map((r) => r.path);
       for (const repo of repos)
         for (const warning of await installHooks(git, repo, repoBaseBranches(config, repo)))
           log('warn', warning, { agent: job.agent, task: job.label });
-      // TEST-225: người làm đổi cột trong phiên, runner của họ push sau phiên → chờ commit ghi trong bình luận có trên origin
-      // (nhiều repo: có ở origin của bất kỳ repo nào là đủ).
       if (await awaitCommits(s, job, git, repos, before, signal)) {
-        // Đã chờ → việc có thể đã sang cột khác / agent bị bỏ theo dõi: hỏi lại như lúc bắt đầu.
         before = await s.hub.getTask(wake.task_id);
         checked = checkFollow(before, wake, s.employeeId!);
         if (!checked.ok) return skipJob(store, job, checked.reason);
       }
-      // Mode review: một thư mục cho mọi việc → dọn sạch + checkout commit mới nhất trong bình luận. Không chạy chồng: mỗi agent chỉ một job
-      // `running` một lúc (`store.claimNext`) và cấu hình cấm agent / dự án khác dùng chung repo của workspace review.
       try {
         if (review) {
           const hashes = commitRefs(before, s.employeeName);
@@ -124,7 +108,6 @@ export function followJobs(services: JobServices): JobHandler<WakeOf<'follow'>> 
         reviewAt,
       }),
       resume,
-      // repo: chỉ đọc (hook chặn mọi push); none không shell: chỉ tool MCP
       readOnly: tools === 'repo',
       noBuiltinTools: tools === 'mcp',
       presence: true,
@@ -138,15 +121,9 @@ export function followJobs(services: JobServices): JobHandler<WakeOf<'follow'>> 
       await s.hub.comment(wake.task_id, resultComment(job, out, undefined, note, ok, s.cfg.executor.model));
     else log('info', 'agent không có bước ở cột này — không bình luận chi phí', { job: job.id, task: job.label });
     sessions.finish(s, job, out, { note });
-    // Việc vào cột đánh thức khác giữa phiên (tin mới → `rerun`) → hỏi lại và chạy thêm một lượt.
     if (store.getJob(job.id)?.rerun) await services.accept(s, { kind: 'follow', ...wake });
   }
 
-  /**
-   * Chờ các commit ghi trong bình luận của việc ({@link commitRefs}) có trên origin: fetch lại theo nhịp, tới trần thì thôi (người làm chưa push
-   * được, hoặc chuỗi đó không phải commit) — bước theo dõi vẫn chạy và agent báo theo hướng dẫn. Trả true nếu đã phải chờ.
-   * Fetch lỗi → không chờ (khâu tạo worktree ngay sau sẽ báo lỗi đó lên việc). Runner dừng lúc đang chờ → {@link RunnerStopped}.
-   */
   async function awaitCommits(
     s: AgentState,
     job: Job,
@@ -189,7 +166,6 @@ export function followJobs(services: JobServices): JobHandler<WakeOf<'follow'>> 
     return waited;
   }
 
-  /** Agent có để lại bình luận / thao tác mới trên việc không (lỗi đọc → coi như có). */
   async function acted(s: AgentState, before: TaskDetail | undefined, taskId: string): Promise<boolean> {
     try {
       return actedOnTask(before, await s.hub.getTask(taskId), s.employeeName);
@@ -214,7 +190,6 @@ export function followJobs(services: JobServices): JobHandler<WakeOf<'follow'>> 
     async admit(s, wake) {
       const checked = checkFollow(await s.hub.getTask(wake.task_id), wake, s.employeeId!);
       if (!checked.ok) return checked;
-      // TEST-200: dự án chưa gắn repo trên máy này → không xếp hàng (bot theo dõi không bình luận lên việc không có bước của mình).
       if (!workspaceFor(s.cfg, wake.project_id))
         return {
           ok: false,
@@ -240,7 +215,6 @@ export function followJobs(services: JobServices): JobHandler<WakeOf<'follow'>> 
   };
 }
 
-/** Ngủ `ms`; runner dừng (signal) → ném {@link RunnerStopped} ngay để job về hàng đợi. */
 function pause(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return reject(new RunnerStopped());
@@ -256,12 +230,6 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/**
- * Công cụ của phiên follow theo `workspace` của agent cho dự án của việc (không theo loại việc — loại việc nằm ở hướng dẫn):
- * worktree → repo chỉ đọc ở worktree tạm (review code…); review → repo chỉ đọc ở thư mục review riêng (dùng lại cho mọi việc);
- * none + builtin_tools → shell, không repo (deploy…); none → chỉ tool MCP (nghiệp vụ).
- * in_place → undefined: workspace thật của máy, không cho phiên của việc người khác chạy trong đó.
- */
 export function toolsOf(w: Pick<WorkspaceConfig, 'mode' | 'builtinTools'>): FollowTools | undefined {
   if (w.mode === 'worktree' || w.mode === 'review') return 'repo';
   if (w.mode === 'none') return w.builtinTools ? 'shell' : 'mcp';

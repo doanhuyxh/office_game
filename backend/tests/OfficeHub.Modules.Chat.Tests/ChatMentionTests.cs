@@ -2,7 +2,6 @@ using OfficeHub.Modules.Chat.Domain;
 
 namespace OfficeHub.Modules.Chat.Tests;
 
-/// <summary>@nhắc trong tin nhắn (TEST-70).</summary>
 public class ChatMentionTests
 {
     private static readonly Guid Me = Guid.Parse("11111111-1111-1111-1111-111111111111");

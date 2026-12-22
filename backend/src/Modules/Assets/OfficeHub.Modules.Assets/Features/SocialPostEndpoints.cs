@@ -12,11 +12,6 @@ using OfficeHub.Modules.Assets.Infrastructure;
 
 namespace OfficeHub.Modules.Assets.Features;
 
-/// <summary>
-/// Đăng bài lên Fanpage: HR đăng lên mọi trang; nhân viên chỉ lên trang thuộc BM đang được giao cho mình. Ảnh / video tải thẳng lên S3
-/// (<c>assets/social/</c>), Facebook tự tải về qua link có hạn. Đăng ngay hoặc hẹn giờ — job nền gửi đi (<see cref="SocialPublishJob"/>).
-/// Không mở cho token AI (route không có trong danh sách cho phép của <c>AccessTokenAuth</c>).
-/// </summary>
 internal static class SocialPostEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -41,7 +36,6 @@ internal static class SocialPostEndpoints
     private static ProblemHttpResult NoAccount(Viewer me) =>
         Forbidden(me.IsHr ? "Chưa có Business Manager nào đang dùng" : "Bạn chưa được giao Business Manager nào");
 
-    /// <summary>Id các BM người xem được đăng (HR: mọi BM đang dùng; nhân viên: BM đang giữ).</summary>
     private static async Task<List<Guid>> PostableAccountIdsAsync(Viewer me, AssetsDbContext db, CancellationToken ct)
     {
         var q = SocialAccountEndpoints.Facebook(db).AsNoTracking().Where(a => a.Status == SocialAccountStatus.Active);
@@ -54,7 +48,6 @@ internal static class SocialPostEndpoints
         return await q.Select(a => a.Id).ToListAsync(ct);
     }
 
-    /// <summary>Trang thuộc BM người xem đang giữ (không tính quyền HR) — để xem / quản lý bài người khác đăng lên trang của mình.</summary>
     private static async Task<HashSet<Guid>> HeldPageIdsAsync(Viewer me, AssetsDbContext db, CancellationToken ct)
     {
         if (me.Employee is null) return [];
@@ -78,8 +71,6 @@ internal static class SocialPostEndpoints
         return TypedResults.Ok(rows.Select(r => SocialAccountEndpoints.ToDto(r.p, r.Name)).ToList());
     }
 
-    // ---------------- Ảnh / video ----------------
-
     private static async Task<Results<Ok<SocialMediaUploadDto>, ValidationProblem, ProblemHttpResult>> CreateMediaAsync(SocialMediaUploadRequest r,
         ClaimsPrincipal user, AssetsDbContext db, AssetAccess access, IFileStorage files, AssetClock clock, CancellationToken ct)
     {
@@ -90,7 +81,6 @@ internal static class SocialPostEndpoints
         if (name.Length == 0) err = "Thiếu tên tệp";
         if (err is not null) return new Validation().Add(err.Contains("tối đa") || err == "Tệp rỗng" ? "size" : "fileName", err).Problem();
         var now = clock.Now;
-        // Link bỏ dở / tệp không gắn bài: job SocialMediaCleanupJob dọn mỗi ngày, xoá cả tệp S3 (TEST-209)
         var m = new SocialMedia { Kind = kind, FileName = name, ContentType = contentType, Size = r.Size, CreatedAt = now, CreatedByUserId = me.UserId, FileKey = "" };
         m.FileKey = SocialRules.MediaKey(now, m.Id, name);
         db.SocialMedia.Add(m);
@@ -101,14 +91,12 @@ internal static class SocialPostEndpoints
 
     private static SocialMediaDto ToDto(SocialMedia m) => new(m.Id, m.Kind, m.FileName, m.ContentType, m.Size);
 
-    /// <summary>Trình duyệt đã PUT xong → kiểm tra trên S3 (có thật, đúng giới hạn). Chỉ người xin link.</summary>
     private static async Task<Results<Ok<SocialMediaDto>, NotFound, ValidationProblem, ProblemHttpResult>> ConfirmMediaAsync(Guid id, ClaimsPrincipal user,
         AssetsDbContext db, IFileStorage files, CancellationToken ct)
     {
         var m = await db.SocialMedia.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (m is null || m.CreatedByUserId != user.GetUserId()) return TypedResults.NotFound();
         if (m.Ready) return TypedResults.Ok(ToDto(m));
-        // TEST-13: chép key tạm → key chính rồi kiểm cỡ + chữ ký trên bản đã chép (link PUT còn hạn không thay được file đã xác nhận)
         var check = await files.PromoteUploadAsync(m.FileKey, m.FileName, ct);
         if (check.Error is { } bad)
         {
@@ -138,7 +126,6 @@ internal static class SocialPostEndpoints
         var m = await db.SocialMedia.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.Ready, ct);
         if (m is null) return TypedResults.NotFound();
         var me = await access.ViewerAsync(user, ct);
-        // Bài đã xoá khỏi danh sách (TEST-214): chỉ HR / Quản trị viên còn mở được ảnh / video
         if (!SocialRules.CanViewDeletedPosts(me.IsHr) && m.PostId is { } postId
             && await db.SocialPosts.AnyAsync(x => x.Id == postId && x.DeletedAt != null, ct)) return TypedResults.NotFound();
         if (m.CreatedByUserId != me.UserId && !me.IsHr)
@@ -150,8 +137,6 @@ internal static class SocialPostEndpoints
         return TypedResults.Ok(new FileUrlDto(await files.GetDownloadUrlAsync(m.FileKey, m.FileName, true, TimeSpan.FromMinutes(10))));
     }
 
-    // ---------------- Bài đăng ----------------
-
     private static async Task<List<SocialPostDto>> ToDtosAsync(IReadOnlyList<SocialPost> posts, Viewer me, AssetsDbContext db, CancellationToken ct)
     {
         var ids = posts.Select(p => p.Id).ToList();
@@ -161,7 +146,6 @@ internal static class SocialPostEndpoints
         var media = await db.SocialMedia.AsNoTracking().Where(m => m.PostId != null && ids.Contains(m.PostId.Value) && m.Ready).OrderBy(m => m.SortOrder)
             .ToListAsync(ct);
         var targetIds = targets.Select(t => t.Id).ToList();
-        // Bài đăng từ OfficeHub đã bị xoá trên Facebook (TEST-211)
         var deleted = (await db.SocialPagePosts.AsNoTracking()
             .Where(x => x.PostTargetId != null && targetIds.Contains(x.PostTargetId.Value) && x.DeletedAt != null)
             .Select(x => new { x.PostTargetId, x.DeletedAt }).ToListAsync(ct))
@@ -174,7 +158,7 @@ internal static class SocialPostEndpoints
         return [.. posts.Select(p =>
         {
             var ts = targets.Where(t => t.PostId == p.Id).OrderBy(t => pages.GetValueOrDefault(t.PageId)?.Name).ToList();
-            var live = p.DeletedAt is null; // bài đã xoá: chỉ đọc, không nút thao tác (TEST-214)
+            var live = p.DeletedAt is null;
             var manage = live && (me.IsHr || p.AuthorUserId == me.UserId || ts.Any(t => held.Contains(t.PageId)));
             var canEdit = live && SocialRules.CanEditAuthor(me.IsHr, me.UserId, p.AuthorUserId)
                 && SocialRules.CannotEditPost([.. ts.Select(t => (t.Status, t.Attempts))]) is null;
@@ -194,10 +178,6 @@ internal static class SocialPostEndpoints
         })];
     }
 
-    /// <summary>
-    /// HR: mọi bài; nhân viên: bài mình đăng + bài lên trang thuộc BM mình đang giữ. Bài đã xoá (TEST-214) bị bỏ trừ khi
-    /// <paramref name="includeDeleted"/> (xem: chỉ HR; thao tác: để trả 409 thay vì 404 cho người từng thấy bài).
-    /// </summary>
     private static async Task<IQueryable<SocialPost>> VisibleAsync(Viewer me, AssetsDbContext db, CancellationToken ct, bool includeDeleted = false)
     {
         var q = db.SocialPosts.AsNoTracking();
@@ -208,7 +188,6 @@ internal static class SocialPostEndpoints
         return q.Where(p => p.AuthorUserId == uid || db.SocialTargets.Any(t => t.PostId == p.Id && held.Contains(t.PageId)));
     }
 
-    /// <summary>Mặc định bỏ bài đã xoá; <c>deleted=true</c> → chỉ bài đã xoá, mới xoá trước (HR / Quản trị viên, người khác 403).</summary>
     private static async Task<Results<Ok<PagedResult<SocialPostDto>>, ProblemHttpResult>> ListAsync(int? page, int? pageSize, bool? deleted,
         ClaimsPrincipal user, AssetsDbContext db, AssetAccess access, CancellationToken ct)
     {
@@ -225,7 +204,6 @@ internal static class SocialPostEndpoints
         return TypedResults.Ok(rows.With(await ToDtosAsync(rows.Items, me, db, ct)));
     }
 
-    /// <summary>Số đếm cho bộ lọc "Bài đăng / Đã xoá (N)" — chỉ HR / Quản trị viên (người khác 403).</summary>
     private static async Task<Results<Ok<SocialPostCountsDto>, ProblemHttpResult>> CountsAsync(ClaimsPrincipal user, AssetsDbContext db,
         AssetAccess access, CancellationToken ct)
     {
@@ -288,12 +266,6 @@ internal static class SocialPostEndpoints
         return TypedResults.Ok((await ToDtosAsync([post], me, db, ct))[0]);
     }
 
-    /// <summary>
-    /// Sửa bài đã hẹn còn chờ (TEST-208): nội dung, link, ảnh / video (thêm / bỏ / đổi thứ tự), trang đích, giờ hẹn hoặc chuyển sang đăng ngay.
-    /// Chỉ người đăng + HR (người giữ BM chỉ huỷ được). Chạy trong một transaction, khoá mọi dòng đích của bài (<c>FOR UPDATE</c>) rồi mới kiểm tra
-    /// <see cref="SocialRules.CannotEditPost"/>: job đã nhận một đích trước → 409; sửa giữ khoá trước → job chờ commit rồi đăng nội dung mới
-    /// (điều kiện nhận đích của <see cref="SocialService.PublishTargetAsync"/> đánh giá lại trên dòng đã sửa).
-    /// </summary>
     private static async Task<Results<Ok<SocialPostDto>, ValidationProblem, ProblemHttpResult>> UpdateAsync(Guid id, SocialPostRequest r,
         ClaimsPrincipal user, AssetsDbContext db, AssetAccess access, AssetClock clock, SocialPublishSignal signal, IFileStorage files,
         CancellationToken ct)
@@ -307,7 +279,6 @@ internal static class SocialPostEndpoints
         SocialPost post;
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
-            // Khoá các đích trước mọi kiểm tra: job đăng nhận đích bằng UPDATE có điều kiện nên phải chờ transaction này.
             var targets = await db.SocialTargets
                 .FromSqlInterpolated($"SELECT * FROM assets.social_post_targets WHERE \"PostId\" = {id} FOR UPDATE").ToListAsync(ct);
             post = await db.SocialPosts.FirstAsync(x => x.Id == id, ct);
@@ -345,7 +316,7 @@ internal static class SocialPostEndpoints
             post.EditedByName = me.Name;
             var due = r.ScheduledAt ?? now;
             foreach (var t in targets.Where(t => t.Status == SocialTargetStatus.Pending && !pageIds.Contains(t.PageId)))
-                db.SocialTargets.Remove(t); // trang bị bỏ: đích chưa từng chạy → xoá dòng
+                db.SocialTargets.Remove(t);
             foreach (var pid in pageIds)
             {
                 var t = targets.FirstOrDefault(x => x.PageId == pid && x.Status == SocialTargetStatus.Pending)
@@ -355,7 +326,7 @@ internal static class SocialPostEndpoints
                     db.SocialTargets.Add(new SocialPostTarget { PostId = id, PageId = pid, Status = SocialTargetStatus.Pending, DueAt = due });
                     continue;
                 }
-                t.Status = SocialTargetStatus.Pending; // trang đã huỷ được chọn lại → chờ đăng lại từ đầu
+                t.Status = SocialTargetStatus.Pending;
                 t.DueAt = due;
                 t.Attempts = 0;
                 t.Error = null;
@@ -375,22 +346,15 @@ internal static class SocialPostEndpoints
             await tx.CommitAsync(ct);
         }
 
-        // Tệp bị bỏ: xoá trên S3 sau khi commit (transaction lỗi thì tệp vẫn còn cho bài cũ)
         foreach (var key in dropKeys)
         {
             try { await files.DeleteAsync(key, CancellationToken.None); }
-            catch (Exception) { /* tệp mồ côi trên S3 không ảnh hưởng bài; không làm hỏng lần sửa đã commit */ }
+            catch (Exception) { }
         }
         if (r.ScheduledAt is null) signal.Poke();
         return TypedResults.Ok((await ToDtosAsync([post], me, db, ct))[0]);
     }
 
-    /// <summary>
-    /// Xoá mềm bài khỏi danh sách OfficeHub (TEST-214): chỉ đánh dấu <c>DeletedAt</c> / <c>DeletedByName</c> — không xoá dòng, đích, ảnh / video
-    /// trên S3, không gọi Facebook. Người đăng + HR / Quản trị viên (người giữ BM khác 403, không xem được bài 404). Còn đích Chờ / Đang đăng
-    /// → 409 (<see cref="SocialRules.CannotDeletePost"/>); bài đã xoá → 200 không đổi. Khoá các đích (<c>FOR UPDATE</c>) để không chen với job
-    /// nhận đích / đăng lại.
-    /// </summary>
     private static async Task<Results<Ok<SocialPostDto>, ProblemHttpResult>> DeleteAsync(Guid id, ClaimsPrincipal user, AssetsDbContext db,
         AssetAccess access, AssetClock clock, CancellationToken ct)
     {
@@ -416,11 +380,6 @@ internal static class SocialPostEndpoints
         return TypedResults.Ok((await ToDtosAsync([post], me, db, ct))[0]);
     }
 
-    /// <summary>
-    /// Huỷ các trang chưa đăng (Chờ). HR, người đăng, người giữ BM của trang. Một câu UPDATE có điều kiện <c>Status = Pending</c> (TEST-209) như
-    /// lúc job nhận đích: đích job vừa nhận (Đang đăng) không bị ghi đè thành "Đã huỷ" — trả số trang huỷ được + số trang đang đăng (không huỷ được).
-    /// Không huỷ được trang nào → 409 (nói rõ nếu còn trang đang đăng).
-    /// </summary>
     private static async Task<Results<Ok<SocialCancelResultDto>, ProblemHttpResult>> CancelAsync(Guid id, ClaimsPrincipal user, AssetsDbContext db,
         AssetAccess access, AssetClock clock, CancellationToken ct)
     {
@@ -441,7 +400,6 @@ internal static class SocialPostEndpoints
         return TypedResults.Ok(new SocialCancelResultDto((await ToDtosAsync([post], me, db, ct))[0], cancelled, publishing));
     }
 
-    /// <summary>Đăng lại một trang bị lỗi (ngay). Người còn quyền đăng lên trang đó (HR / người đang giữ BM).</summary>
     private static async Task<Results<Ok<SocialPostDto>, ProblemHttpResult>> RetryAsync(Guid id, ClaimsPrincipal user, AssetsDbContext db,
         AssetAccess access, AssetClock clock, SocialPublishSignal signal, CancellationToken ct)
     {
@@ -453,7 +411,6 @@ internal static class SocialPostEndpoints
         var accountIds = await PostableAccountIdsAsync(me, db, ct);
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
-            // Khoá các đích của bài như khi xoá (TEST-214): xoá và đăng lại không chen nhau → không có bài đã xoá mà còn đích chờ.
             var targets = await db.SocialTargets
                 .FromSqlInterpolated($"SELECT * FROM assets.social_post_targets WHERE \"PostId\" = {post.Id} FOR UPDATE").ToListAsync(ct);
             if (await db.SocialPosts.AnyAsync(x => x.Id == post.Id && x.DeletedAt != null, ct)) return Problems.Conflict(SocialRules.PostDeletedReason);

@@ -21,7 +21,6 @@ import { AttachmentButton } from '../attachment-button';
 import { AttachmentsDialog } from '../attachments-dialog';
 import { EntryFormDialog } from '../entry-form-dialog';
 
-/** Sổ thu chi (quyền Xem). Người có quyền Ghi sổ: ghi mới + huỷ (kèm lý do; kỳ đã khoá thì không huỷ được) + chứng từ. Xuất Excel theo khoảng ngày / quỹ đang lọc. */
 export function EntriesTab({ creating, onCreatedClose }: { creating: boolean; onCreatedClose: () => void }) {
   const perms = useFinancePerms();
   const accounts = useAccounts().data ?? [];

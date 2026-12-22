@@ -4,7 +4,6 @@ using OfficeHub.Mcp.Infrastructure;
 
 namespace OfficeHub.Mcp.Tests;
 
-/// <summary>Dòng "bot đang làm gì" trong văn phòng 3D = tiêu đề tool + đối tượng.</summary>
 public class BotPresenceReporterTests
 {
     private static Dictionary<string, JsonElement> Args(string key, string value) =>
@@ -64,7 +63,7 @@ public class BotPresenceReporterTests
     [InlineData("crashed", false)]
     [InlineData(null, false)]
     public void Presence_state_accepts_working_idle_error_only(string? state, bool ok) =>
-        Assert.Equal(ok, BotPresenceReporter.IsPresenceState(state)); // false → endpoint trả 400
+        Assert.Equal(ok, BotPresenceReporter.IsPresenceState(state));
 
     [Fact]
     public void Error_report_is_not_busy_and_carries_one_line_clipped_error()
@@ -77,7 +76,7 @@ public class BotPresenceReporterTests
         Assert.Null(task);
         Assert.NotNull(error);
         Assert.DoesNotContain(error.Text, c => char.IsControl(c));
-        Assert.Equal(BotWork.MaxError + 1, error.Text.Length); // 40 ký tự + "…"
+        Assert.Equal(BotWork.MaxError + 1, error.Text.Length);
         Assert.StartsWith("Hết hạn token [31m x", error.Text);
         Assert.EndsWith("…", error.Text);
         Assert.Equal("WEB-12 · Sửa form đăng nhập", error.Task);

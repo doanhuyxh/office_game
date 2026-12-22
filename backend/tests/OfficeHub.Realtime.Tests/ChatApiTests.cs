@@ -8,7 +8,6 @@ using OfficeHub.Realtime.Chat;
 
 namespace OfficeHub.Realtime.Tests;
 
-/// <summary>ChatApi: gọi Api bằng cookie người dùng, báo vào phòng bằng khoá nội bộ, đổi lỗi Api thành câu tiếng Việt.</summary>
 public class ChatApiTests
 {
     private const string Key = "0123456789abcdef0123456789abcdef";

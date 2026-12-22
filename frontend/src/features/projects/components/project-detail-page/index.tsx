@@ -34,11 +34,6 @@ import { TaskBoard } from '../task-board';
 import { WorkflowSummary } from '../workflow-summary';
 import { WorkGuideToc } from '../work-guide-toc';
 
-/**
- * Một tab của trang dự án. Nền sáng (dạng thẻ): đang chọn → nền `muted` + viền, che vạch dưới để nối liền nội dung; số đếm nhãn tròn đảo màu.
- * Nền tối (TEST-193, thiết kế `may-tinh-toi-v2-review`): không viền, không bo góc — tab đang chọn gạch chân `primary` sát đáy, nền chỉ nhỉnh hơn nền trang
- * (`muted/40`); số đếm nhãn nền tối (`background`) chữ `primary`. Mọi tab nền tối có `border-b-2` trong suốt để chiều cao không nhảy.
- */
 function ProjectTab({ value, count, children }: { value: string; count?: number | string; children: ReactNode }) {
   return (
     <TabsTrigger value={value} className={cn('group/tab h-auto flex-none gap-2 rounded-b-none rounded-t-lg border border-b-0 border-transparent px-3 py-2',
@@ -53,20 +48,15 @@ function ProjectTab({ value, count, children }: { value: string; count?: number 
   );
 }
 
-/** Đổi tab → bỏ `?page=` (trang sổ tay đang mở, chỉ có nghĩa ở tab Sổ tay). */
 const WIKI_TAB_OPTS = { reset: ['page'] } as const;
 
-/** Tiền tố id tiêu đề hướng dẫn (mục lục cuộn tới). */
 const GUIDE_HEADING_PREFIX = 'guide';
 
-/** Query của dự án đang xem: mọi key `projectKeys.*` chứa id dự án (detail, tasks, effort, financials, installments, changeRequests, appendix)
- *  + hộp thoại việc đang mở (`projectKeys.task` / `comments` — key theo id việc, chỉ lấy query đang có người dùng). */
 const projectQueryFilter = (projectId: string) => ({
   predicate: (q: Query) => q.queryKey[0] === 'projects'
     && (q.queryKey.includes(projectId) || ((q.queryKey[1] === 'task' || q.queryKey[1] === 'comments') && q.getObserversCount() > 0)),
 });
 
-/** /projects/$projectId: Công việc · Tổng quan (mô tả Markdown + thông tin nhanh) · Hướng dẫn làm việc · Sổ tay (wiki, `?tab=wiki&page=`) · Mốc nghiệm thu · Thay đổi (CR) · Thành viên · Ngày công / Tài chính (theo myAccess) · Phụ lục (phòng ban, thành viên, quyền hạn). */
 export function ProjectDetailPage() {
   const { projectId } = useParams({ strict: false }) as { projectId: string };
   const { data: d, isLoading, error } = useProject(projectId);
@@ -78,23 +68,16 @@ export function ProjectDetailPage() {
   const canFinance = access.includes('finance') && finance.view;
   const [tab, setTab] = useTabParam('tasks', ['tasks', 'overview', 'guide', 'wiki', 'milestones', 'changes', 'members', 'appendix', ...(canEffort ? ['effort'] : []), ...(canFinance ? ['finance'] : [])], WIKI_TAB_OPTS);
   const [editing, setEditing] = useState(false);
-  // TEST-241: tải danh sách việc CÙNG LÚC với chi tiết dự án (projectId có sẵn từ URL, tab đọc từ URL) thay vì đợi chi tiết xong mới dựng TaskBoard rồi mới gọi —
-  // bỏ thác nước 2 request nối tiếp. TaskBoard dùng lại cùng query (cache), không gọi lại. Chỉ bật ở tab Công việc (hoặc link ?task=): tab khác không giữ
-  // query việc "đang dùng" → hoạt động mới (ProjectLiveUpdates) không tải lại cả danh sách việc khi đang xem sổ tay / mốc…
   const openTask = (useSearch({ strict: false }) as { task?: string }).task;
   useTasks(projectId, tab === 'tasks' || !!openTask);
-  // "Làm mới" (TEST-150): đánh dấu cũ mọi query của dự án → query đang mở tải lại, query khác chỉ bị đánh dấu (không gọi API thừa).
-  // Tab / bộ lọc / vị trí cuộn giữ nguyên vì không remount.
   const qc = useQueryClient();
   const reloading = useIsFetching(projectQueryFilter(projectId)) > 0;
-  // Link chuông ?task=… (TEST-66) → luôn ở tab Công việc để hộp thoại việc mở được
   useEffect(() => { if (openTask && tab !== 'tasks') setTab('tasks'); }, [openTask, tab, setTab]);
   if (isLoading) return <Spinner />;
   if (error || !d) return <div className="grid gap-2"><p className="text-sm text-destructive">{errorMessage(error, 'Không tìm thấy dự án')}</p><Link to={PATHS.projects} className="text-sm underline">← Danh sách dự án</Link></div>;
   const p = d.project;
   const summary = markdownSummary(p.description);
   const guideHeadings = markdownHeadings(d.workGuide);
-  // TEST-186: hướng dẫn riêng từng cột — dưới hướng dẫn chung, có trong mục lục
   const colToc = guidedColumns(d.columns).map((c) => ({ id: columnGuideId(c.id), text: `Trạng thái: ${c.name}`, color: c.color }));
   const tocCount = guideHeadings.length + colToc.length;
   return (
@@ -118,8 +101,6 @@ export function ProjectDetailPage() {
         </div>
       </div>
       <Tabs value={openTask ? 'tasks' : tab} onValueChange={setTab}>
-        {/* TEST-192 (thiết kế TEST-191 bản 2): nền sáng tab dạng thẻ — vạch dưới cả hàng, tab đang chọn nền `muted` có viền, nối liền khung công cụ của tab Công việc.
-            TEST-193: nền tối tab đang chọn gạch chân `primary`, "Làm mới" nút nhỏ có viền + nền nhẹ. */}
         <div className="relative flex items-end gap-2 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-border" data-testid="project-tabs">
           <TabsList className="relative z-10 min-w-0 flex-1 items-end gap-0.5 rounded-none bg-transparent p-0 group-data-[orientation=horizontal]/tabs:h-auto">
             <ProjectTab value="tasks" count={p.tasks.open}>Công việc</ProjectTab>
@@ -140,7 +121,6 @@ export function ProjectDetailPage() {
         <TabsContent value="tasks" className="-mt-2"><TaskBoard d={d} myEmployeeId={myEmployeeId} /></TabsContent>
         <TabsContent value="overview" className="mt-4"><ProjectOverview d={d} onTab={setTab} onEdit={() => setEditing(true)} canEffort={canEffort} /></TabsContent>
         <TabsContent value="guide" className="mt-4">
-          {/* TEST-183: 2 cột từ @4xl — trái nội dung, phải (dính khi cuộn) quy trình + mục lục; hẹp → 1 cột, mục lục thu gọn */}
           <div className="grid max-w-352 items-start gap-4 @4xl/content:grid-cols-[minmax(0,1fr)_16rem] @4xl/content:gap-6 @6xl/content:grid-cols-[minmax(0,1fr)_18rem]" data-testid="work-guide">
             <aside className="grid gap-4 rounded-lg border p-4 @4xl/content:sticky @4xl/content:top-20 @4xl/content:col-start-2 @4xl/content:row-start-1 @4xl/content:max-h-[calc(100dvh-6rem)] @4xl/content:overflow-y-auto">
               <WorkflowSummary columns={d.columns} sequential={p.sequential} />

@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { BrandLogo, BrandName } from '@/features/branding';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/common/card';
 
-/** Khung các màn đăng nhập / đặt mật khẩu: logo + thẻ ở giữa trang (bố cục theo shadcn-admin). */
 export function AuthShell({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
     <div className="grid min-h-svh items-center justify-center px-4">

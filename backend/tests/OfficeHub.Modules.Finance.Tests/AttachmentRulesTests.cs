@@ -6,7 +6,7 @@ public class AttachmentRulesTests
 {
     [Theory]
     [InlineData("hoa-don.pdf", 1000, true)]
-    [InlineData("HOADON.XML", 1000, true)]   // hoá đơn điện tử
+    [InlineData("HOADON.XML", 1000, true)]
     [InlineData("anh chup.JPG", 1000, true)]
     [InlineData("virus.exe", 1000, false)]
     [InlineData("khong-duoi", 1000, false)]

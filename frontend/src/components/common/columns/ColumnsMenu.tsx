@@ -5,7 +5,6 @@ import {
 } from '@/components/common/dropdown-menu';
 import type { ColumnState } from './useColumns';
 
-/** Nút "Cột": tick chọn cột hiển thị của bảng (menu không đóng khi tick). Đặt ở hàng công cụ của bảng, căn phải. */
 export function ColumnsMenu({ state, className }: { state: ColumnState; className?: string }) {
   const optional = state.columns.filter((c) => !c.required);
   return (

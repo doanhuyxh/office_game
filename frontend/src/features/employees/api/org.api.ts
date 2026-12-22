@@ -35,9 +35,7 @@ const employeeParams = (f: IEmployeeFilter) => {
 };
 
 export const employeesApi = {
-  /** Cả danh sách (chọn nhân viên trong form, sơ đồ tổ chức). */
   list: (f: IEmployeeFilter = {}) => http<IEmployee[]>(`/api/org/employees?${employeeParams(f)}`),
-  /** Một trang (danh bạ) — BE lọc + cắt trang. */
   listPage: (f: IEmployeeFilter, q: IPageQuery) => http<IPaged<IEmployee>>(`/api/org/employees?${employeeParams(f)}&${pageQs(q)}`),
   get: (id: string) => http<IEmployeeDetail>(`/api/org/employees/${id}`),
   me: () => http<IEmployeeDetail>('/api/org/employees/me'),
@@ -46,24 +44,17 @@ export const employeesApi = {
   update: (id: string, body: IUpsertEmployee) => put<IEmployeeDetail>(`/api/org/employees/${id}`, body),
   resign: (id: string, leftAt: string) => httpPost<void>(`/api/org/employees/${id}/resign`, { leftAt }),
   reactivate: (id: string) => httpPost<void>(`/api/org/employees/${id}/reactivate`),
-  // Thao tác hàng loạt (HR)
   bulkUpdate: (body: IBulkUpdateEmployees) => httpPost<{ affected: number }>('/api/org/employees/bulk/update', body),
   bulkResign: (ids: string[], leftAt: string) => httpPost<{ affected: number }>('/api/org/employees/bulk/resign', { ids, leftAt }),
-  /** Excel: theo danh sách id đã chọn, hoặc (không truyền ids) mọi người khớp bộ lọc. */
   exportUrl: (sel: { ids: string[] } | { filter: IEmployeeFilter }) =>
     `/api/org/employees/export?${'ids' in sel ? `ids=${sel.ids.join(',')}` : employeeParams(sel.filter)}`,
-  // Tài khoản đăng nhập
   createAccount: (id: string, mode: AccountMode, roles: string[], userName?: string) =>
     httpPost<IAccountCreated>(`/api/org/employees/${id}/account`, { mode, roles, userName: userName || null }),
   resendInvite: (id: string) => httpPost<void>(`/api/org/employees/${id}/account/resend-invite`),
   resetPassword: (id: string) => httpPost<{ tempPassword: string }>(`/api/org/employees/${id}/account/reset-password`),
-  /** Nhân viên mất điện thoại: tắt 2FA + đăng xuất mọi phiên (admin / HR sẽ bị buộc bật lại). */
   resetTwoFactor: (id: string) => httpPost<void>(`/api/org/employees/${id}/account/reset-2fa`),
-  /** Đánh dấu tài khoản do bot / agent AI vận hành → bot hiện trong văn phòng 3D khi gọi MCP (không đổi quyền). */
   setBot: (id: string, isBot: boolean) => put<void>(`/api/org/employees/${id}/account/bot`, { isBot }),
-  /** Chỉ admin; trống = xoá. */
   setRoles: (id: string, roles: string[]) => put<void>(`/api/org/employees/${id}/account/roles`, { roles }),
-  // Nhập từ Excel (HR)
   importTemplateUrl: '/api/org/employees/import-template',
   importPreview: (file: File) => uploadForm<IImportPreview>('/api/org/employees/import/preview', file),
   importCommit: (file: File) => uploadForm<IImportResult>('/api/org/employees/import', file),
@@ -90,7 +81,6 @@ export const positionsApi = {
   myFinance: () => http<IMyFinanceAccess>('/api/org/positions/my-finance'),
 };
 
-/** Mô tả + hướng dẫn (đọc: mọi người; sửa phòng ban: HR / trưởng phòng đó; sửa chức vụ: HR). */
 export const guidesApi = {
   department: (id: string) => http<IDepartmentDetail>(`/api/org/departments/${id}`),
   position: (id: string) => http<IPositionDetail>(`/api/org/positions/${id}`),

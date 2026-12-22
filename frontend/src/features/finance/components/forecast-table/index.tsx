@@ -6,10 +6,6 @@ import { FORECAST_LINES, fmtDayMonth, type IForecastLineDef } from '../../utils/
 
 const STICKY = 'sticky left-0 z-10 bg-card shadow-[inset_-1px_0_0_var(--color-border)] max-sm:max-w-36 max-sm:whitespace-normal';
 
-/**
- * Bảng dự báo 13 cột tuần (tiêu đề = khoảng ngày). Cột tên dòng dính khi cuộn ngang; bảng tự cuộn ngang trong khung (trang không cuộn ngang ở 375 px).
- * Ô có tiền bấm được → `onPick(tuần, dòng)` mở danh sách khoản tạo nên số đó. Tiền ra hiện dấu −; số dư âm tô destructive.
- */
 export function ForecastTable({ data, onPick }: { data: IForecast; onPick: (week: IForecastWeek, def: IForecastLineDef) => void }) {
   const weeks = data.weeks;
   const closing = (label: string, key: 'closingConservative' | 'closingExpected', expected: boolean) => (

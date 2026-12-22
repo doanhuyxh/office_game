@@ -6,7 +6,6 @@ import type { ICreateLeave, LeavePeriod } from '../types/leave.types';
 
 export const useLeaveTypes = () => useQuery({ queryKey: leaveKeys.types, queryFn: leaveApi.types, staleTime: 5 * 60_000 });
 
-/** `noProfile` = tài khoản chưa gắn hồ sơ nhân viên (admin hệ thống). */
 export function useMyBalance() {
   const q = useQuery({ queryKey: leaveKeys.balance, queryFn: leaveApi.balance, retry: false });
   return { ...q, noProfile: q.error instanceof ApiError && q.error.problem.title === 'no_employee_profile' };
@@ -15,7 +14,6 @@ export const useMyLeavesPage = (q: IPageQuery) =>
   useQuery({ queryKey: leaveKeys.myPage(q), queryFn: () => leaveApi.myPage(q), retry: false, placeholderData: (prev) => prev });
 export const useTeamLeavesPage = (from: string, to: string, q: IPageQuery) =>
   useQuery({ queryKey: leaveKeys.teamPage(from, to, q), queryFn: () => leaveApi.teamPage(from, to, q), placeholderData: (prev) => prev });
-/** HR: số dư phép theo trang (BE chỉ tính cho nhân viên trong trang). */
 export const useAllBalancesPage = (q: IPageQuery, enabled = true) =>
   useQuery({ queryKey: leaveKeys.balancesPage(q), queryFn: () => leaveApi.balancesPage(q), enabled, placeholderData: (prev) => prev });
 export const useLeavePreview = (start: string, end: string, period: LeavePeriod) =>

@@ -14,13 +14,12 @@ public class QuoteRulesTests
     [Fact]
     public void Totals_apply_discount_before_vat()
     {
-        // 30tr + 60tr = 90tr; CK 10 % = 9tr → 81tr; VAT 8 % = 6,48tr → 87,48tr
         Assert.Equal(new QuoteTotals(90_000_000, 9_000_000, 81_000_000, 6_480_000, 87_480_000), Totals(Lines, 10, 8));
         Assert.Equal(60_000_000, LineAmount(1.5m, 40_000_000));
     }
 
     [Theory]
-    [InlineData(15, 15, false)]   // bằng ngưỡng: không cần duyệt
+    [InlineData(15, 15, false)]
     [InlineData(15.01, 15, true)]
     [InlineData(0, 0, false)]
     public void Approval_only_above_limit(decimal pct, decimal limit, bool needs) => Assert.Equal(needs, NeedsApproval(pct, limit));
@@ -38,7 +37,7 @@ public class QuoteRulesTests
         Assert.Contains(Validate(Lines, 101, 8, Day, Day), e => e.Field == "discountPercent");
         Assert.Contains(Validate(Lines, 0, 7, Day, Day), e => e.Field == "vatRate");
         Assert.Contains(Validate(Lines, 0, 8, Day, Day.AddDays(-1)), e => e.Field == "validUntil");
-        Assert.Contains(Validate([new("Miễn phí", null, 1, 0)], 0, 8, Day, Day), e => e.Field == "lines"); // tổng 0
+        Assert.Contains(Validate([new("Miễn phí", null, 1, 0)], 0, 8, Day, Day), e => e.Field == "lines");
     }
 
     [Fact]
@@ -47,10 +46,9 @@ public class QuoteRulesTests
         List<QuoteLink> sheet = [new("https://docs.google.com/spreadsheets/d/abc/edit")];
         Assert.Empty(Validate([], 10, 8, Day, Day, sheet, 13_000_000));
         Assert.Equal(new QuoteTotals(13_000_000, 1_300_000, 11_700_000, 936_000, 12_636_000), Totals([], 10, 8, 13_000_000));
-        Assert.Contains(Validate([], 0, 8, Day, Day, [], 13_000_000), e => e.Field == "lines");      // không hạng mục, không link
-        Assert.Contains(Validate([], 0, 8, Day, Day, sheet), e => e.Field == "subtotal");           // thiếu Cộng
+        Assert.Contains(Validate([], 0, 8, Day, Day, [], 13_000_000), e => e.Field == "lines");
+        Assert.Contains(Validate([], 0, 8, Day, Day, sheet), e => e.Field == "subtotal");
         Assert.Contains(Validate([], 0, 8, Day, Day, sheet, 0), e => e.Field == "subtotal");
-        // có hạng mục → Cộng nhập tay bị bỏ qua
         Assert.Equal(90_000_000, Totals(Lines, 0, 0, 5).Subtotal);
         Assert.Empty(Validate(Lines, 0, 8, Day, Day, sheet, -1));
     }
@@ -103,7 +101,7 @@ public class QuoteRulesTests
         using var doc = WordprocessingDocument.Open(new MemoryStream(bytes), false);
         var text = string.Concat(doc.MainDocumentPart!.Document!.Descendants<W.Text>().Select(x => x.Text));
         var rows = doc.MainDocumentPart.Document.Descendants<W.TableRow>().ToList();
-        Assert.Equal(3, rows.Count); // tiêu đề + 2 hạng mục
+        Assert.Equal(3, rows.Count);
         Assert.Contains("Lập trình API", string.Concat(rows[2].Descendants<W.Text>().Select(x => x.Text)));
         Assert.Contains("1,5", text);
         Assert.Contains("BG-00012-v2", text);

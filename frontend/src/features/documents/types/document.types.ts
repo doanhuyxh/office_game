@@ -1,4 +1,3 @@
-// Khớp DTO ở backend/src/Modules/Documents/OfficeHub.Modules.Documents/Features/Dtos.cs
 
 export type SpaceKind = 'Company' | 'Department' | 'Project';
 export type AssetKind = 'Document' | 'Image' | 'Video' | 'Audio' | 'Archive' | 'Other';
@@ -7,7 +6,6 @@ export type Classification = 'Internal' | 'Restricted' | 'Confidential';
 export type ProjectStatus = 'Active' | 'Closed';
 export type ProjectRole = 'Member' | 'Manager';
 
-/** Kho: công ty (id null), phòng ban (id phòng), dự án (id dự án). */
 export interface ISpace {
   kind: SpaceKind;
   id: string | null;
@@ -58,7 +56,6 @@ export interface IDocType {
   id: string;
   code: string;
   name: string;
-  /** null = vĩnh viễn */
   retentionYears: number | null;
   sortOrder: number;
   isActive: boolean;
@@ -87,7 +84,7 @@ export interface IAssetRow {
   createdAt: string;
   updatedAt: string | null;
   documentNumber: string | null;
-  retentionUntil: string | null; // yyyy-MM-dd
+  retentionUntil: string | null;
   deletedAt: string | null;
 }
 
@@ -102,7 +99,6 @@ export interface IVersion {
   available: boolean;
 }
 
-/** Quyền của người gọi — chỉ dựa vào đây để hiện nút. */
 export interface IAssetPermissions {
   edit: boolean;
   changeFile: boolean;
@@ -130,11 +126,9 @@ export interface IAssetDetail {
   deletedByName: string | null;
   versions: IVersion[];
   can: IAssetPermissions;
-  /** Ban hành tự động khi tải lên (không qua duyệt) → vẫn thay file / chuyển thùng rác được. TEST-111. */
   autoPublished: boolean;
 }
 
-/** Cấu hình kho tài liệu (TEST-111) — chỉ admin sửa; isDefault = chưa lưu lần nào (mặc định tắt duyệt). */
 export interface IDocumentSettings {
   requirePublishApproval: boolean;
   isDefault: boolean;
@@ -142,7 +136,6 @@ export interface IDocumentSettings {
   updatedByName: string | null;
 }
 
-/** Người duyệt ban hành (GET /assets/{id}/approvers). step: Manager | Hr | None (không gửi được — xem note). */
 export interface IApprovers {
   step: 'Self' | 'Manager' | 'Hr' | 'None';
   pending: boolean;
@@ -158,11 +151,9 @@ export interface IFileUrl {
   kind: AssetKind;
   version: number;
   inline: boolean;
-  /** Link trỏ về Api: PDF Hạn chế / Mật đã đóng dấu mã nhân viên + giờ (không phải presigned S3). */
   watermarked?: boolean;
 }
 
-/** Hạn chế / Mật: chỉ admin, HR, người tạo xem / tải; PDF đóng dấu; không chiếu lên TV, không qua trợ lý AI. */
 export const CLASSIFICATION: Record<Classification, { label: string; hint: string }> = {
   Internal: { label: 'Nội bộ', hint: 'Ai đọc được kho đều xem / tải được' },
   Restricted: { label: 'Hạn chế', hint: 'Chỉ quản trị, HR và người tạo xem / tải; PDF đóng dấu mã nhân viên + giờ' },
@@ -225,7 +216,6 @@ export interface IOrphan {
 }
 
 export interface IUpdateAsset {
-  /** null / bỏ trống = giữ nguyên mức bảo mật. */
   classification?: Classification;
   title: string;
   description: string | null;

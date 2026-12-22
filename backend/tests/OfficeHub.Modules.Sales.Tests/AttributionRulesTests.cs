@@ -2,7 +2,6 @@ using OfficeHub.Modules.Sales.Domain;
 
 namespace OfficeHub.Modules.Sales.Tests;
 
-/// <summary>TEST-321: nguồn khách hàng dạng bản ghi JSON — chuẩn hoá, tách UTM từ link landing, kiểm hợp lệ, JSON.</summary>
 public class AttributionRulesTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 18, 3, 0, 0, TimeSpan.Zero);
@@ -23,7 +22,7 @@ public class AttributionRulesTests
         Assert.Equal("web app", a.Term);
         Assert.Equal("video_a", a.Content);
         Assert.Equal("123", a.CampaignId);
-        Assert.Equal("XyZ", a.ClickIds?.Fbclid); // mã nhấp giữ nguyên hoa thường
+        Assert.Equal("XyZ", a.ClickIds?.Fbclid);
         Assert.Null(a.ClickIds?.Gclid);
         Assert.Equal(Now, a.CapturedAt);
         Assert.Equal("manual", a.CapturedBy);
@@ -36,7 +35,7 @@ public class AttributionRulesTests
         var a = AttributionRules.Build(new AttributionInput(AcquisitionChannel.PaidAds, Source: "  Google ", Campaign: "Brand  Search",
             LandingUrl: "https://abc.vn/?utm_source=facebook&utm_campaign=x&gclid=G1"), null, Now);
         Assert.Equal("google", a.Source);
-        Assert.Equal("brand search", a.Campaign); // gộp khoảng trắng thừa
+        Assert.Equal("brand search", a.Campaign);
         Assert.Equal("G1", a.ClickIds?.Gclid);
     }
 
@@ -121,7 +120,6 @@ public class AttributionRulesTests
         Assert.Contains(errs, e => e.Field == "attribution");
     }
 
-    // TEST-322: gộp lượt đến
     private static CustomerAttribution A(AcquisitionChannel ch = AcquisitionChannel.PaidAds, string? source = "facebook", string? campaign = "tet") =>
         AttributionRules.Build(new AttributionInput(ch, Source: source, Campaign: campaign), null, Now);
 

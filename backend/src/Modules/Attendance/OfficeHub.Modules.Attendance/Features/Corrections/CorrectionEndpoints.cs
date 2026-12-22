@@ -16,7 +16,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Attendance.Features.Corrections;
 
-/// <summary>type = "In" | "Out"; time = "HH:mm"; workMode = "Onsite" | "Remote".</summary>
 public sealed record CreateCorrectionRequest(DateOnly WorkDate, string Type, string Time, string WorkMode, string Reason);
 public sealed record CorrectionDto(Guid Id, DateOnly WorkDate, string Type, string Time, string WorkMode, string Reason, string Status,
     string? RejectReason, Guid? ApprovalRequestId, DateTimeOffset CreatedAt);
@@ -24,7 +23,6 @@ public sealed record TeamCorrectionDto(EmployeeBrief Employee, CorrectionDto Cor
 
 internal static class CorrectionEndpoints
 {
-    /// <summary>Chỉ giải trình trong khoảng ngày gần đây để bảng công không bị sửa lùi quá xa.</summary>
     public const int MaxDaysBack = 31;
 
     public static void Map(RouteGroupBuilder g)
@@ -34,7 +32,6 @@ internal static class CorrectionEndpoints
         g.MapGet("/corrections/pending", PendingAsync).RequireAuthorization(AuthPolicies.Manager);
     }
 
-    /// <summary>Thứ tự (giữ nguyên): validate → lưu Pending → gửi luồng duyệt (quản lý → HR) → lưu ApprovalRequestId; gửi lỗi thì xoá.</summary>
     private static async Task<Results<Ok<CorrectionDto>, ValidationProblem, ProblemHttpResult>> CreateAsync(CreateCorrectionRequest req,
         ClaimsPrincipal user, IEmployeeDirectory dir, AttendanceDbContext db, AttendanceService svc, IApprovalService approvals, CancellationToken ct)
     {
@@ -92,10 +89,6 @@ internal static class CorrectionEndpoints
         return TypedResults.Ok(rows.Select(ToDto).ToList());
     }
 
-    /// <summary>
-    /// Giải trình đang chờ duyệt (TEST-79, tool list_pending_corrections) của người tôi được xem: HR → mọi người đang làm,
-    /// quản lý → bản thân + cấp dưới. Gồm cả đơn đang chờ bước khác (vd quản lý đã duyệt, chờ HR) — khác hộp duyệt chỉ có đơn chờ tôi.
-    /// </summary>
     private static async Task<Ok<List<TeamCorrectionDto>>> PendingAsync(ClaimsPrincipal user, IEmployeeDirectory dir, AttendanceDbContext db,
         CancellationToken ct)
     {
@@ -110,7 +103,6 @@ internal static class CorrectionEndpoints
         c.WorkMode.ToString(), c.Reason, c.Status.ToString(), c.RejectReason, c.ApprovalRequestId, c.CreatedAt);
 }
 
-/// <summary>Nhận kết quả duyệt giải trình. Idempotent: chỉ xử lý khi còn Pending; sự kiện có IdempotencyKey duy nhất.</summary>
 internal sealed class CorrectionApprovalHandler(AttendanceDbContext db, AttendanceService svc) : IApprovalHandler
 {
     public string Type => ApprovalTypes.AttendanceCorrection;

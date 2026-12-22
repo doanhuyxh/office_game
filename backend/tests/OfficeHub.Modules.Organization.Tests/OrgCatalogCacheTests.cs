@@ -8,11 +8,7 @@ using OfficeHub.Modules.Organization.Infrastructure;
 
 namespace OfficeHub.Modules.Organization.Tests;
 
-/// <summary>
-/// Cache danh mục Organization (TEST-245): lần đọc sau lấy từ RAM; đổi quản lý / phòng ban / chức vụ / xoá nhân viên qua SaveChanges
-/// → lần gọi kế tiếp thấy ngay. DB = EF InMemory (ExecuteUpdate / transaction thật → e2e trên Postgres tạm); nhận diện câu SQL ghi
-/// (ExecuteUpdate / ExecuteDelete) kiểm bằng model Npgsql.
-/// </summary>
+// EF InMemory không chạy ExecuteUpdate / transaction thật → kiểm ở e2e trên Postgres; câu SQL ghi nhận diện bằng model Npgsql
 public sealed class OrgCatalogCacheTests : IAsyncLifetime
 {
     private ServiceProvider _sp = null!;
@@ -81,7 +77,7 @@ public sealed class OrgCatalogCacheTests : IAsyncLifetime
         var first = await Dir(d => d.GetAsync(_staff));
         var second = await Dir(d => d.GetAsync(_staff));
         Assert.NotNull(first);
-        Assert.Same(first, second); // cùng đối tượng trong RAM, không đọc DB / không serialize lại
+        Assert.Same(first, second);
         Assert.Equal("Kỹ thuật", first!.DepartmentName);
     }
 
@@ -149,7 +145,7 @@ public sealed class OrgCatalogCacheTests : IAsyncLifetime
         await Db(async db => (await db.Employees.SingleAsync(e => e.Id == _staff)).UserId = userId);
         async Task<FinancePermission> Perm()
         {
-            await using var scope = _sp.CreateAsyncScope(); // FinanceAccess nhớ kết quả trong một request → mỗi lần một scope
+            await using var scope = _sp.CreateAsyncScope();
             return await scope.ServiceProvider.GetRequiredService<IFinanceAccess>().GetAsync(userId);
         }
         async Task<IReadOnlyList<Guid>> Approvers()

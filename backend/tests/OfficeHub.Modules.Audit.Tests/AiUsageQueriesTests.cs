@@ -3,7 +3,6 @@ using OfficeHub.Modules.Audit.Infrastructure;
 
 namespace OfficeHub.Modules.Audit.Tests;
 
-/// <summary>Truy vấn báo cáo AI phải dịch được hết sang SQL (không tính trong RAM) — kiểm tra SQL sinh ra, không cần DB.</summary>
 public class AiUsageQueriesTests
 {
     private static readonly AuditDbContext Db =

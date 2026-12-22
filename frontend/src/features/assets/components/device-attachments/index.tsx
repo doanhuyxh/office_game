@@ -17,14 +17,10 @@ const KINDS: { kind: AttachmentKind; icon: typeof ImagePlus; add: string }[] = [
   { kind: 'Other', icon: FileText, add: 'Tệp khác' },
 ];
 
-/**
- * Ảnh / hoá đơn / tệp khác của thiết bị (HR): trình duyệt tải thẳng lên S3 (≤ 20 MB / tệp), xem, tải về, xoá (ẩn, file giữ lại).
- * Dùng trong chi tiết thiết bị.
- */
 export function DeviceAttachments({ deviceId }: { deviceId: string }) {
   const { data = [], isLoading, error } = useDeviceAttachments(deviceId);
   const input = useRef<HTMLInputElement>(null);
-  const kind = useRef<AttachmentKind>('Photo'); // ref: hộp chọn tệp mở xong mới đọc loại
+  const kind = useRef<AttachmentKind>('Photo');
   const [busy, setBusy] = useState(false);
   const upload = useAssetMutation((a: { kind: AttachmentKind; file: File }) => assetApi.uploadAttachment(deviceId, a.kind, a.file));
   const remove = useAssetMutation(assetApi.deleteAttachment);

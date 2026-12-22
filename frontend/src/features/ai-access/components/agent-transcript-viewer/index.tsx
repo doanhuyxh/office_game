@@ -22,12 +22,10 @@ function loadError(s: Extract<TranscriptContentState, { status: 'error' }>) {
   return errorMessage(s.error, 'Không tải được transcript');
 }
 
-/** Danh sách lượt (cuộn ảo) + công cụ tìm / lọc / nhảy đầu cuối. Chỉ dựng khi đã tải xong. */
 function TurnList({ turns }: { turns: ITranscriptTurn[] }) {
   const [hidden, setHidden] = useState<Set<TranscriptTurnKind>>(() => new Set(TURN_KINDS_HIDDEN_BY_DEFAULT));
   const [q, setQ] = useState('');
   const query = useDebounce(q.trim().toLowerCase(), 250);
-  // lượt người xem đã bấm mở / thu (đảo so với mặc định) và lượt bấm "Xem đủ" — giữ ở đây vì cuộn ảo bỏ mục khuất khỏi DOM
   const [toggled, setToggled] = useState<Set<number>>(() => new Set());
   const [full, setFull] = useState<Set<number>>(() => new Set());
 
@@ -122,15 +120,9 @@ function TurnList({ turns }: { turns: ITranscriptTurn[] }) {
 type Props = {
   t: IAgentTranscript;
   onClose: () => void;
-  /** Nút "Tải về" (cùng trạng thái loading với bảng). */
   download: ReactNode;
 };
 
-/**
- * Bảng xem nhanh transcript ngay trên web (TEST-197, chỉ admin / HR — quyền ở back-end): giải nén theo luồng trên trình duyệt, từng lượt
- * người dùng / assistant / suy nghĩ / gọi tool / kết quả tool (dòng lạ → JSON thô), cuộn ảo. File > {@link TRANSCRIPT_VIEW_MAX_BYTES} (bản nén)
- * không tự mở: báo + Tải về / "Vẫn mở". Chỉ dựng khi đang mở → đóng là bỏ toàn bộ dữ liệu (không cache, không localStorage).
- */
 export function AgentTranscriptViewer({ t, onClose, download }: Props) {
   const tooBig = t.sizeBytes > TRANSCRIPT_VIEW_MAX_BYTES;
   const [force, setForce] = useState(false);

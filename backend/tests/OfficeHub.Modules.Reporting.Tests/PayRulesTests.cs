@@ -9,10 +9,8 @@ public class PayRulesTests
     [Fact]
     public void Hourly_wage_is_salary_over_standard_days_over_8()
     {
-        // 22.000.000 ÷ 22 ngày ÷ 8 = 125.000 đ/giờ
         Assert.Equal(1_000_000m, PayRules.DailyWage(22_000_000m, 22));
         Assert.Equal(125_000m, PayRules.HourlyWage(22_000_000m, 22));
-        // Tháng 26 ngày công chuẩn (làm cả thứ 7) → lương giờ thấp hơn
         Assert.Equal(105_769m, PayRules.RoundVnd(PayRules.HourlyWage(22_000_000m, 26)!.Value));
     }
 
@@ -26,10 +24,10 @@ public class PayRulesTests
     }
 
     [Theory]
-    [InlineData(120, 150, 375_000)]   // 2 giờ ngày thường
-    [InlineData(90, 200, 375_000)]    // 1,5 giờ ngày nghỉ tuần
-    [InlineData(60, 300, 375_000)]    // 1 giờ ngày lễ
-    [InlineData(25, 150, 78_125)]     // 25 phút
+    [InlineData(120, 150, 375_000)]
+    [InlineData(90, 200, 375_000)]
+    [InlineData(60, 300, 375_000)]
+    [InlineData(25, 150, 78_125)]
     public void Overtime_amount_uses_percent(int minutes, int percent, decimal expected) =>
         Assert.Equal(expected, PayRules.OvertimeAmount(minutes, 125_000m, percent));
 

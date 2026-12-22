@@ -10,26 +10,17 @@ function load(key: string): number | null {
   } catch { return null; }
 }
 function save(key: string, w: number | null) {
-  try { if (w == null) localStorage.removeItem(key); else localStorage.setItem(key, String(Math.round(w))); } catch { /* bỏ qua */ }
+  try { if (w == null) localStorage.removeItem(key); else localStorage.setItem(key, String(Math.round(w))); } catch { }
 }
 
 type Options = {
-  /** Khoá localStorage nhớ độ rộng (px) — tuỳ chọn hiển thị của trình duyệt, không lưu server. */
   storageKey: string;
   minRem: number;
   maxRem: number;
-  /** Trần theo tỉ lệ bề rộng vùng chứa (vd 0.4 = ≤ 40%) để phần còn lại không bị bóp. */
   maxFraction: number;
-  /** Bước phím ← / → (px); Shift = ×4. */
   stepPx?: number;
 };
 
-/**
- * Kéo đổi độ rộng một cột (pointer events + setPointerCapture, như `features/office/hooks/use-floating-panel.ts`).
- * `width` = null → dùng độ rộng mặc định của CSS (không đặt biến). Gắn `targetRef` lên phần tử cột (đo độ rộng thật),
- * `containerRef` lên vùng chứa (tính trần theo tỉ lệ), `handleProps` lên tay nắm `role="separator"`.
- * Đang kéo: tắt chọn chữ + con trỏ `col-resize` toàn trang; thả tay mới ghi localStorage. Nhấp đúp → về mặc định.
- */
 export function useResizableWidth({ storageKey, minRem, maxRem, maxFraction, stepPx = 16 }: Options) {
   const [width, setWidth] = useState<number | null>(() => load(storageKey));
   const [target, targetRef] = useState<HTMLElement | null>(null);
@@ -96,7 +87,6 @@ export function useResizableWidth({ storageKey, minRem, maxRem, maxFraction, ste
   };
 
   return {
-    /** Độ rộng đã chọn (px, đã kẹp min / max) hoặc null = mặc định CSS. */
     width: value,
     dragging,
     targetRef,

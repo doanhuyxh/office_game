@@ -2,7 +2,6 @@ using OfficeHub.Realtime.Chat;
 
 namespace OfficeHub.Realtime.Tests;
 
-/// <summary>Chọn người nhận tin chat và đổi tin sang dòng chat của văn phòng 3D.</summary>
 public class ChatRoutingTests
 {
     private static readonly Guid Alice = Guid.Parse("11111111-1111-1111-1111-111111111111");
@@ -67,8 +66,8 @@ public class ChatRoutingTests
         var image = new ChatAttachmentDto("a1", "anh.png", "image/png", 10, true, "u");
         var file = new ChatAttachmentDto("a2", "bao-cao.pdf", "application/pdf", 10, false, "u");
         Assert.Equal("[Ảnh] anh.png, [Tệp] bao-cao.pdf", ChatRouting.ToOfficeChat(Msg(text: "  ", files: [image, file]))!.Text);
-        Assert.Equal("xin chào", ChatRouting.ToOfficeChat(Msg(files: [image]))!.Text); // có chữ thì giữ chữ
-        Assert.Null(ChatRouting.ToOfficeChat(Msg(text: null))); // không chữ, không tệp
+        Assert.Equal("xin chào", ChatRouting.ToOfficeChat(Msg(files: [image]))!.Text);
+        Assert.Null(ChatRouting.ToOfficeChat(Msg(text: null)));
     }
 
     [Fact]
@@ -97,7 +96,7 @@ public class ChatRoutingTests
         var r = Assert.Single(dto.Reactions!);
         Assert.Equal("👍", r.Emoji);
         Assert.Equal([Alice.ToString(), Bob.ToString()], r.UserIds);
-        Assert.Null(ChatRouting.ToOfficeChat(dto)); // nhóm không vào HUD 3D
+        Assert.Null(ChatRouting.ToOfficeChat(dto));
     }
 
     [Fact]
@@ -127,7 +126,7 @@ public class ChatRoutingTests
         Assert.Equal("Group", m.ConversationType);
         Assert.Equal(Guid.Empty.ToString(), m.SenderId);
         Assert.Equal(sys.Text, m.Text);
-        Assert.Null(ChatRouting.ToOfficeChat(m)); // tin hệ thống của nhóm không vào HUD 3D
+        Assert.Null(ChatRouting.ToOfficeChat(m));
     }
 
     [Fact]
@@ -149,9 +148,8 @@ public class ChatRoutingTests
 
         var m = ChatRouting.ClearedMessage(result);
         Assert.Equal((convId.ToString(), "Room", "meeting-1", "Phòng họp 1", 42L), (m.ConversationId, m.ConversationType, m.RoomId, m.RoomName, m.Seq));
-        Assert.True(m.Seq > result.ClearedSeq); // tin hệ thống nằm sau mốc → client không bỏ nó khi cắt cache
+        Assert.True(m.Seq > result.ClearedSeq);
         Assert.Equal(Guid.Empty.ToString(), m.SenderId);
-        // Office: người nhận null → mọi kết nối chat; người thao tác luôn có trong danh sách (các tab khác của họ)
         Assert.Null(ChatRouting.Groups(null, Alice.ToString()));
         Assert.Contains(ChatRouting.UserGroup(convId.ToString()), ChatRouting.Groups([Alice, Bob], convId.ToString())!);
     }

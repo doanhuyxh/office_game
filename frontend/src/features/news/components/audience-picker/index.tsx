@@ -15,7 +15,6 @@ export interface IAudienceValue {
   people: { id: string; name: string }[];
 }
 
-/** Chọn ai xem bài (như Facebook): toàn công ty / phòng ban (nhiều) / danh sách người / chỉ mình. Phòng cha gồm cả phòng con. */
 export function AudiencePicker({ value, onChange, error }: { value: IAudienceValue; onChange: (v: IAudienceValue) => void; error?: string }) {
   const Icon = AUDIENCE[value.audience].icon;
   return (
@@ -23,7 +22,6 @@ export function AudiencePicker({ value, onChange, error }: { value: IAudienceVal
       <Label htmlFor="news-audience">Ai xem được bài này?</Label>
       <Select value={value.audience} onValueChange={(a) => onChange({ ...value, audience: a as PostAudience })}>
         <SelectTrigger id="news-audience" className="w-full" data-testid="audience-select">
-          {/* Tự vẽ giá trị (không dùng SelectValue — nó chép cả icon của item → 2 icon) */}
           <span className="flex min-w-0 items-center gap-2"><Icon className="size-4" /><span className="truncate">{AUDIENCE[value.audience].label}</span></span>
         </SelectTrigger>
         <SelectContent>

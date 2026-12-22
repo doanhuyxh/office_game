@@ -2,7 +2,6 @@ using OfficeHub.BuildingBlocks.Http;
 
 namespace OfficeHub.Architecture.Tests;
 
-/// <summary>Đọc User-Agent dùng chung (TEST-290): làm sạch, bóc phần bọc OfficeHub.Mcp, nhãn thiết bị.</summary>
 public sealed class UserAgentsTests
 {
     [Fact]

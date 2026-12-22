@@ -23,7 +23,6 @@ function Section({ title, sub, description, guide, defaultOpen }: { title: strin
   );
 }
 
-/** "Vai trò của tôi" — đúng nội dung tool MCP get_my_role trả cho trợ lý AI. Ẩn với tài khoản không có hồ sơ nhân viên. */
 export function MyRoleCard() {
   const { data } = useMyRole();
   if (!data) return null;

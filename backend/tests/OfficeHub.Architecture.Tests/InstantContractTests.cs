@@ -3,7 +3,6 @@ using OfficeHub.BuildingBlocks.Http;
 
 namespace OfficeHub.Architecture.Tests;
 
-/// <summary>Hợp đồng thời điểm BE ↔ FE: trả UTC 'Z', nhận bắt buộc kèm múi giờ (Http/Instants.cs).</summary>
 public class InstantContractTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new UtcInstantJsonConverter() } };
@@ -31,7 +30,7 @@ public class InstantContractTests
     }
 
     [Theory]
-    [InlineData("2026-11-06T09:14:39")]   // thiếu múi giờ → không đoán theo giờ máy chủ
+    [InlineData("2026-11-06T09:14:39")]
     [InlineData("2026-11-06")]
     [InlineData("06/11/2026 09:14")]
     public void Rejects_instants_without_zone(string value)

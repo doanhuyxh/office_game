@@ -1,4 +1,3 @@
-/** Chỉ cho quay lại đường dẫn nội bộ sau khi đăng nhập (chống open redirect). */
 export function safeReturnPath(url: string | undefined): string | null {
   if (!url) return null;
   try {

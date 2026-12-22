@@ -16,14 +16,11 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Attendance.Features.Overtime;
 
-/// <summary>startTime / endTime = "HH:mm", cùng một ngày (chưa hỗ trợ qua đêm).</summary>
 public sealed record CreateOvertimeRequest(DateOnly WorkDate, string StartTime, string EndTime, string Reason);
 
-/// <summary>kind = "Weekday" | "RestDay" | "Holiday" (hệ số 150 / 200 / 300%) — tính theo lịch + ngày lễ hiện tại.</summary>
 public sealed record OvertimeDto(Guid Id, DateOnly WorkDate, string StartTime, string EndTime, int Minutes, string Kind, int Percent,
     string Reason, string Status, string? RejectReason, Guid? ApprovalRequestId, DateTimeOffset CreatedAt);
 
-/// <summary>Xem trước khi gửi: số phút, loại ngày, tổng tháng / năm (đã duyệt + đang chờ, chưa tính đơn này), cảnh báo vượt giới hạn.</summary>
 public sealed record OvertimePreviewDto(int Minutes, string Kind, int Percent, int MonthMinutes, int YearMinutes, IReadOnlyList<string> Warnings);
 
 public sealed record TeamOvertimeDto(EmployeeBrief Employee, OvertimeDto Overtime);
@@ -44,7 +41,6 @@ internal static class OvertimeEndpoints
 
     private sealed record Failure(ValidationProblem? Invalid, ProblemHttpResult? Problem);
 
-    /// <summary>Validate chung cho preview và tạo đơn. Lỗi theo field (400) hoặc lỗi chung (403 / 409).</summary>
     private static async Task<(Checked? Ok, Failure? Error)> CheckAsync(DateOnly workDate, string? startTime, string? endTime, string? reason,
         bool requireReason, ClaimsPrincipal user, IEmployeeDirectory dir, AttendanceDbContext db, AttendanceService svc, CancellationToken ct)
     {
@@ -95,7 +91,6 @@ internal static class OvertimeEndpoints
             OvertimeRules.Warnings(workDate, c.MonthBefore, c.YearBefore, c.Minutes)));
     }
 
-    /// <summary>Thứ tự (giữ nguyên): validate → lưu Pending → gửi luồng duyệt (quản lý → HR) → lưu ApprovalRequestId; gửi lỗi thì xoá.</summary>
     private static async Task<Results<Ok<OvertimeCreatedDto>, ValidationProblem, ProblemHttpResult>> CreateAsync(CreateOvertimeRequest req, ClaimsPrincipal user, IEmployeeDirectory dir,
         AttendanceDbContext db, AttendanceService svc, IApprovalService approvals, CancellationToken ct)
     {
@@ -112,7 +107,6 @@ internal static class OvertimeEndpoints
         await db.SaveChangesAsync(ct);
         try
         {
-            // Người duyệt thấy cảnh báo vượt giới hạn ngay trong tóm tắt đơn.
             var summary = $"{c.Start:HH:mm}–{c.End:HH:mm} ({OvertimeRules.Hours(c.Minutes)} giờ, {OvertimeRules.Label(c.Kind)} {OvertimeRules.Percent(c.Kind)}%) · {o.Reason}"
                           + string.Concat(warnings.Select(w => $" · ⚠ {w}"));
             o.ApprovalRequestId = await approvals.SubmitAsync(new ApprovalSubmission(ApprovalTypes.Overtime, o.Id, c.Me.Id,
@@ -128,8 +122,6 @@ internal static class OvertimeEndpoints
         return TypedResults.Ok(new OvertimeCreatedDto(ToDto(o, c.Kind), warnings));
     }
 
-    /// <summary>Đơn tăng ca của tôi (theo tháng nếu có), kèm loại ngày tính theo lịch / ngày lễ hiện tại.</summary>
-    /// <summary>Đơn tăng ca của tôi. Có <c>page</c> → trang (COUNT + OFFSET/LIMIT); không → 200 đơn mới nhất.</summary>
     private static async Task<Results<Ok<List<OvertimeDto>>, Ok<PagedResult<OvertimeDto>>, ProblemHttpResult>> MyAsync(string? month, int? page, int? pageSize,
         ClaimsPrincipal user, IEmployeeDirectory dir, AttendanceDbContext db, AttendanceService svc, CancellationToken ct)
     {
@@ -155,10 +147,6 @@ internal static class OvertimeEndpoints
         return TypedResults.Ok(paged.With(dtos));
     }
 
-    /// <summary>
-    /// Đơn tăng ca đang chờ duyệt (TEST-79, tool list_pending_overtime) của người tôi được xem: HR → mọi người đang làm,
-    /// quản lý → bản thân + cấp dưới. Gồm cả đơn đang chờ bước khác — khác hộp duyệt chỉ có đơn chờ tôi. Không có tiền (chỉ phút + hệ số).
-    /// </summary>
     private static async Task<Ok<List<TeamOvertimeDto>>> PendingAsync(ClaimsPrincipal user, IEmployeeDirectory dir, AttendanceDbContext db, AttendanceCalendar calendar,
         CancellationToken ct)
     {
@@ -183,7 +171,6 @@ internal static class OvertimeEndpoints
         o.ApprovalRequestId, o.CreatedAt);
 }
 
-/// <summary>Nhận kết quả duyệt tăng ca. Idempotent: chỉ đổi khi đơn còn Pending. Duyệt xong bảng công tự cộng giờ (tính lúc đọc).</summary>
 internal sealed class OvertimeApprovalHandler(AttendanceDbContext db, AttendanceService svc) : IApprovalHandler
 {
     public string Type => ApprovalTypes.Overtime;

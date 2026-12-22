@@ -7,7 +7,6 @@ import type { IComment } from '../../types/news.types';
 import { CommentInput } from '../comment-input';
 import { CommentItem } from '../comment-item';
 
-/** Bình luận của một bài: bình luận gốc (cũ → mới) + trả lời một cấp. `focusId` cuộn tới bình luận từ thông báo. */
 export function CommentsSection({ postId, disabled, focusId }: { postId: string; disabled: boolean; focusId?: string | null }) {
   const q = useComments(postId, true);
   const add = useAddComment(postId);

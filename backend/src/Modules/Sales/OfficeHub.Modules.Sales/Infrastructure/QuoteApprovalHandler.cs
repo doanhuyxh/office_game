@@ -4,10 +4,6 @@ using OfficeHub.Modules.Sales.Domain;
 
 namespace OfficeHub.Modules.Sales.Infrastructure;
 
-/// <summary>
-/// Kết quả duyệt chiết khấu báo giá (idempotent — chỉ áp dụng khi báo giá còn "Chờ duyệt"). Duyệt → Sẵn sàng gửi khách; từ chối → về Nháp kèm lý do;
-/// người gửi huỷ đơn duyệt → về Nháp. Module Approval tự báo người gửi.
-/// </summary>
 internal sealed class QuoteApprovalHandler(SalesDbContext db) : IApprovalHandler
 {
     public string Type => ApprovalTypes.QuoteDiscount;
@@ -18,7 +14,7 @@ internal sealed class QuoteApprovalHandler(SalesDbContext db) : IApprovalHandler
 
     private async Task MoveAsync(Guid id, QuoteStatus to, string? comment, CancellationToken ct)
     {
-        var q = await db.Quotes.FirstOrDefaultAsync(x => x.ApprovalSubjectId == id, ct); // id = mã vòng duyệt, không phải Id báo giá
+        var q = await db.Quotes.FirstOrDefaultAsync(x => x.ApprovalSubjectId == id, ct);
         if (q is null || q.Status != QuoteStatus.PendingApproval) return;
         q.Status = to;
         q.ApprovalComment = comment is { Length: > 500 } ? comment[..500] : comment;

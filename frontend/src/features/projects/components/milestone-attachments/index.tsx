@@ -14,11 +14,6 @@ import type { IMilestone } from '../../types/project.types';
 import { MAX_MILESTONE_FILES, formatBytes, uploadAll } from '../../utils/attachments';
 import { MilestoneFilePicker } from '../milestone-file-picker';
 
-/**
- * Biên bản / ảnh nghiệm thu dưới một mốc (TEST-277): ảnh = ô thu nhỏ (bấm mở trình xem ảnh); PDF / Word .docx / HTML / chữ thuần = chip có ô màu
- * theo loại, bấm mở `FileViewerDialog` (TEST-284); loại khác (xlsx, pptx, .doc…) = chip tải về như cũ.
- * `canEdit` (quản lý dự án / HR, dự án đang chạy — server kiểm lại): nút thêm tệp (cả sau khi đã nghiệm thu) và xoá từng tệp.
- */
 export function MilestoneAttachments({ milestone, canEdit }: { milestone: IMilestone; canEdit: boolean }) {
   const [index, setIndex] = useState<number | null>(null);
   const [fileIndex, setFileIndex] = useState<number | null>(null);
@@ -32,7 +27,6 @@ export function MilestoneAttachments({ milestone, canEdit }: { milestone: IMiles
   const images = atts.filter((a) => a.isImage && a.url);
   const others = atts.filter((a) => !(a.isImage && a.url));
   const gallery: ImageViewerItem[] = images.map((a) => ({ id: a.id, url: a.url, fileName: a.fileName, caption: `${milestone.title} · ${a.uploadedByName}` }));
-  // Tệp xem trước được (PDF, Word .docx, HTML, chữ thuần) — ‹ › trong trình xem đi giữa các tệp này của mốc
   const viewable: FileViewerItem[] = others.filter((a) => a.previewKind && a.previewKind !== 'none' && a.previewKind !== 'image').map((a) => ({
     id: a.id, fileName: a.fileName, previewKind: a.previewKind, downloadUrl: a.url,
     contentUrl: (raw?: boolean) => projectApi.milestoneAttachmentContentUrl(a.id, raw),

@@ -12,11 +12,6 @@ import { fmtMonth } from '../../utils/labels';
 
 const n = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 
-/**
- * Ngày công = ngày có mặt (chấm công) × % phân bổ. % chưa đặt → mặc định (1 dự án 100 %, n dự án chia đều).
- * Quản lý dự án sửa % của tháng đang chọn; tổng % đặt tay của một người ở mọi dự án ≤ 100. Không có tiền ở đây.
- * Tháng đã chốt (đầu tháng sau, 🔒): % mặc định đã ghi cố định — chỉ HR / Quản trị tài chính sửa.
- */
 export function EffortPanel({ d }: { d: IProjectDetail }) {
   const p = d.project;
   const { data, isLoading, error } = useEffort(p.id, true);
@@ -24,7 +19,7 @@ export function EffortPanel({ d }: { d: IProjectDetail }) {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const save = useProjectMutation((items: { employeeId: string; percent: number | null }[]) => projectApi.setAllocations(p.id, month!, items));
   useEffect(() => { if (data?.months.length && !month) setMonth(data.months.at(-1)!); }, [data, month]);
-  useEffect(() => { setDraft({}); save.reset(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [month]);
+  useEffect(() => { setDraft({}); save.reset(); }, [month]);
   if (isLoading) return <Spinner />;
   if (error || !data) return <p className="text-sm text-destructive">{errorMessage(error)}</p>;
   const cell = (eid: string, m: string) => data.cells.find((c) => c.employeeId === eid && c.month === m);

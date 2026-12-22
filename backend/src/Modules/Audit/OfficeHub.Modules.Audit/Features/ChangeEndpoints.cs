@@ -15,10 +15,6 @@ namespace OfficeHub.Modules.Audit.Features;
 public sealed record ChangeDto(Guid Id, DateTimeOffset OccurredAt, string Source, Guid? UserId, string? UserName, string Module, string Entity,
     string EntityId, string? EntityLabel, string Action, IReadOnlyList<FieldChange> Changes);
 
-/// <summary>
-/// Lịch sử sửa dữ liệu nhân sự (HR). Lọc theo loại dữ liệu, một bản ghi cụ thể, người sửa, từ khoá.
-/// Có <c>page</c> → <see cref="PagedResult{T}"/> (trang /audit); không có → mảng, lùi theo <c>before</c> + <c>take</c> (script e2e).
-/// </summary>
 internal static class ChangeEndpoints
 {
     public static void Map(RouteGroupBuilder g) => g.MapGet("/changes", ListAsync).RequireAuthorization(AuthPolicies.Hr);

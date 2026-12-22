@@ -44,14 +44,14 @@ public class AssetRulesTests
 
     [Theory]
     [InlineData(null, false, false, 0)]
-    [InlineData(31, false, false, 0)]    // chưa tới 30 ngày
-    [InlineData(-1, false, false, 0)]    // đã qua hạn: không nhắc
+    [InlineData(31, false, false, 0)]
+    [InlineData(-1, false, false, 0)]
     [InlineData(30, false, false, 30)]
-    [InlineData(30, true, false, 0)]     // đã nhắc 30
+    [InlineData(30, true, false, 0)]
     [InlineData(10, false, false, 30)]
     [InlineData(10, true, false, 0)]
     [InlineData(7, false, false, 7)]
-    [InlineData(7, true, false, 7)]      // đã nhắc 30 nhưng chưa nhắc 7
+    [InlineData(7, true, false, 7)]
     [InlineData(7, true, true, 0)]
     [InlineData(0, false, false, 7)]
     public void DueReminder(int? daysLeft, bool r30, bool r7, int expected) =>

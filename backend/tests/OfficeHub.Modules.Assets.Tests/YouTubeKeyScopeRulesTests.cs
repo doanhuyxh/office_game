@@ -3,7 +3,6 @@ using OfficeHub.Modules.Assets.Domain;
 
 namespace OfficeHub.Modules.Assets.Tests;
 
-/// <summary>Dò quyền hạn của khoá YouTube (TEST-299): phân loại phản hồi Google theo ErrorInfo.reason + nhận xét bảo mật.</summary>
 public class YouTubeKeyScopeRulesTests
 {
     private static string GoogleError(int code, string reason, string status = "PERMISSION_DENIED") => $$$"""
@@ -35,18 +34,17 @@ public class YouTubeKeyScopeRulesTests
     [Fact]
     public void Reason_wins_over_http_status()
     {
-        // Cùng 403 nhưng reason khác → kết quả khác; không phân loại theo mã HTTP.
         Assert.Equal(YouTubeKeyProbeStatus.KeyBlocked, YouTubeKeyScopeRules.Classify(400, GoogleError(400, "API_KEY_SERVICE_BLOCKED")));
         Assert.Equal(YouTubeKeyProbeStatus.Unknown, YouTubeKeyScopeRules.Classify(403, """{"error":{"code":403,"errors":[{"reason":"forbidden"}]}}"""));
     }
 
     [Theory]
-    [InlineData(null, null)]          // mạng / quá giờ
-    [InlineData(503, "<html>Service Unavailable</html>")] // body không phải JSON
+    [InlineData(null, null)]
+    [InlineData(503, "<html>Service Unavailable</html>")]
     [InlineData(500, "")]
     [InlineData(403, "[1,2]")]
     [InlineData(403, """{"error":"denied"}""")]
-    [InlineData(403, """{"error":{"details":[{"reason":"API_KEY_SERVICE_BLOCKED"}]}}""")] // thiếu @type ErrorInfo
+    [InlineData(403, """{"error":{"details":[{"reason":"API_KEY_SERVICE_BLOCKED"}]}}""")]
     public void Network_errors_and_bad_bodies_are_unknown(int? status, string? body) =>
         Assert.Equal(YouTubeKeyProbeStatus.Unknown, YouTubeKeyScopeRules.Classify(status, body));
 

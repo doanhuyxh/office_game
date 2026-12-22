@@ -6,7 +6,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Attendance.Infrastructure;
 
-/// <summary>Cài đặt <see cref="IAttendanceReports"/>: dùng lại đúng bộ tính công / phân loại tăng ca của màn hình bảng công.</summary>
 internal sealed class AttendanceReports(AttendanceService svc, AttendanceDbContext db, IEmployeeDirectory dir) : IAttendanceReports
 {
     public async Task<IReadOnlyDictionary<Guid, TimesheetMonth>> MonthAsync(IReadOnlyCollection<Guid> employeeIds, DateOnly monthStart,

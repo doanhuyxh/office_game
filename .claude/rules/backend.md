@@ -38,3 +38,4 @@ Sửa code cho đúng luật — không sửa / skip các test này trừ khi ng
 
 - Migration mới cho mỗi thay đổi schema; không sửa migration đã có. Đọc file vừa sinh: đúng schema module, không `DropColumn` / `DropTable` ngoài ý muốn.
 - Không tự chạy `dotnet ef database update / drop` trên DB dùng chung.
+- **Comment (luật 11)**: không viết comment (kể cả `///` XML doc). Chỉ giữ một dòng nêu bẫy / ràng buộc không hiển nhiên của thư viện, nền tảng ngoài (ghi rõ tên) hoặc URL tham chiếu ngoài. Lý do nghiệp vụ → `.claude/business/`, bẫy đã gặp → `pitfalls.md`, lý do thay đổi → commit. `bun scripts/check-comments.ts` phải pass.

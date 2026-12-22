@@ -9,15 +9,6 @@ using OfficeHub.Mcp.Infrastructure;
 
 namespace OfficeHub.Mcp.Tools;
 
-/// <summary>
-/// MCP Code Mode (TEST-272): <c>/mcp?codemode=1</c> → <c>tools/list</c> chỉ còn 2 tool này + tool GHI của hồ sơ (<see cref="ToolProfiles.Listed"/>), thay
-/// cho ~100 schema tool đọc gửi lại ở mọi lượt. Model tìm chữ ký tool bằng <c>search_tools</c> rồi viết JS gọi nhiều tool đọc trong một lần
-/// <c>execute</c> — kết quả trung gian ở lại trong sandbox, chỉ giá trị <c>return</c> vào context.
-/// <para>
-/// Giai đoạn 1: <c>execute</c> chỉ gọi tool ĐỌC trong hồ sơ (<see cref="ToolProfiles.CallableInExecute"/> — rào chắn thật). Mỗi tool con chạy qua
-/// <see cref="ToolCallObserver"/> nên audit (<c>X-Mcp-Tool</c>), bong bóng 3D, luồng hoạt động ghi đúng tên tool con; quyền vẫn do Api kiểm theo token.
-/// </para>
-/// </summary>
 [McpServerToolType]
 public sealed class CodeModeTools
 {
@@ -61,10 +52,6 @@ public sealed class CodeModeTools
         return await CodeSandbox.RunAsync(code, invoke, SandboxLimits.Default, ct) ?? "null";
     }
 
-    /// <summary>
-    /// Bộ gọi tool con cho sandbox: kiểm rào chắn (<see cref="ToolProfiles.CallableInExecute"/>), đọc đối số JSON, chạy qua
-    /// <see cref="ToolCallObserver"/> (audit + presence đúng tên tool con), lấy chữ kết quả; tool trả lỗi → <see cref="McpException"/> cho script.
-    /// </summary>
     internal static SandboxToolInvoker Invoker(Func<string, McpServerTool?> lookup, string? profile, IServiceProvider? services,
         Func<McpServerTool, IDictionary<string, JsonElement>, CancellationToken, Task<CallToolResult>> call) => async (name, argsJson, ct) =>
     {
@@ -95,7 +82,6 @@ public sealed class CodeModeTools
 
     private static CallToolResult Error(string message) => new() { IsError = true, Content = [new TextContentBlock { Text = message }] };
 
-    /// <summary>JSON đối số từ script → từ điển cho CallToolRequestParams; phải là object.</summary>
     internal static Dictionary<string, JsonElement> Arguments(string? json)
     {
         try
@@ -107,12 +93,10 @@ public sealed class CodeModeTools
         catch (JsonException) { throw new McpException("Đối số tool không phải JSON hợp lệ"); }
     }
 
-    /// <summary>Tool gọi được trong execute ở hồ sơ <paramref name="profile"/>, theo tên.</summary>
     internal static IReadOnlyList<Tool> Callable(IEnumerable<Tool>? tools, string? profile) =>
         (tools ?? []).Where(t => ToolProfiles.CallableInExecute(profile, t.Name, t.Annotations?.ReadOnlyHint == true))
             .OrderBy(t => t.Name, StringComparer.Ordinal).ToList();
 
-    /// <summary>Kết quả search_tools: trống → danh mục "tên — tiêu đề"; có từ khoá → chữ ký các tool khớp nhiều từ nhất.</summary>
     internal static string Search(IReadOnlyList<Tool> tools, string? query, int limit)
     {
         if (string.IsNullOrWhiteSpace(query))
@@ -132,10 +116,6 @@ public sealed class CodeModeTools
             : string.Join("\n\n", hits);
     }
 
-    /// <summary>
-    /// Điểm khớp theo NGUYÊN TỪ (đã bỏ dấu — "du", "an" không khớp vào "dụng", "đang"): mỗi từ có trong tên tool = 3, tiêu đề = 2, mô tả = 1;
-    /// cộng thêm khi cả cụm từ khoá nằm trong tiêu đề (4) / mô tả (2), hoặc tiêu đề nằm trọn trong từ khoá (3 — "dự án trễ" → tool "Dự án").
-    /// </summary>
     private static int Score(Tool t, string[] words)
     {
         var name = Padded(t.Name.Replace('_', ' '));
@@ -150,7 +130,6 @@ public sealed class CodeModeTools
         return score;
     }
 
-    /// <summary>Bỏ dấu, chỉ giữ chữ / số, các từ cách nhau một dấu cách, thêm dấu cách hai đầu (so khớp nguyên từ bằng " từ ").</summary>
     private static string Padded(string s)
     {
         var folded = Fold(s);
@@ -162,7 +141,6 @@ public sealed class CodeModeTools
         return sb.ToString();
     }
 
-    /// <summary>Chữ thường, bỏ dấu tiếng Việt ("Dự án" → "du an") để tìm không phân biệt dấu.</summary>
     internal static string Fold(string s)
     {
         var sb = new StringBuilder(s.Length);
@@ -174,10 +152,6 @@ public sealed class CodeModeTools
         return sb.ToString();
     }
 
-    /// <summary>
-    /// Chữ ký kiểu TypeScript từ inputSchema thật của tool:
-    /// <c>// Tiêu đề — mô tả</c> + <c>officehub.get_task(args: { task: string /* … */; comments?: number }): Promise&lt;any&gt;</c>.
-    /// </summary>
     internal static string Signature(Tool t)
     {
         var desc = t.Description ?? "";

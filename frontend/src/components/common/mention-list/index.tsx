@@ -7,15 +7,8 @@ import { highlightMatches } from '@/utils/mention';
 
 export interface IMentionOption { key: string; name: string; hint?: string | null; avatarUrl?: string | null; isBot?: boolean }
 
-/** Server trả tối đa 20 gợi ý — đủ 20 thì nhắc gõ thêm để thu hẹp. */
 const SERVER_LIMIT = 20;
 
-/**
- * Danh sách gợi ý @nhắc (Bảng tin, bình luận việc, chat). Cao ~8 dòng, cuộn được; ↑↓ (do `useMentionNav` ở ô nhập điều khiển) cuộn theo dòng đang chọn.
- * Tô phần chữ khớp `query` (không dấu); dòng phụ `hint` = mã · phòng ban · chức danh để phân biệt người trùng tên.
- * Bấm chuột chọn (onMouseDown + preventDefault để ô nhập không mất focus). Vị trí (absolute…) truyền qua `className`.
- * `open` (gợi ý đang mở) → hiện cả trạng thái đang tải / "Không tìm thấy ai" khi chưa có kết quả; không truyền thì rỗng = ẩn.
- */
 export function MentionList({ options, active, onPick, onHover, className, query = '', loading, open }: {
   options: IMentionOption[]; active: number; onPick: (o: IMentionOption) => void; onHover?: (i: number) => void; className?: string;
   query?: string; loading?: boolean; open?: boolean;

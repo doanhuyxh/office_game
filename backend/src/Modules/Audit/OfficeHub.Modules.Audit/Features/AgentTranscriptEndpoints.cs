@@ -17,17 +17,9 @@ using OfficeHub.Modules.Identity.Contracts;
 
 namespace OfficeHub.Modules.Audit.Features;
 
-/// <summary>Một transcript trong danh sách tra soát (không có nội dung — tải bằng /download).</summary>
 public sealed record AgentTranscriptListItem(Guid Id, Guid UserId, string? UserName, string? FullName, string Key, string Kind, string SessionId,
     string? Branch, string? Summary, long SizeBytes, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset ExpiresAt);
 
-/// <summary>
-/// Transcript phiên agent (TEST-144).
-/// - Nội bộ (chỉ OfficeHub.Mcp, khoá <c>Chat__McpToApiKey</c> / <c>Chat__InternalKey</c>, nginx chặn từ ngoài): <c>POST /api/audit/internal/agent-transcripts</c>
-///   ghi bản của bot (userId từ token, Mcp đã kiểm là bot); <c>GET ?userId=&amp;key=</c> bot đọc lại bản của chính mình.
-/// - Tra soát: <c>GET /api/agent-transcripts</c> (danh sách) và <c>GET /api/agent-transcripts/{id}/download</c> (.jsonl.gz đã giải mã) —
-///   CHỈ admin / HR đăng nhập web (token AI → 403, kể cả token của admin).
-/// </summary>
 internal static class AgentTranscriptEndpoints
 {
     public static void MapInternal(RouteGroupBuilder g)
@@ -68,14 +60,11 @@ internal static class AgentTranscriptEndpoints
     internal static AgentTranscriptDto ToDto(AgentTranscript t, string? summary, string? contentBase64) =>
         new(t.Key, t.Kind, t.SessionId, t.Cwd, t.Branch, summary, t.Sha256, t.SizeBytes, t.UpdatedAt, t.ExpiresAt, contentBase64);
 
-    /// <summary>Chỉ admin / HR, đăng nhập web (token AI → 403).</summary>
     private static ProblemHttpResult? Deny(ClaimsPrincipal user) =>
         user.IsAccessToken() || !user.IsHr()
             ? TypedResults.Problem("Chỉ admin / HR xem transcript phiên agent (đăng nhập trên web)", statusCode: StatusCodes.Status403Forbidden)
             : null;
 
-    /// <param name="userId">Lọc một bot; trống = mọi bot.</param>
-    /// <param name="kind">task | chat | meeting; trống = mọi loại.</param>
     private static async Task<Results<Ok<PagedResult<AgentTranscriptListItem>>, ValidationProblem, ProblemHttpResult>> ListAsync(Guid? userId, string? kind,
         int? page, int? pageSize, ClaimsPrincipal user, AuditDbContext db, AgentTranscriptStore store, IAccountService accounts, TimeProvider clock,
         CancellationToken ct)
@@ -107,6 +96,5 @@ internal static class AgentTranscriptEndpoints
         return TypedResults.File(await store.ContentAsync(t, ct), "application/gzip", FileName(t));
     }
 
-    /// <summary>Tên file tải về: <c>transcript-&lt;kind&gt;-&lt;key an toàn&gt;.jsonl.gz</c>.</summary>
     internal static string FileName(AgentTranscript t) => $"transcript-{t.Kind}-{Regex.Replace(t.Key, "[^A-Za-z0-9_-]", "_")}.jsonl.gz";
 }

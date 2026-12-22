@@ -8,7 +8,6 @@ using OfficeHub.Modules.Audit.Domain;
 
 namespace OfficeHub.Modules.Audit.Infrastructure;
 
-/// <summary>Cài đặt <see cref="IChangeAuditSink"/>: hàng đợi RAM (không làm chậm request) → <see cref="ChangeAuditWriter"/> ghi DB theo lô.</summary>
 public sealed class ChangeAuditQueue : IChangeAuditSink
 {
     private readonly Channel<ChangeRecord> _channel = Channel.CreateBounded<ChangeRecord>(

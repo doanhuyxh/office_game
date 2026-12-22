@@ -16,7 +16,6 @@ import { AttachmentsDialog } from '../attachments-dialog';
 import { ExpenseFormDialog } from '../expense-form-dialog';
 import { PayExpenseDialog } from '../pay-expense-dialog';
 
-/** Đề nghị chi: "Của tôi" cho mọi người; "Tất cả" cho người có quyền Xem tài chính (kế toán chi từ đây). */
 export function ExpensesTab({ creating, onCreatedClose }: { creating: boolean; onCreatedClose: () => void }) {
   const perms = useFinancePerms();
   const [docs, setDocs] = useState<{ id: string; title: string; canUpload: boolean } | null>(null);

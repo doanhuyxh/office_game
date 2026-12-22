@@ -6,10 +6,6 @@ import { errorMessage } from '@/utils/errors';
 import { useSystemInfo } from '../../hooks/useSystem';
 import { HealthRow, InfoRow } from '../service-info';
 
-/**
- * SMTP đang có hiệu lực + tình trạng kết nối (TEST-235, trước là tab "Email (SMTP)"): đặt trên form cấu hình ở mục
- * Hệ thống → Cấu hình → Email (SMTP). Dữ liệu `useSystemInfo()` (`/api/system/info`, không có mật khẩu).
- */
 export function SmtpStatusCard() {
   const { data, isLoading, isFetching, error, refetch } = useSystemInfo();
   return (

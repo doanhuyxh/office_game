@@ -4,10 +4,6 @@ import { ImageViewer, type ImageViewerItem } from '@/components/common/image-vie
 import type { ICommentAttachment } from '../../types/project.types';
 import { formatBytes } from '../../utils/attachments';
 
-/**
- * Ảnh / tệp đính kèm dưới nội dung một bình luận việc: ảnh = ô thu nhỏ, bấm mở trình xem dùng chung (`ImageViewer`, lướt qua mọi ảnh
- * của bình luận); tệp khác = chip tên + dung lượng, bấm tải về. Link presigned hết hạn sau 60 phút — mở lại việc để lấy link mới.
- */
 export function CommentAttachments({ attachments, caption }: { attachments: ICommentAttachment[]; caption?: string }) {
   const [index, setIndex] = useState<number | null>(null);
   if (attachments.length === 0) return null;

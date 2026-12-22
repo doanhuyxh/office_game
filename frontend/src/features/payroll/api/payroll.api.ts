@@ -22,7 +22,6 @@ export const payrollApi = {
   periods: () => http<IPeriod[]>(`${base}/periods`),
   createPeriod: (month: string) => httpPost<IPeriod>(`${base}/periods`, { month }),
   period: (id: string) => http<IPeriodDetail>(`${base}/periods/${id}`),
-  /** Phiếu lương của kỳ theo trang (sắp theo mã NV; BE chỉ giải mã phiếu trong trang). Tổng của kỳ lấy ở `period`. */
   payslips: (id: string, q: IPageQuery) => http<IPaged<IPayslip>>(`${base}/periods/${id}/payslips?${pageQs(q)}`),
   compute: (id: string) => httpPost<void>(`${base}/periods/${id}/compute`),
   lock: (id: string) => httpPost<void>(`${base}/periods/${id}/lock`),

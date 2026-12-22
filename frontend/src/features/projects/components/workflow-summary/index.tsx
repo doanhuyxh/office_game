@@ -2,7 +2,6 @@ import { ArrowRight } from 'lucide-react';
 import type { ITaskColumn } from '../../types/project.types';
 import { ColumnBadge } from '../column-badge';
 
-/** Tóm tắt quy trình trạng thái của dự án (tab Hướng dẫn, TEST-183): các cột thành nhãn màu theo thứ tự + luật đi lần lượt / người duyệt. */
 export function WorkflowSummary({ columns, sequential }: { columns: ITaskColumn[]; sequential: boolean }) {
   const approver = columns.filter((c) => c.approverOnly);
   return (

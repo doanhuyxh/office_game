@@ -34,23 +34,19 @@ import type { PlayerDto, ScreenDto } from '../../types/office.types';
 import { OfficeDocsDialog, ScreenDocPanel, useCabinetDepartment, type DocsMode } from '../office-docs';
 
 const OBJECT_BY_ID = new Map(OFFICE_MAP.objects.map((o) => [o.id, o]));
-/** Đang gõ / thao tác trong hộp thoại → phím E, M không dành cho văn phòng. */
 const typingTarget = (e: KeyboardEvent) => {
   const t = e.target as HTMLElement | null;
   return ['INPUT', 'TEXTAREA', 'SELECT'].includes(t?.tagName ?? '') || !!t?.isContentEditable || !!t?.closest?.(TYPING_SCOPES);
 };
 
-/** Màn hình cảm ứng (điện thoại / máy tính bảng): hiện joystick, nút zoom, chat thu gọn (`OfficeChat`). */
 const IS_TOUCH = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
-/** Đã bấm "Để sau" ở gợi ý tạo nhân vật (chỉ là tiện ích trên trình duyệt này). */
 const PROMPT_KEY = 'officehub.avatar.prompt-dismissed';
 const promptDismissed = () => { try { return localStorage.getItem(PROMPT_KEY) === '1'; } catch { return true; } };
 import './office.css';
 
-/** Văn phòng 3D. Route /_protected/office đã kiểm tra đăng nhập trước khi tải trang này. */
 export function OfficeView() {
   const { data: account } = useMe();
-  usePushForeground({ quiet: true }); // push FCM khi tab mở → làm mới chuông ngay (TEST-109)
+  usePushForeground({ quiet: true });
   const hostRef = useRef<HTMLDivElement>(null);
   const connRef = useRef<OfficeConnection | null>(null);
   const { me, conn, online, bots, zone, kickReason } = useOffice();
@@ -62,34 +58,28 @@ export function OfficeView() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [avatarPrompt, setAvatarPrompt] = useState(() => !promptDismissed());
   const hasLook = validLook(account?.avatar) !== null;
-  const dismissPrompt = () => { setAvatarPrompt(false); try { localStorage.setItem(PROMPT_KEY, '1'); } catch { /* bỏ qua */ } };
+  const dismissPrompt = () => { setAvatarPrompt(false); try { localStorage.setItem(PROMPT_KEY, '1'); } catch { } };
 
-  // Bảng "Đang họp" trên cửa phòng họp (lịch đặt phòng — module Meetings, làm mới mỗi phút); phiên họp agent đang họp ưu tiên hơn (TEST-76).
   useEffect(() => {
     if (!scene) return;
     const agent = new Map((agentSessions.data ?? []).map((s) => [s.roomId, s]));
     for (const r of roomsNow.data ?? []) {
       const a = agent.get(r.roomId);
-      // Chỉ trạng thái ngắn (≤ 24 ký tự, TEST-87) — chủ đề / tiêu đề xem ở thanh "Họp với AI" và trang Phòng họp
       const text = a ? 'Đang họp với AI'
         : r.current ? `Đang họp · đến ${formatTime(r.current.endAt)}`
         : r.next ? `Trống · ${formatTime(r.next.startAt)} kế tiếp` : null;
       scene.setRoomStatus(r.roomId, text, !!a || !!r.current);
     }
   }, [scene, roomsNow.data, agentSessions.data]);
-  // Bảng hướng dẫn "Điều khiển": mặc định đóng, mở bằng nút cạnh thẻ tài khoản / phím H, ? (TEST-129); không lưu trạng thái
   const [help, setHelp] = useState(false);
   const helpRef = useRef<HTMLDivElement>(null);
-  // Chat: kênh toàn văn phòng + kênh phòng có tường đang đứng (đổi tự động theo vị trí)
   const [roomCh, setRoomCh] = useState<VoiceChannelInfo | null>(null);
   const [voice, setVoice] = useState<VoiceClient | null>(null);
   const [voiceView, setVoiceView] = useState<VoiceView>(VOICE_INITIAL);
-  // Thẻ người dùng góc trái: mặc định thu gọn (avatar + tên) trên mọi màn hình, không lưu localStorage (TEST-116)
   const [meOpen, setMeOpen] = useState(false);
   const meRef = useRef<HTMLDivElement>(null);
   const { data: today, noProfile } = useToday();
   const check = useCheck();
-  // Tài liệu: hộp thoại kho / bảng tin, kéo thả tải lên, màn hình phòng đang chiếu
   const spaces = useSpaces();
   const uploads = useUploadQueue();
   const cabinetDept = useCabinetDepartment();
@@ -98,12 +88,8 @@ export function OfficeView() {
   const [dragOver, setDragOver] = useState(false);
   const roomRef = useRef<string | null>(null);
   roomRef.current = roomCh?.id ?? null;
-  // Xem bot đang làm gì (TEST-97): bấm vào avatar bot trong phạm vi nghe được → hub WatchBot; gợi ý / lý do kết thúc qua toast.info (như onHint)
   const botWatch = useBotWatch(connRef, conn, (t) => toast.info(t));
-  /** Menu bấm vào nhân vật (TEST-127): avatar đang mở menu; null = đóng. */
   const [avatarMenu, setAvatarMenu] = useState<AvatarMenuTarget | null>(null);
-  // "Xem bot đang làm gì" (TEST-97): ai cũng xem được nhưng phải đứng trong phạm vi nghe được (luật voice: cùng kênh, phòng họp cả phòng,
-  // còn lại ≤ 6 m). FE chỉ gợi ý "lại gần hơn" (không toast lỗi); server kiểm lại khi WatchBot và mỗi giây khi đang xem.
   const watchBot = (botId: string) => {
     const bot = scene?.botInfo(botId), mine = scene?.myPosition();
     if (!bot || !mine) return;
@@ -111,7 +97,6 @@ export function OfficeView() {
     void botWatch.watch(botId, bot.name);
   };
   const interactObj = nearAction?.startsWith('interact:') ? OBJECT_BY_ID.get(nearAction.slice('interact:'.length)) : undefined;
-  /** Kho mặc định để tải lên / mở từ nút HUD: kho phòng ban đầu tiên mình vào được (thường là phòng mình), không có thì kho công ty. */
   const defaultSpace = (): ISpaceRef => {
     const d = spaces.data?.find((s) => s.kind === 'Department' && s.canWrite);
     return d ? { kind: 'Department', id: d.id } : { kind: 'Company', id: null };
@@ -144,8 +129,6 @@ export function OfficeView() {
     toast.info(`Đang tải ${files.length} file lên kho ${name}…`);
     void uploads.start(files, space, null);
   };
-  // Đổi phòng → bỏ khung chiếu cũ. Server tự gửi ScreenChanged khi thấy mình bước vào phòng đang chiếu; hỏi thêm GetScreen (sau khi
-  // vị trí kịp tới server) để chắc chắn sau khi kết nối lại — chỉ nhận kết quả có tài liệu, không ghi đè bằng null.
   useEffect(() => {
     setScreen(null);
     if (!roomCh || conn !== 'online') return;
@@ -154,7 +137,6 @@ export function OfficeView() {
     return () => { alive = false; clearTimeout(timer); };
   }, [roomCh?.id, conn]);
 
-  // Chấm công trong văn phòng 3D (nguồn "office3d")
   const doCheck = () => {
     if (noProfile) return toast.error('Tài khoản chưa gắn hồ sơ nhân viên nên chưa chấm công được');
     if (check.isPending) return;
@@ -166,8 +148,6 @@ export function OfficeView() {
   const doCheckRef = useRef(doCheck);
   doCheckRef.current = doCheck;
 
-  // Phím E (hoặc chạm vào khung gợi ý trên điện thoại): gần máy chấm công → chấm công; không thì ngồi / đứng ở ghế gần nhất
-  // Gần tủ hồ sơ / kệ thư viện / màn hình / bảng tin (đang đứng) → mở tài liệu
   const doAction = () => {
     if (nearAction === 'attendance.checkin' && !seatInfo?.sitting) doCheckRef.current();
     else if (interactObj && !seatInfo?.sitting) openInteract(interactObj);
@@ -184,7 +164,6 @@ export function OfficeView() {
     return () => removeEventListener('keydown', onKey);
   }, []);
 
-  // Trình duyệt chặn phát âm thanh tới khi người dùng thao tác → lần bấm / gõ phím đầu tiên (đi lại, chat…) mở âm thanh luôn
   useEffect(() => {
     if (!voice || !voiceView.needsAudioClick) return;
     const resume = () => void voice.resumeAudio();
@@ -193,8 +172,6 @@ export function OfficeView() {
     return () => { removeEventListener('pointerdown', resume); removeEventListener('keydown', resume); };
   }, [voice, voiceView.needsAudioClick]);
 
-  // Thẻ người dùng đang mở → tự đóng khi bấm ra ngoài thẻ (cảnh 3D / HUD khác) hoặc nhấn Esc. Esc không preventDefault / chặn lan,
-  // bỏ qua khi đang có hộp thoại (Esc thuộc về hộp thoại) hoặc đang gõ — các xử lý Esc khác vẫn chạy như cũ.
   useEffect(() => {
     if (!meOpen) return;
     const onDown = (e: PointerEvent) => { if (!meRef.current?.contains(e.target as Node | null)) setMeOpen(false); };
@@ -208,7 +185,6 @@ export function OfficeView() {
     return () => { removeEventListener('pointerdown', onDown, true); removeEventListener('keydown', onKey); };
   }, [meOpen]);
 
-  // Phím H / ?: bật / tắt bảng hướng dẫn khi không đang gõ (TEST-129)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || typingTarget(e)) return;
@@ -219,7 +195,6 @@ export function OfficeView() {
     return () => removeEventListener('keydown', onKey);
   }, []);
 
-  // Bảng hướng dẫn đang mở → đóng khi bấm ra ngoài (nút + bảng) hoặc Esc (như thẻ tài khoản: bỏ qua khi có hộp thoại / đang gõ)
   useEffect(() => {
     if (!help) return;
     const onDown = (e: PointerEvent) => { if (!helpRef.current?.contains(e.target as Node | null)) setHelp(false); };
@@ -233,7 +208,6 @@ export function OfficeView() {
     return () => { removeEventListener('pointerdown', onDown, true); removeEventListener('keydown', onKey); };
   }, [help]);
 
-  // Phím M: bật / tắt micro khi đang trong voice
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== 'm' || e.repeat || typingTarget(e)) return;
@@ -243,12 +217,10 @@ export function OfficeView() {
     return () => removeEventListener('keydown', onKey);
   }, [voice]);
 
-  // 1) Đưa tài khoản vào store của văn phòng
   useEffect(() => {
     if (account) useOffice.getState().setMe(account);
   }, [account]);
 
-  // 2) Dựng scene + kết nối realtime (chỉ chạy lại khi đổi tài khoản)
   const meId = me?.id;
   useEffect(() => {
     const s = useOffice.getState();
@@ -256,13 +228,12 @@ export function OfficeView() {
     if (!me || !hostRef.current) return;
     const scene = new OfficeScene(hostRef.current);
     const players = new Map<string, string>();
-    /** Id các avatar bot (tài khoản bot đang làm việc qua MCP) — đếm riêng với người online. */
     const bots = new Set<string>();
     const count = () => s.setOnline(players.size - bots.size, bots.size);
     const track = (p: PlayerDto) => {
       players.set(p.id, p.name);
       if (p.bot) bots.add(p.id); else bots.delete(p.id);
-      s.setAlert(p.id, p.name, p.alert ?? null); // bot cần chú ý (TEST-122): PlayerDto kèm cảnh báo của bot / người thật cùng tài khoản
+      s.setAlert(p.id, p.name, p.alert ?? null);
     };
     const voice = new VoiceClient({ me: () => scene.myPosition(), of: (id) => scene.positionOf(id) });
     voice.onChange = setVoiceView;
@@ -281,7 +252,7 @@ export function OfficeView() {
           } else scene.upsertOther(p.id, p.name, p.x, p.z, p.r, p.anim, parseLook(p.look), !!p.bot, p.status ?? null, p.alert?.kind ?? null);
         }
         count();
-        void voice.enable(); // vào văn phòng = vào voice để nghe (micro mặc định tắt)
+        void voice.enable();
       },
       playerJoined: (p) => {
         if (p.id === me.id) return;
@@ -314,11 +285,10 @@ export function OfficeView() {
     scene.onSeat = setSeatInfo;
     scene.onHint = (t) => toast.info(t);
     scene.onVoiceChannel = (ch) => { voice.setChannel(ch); setRoomCh(ch.id === 'open' ? null : ch); };
-    // Bấm vào nhân vật người khác (TEST-127) → menu cạnh avatar (Nhắn tin riêng / Đi tới cạnh / Xem bot đang làm gì)
     scene.onAvatarClick = (hit) => setAvatarMenu(hit);
     setScene(scene);
     setVoice(voice);
-    if (import.meta.env.DEV) Object.assign(window, { __officeScene: scene, __officeVoice: voice }); // chỉ để test e2e khi dev
+    if (import.meta.env.DEV) Object.assign(window, { __officeScene: scene, __officeVoice: voice });
     connRef.current = c;
     // Hoãn 1 tick: React StrictMode (dev) gọi effect → cleanup → effect ngay lập tức; tránh mở rồi huỷ kết nối giữa chừng.
     const startTimer = setTimeout(() => c.start().catch(() => s.setConn('offline')), 0);
@@ -342,7 +312,6 @@ export function OfficeView() {
       <div className="hud">
         <div className="top-left">
           <div ref={meRef} className={`card me ${meOpen ? 'open' : ''}`}>
-            {/* Thu gọn chỉ còn avatar + tên + mũi tên, bấm / Enter để mở chip vai trò + các nút (CSS ẩn khi chưa .open, TEST-116) */}
             <div className="me-head" role="button" tabIndex={0} aria-expanded={meOpen} onClick={() => setMeOpen((o) => !o)}
               onKeyDown={(e) => { if (e.key === 'Enter') setMeOpen((o) => !o); }}>
               <span className="me-avatar" aria-hidden>{(me?.fullName ?? '?').trim().split(/\s+/).slice(-1)[0]?.charAt(0).toUpperCase()}</span>
@@ -354,17 +323,14 @@ export function OfficeView() {
               </div>
               <span className="me-caret" aria-hidden>{meOpen ? '▴' : '▾'}</span>
             </div>
-            {/* Chọn một mục → thu gọn thẻ (click nổi bọt lên đây sau khi nút đã xử lý) */}
             <div className="me-actions" onClick={(e) => { if ((e.target as HTMLElement).closest('.act')) setMeOpen(false); }}>
               <Link to={PATHS.dashboard} className="act">🏢 Cổng nhân sự</Link>
               <button type="button" className="act" onClick={() => setEditorOpen(true)} data-testid="office-avatar">👤 Nhân vật</button>
               <button type="button" className="act" onClick={() => setDocs({ kind: 'browse', space: defaultSpace(), title: '📁 Tài liệu', present: !!roomCh })} data-testid="office-docs-open">📁 Tài liệu</button>
-              {/* Mở tab mới để văn phòng ảo giữ kết nối; quyền xem do API của trang kiểm tra (TEST-108) */}
               <Link to={PATHS.projects} target="_blank" rel="noopener" className="act" data-testid="office-projects-open">📋 Dự án</Link>
               <Link to={PATHS.approvals} target="_blank" rel="noopener" className="act" data-testid="office-approvals-open">✅ Phê duyệt</Link>
             </div>
           </div>
-          {/* Nút "Hướng dẫn" cạnh thẻ tài khoản; bảng hiện ngay dưới nút (TEST-129) */}
           <div ref={helpRef} className="help-anchor">
             <button type="button" className="card help-btn action-hover" onClick={() => setHelp((h) => !h)} aria-label="Hướng dẫn điều khiển"
               aria-expanded={help} title="Hướng dẫn điều khiển (H)" data-testid="office-help-open">
@@ -406,11 +372,8 @@ export function OfficeView() {
         )}
         <div className="card status">
           <span className={`dot ${conn}`} /> {conn === 'online' ? `${online} người online${bots ? ` · ${bots} AI` : ''}` : STATUS[conn]}
-          {/* Bot cần chú ý (TEST-122): "· 1 lỗi · 2 chờ duyệt" → bảng danh sách (đi tới bot / mở việc ở tab mới) */}
           {conn === 'online' && <BotAttentionStatus scene={scene} />}
-          {/* Tin nhắn (TEST-126): số chưa đọc, bấm mở / đóng khung chat */}
           <OfficeChatButton />
-          {/* Chuông thông báo ngay trong văn phòng (TEST-109): mở link ở tab mới, toast khi có thông báo mới */}
           <NotificationBell office triggerClassName="office-bell" />
         </div>
         {zone && <div className="card zone">{zone}</div>}
@@ -438,7 +401,6 @@ export function OfficeView() {
             <button type="button" className="action-hover" onClick={() => scene?.zoom(1)} title="Thu nhỏ">－</button>
           </>}
         </div>
-        {/* FPS thật đang render (TEST-176): dưới cụm camera (điện thoại: dưới bản đồ nhỏ), bấm để thu gọn */}
         <FpsMeter scene={scene} />
         <VoicePanel voice={voice} view={voiceView} />
         <ScreenView screen={voiceView.screen} count={voiceView.screenCount} />

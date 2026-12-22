@@ -28,7 +28,6 @@ public sealed record UpsertCustomer(string Name, CustomerKind Kind = CustomerKin
 public sealed record UpsertContact(string Name, string? Title = null, string? Phone = null, string? Email = null, bool IsPrimary = false);
 public sealed record CreateActivity(ActivityKind Kind, string Content, DateTimeOffset? At = null, Guid? OpportunityId = null, string? NextAction = null, DateOnly? NextActionOn = null);
 
-/// <summary>Khách hàng, người liên hệ, nhật ký chăm sóc. Thấy: người phụ trách + quản lý của họ + người có quyền Xem tài chính (<see cref="SalesViewer"/>).</summary>
 internal static class CustomerEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -44,7 +43,6 @@ internal static class CustomerEndpoints
         g.MapGet("/activities/upcoming", UpcomingAsync);
     }
 
-    /// <summary>Khách đã gộp vào khách khác (TEST-324) — chỉ đọc.</summary>
     internal static ProblemHttpResult Merged() =>
         TypedResults.Problem("Khách đã được gộp vào khách khác — thao tác trên khách giữ lại", statusCode: StatusCodes.Status409Conflict);
 
@@ -58,14 +56,12 @@ internal static class CustomerEndpoints
         if (!v.SeeAll) { var owners = v.Owners.ToList(); q = q.Where(c => owners.Contains(c.OwnerEmployeeId)); }
         if (ownerId is { } o) q = q.Where(c => c.OwnerEmployeeId == o);
         if (includeInactive != true) q = q.Where(c => c.IsActive);
-        // Nguồn khách (TEST-321): jsonb @> — giá trị nền tảng / chiến dịch lưu chữ thường nên so khớp chính xác sau khi hạ chữ.
         if (channel is { } ch) { var j = AttributionRules.ContainsJson("channel", ch.ToString()); q = q.Where(c => EF.Functions.JsonContains(c.Attribution!, j)); }
         if (!string.IsNullOrWhiteSpace(platform)) { var j = AttributionRules.ContainsJson("platform", platform.Trim().ToLowerInvariant()); q = q.Where(c => EF.Functions.JsonContains(c.Attribution!, j)); }
         if (!string.IsNullOrWhiteSpace(campaign)) { var j = AttributionRules.ContainsJson("campaign", campaign.Trim().ToLowerInvariant()); q = q.Where(c => EF.Functions.JsonContains(c.Attribution!, j)); }
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = Like.Contains(search);
-            // SĐT lưu E.164 (TEST-320): gõ 0912… / +84 912… / 912… đều khớp +84912… — so phần chữ số đã bỏ tiền tố 0 / 00 / 84.
             var p = PhoneFormat.SearchDigits(search) is { } d ? Like.Contains(d) : s;
             q = q.Where(c => EF.Functions.ILike(c.Name, s) || EF.Functions.ILike(c.TaxCode ?? "", s) || EF.Functions.ILike(c.Phone ?? "", p) || EF.Functions.ILike(c.Email ?? "", s)
                              || c.Contacts.Any(x => EF.Functions.ILike(x.Name, s) || EF.Functions.ILike(x.Phone ?? "", p)));
@@ -92,7 +88,7 @@ internal static class CustomerEndpoints
     {
         var v = await access.ViewerAsync(user, ct);
         var c = await db.Customers.AsNoTracking().Include(x => x.Contacts).FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (c is null || !v.CanSee(c.OwnerEmployeeId)) return TypedResults.NotFound(); // không lộ sự tồn tại
+        if (c is null || !v.CanSee(c.OwnerEmployeeId)) return TypedResults.NotFound();
         var dto = (await ToDtosAsync([c], db, access, ct))[0];
         var acts = await db.Activities.AsNoTracking().Where(a => a.CustomerId == id).OrderByDescending(a => a.At).Take(100).ToListAsync(ct);
         var opps = await db.Opportunities.AsNoTracking().Where(o => o.CustomerId == id).OrderByDescending(o => o.CreatedAt).ToListAsync(ct);
@@ -116,7 +112,6 @@ internal static class CustomerEndpoints
 
     internal const string PhoneInvalid = "Số điện thoại không hợp lệ (ghi kèm mã quốc gia nếu là số nước ngoài, vd +65…)";
 
-    /// <summary>SĐT lưu dạng E.164 (+84912345678) — TEST-320. Gọi sau khi đã validate.</summary>
     internal static string? Phone(string? raw) => PhoneFormat.Normalize(raw).E164;
 
     internal static Validation Validate(UpsertCustomer r) => new Validation()
@@ -127,7 +122,6 @@ internal static class CustomerEndpoints
         .When(!string.IsNullOrWhiteSpace(r.Email) && !r.Email.Contains('@'), "email", "Email không hợp lệ")
         .When(r.TaxCode is { Length: > 0 } t && !t.Trim().All(ch => char.IsDigit(ch) || ch == '-'), "taxCode", "Mã số thuế chỉ gồm số và dấu gạch");
 
-    /// <summary>Đổi / đặt người phụ trách: phải là nhân viên đang làm, và là chính mình hoặc cấp dưới (hoặc người đặt có quyền Quản trị tài chính).</summary>
     internal static async Task<string?> CheckOwnerAsync(Guid ownerId, SalesViewer v, IEmployeeDirectory dir, CancellationToken ct)
     {
         if (await dir.GetAsync(ownerId, ct) is not { IsActive: true }) return "Người phụ trách không tồn tại hoặc đã nghỉ việc";
@@ -143,11 +137,9 @@ internal static class CustomerEndpoints
         var val = Validate(r);
         if (await CheckOwnerAsync(owner.Value, v, dir, ct) is { } err) val.Add("ownerEmployeeId", err);
         await CheckTaxCodeAsync(val, r.TaxCode, null, db, ct);
-        // Khách mới bắt buộc chọn kênh khách đến (TEST-321)
         var attribution = CheckAttribution(val, r.Attribution ?? new AttributionInput(), null, clock.Now);
         if (r.ForceCreate) val.Required(r.ForceReason, "forceReason", "Lý do vẫn tạo khách mới").MaxLength(r.ForceReason, 500, "forceReason", "Lý do");
         if (val.Failed) return val.Problem();
-        // Chống trùng theo SĐT / email (TEST-322): trùng → 409, không tạo; khách người tạo không được xem → chỉ báo "đã có khách" + ghi lượt + báo người phụ trách.
         var phone = Phone(r.Phone);
         var email = Clean(r.Email)?.ToLowerInvariant();
         var dups = await CustomerTouchEndpoints.FindDuplicatesAsync(db, phone, email, ct);
@@ -174,7 +166,6 @@ internal static class CustomerEndpoints
             CreatedAt = clock.Now,
         };
         db.Customers.Add(c);
-        // Lượt đến đầu tiên = nguồn lần đầu (không báo — người tạo là người phụ trách hoặc quản lý giao khách)
         db.CustomerTouches.Add(new CustomerTouch
         {
             CustomerId = c.Id, At = clock.Now, LastAt = clock.Now, Attribution = c.Attribution!, CreatedByEmployeeId = v.Employee?.Id, CreatedByName = v.Name,
@@ -183,7 +174,6 @@ internal static class CustomerEndpoints
         return TypedResults.Created($"/api/sales/customers/{c.Id}", c.Id);
     }
 
-    /// <summary>Dựng + kiểm nguồn khách; lỗi thêm vào <paramref name="val"/> (key <c>attribution.*</c>).</summary>
     private static CustomerAttribution CheckAttribution(Validation val, AttributionInput input, string? existingJson, DateTimeOffset now)
     {
         var a = AttributionRules.Build(input, AttributionRules.Deserialize(existingJson), now);
@@ -209,7 +199,6 @@ internal static class CustomerEndpoints
         var val = Validate(r);
         if (r.OwnerEmployeeId is { } o && o != c.OwnerEmployeeId && await CheckOwnerAsync(o, v, dir, ct) is { } err) val.Add("ownerEmployeeId", err);
         await CheckTaxCodeAsync(val, r.TaxCode, id, db, ct);
-        // Không gửi attribution → giữ nguyên; gửi → thay (giữ thời điểm ghi nhận lần đầu). Khách cũ chưa có nguồn: sửa không bắt buộc chọn kênh.
         var attribution = r.Attribution is { } ai ? CheckAttribution(val, ai, c.Attribution, clock.Now) : null;
         if (val.Failed) return val.Problem();
         if (attribution is not null) c.Attribution = AttributionRules.Serialize(attribution);
@@ -220,7 +209,6 @@ internal static class CustomerEndpoints
         return TypedResults.NoContent();
     }
 
-    // ---------- Người liên hệ ----------
     private static Validation Validate(UpsertContact r) => new Validation().Required(r.Name, "name", "Tên người liên hệ").MaxLength(r.Name, 200, "name", "Tên người liên hệ")
         .MaxLength(r.Title, 100, "title", "Chức vụ").MaxLength(r.Phone, 30, "phone", "Điện thoại").MaxLength(r.Email, 200, "email", "Email")
         .When(!PhoneFormat.Normalize(r.Phone).Valid, "phone", PhoneInvalid)
@@ -272,7 +260,6 @@ internal static class CustomerEndpoints
         return TypedResults.NoContent();
     }
 
-    // ---------- Chăm sóc ----------
     private static async Task<Results<Created<Guid>, NotFound, ValidationProblem, ProblemHttpResult>> AddActivityAsync(Guid id, CreateActivity r, ClaimsPrincipal user,
         SalesDbContext db, SalesAccess access, SalesClock clock, CancellationToken ct)
     {
@@ -296,7 +283,6 @@ internal static class CustomerEndpoints
         return TypedResults.Created($"/api/sales/activities/{a.Id}", a.Id);
     }
 
-    /// <summary>Việc chăm sóc tôi đã hẹn (chưa tới / quá ≤ 30 ngày), sắp theo ngày hẹn.</summary>
     private static async Task<Ok<List<ActivityDto>>> UpcomingAsync(ClaimsPrincipal user, SalesDbContext db, SalesAccess access, SalesClock clock, CancellationToken ct)
     {
         var v = await access.ViewerAsync(user, ct);

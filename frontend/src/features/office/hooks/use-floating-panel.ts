@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 
 export type PanelRect = { x: number; y: number; w: number; h: number };
 type Size = { w: number; h: number };
-/** Vùng đang nhìn thấy (toạ độ theo layout viewport): `visualViewport` khi có — bàn phím ảo mở thì vùng này thấp lại. */
 type Viewport = { left: number; top: number; w: number; h: number };
 
 const MARGIN = 8;
@@ -12,7 +11,6 @@ const viewport = (): Viewport => {
 };
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi));
 
-/** Đưa bảng vào trong vùng nhìn: kích thước trong [min, màn hình], vị trí không lọt ra ngoài. */
 function fit(r: PanelRect, vp: Viewport, min: Size): PanelRect {
   const maxW = vp.w - 2 * MARGIN, maxH = vp.h - 2 * MARGIN;
   const w = Math.min(Math.max(r.w, min.w), maxW), h = Math.min(Math.max(r.h, min.h), maxH);
@@ -33,31 +31,21 @@ function load(key: string): Saved {
   } catch { return { floating: false, rect: null }; }
 }
 function save(key: string, s: Saved) {
-  try { localStorage.setItem(key, JSON.stringify(s)); } catch { /* bỏ qua */ }
+  try { localStorage.setItem(key, JSON.stringify(s)); } catch { }
 }
-/** Vị trí đã lưu còn hợp lệ với màn hình hiện tại (nằm trọn trong cửa sổ, không nhỏ hơn mức tối thiểu)? So với cả cửa sổ,
- *  không với `visualViewport` — bàn phím ảo mở không làm mất vị trí đã lưu (khi đó `fit` chỉ tạm đẩy bảng vào vùng nhìn). */
 const stillValid = (r: PanelRect | null, min: Size): r is PanelRect =>
   !!r && r.w >= min.w && r.h >= min.h && r.x >= 0 && r.y >= 0 && r.x + r.w <= innerWidth && r.y + r.h <= innerHeight;
 
 type Options = {
-  /** Khoá localStorage nhớ chế độ + vị trí + kích thước. */
   storageKey: string;
   min: Size;
-  /** Vị trí + kích thước mặc định (lần đầu nổi / giá trị đã lưu không còn hợp lệ) theo vùng nhìn hiện tại. */
   initial: (vp: { w: number; h: number }) => PanelRect;
 };
 
-/**
- * Bảng nổi kéo di chuyển + kéo đổi kích thước (pointer events + setPointerCapture — chuột và cảm ứng dùng chung, không thư viện).
- * `rect` luôn nằm trong vùng nhìn (đổi cỡ cửa sổ / xoay máy / bàn phím ảo → tự đưa vào lại). Gắn `dragProps` lên vùng kéo
- * (bấm vào nút / ô nhập trong vùng đó không tính là kéo), `resizeProps` lên tay nắm góc dưới phải.
- */
 export function useFloatingPanel({ storageKey, min, initial }: Options) {
   const [saved, setSaved] = useState<Saved>(() => load(storageKey));
   const [vp, setVp] = useState<Viewport>(viewport);
   const gesture = useRef<{ kind: 'move' | 'resize'; px: number; py: number; start: PanelRect } | null>(null);
-  // Đang kéo: vị trí tạm (state để vẽ lại, ref để lưu khi thả tay)
   const [live, setLiveState] = useState<PanelRect | null>(null);
   const liveRef = useRef<PanelRect | null>(null);
   const setLive = (r: PanelRect | null) => { liveRef.current = r; setLiveState(r); };

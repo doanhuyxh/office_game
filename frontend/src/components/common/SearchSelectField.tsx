@@ -6,21 +6,13 @@ import { cn } from '@/utils/cn';
 import type { SelectOption } from './SelectField';
 
 export interface SearchOption extends SelectOption {
-  /** Chữ phụ (phòng ban…) — hiện mờ, cũng dùng để tìm. */
   hint?: string;
-  /** Cấp trong cây (phòng ban…): chưa gõ tìm → thụt lề theo cấp, danh sách giữ thứ tự cây. */
   depth?: number;
-  /** Đường dẫn cấp trên (vd "Khối Kỹ thuật › Công nghệ"): hiện mờ trước tên khi đang tìm để không mất ngữ cảnh; cũng dùng để tìm. */
   path?: string;
 }
 
-/** Bỏ dấu tiếng Việt + chữ thường để tìm "nguyen" ra "Nguyễn". */
 export const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 
-/**
- * Ô chọn có tìm kiếm cho danh sách dài (nhân viên…): bấm mở → ô tìm (không phân biệt dấu) + tối đa `limit` kết quả (mặc định 5).
- * Phím ↑ ↓ chọn, Enter xác nhận, Esc đóng. Cùng giao diện / props với SelectField (`allowEmpty` = lựa chọn "— Không —").
- */
 export function SearchSelectField({ id, label, value, onChange, options, allowEmpty, emptyLabel = '— Không —', error, placeholder, limit = 5,
   searchPlaceholder = 'Gõ mã, tên, phòng ban…' }: {
   id: string;
@@ -45,7 +37,6 @@ export function SearchSelectField({ id, label, value, onChange, options, allowEm
     const t = fold(q.trim());
     return t ? options.filter((o) => fold(`${o.label} ${o.hint ?? ''} ${o.path ?? ''}`).includes(t)) : options;
   }, [options, q]);
-  // Danh sách hiển thị: (— Không —) + tối đa `limit` kết quả
   const shown = useMemo(() => {
     const list: (SearchOption | null)[] = matches.slice(0, limit);
     return allowEmpty && !q.trim() ? [null, ...list] : list;
@@ -63,7 +54,6 @@ export function SearchSelectField({ id, label, value, onChange, options, allowEm
 
   const triggerText = selected ? selected.label : value == null && allowEmpty ? emptyLabel : (placeholder ?? 'Chọn…');
 
-  // grid-cols-[minmax(0,1fr)] + min-w-0: cột ngầm định `auto` không co hẹp hơn tên dài (truncate = nowrap) → ô tràn khỏi khung cha (TEST-106).
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
       {label && <Label htmlFor={id}>{label}</Label>}

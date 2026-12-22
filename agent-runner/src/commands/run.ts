@@ -1,10 +1,6 @@
 import { formatFinding } from '../doctor/finding';
 import type { Command } from './context';
 
-/**
- * `run --agent NV120 --task TEST-45 [--no-model-check]`: chạy ngay một việc rồi thoát — bỏ qua Telegram nhưng vẫn hỏi lại OfficeHub
- * (việc phải đang giao cho agent). In kết quả job dạng JSON; job không `done` → mã thoát 1.
- */
 export const run: Command = async ({ runner, flags }) => {
   const { agent: code, task } = flags;
   if (!code || !task) {

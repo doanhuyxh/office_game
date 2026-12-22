@@ -12,11 +12,6 @@ using static OfficeHub.Mcp.Tools.ToolHelpers;
 
 namespace OfficeHub.Mcp.Tools;
 
-/// <summary>
-/// Đi lại trong văn phòng 3D (2026-11-11) — CHỈ tài khoản bot. Bot đi bộ (tìm đường như người) tới phòng / khu phòng ban / bàn của mình /
-/// cạnh một người đang online, rồi ở lại đó cho tới lần go_to kế. Vào phòng có tường → thành thành viên kênh chat phòng (theo tài khoản).
-/// Realtime giữ bản đồ + vị trí; Mcp chỉ chuyển yêu cầu (khoá nội bộ Chat__InternalKey).
-/// </summary>
 [McpServerToolType]
 public static class OfficeTools
 {
@@ -53,7 +48,7 @@ public static class OfficeTools
         var text = await res.Content.ReadAsStringAsync(ct);
         if (res.IsSuccessStatusCode) return text;
         var node = JsonNode.Parse(text.Length > 0 ? text : "{}");
-        var msg = (string?)node?["detail"] ?? (string?)node?["title"] ?? $"Realtime trả {(int)res.StatusCode}"; // ProblemDetails: lý do ở detail
+        var msg = (string?)node?["detail"] ?? (string?)node?["title"] ?? $"Realtime trả {(int)res.StatusCode}";
         if (res.StatusCode == HttpStatusCode.NotFound && node?["places"] is JsonArray list)
             msg += ". Các chỗ: " + string.Join(", ", list.OfType<JsonObject>().Select(p => $"{p["name"]} ({p["kind"]})"));
         throw new McpException(msg);
@@ -78,18 +73,16 @@ public static class OfficeTools
         var fromUpload = ScreenFromUpload(source);
         var bot = await RequireBotAsync(reporter, ctx, "🖥 Đang chiếu màn hình");
         var path = fromUpload ? $"/api/chat/uploads/{id}/screen" : ChatTools.AttachmentPath(source, id) + "/preview";
-        var (data, _) = await api.GetBytesAsync(path, ct); // Api kiểm quyền: vé của chính tôi / tệp trong hội thoại / dự án tôi xem được
+        var (data, _) = await api.GetBytesAsync(path, ct);
         var result = await SendScreenAsync(http, chat, new BotScreenRequest(bot, "frame", Convert.ToBase64String(data), caption), ct);
         if (fromUpload)
         {
-            // Đã lên TV (Realtime giữ khung trong RAM) → huỷ vé + file S3; lỗi dọn không làm hỏng lần chiếu (vé tự dọn sau 24 giờ)
             try { await api.DeleteAsync($"/api/chat/uploads/{id}", ct); }
             catch (ApiException) { }
         }
         return result;
     }
 
-    /// <summary>source của present_screen: trống / upload → vé create_upload (true); chat / task-comment → tệp đính kèm đã gửi (false).</summary>
     internal static bool ScreenFromUpload(string? source) => (source ?? "").Trim().ToLowerInvariant() switch
     {
         "" or "upload" => true,
@@ -152,7 +145,7 @@ public static class OfficeTools
         var http = ctx.HttpContext ?? throw new McpException("Thiếu ngữ cảnh yêu cầu");
         BotActivity? bot;
         try { bot = await reporter.BotActivityAsync(http.Request.Headers.Authorization.ToString(), http.Connection.RemoteIpAddress?.ToString(), activity); }
-        catch (ApiUnavailableException) { throw new McpException(ApiRetry.UnavailableMessage); } // Api tắt ≠ "không phải bot" (TEST-281)
+        catch (ApiUnavailableException) { throw new McpException(ApiRetry.UnavailableMessage); }
         return bot ?? throw new McpException("Chỉ tài khoản bot (HR đánh dấu) đi lại được trong văn phòng 3D");
     }
 

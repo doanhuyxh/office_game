@@ -4,7 +4,6 @@ import { Label } from '@/components/common/label';
 import { useAllDelegations, useMyDelegations } from '../../hooks/useApprovals';
 import { DelegationList } from '../delegation-list';
 
-/** Tab "Uỷ quyền": uỷ quyền tôi đã giao, uỷ quyền tôi được nhận; HR xem thêm toàn bộ uỷ quyền trong công ty. */
 export function DelegationsTab({ isHr }: { isHr: boolean }) {
   const mine = useMyDelegations();
   const [showEnded, setShowEnded] = useState(false);

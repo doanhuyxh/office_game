@@ -14,7 +14,6 @@ export const accessTokenKeys = {
     ['access-tokens', 'activity', all ? 'all' : 'me', userId ?? null, q] as const,
 };
 
-/** Tham số OAuth giữ nguyên tên snake_case khi chuyển cho back-end. */
 export type OAuthParams = Record<string, string>;
 
 export const accessTokenApi = {

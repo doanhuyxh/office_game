@@ -69,7 +69,6 @@ export const documentApi = {
   archive: (id: string) => httpPost<IAssetDetail>(`${base}/assets/${id}/archive`),
   custodian: (id: string, employeeId: string) => http<IAssetDetail>(`${base}/assets/${id}/custodian`, json('PUT', { employeeId })),
   trash: (q: IPageQuery) => http<IPaged<IAssetRow>>(`${base}/trash?${pageQs(q)}`),
-  /** Mới ban hành (60 ngày) trong các kho mình vào được — bảng tin văn phòng 3D. */
   recent: () => http<IAssetRow[]>(`${base}/recent?take=20`),
 
   stats: () => http<IStats>(`${base}/admin/stats`),
@@ -79,7 +78,6 @@ export const documentApi = {
   orphans: () => http<IOrphan[]>(`${base}/admin/orphans`),
   handover: (fromEmployeeId: string, toEmployeeId: string) => httpPost<number>(`${base}/admin/handover`, { fromEmployeeId, toEmployeeId }),
 
-  /** Cấu hình "Duyệt trước khi ban hành tài liệu" — đọc: mọi người; sửa: chỉ admin (back-end chặn). */
   settings: () => http<IDocumentSettings>(`${base}/settings`),
   saveSettings: (requirePublishApproval: boolean) => http<IDocumentSettings>(`${base}/settings`, json('PUT', { requirePublishApproval })),
 };

@@ -2,7 +2,6 @@ using OfficeHub.Modules.Projects.Domain;
 
 namespace OfficeHub.Modules.Projects.Tests;
 
-/// <summary>TEST-178: đánh thức bot theo dõi khi việc vào cột "Đánh thức bot theo dõi" (thay review_requested + task_done).</summary>
 public class FollowerWakeRulesTests
 {
     private static readonly Guid Todo = Guid.NewGuid(), Doing = Guid.NewGuid(), Review = Guid.NewGuid(), Deploy = Guid.NewGuid(), Done = Guid.NewGuid();
@@ -53,7 +52,6 @@ public class FollowerWakeRulesTests
         Assert.Equal([Bot2], FollowerWakeRules.BotTargets(
             [new FollowerWakeRules.Follower(Bot1, IsBot: true, IsActive: true), new FollowerWakeRules.Follower(Bot2, IsBot: true, IsActive: true)], actorUserId: Bot1));
 
-    // TEST-184: cột chọn bot được đánh thức (Id nhân viên).
     private static readonly Guid EmpA = Guid.NewGuid(), EmpB = Guid.NewGuid(), EmpC = Guid.NewGuid();
     private static readonly FollowerWakeRules.Follower[] TwoBots =
     [
@@ -106,7 +104,6 @@ public class FollowerWakeRulesTests
     }
 }
 
-/// <summary>TEST-247: việc sang hoàn thành → báo bot người làm + theo dõi dọn máy (task_closed).</summary>
 public class ClosedTaskWakeRulesTests
 {
     private static readonly Guid Todo = Guid.NewGuid(), Review = Guid.NewGuid(), Done = Guid.NewGuid(), Archived = Guid.NewGuid();
@@ -123,7 +120,7 @@ public class ClosedTaskWakeRulesTests
     {
         Assert.True(ClosedTaskWakeRules.ShouldWake(Cols, Review, Done));
         Assert.True(ClosedTaskWakeRules.ShouldWake(Cols, Todo, Archived));
-        Assert.True(ClosedTaskWakeRules.ShouldWake(Cols, Guid.NewGuid(), Done)); // cột cũ đã xoá
+        Assert.True(ClosedTaskWakeRules.ShouldWake(Cols, Guid.NewGuid(), Done));
     }
 
     [Fact]

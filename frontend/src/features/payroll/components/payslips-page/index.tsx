@@ -8,7 +8,6 @@ import { formatMoney } from '@/utils/money';
 import { useMyPayslips } from '../../hooks/usePayroll';
 import { PayslipView } from '../payslip-view';
 
-/** Phiếu lương của tôi — chỉ các kỳ HR đã chốt. */
 export function PayslipsPage() {
   const my = useMyPayslips();
   const [sel, setSel] = useState<string | null>(null);

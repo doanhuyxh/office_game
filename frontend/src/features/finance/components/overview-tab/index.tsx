@@ -27,11 +27,6 @@ function Stat({ label, value, sub, tone, loading, testId }: { label: string; val
   );
 }
 
-/**
- * Tổng quan giám đốc (người có quyền Xem tài chính): thẻ số, thu / chi / lãi 12 tháng (biểu đồ + bảng), theo mảng (chọn tháng),
- * công nợ quá hạn, pipeline, dự án cần chú ý, quỹ. Ba nguồn tải song song (`/overview`, `/dashboard`, `/projects/financials/alerts`),
- * mỗi khối tự xử lý đang tải / lỗi / rỗng. FE chỉ hiển thị số API trả.
- */
 export function OverviewTab() {
   const ov = useOverview(true);
   const db = useDashboard(12);

@@ -38,7 +38,6 @@ import { PersonAvatar } from '@/components/common/PersonAvatar';
 import { EmployeePrivateDialog } from '@/features/profile';
 import { ColumnsMenu, useColumns, type ColumnDef } from '@/components/common/columns';
 
-// Nạp lười để tránh vòng import employees ↔ assets và giữ trang Tài sản ở chunk riêng.
 const EmployeeHoldingsDialog = lazy(() => import('@/features/assets').then((m) => ({ default: m.EmployeeHoldingsDialog })));
 
 type DialogState =
@@ -60,13 +59,11 @@ function AccountBadge({ e }: { e: IEmployee }) {
   return <Badge>Hoạt động</Badge>;
 }
 
-/** Nút "Đặt lại 2FA": chỉ khi người đó đã bật; không cho chính mình; HR không thấy với tài khoản admin (BE vẫn chặn). */
 function canResetTwoFactor(e: IEmployee, meId: string | undefined, isAdmin: boolean) {
   const a = e.account;
   return !!a?.twoFactorEnabled && e.userId !== meId && (isAdmin || !a.roles.includes('admin'));
 }
 
-/** Danh sách nhân viên. <c>resigned</c> = tab "Đã nghỉ việc" (HR): chỉ người đã nghỉ, không thêm mới / cho nghỉ hàng loạt. */
 export function EmployeeTable({ canEdit, resigned = false }: { canEdit: boolean; resigned?: boolean }) {
   const [search, setSearch] = useState('');
   const [departmentId, setDepartmentId] = useState<string | null>(null);
@@ -76,7 +73,6 @@ export function EmployeeTable({ canEdit, resigned = false }: { canEdit: boolean;
   const pg = usePageState(resigned ? 'employees-resigned' : 'employees', filterKey);
   const { data, isLoading } = useEmployeesPage(filter, pg.query);
   const employees = data?.items ?? [];
-  // Trạng thái / ngày vào làm: BE chỉ trả cho HR, chính chủ và quản lý của người đó → không có dòng nào thì bỏ cả cột
   const showStatus = canEdit || employees.some((e) => e.status);
   const columnDefs = useMemo<ColumnDef[]>(() => [
     { id: 'code', label: 'Mã' }, { id: 'name', label: 'Họ tên', required: true }, { id: 'department', label: 'Phòng ban' },
@@ -100,7 +96,6 @@ export function EmployeeTable({ canEdit, resigned = false }: { canEdit: boolean;
 
   const onError = (err: unknown) => toast.error(errorMessage(err));
 
-  // Chọn hàng loạt (HR): gắn với bộ lọc — đổi bộ lọc là bỏ chọn. allMatching = đã chọn toàn bộ người khớp bộ lọc (mọi trang).
   const qc = useQueryClient();
   const [sel, setSel] = useState({ key: filterKey, items: NO_SELECTION, allMatching: false });
   const selected = sel.key === filterKey ? sel.items : NO_SELECTION;

@@ -5,15 +5,14 @@ using OfficeHub.BuildingBlocks.Storage;
 
 namespace OfficeHub.Modules.Documents.Tests;
 
-/// <summary>TEST-13: kiểu file do server quyết, chữ ký đầu file, chống zip bomb.</summary>
 public class FileTypesTests
 {
     [Theory]
     [InlineData("a.pdf", "application/pdf", true)]
     [InlineData("a.PNG", "image/png", true)]
     [InlineData("a.mp4", "video/mp4", true)]
-    [InlineData("a.svg", FileTypes.OctetStream, false)]   // SVG chứa script → không bao giờ inline
-    [InlineData("a.html", "text/plain", true)]            // HTML phục vụ dạng chữ thuần → chỉ hiện mã nguồn, không dựng trang
+    [InlineData("a.svg", FileTypes.OctetStream, false)]
+    [InlineData("a.html", "text/plain", true)]
     [InlineData("a.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", false)]
     public void Content_type_and_inline_from_extension(string name, string type, bool inline)
     {
@@ -35,12 +34,12 @@ public class FileTypesTests
         byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0];
         byte[] exe = [0x4D, 0x5A, 0x90, 0x00];
         Assert.True(FileTypes.SignatureMatches("a.png", png));
-        Assert.False(FileTypes.SignatureMatches("a.png", exe));           // .exe đổi tên thành .png
+        Assert.False(FileTypes.SignatureMatches("a.png", exe));
         Assert.False(FileTypes.SignatureMatches("a.pdf", exe));
         Assert.True(FileTypes.SignatureMatches("a.pdf", "%PDF-1.7"u8));
         Assert.True(FileTypes.SignatureMatches("a.docx", [0x50, 0x4B, 0x03, 0x04]));
-        Assert.False(FileTypes.SignatureMatches("a.jpg", []));            // rỗng
-        Assert.True(FileTypes.SignatureMatches("ghi-chu.txt", exe));      // văn bản: không kiểm chữ ký
+        Assert.False(FileTypes.SignatureMatches("a.jpg", []));
+        Assert.True(FileTypes.SignatureMatches("ghi-chu.txt", exe));
         Assert.True(FileTypes.StreamMatches(new MemoryStream(png), "png"));
         Assert.False(FileTypes.StreamMatches(new MemoryStream(exe), ".jpg"));
     }
@@ -64,7 +63,6 @@ public class FileTypesTests
     [Fact]
     public void Zip_guard_rejects_bomb()
     {
-        // 20 MB số 0 nén còn vài chục KB → tỉ lệ > 200
         using var ms = Zip(z =>
         {
             using var s = z.CreateEntry("bomb.xml", CompressionLevel.SmallestSize).Open();

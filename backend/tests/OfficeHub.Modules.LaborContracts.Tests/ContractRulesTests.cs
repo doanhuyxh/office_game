@@ -17,7 +17,7 @@ public class ContractRulesTests
     public void Fixed_needs_end_and_max_36_months()
     {
         Assert.Contains(ContractRules.ValidateTerm(ContractType.Fixed, Start, null), e => e.Message.Contains("cần ngày kết thúc"));
-        Assert.Empty(ContractRules.ValidateTerm(ContractType.Fixed, Start, D(2028, 12, 31)));         // đúng 36 tháng
+        Assert.Empty(ContractRules.ValidateTerm(ContractType.Fixed, Start, D(2028, 12, 31)));
         Assert.Contains(ContractRules.ValidateTerm(ContractType.Fixed, Start, D(2029, 1, 1)), e => e.Message.Contains("36 tháng"));
         Assert.Contains(ContractRules.ValidateTerm(ContractType.Fixed, Start, Start), e => e.Message.Contains("sau ngày bắt đầu"));
     }
@@ -34,22 +34,22 @@ public class ContractRulesTests
     public void Next_seq_per_year_ignores_other_formats()
     {
         Assert.Equal(1, ContractRules.NextSeq([], 2026));
-        Assert.Equal(13, ContractRules.NextSeq(["012/2026/HĐLĐ", "003/2026/HĐTV", "099/2025/HĐLĐ", "E2E-TV-01", "HD/2026/7"], 2026)); // STT chung mọi loại, năm khác / dạng khác bỏ qua
+        Assert.Equal(13, ContractRules.NextSeq(["012/2026/HĐLĐ", "003/2026/HĐTV", "099/2025/HĐLĐ", "E2E-TV-01", "HD/2026/7"], 2026));
         Assert.Equal(100, ContractRules.NextSeq(["99/2026/HĐLĐ"], 2026));
     }
 
     [Fact]
     public void Probation_max_180_days()
     {
-        Assert.Empty(ContractRules.ValidateTerm(ContractType.Probation, Start, Start.AddDays(179)));   // 180 ngày tính cả ngày đầu
+        Assert.Empty(ContractRules.ValidateTerm(ContractType.Probation, Start, Start.AddDays(179)));
         Assert.Contains(ContractRules.ValidateTerm(ContractType.Probation, Start, Start.AddDays(180)), e => e.Message.Contains("180 ngày"));
     }
 
     [Theory]
     [InlineData("2025-12-31", null, null, "Upcoming")]
     [InlineData("2026-03-01", "2026-06-30", null, "Active")]
-    [InlineData("2026-03-01", null, null, "Active")]            // vô thời hạn
-    [InlineData("2026-06-30", "2026-06-30", null, "Active")]    // ngày cuối vẫn hiệu lực
+    [InlineData("2026-03-01", null, null, "Active")]
+    [InlineData("2026-06-30", "2026-06-30", null, "Active")]
     [InlineData("2026-07-01", "2026-06-30", null, "Expired")]
     [InlineData("2026-02-01", "2026-06-30", "2026-03-01", "Terminated")]
     public void Status_by_today(string today, string? end, string? terminated, string expected) =>
@@ -70,10 +70,10 @@ public class ContractRulesTests
     [InlineData(30, false, false, ReminderKind.Days30)]
     [InlineData(20, true, false, null)]
     [InlineData(7, true, false, ReminderKind.Days7)]
-    [InlineData(5, false, false, ReminderKind.Days7)]   // tạo khi còn ≤ 7 ngày: chỉ nhắc 7
-    [InlineData(0, true, false, ReminderKind.Days7)]    // hết hạn hôm nay
+    [InlineData(5, false, false, ReminderKind.Days7)]
+    [InlineData(0, true, false, ReminderKind.Days7)]
     [InlineData(3, true, true, null)]
-    [InlineData(-1, false, false, null)]                // đã hết hạn
+    [InlineData(-1, false, false, null)]
     public void Reminder_due(int daysLeft, bool r30, bool r7, ReminderKind? expected)
     {
         var today = D(2026, 11, 5);
@@ -101,8 +101,8 @@ public class FieldEncryptorTests
         IFieldEncryptor enc = new AesGcmFieldEncryptor(Key);
         var a = enc.EncryptDecimal(12_345_678.90m)!;
         var b = enc.EncryptDecimal(12_345_678.90m)!;
-        Assert.StartsWith("v2:k1:", a);              // TEST-17: định dạng có keyId (mặc định k1)
-        Assert.NotEqual(a, b);                       // cùng giá trị → chuỗi khác (không đoán được lương bằng so sánh)
+        Assert.StartsWith("v2:k1:", a);
+        Assert.NotEqual(a, b);
         Assert.DoesNotContain("12345678", a);
         Assert.Equal(12_345_678.90m, enc.DecryptDecimal(a));
         Assert.Null(enc.EncryptDecimal(null));
@@ -119,13 +119,12 @@ public class FieldEncryptorTests
         var bytes = Convert.FromBase64String(token["v2:k1:".Length..]);
         bytes[^1] ^= 1;
         Assert.ThrowsAny<CryptographicException>(() => enc.Decrypt("v2:k1:" + Convert.ToBase64String(bytes)));
-        // Đổi keyId trên token (khoá khác / AAD khác) → không giải mã được
         Assert.ThrowsAny<CryptographicException>(() => enc.Decrypt(token.Replace("v2:k1:", "v2:k9:")));
     }
 
     [Theory]
     [InlineData("")]
     [InlineData("không-phải-base64")]
-    [InlineData("AAAA")] // 3 byte
+    [InlineData("AAAA")]
     public void Invalid_key_rejected(string key) => Assert.Throws<InvalidOperationException>(() => new AesGcmFieldEncryptor(key));
 }

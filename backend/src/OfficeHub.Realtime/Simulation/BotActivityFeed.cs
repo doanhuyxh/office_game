@@ -2,12 +2,6 @@ using OfficeHub.BuildingBlocks.Office;
 
 namespace OfficeHub.Realtime.Simulation;
 
-/// <summary>
-/// Luồng "agent đang làm gì" theo bot (TEST-92): vòng đệm <see cref="BotActivityFeedRoute.BufferSize"/> sự kiện gần nhất của PHIÊN HIỆN TẠI, chỉ trong RAM.
-/// <c>session_start</c> → xoá đệm cũ rồi ghi; <c>session_end</c> → báo người xem rồi xoá đệm; bot offline (<see cref="BotSweeper"/>) hoặc
-/// <see cref="Idle"/> không có sự kiện mới → xoá đệm. Thread-safe (khoá theo bot). Hub xem trực tiếp nghe <see cref="Appended"/> / <see cref="Cleared"/>
-/// (<see cref="Appended"/> gọi trong khoá của bot để giữ đúng thứ tự seq — người nghe chỉ xếp hàng gửi, không chặn).
-/// </summary>
 public sealed class BotActivityFeed
 {
     public static readonly TimeSpan Idle = TimeSpan.FromMinutes(BotActivityRoute.OnlineMinutes);
@@ -21,19 +15,15 @@ public sealed class BotActivityFeed
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Feed> _feeds = new();
 
-    /// <summary>Sự kiện mới hoặc đã cập nhật (cùng id → cùng seq, người xem thay theo id). <c>session_end</c> cũng phát qua đây.</summary>
     public event Action<string, BotActivityEvent>? Appended;
-    /// <summary>Đệm của bot vừa bị xoá (offline / rảnh quá lâu) — người xem đóng bảng / hiện "không hoạt động".</summary>
     public event Action<string>? Cleared;
 
-    /// <summary>Bản sao đệm hiện tại (theo seq tăng dần) — cho người mới mở bảng xem.</summary>
     public IReadOnlyList<BotActivityEvent> Snapshot(string userId)
     {
         if (!_feeds.TryGetValue(userId, out var f)) return [];
         lock (f) return f.Events.ToList();
     }
 
-    /// <summary>Ghi các sự kiện đã làm sạch (<see cref="Clean"/>) của một bot; trả về sự kiện kèm seq / giờ server theo thứ tự nhận.</summary>
     public IReadOnlyList<BotActivityEvent> Append(string userId, IEnumerable<BotActivityEvent> events, DateTimeOffset now)
     {
         var f = _feeds.GetOrAdd(userId, _ => new Feed());
@@ -45,7 +35,7 @@ public sealed class BotActivityFeed
             {
                 if (e.Kind == BotActivityFeedRoute.SessionEnd)
                 {
-                    result.Add(e with { Seq = ++f.Seq, At = now }); // báo người xem, không giữ
+                    result.Add(e with { Seq = ++f.Seq, At = now });
                     f.Events.Clear();
                     continue;
                 }
@@ -61,13 +51,11 @@ public sealed class BotActivityFeed
                 }
                 result.Add(saved);
             }
-            // Gọi trong khoá của bot: người nghe nhận đúng thứ tự seq (người nghe chỉ được xếp hàng gửi, không chặn)
             foreach (var e in result) Appended?.Invoke(userId, e);
         }
         return result;
     }
 
-    /// <summary>Cập nhật theo id: trường null giữ giá trị cũ; giữ seq + giờ của sự kiện gốc.</summary>
     private static BotActivityEvent Merge(BotActivityEvent old, BotActivityEvent e) => old with
     {
         Kind = e.Kind,
@@ -83,7 +71,6 @@ public sealed class BotActivityFeed
         CostUsd = e.CostUsd ?? old.CostUsd,
     };
 
-    /// <summary>Xoá đệm của bot (offline). Trả về true nếu đệm đang có sự kiện.</summary>
     public bool Clear(string userId)
     {
         if (!_feeds.TryRemove(userId, out var f)) return false;
@@ -93,7 +80,6 @@ public sealed class BotActivityFeed
         return had;
     }
 
-    /// <summary>Gọi định kỳ từ <see cref="BotSweeper"/>: bot không có sự kiện mới quá <see cref="Idle"/> → xoá đệm.</summary>
     public List<string> Sweep(DateTimeOffset now)
     {
         var gone = new List<string>();
@@ -106,10 +92,6 @@ public sealed class BotActivityFeed
         return gone;
     }
 
-    /// <summary>
-    /// Kiểm + làm sạch một sự kiện từ bên gửi: thiếu id / <c>kind</c> lạ → null + lý do (400). Quá độ dài → CẮT (không từ chối);
-    /// bỏ ký tự điều khiển (trừ xuống dòng / tab ở trường nhiều dòng); trường một dòng gộp xuống dòng thành dấu cách. Seq / at bên gửi đặt bị bỏ.
-    /// </summary>
     public static BotActivityEvent? Clean(BotActivityEvent? e, out string? error)
     {
         error = null;
@@ -134,7 +116,6 @@ public sealed class BotActivityFeed
             CostUsd: e.CostUsd is >= 0 ? e.CostUsd : null);
     }
 
-    /// <summary>Nhiều dòng: bỏ ký tự điều khiển trừ \n / \t (cả \r); rỗng → null. Không trim (khoảng trắng đầu dòng của diff / output có nghĩa).</summary>
     private static string? Multi(string? s)
     {
         if (string.IsNullOrEmpty(s)) return null;
@@ -142,7 +123,6 @@ public sealed class BotActivityFeed
         return r.Trim().Length == 0 ? null : r;
     }
 
-    /// <summary>Một dòng: mọi ký tự điều khiển (kể cả xuống dòng / tab) → dấu cách, trim; rỗng → null.</summary>
     private static string? Line(string? s)
     {
         if (string.IsNullOrEmpty(s)) return null;

@@ -4,7 +4,6 @@ import type { IPageQuery } from '@/types/api';
 import { financeApi, financeKeys } from '../api/finance.api';
 import type { AttachmentOwner, ExpenseStatus, IEntryFilter } from '../types/finance.types';
 
-/** Quyền tài chính của tôi (theo chức vụ). Chỉ để ẩn / hiện giao diện — back-end kiểm tra lại mọi request. */
 export function useFinancePerms() {
   const q = useMyFinanceAccess();
   const p = q.data?.permissions ?? 0;
@@ -34,7 +33,6 @@ export const useEntries = (f: IEntryFilter, q: IPageQuery) =>
 export const useExpenses = (scope: 'mine' | 'all', status: ExpenseStatus | undefined, q: IPageQuery) =>
   useQuery({ queryKey: financeKeys.expenses(scope, status, q), queryFn: () => financeApi.expenses(scope, status, q), placeholderData: (prev) => prev });
 
-/** Mọi ghi dữ liệu tài chính → làm mới toàn bộ ['finance'] (số dư, tổng quan, danh sách đều phụ thuộc nhau) + phê duyệt. */
 export function useFinanceMutation<A, R>(fn: (a: A) => Promise<R>) {
   const qc = useQueryClient();
   return useMutation({

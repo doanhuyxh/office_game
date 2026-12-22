@@ -13,13 +13,8 @@ using OfficeHub.Modules.Projects.Infrastructure;
 
 namespace OfficeHub.Modules.Projects.Features;
 
-/// <summary>Người theo dõi một việc (TEST-160). <paramref name="IsBot"/> = tài khoản bot (nhãn BOT).</summary>
 public sealed record TaskFollowerDto(Guid EmployeeId, string? Code, string FullName, bool IsBot);
 
-/// <summary>
-/// Người theo dõi việc (TEST-160): thành viên dự án có quyền làm việc (kể cả token AI / MCP) thêm / bỏ người theo dõi; người được thêm phải là thành viên dự án.
-/// Ghi lịch sử Follow / Unfollow (to / from = họ tên). Người theo dõi là bot được đánh thức <c>column_entered</c> khi việc vào cột "Đánh thức bot theo dõi" (TEST-178, <see cref="FollowerWakeRules"/>).
-/// </summary>
 internal static class TaskFollowerEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -28,7 +23,6 @@ internal static class TaskFollowerEndpoints
         g.MapDelete("/tasks/{tid:guid}/followers/{employeeId:guid}", RemoveAsync);
     }
 
-    /// <summary>Người theo dõi của một việc (chi tiết việc), sắp theo họ tên; người không còn trong danh bạ → "(không rõ)".</summary>
     internal static async Task<List<TaskFollowerDto>> ListAsync(ProjectsDbContext db, ProjectAccess access, IAccountService accounts, Guid tid, CancellationToken ct)
     {
         var ids = await db.Followers.AsNoTracking().Where(f => f.TaskId == tid).OrderBy(f => f.CreatedAt).Select(f => f.EmployeeId).ToListAsync(ct);
@@ -49,7 +43,7 @@ internal static class TaskFollowerEndpoints
         var (t, p) = await TaskEndpoints.LoadAsync(tid, db, ct);
         if (t is null || p is null || !v.CanSee(p.Id)) return TypedResults.NotFound();
         if (!v.CanWork(p.Id)) return ProjectEndpoints.Forbidden("Chỉ thành viên dự án được sửa người theo dõi");
-        if (v.ClosedError(p.Id, p.Status == ProjectStatus.Active) is { } closed) return Problems.Conflict(closed); // TEST-213: dự án đóng → chỉ quản lý dự án / HR
+        if (v.ClosedError(p.Id, p.Status == ProjectStatus.Active) is { } closed) return Problems.Conflict(closed);
         var already = await db.Followers.AnyAsync(f => f.TaskId == tid && f.EmployeeId == employeeId, ct);
         if (already) return TypedResults.NoContent();
         var count = await db.Followers.CountAsync(f => f.TaskId == tid, ct);
@@ -60,7 +54,7 @@ internal static class TaskFollowerEndpoints
         db.Followers.Add(new TaskFollower { TaskId = tid, EmployeeId = employeeId, CreatedAt = now });
         db.Activities.Add(TaskEndpoints.Activity(t, TaskActivityKind.Follow, v, user, now, to: await NameAsync(access, employeeId, ct)));
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateException) { return TypedResults.NoContent(); } // hai người thêm cùng lúc → khoá chính trùng, coi như đã có
+        catch (DbUpdateException) { return TypedResults.NoContent(); }
         return TypedResults.NoContent();
     }
 
@@ -71,7 +65,7 @@ internal static class TaskFollowerEndpoints
         var (t, p) = await TaskEndpoints.LoadAsync(tid, db, ct);
         if (t is null || p is null || !v.CanSee(p.Id)) return TypedResults.NotFound();
         if (!v.CanWork(p.Id)) return ProjectEndpoints.Forbidden("Chỉ thành viên dự án được sửa người theo dõi");
-        if (v.ClosedError(p.Id, p.Status == ProjectStatus.Active) is { } closed) return Problems.Conflict(closed); // TEST-213: dự án đóng → chỉ quản lý dự án / HR
+        if (v.ClosedError(p.Id, p.Status == ProjectStatus.Active) is { } closed) return Problems.Conflict(closed);
         var row = await db.Followers.FirstOrDefaultAsync(f => f.TaskId == tid && f.EmployeeId == employeeId, ct);
         if (row is null) return TypedResults.NoContent();
         if (await streak.ErrorAsync(user.IsAccessToken(), t, p, v, ct) is { } streakErr) return Problems.Conflict(streakErr);

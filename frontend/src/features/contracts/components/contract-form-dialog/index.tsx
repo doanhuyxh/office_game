@@ -19,19 +19,15 @@ const empty = (employeeId = ''): IUpsertContract => ({
 });
 
 
-/** Thêm / sửa hợp đồng (HR). Quy tắc thời hạn kiểm tra ở back-end; lỗi hiện theo field. */
 export function ContractFormDialog({ open, onClose, contract, employeeId }: {
   open: boolean;
   onClose: () => void;
-  /** Có = sửa */
   contract?: IContract | null;
-  /** Chọn sẵn nhân viên khi thêm */
   employeeId?: string;
 }) {
   const save = useSaveContract();
   const { data: employees = [] } = useEmployees({});
   const [f, setF] = useState<IUpsertContract>(empty());
-  // Thêm mới: điền sẵn số tự sinh theo loại; HR gõ tay rồi thì không ghi đè.
   const [numberEdited, setNumberEdited] = useState(false);
   const { data: next } = useNextContractNumber(f.type, open && !contract);
   useEffect(() => {
@@ -45,7 +41,6 @@ export function ContractFormDialog({ open, onClose, contract, employeeId }: {
       employeeId: contract.employee.id, number: contract.number, type: contract.type, signedDate: contract.signedDate, startDate: contract.startDate,
       endDate: contract.endDate, jobTitle: contract.jobTitle, salary: contract.salary, allowance: contract.allowance, note: contract.note,
     } : empty(employeeId));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, contract?.id]);
   const errors = fieldErrors(save.error);
   const set = <K extends keyof IUpsertContract>(k: K, v: IUpsertContract[K]) => setF((x) => ({ ...x, [k]: v }));

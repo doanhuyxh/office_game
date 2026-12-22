@@ -22,10 +22,6 @@ public sealed record CreateExpense(long Amount, string Reason, string? Payee = n
     Guid? ProjectId = null);
 public sealed record PayExpense(Guid AccountId, DateOnly Date, string? InvoiceNumber = null);
 
-/// <summary>
-/// Đề nghị chi: ai có hồ sơ nhân viên cũng gửi; duyệt [quản lý → người có quyền Duyệt chi] (mọi khoản chi đều phải duyệt — chủ dự án chốt 2026-11-08);
-/// người có quyền Ghi sổ bấm "Đã chi" để sinh dòng sổ. Người gửi không tự duyệt (kể cả khi có quyền Duyệt chi) — luật chung của module Approval.
-/// </summary>
 internal static class ExpenseEndpoints
 {
     public const string SourceType = "expense_request";
@@ -85,7 +81,6 @@ internal static class ExpenseEndpoints
         if (r.BusinessLineId is { } lid && !await db.Lines.AnyAsync(x => x.Id == lid && x.IsActive, ct)) v.Add("businessLineId", "Mảng kinh doanh không tồn tại hoặc đã ngừng");
         if (r.ProjectId is { } pid)
         {
-            // Gắn dự án: thành viên dự án, hoặc người có quyền Xem tài chính (giống danh sách GET /finance/projects).
             if (await projects.GetAsync(pid, ct) is not { IsActive: true }) v.Add("projectId", "Dự án không tồn tại hoặc đã đóng");
             else if (!(await projects.RolesOfAsync(me.Id, ct)).ContainsKey(pid) && !(await access.GetAsync(me.UserId ?? Guid.Empty, ct)).Has(FinancePermission.View))
                 v.Add("projectId", "Bạn không tham gia dự án này");
@@ -98,7 +93,7 @@ internal static class ExpenseEndpoints
             CategoryId = r.CategoryId, BusinessLineId = r.BusinessLineId, ProjectId = r.ProjectId, NeededBy = r.NeededBy, Status = ExpenseStatus.Pending, CreatedAt = clock.Now,
         };
         db.Expenses.Add(e);
-        await db.SaveChangesAsync(ct); // sinh Number
+        await db.SaveChangesAsync(ct);
         try
         {
             e.ApprovalRequestId = await approvals.SubmitAsync(new ApprovalSubmission(ApprovalTypes.ExpenseRequest, e.Id, me.Id,
@@ -136,7 +131,7 @@ internal static class ExpenseEndpoints
         e.PaidEntryId = entry.Id;
         e.PaidAt = clock.Now;
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateException) { return Problems.Conflict("Đề nghị này vừa được chi bởi người khác"); } // ux_entries_source
+        catch (DbUpdateException) { return Problems.Conflict("Đề nghị này vừa được chi bởi người khác"); }
 
         try
         {
@@ -144,7 +139,7 @@ internal static class ExpenseEndpoints
                 await notifier.NotifyAsync(new NotificationRequest([requester], NotificationCategories.ExpensePaid,
                     $"Đề nghị chi {LedgerRules.ExpenseCode(e.Number)} đã được chi", $"{e.Amount:N0} đ · {e.Reason}", NotificationTarget.ExpenseRequest(e.Id), SendEmail: false), ct);
         }
-        catch { /* thông báo phụ — không làm hỏng việc ghi sổ */ }
+        catch { }
         return TypedResults.NoContent();
     }
 }

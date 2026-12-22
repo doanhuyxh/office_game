@@ -5,10 +5,6 @@ import { checkApiHealth, maintenance } from '@/services/maintenance';
 
 const RETRY_SECONDS = 20;
 
-/**
- * Trang bảo trì phủ toàn màn hình (TEST-67) khi API không phản hồi (502 / 503 / 504 từ proxy, lỗi mạng liên tiếp) — App.tsx hiện theo
- * `useApiDown()`. Tự gọi `/health` mỗi 20 giây; API chạy lại → `maintenance.ok()` → App tắt trang này và tải lại dữ liệu.
- */
 export function MaintenancePage() {
   const [left, setLeft] = useState(RETRY_SECONDS);
   const [checking, setChecking] = useState(false);

@@ -19,12 +19,8 @@ import { StocktakesTab } from '../stocktakes-tab';
 import { useSocialPlatformParam } from '../../hooks/useSocialPlatformParam';
 
 const HR_TABS = ['overview', 'devices', 'services', 'social', 'reviews', 'stocktakes', 'categories'] as const;
-const RESET_ON_TAB = ['platform'] as const; // sub-tab nền tảng của tab MXH
+const RESET_ON_TAB = ['platform'] as const;
 
-/**
- * Tài sản công ty. HR / admin: Tổng quan · Thiết bị · Dịch vụ · MXH (sub-tab theo nền tảng: Facebook BM · Zalo OA · TikTok · YouTube) · Rà soát · Kiểm kê · Danh mục · Của tôi.
- * Mọi người khác: chỉ "Của tôi" (thiết bị + tài khoản đang giữ, và việc rà soát quyền nếu là người rà soát).
- */
 export function AssetsPage() {
   const me = useMe();
   const isHr = !!me.data?.roles.some((r) => r === 'admin' || r === 'hr');

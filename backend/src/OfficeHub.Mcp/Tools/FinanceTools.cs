@@ -6,11 +6,6 @@ using static OfficeHub.Mcp.Tools.ToolHelpers;
 
 namespace OfficeHub.Mcp.Tools;
 
-/// <summary>
-/// Tài chính (sổ quản trị nội bộ) — CHỈ ĐỌC (chủ dự án chốt 2026-11-13, TEST-78). Quyền giữ nguyên ở Api theo CHỨC VỤ
-/// (Xem tài chính / Ghi sổ / Duyệt chi / Quản trị — không theo vai trò admin / HR); không đủ quyền → 403 như trên web (Mcp không tự lọc).
-/// Ghi sổ, huỷ dòng, chi theo đề nghị, tạo đề nghị chi, khoá sổ, cấu hình, Excel, chứng từ đính kèm chỉ làm trên web. Tiền là VND số nguyên.
-/// </summary>
 [McpServerToolType]
 public sealed class FinanceTools
 {

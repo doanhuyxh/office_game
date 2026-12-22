@@ -3,13 +3,8 @@ using System.Security.Cryptography;
 
 namespace OfficeHub.Realtime.Screens;
 
-/// <summary>Khung hình mới nhất bot chiếu ở một phòng — chỉ trong RAM, khung mới thay khung cũ, không ghi đĩa / S3.</summary>
 public sealed record BotFrame(byte[] Bytes, string ContentType, long Version, DateTimeOffset At);
 
-/// <summary>
-/// Bot đang chiếu ở một phòng: <see cref="Screen"/> = đúng đối tượng đã đặt vào <see cref="RoomScreens"/> (so tham chiếu để biết màn hình còn là của bot
-/// hay đã bị người khác thay / tắt). <see cref="Token"/> = phần khó đoán trong URL ảnh (như link presigned — chỉ người trong phòng nhận được).
-/// </summary>
 public sealed class BotPresentation
 {
     public required string UserId { get; init; }
@@ -20,24 +15,17 @@ public sealed class BotPresentation
     public DateTimeOffset LastAt;
 }
 
-/// <summary>
-/// Bot chiếu màn hình / tài liệu lên TV phòng họp (tool MCP present_screen / present_document, 2026-11-11 — chủ dự án chọn "ảnh chụp cập nhật").
-/// Ảnh phục vụ ở <c>GET /rt/screens/{roomId}/{token}</c>; mỗi khung mới tăng <c>?v=</c> để trình duyệt tải lại.
-/// </summary>
 public sealed class BotScreens
 {
     public const int MaxBytes = 2 * 1024 * 1024;
     public static readonly TimeSpan MinInterval = TimeSpan.FromSeconds(3);
-    /// <summary>present_markdown: nội dung chữ gửi kèm ScreenChanged (không qua URL) → giới hạn ký tự + tần suất riêng (nhẹ hơn ảnh).</summary>
     public const int MaxMarkdownChars = 20_000;
     public static readonly TimeSpan MarkdownMinInterval = TimeSpan.FromSeconds(1);
-    /// <summary>Không có khung / lệnh mới trong từng này → tự tắt.</summary>
     public static readonly TimeSpan Idle = TimeSpan.FromMinutes(10);
     public const string FramePathPrefix = "/rt/screens";
 
     private readonly ConcurrentDictionary<string, BotPresentation> _byRoom = new();
     private readonly ConcurrentDictionary<string, DateTimeOffset> _clearedAt = new();
-    /// <summary>Người trong phòng bấm "Tắt chiếu" → bot không tự bật lại trong từng này.</summary>
     public static readonly TimeSpan ClearedCooldown = TimeSpan.FromMinutes(1);
 
     public void MarkCleared(string roomId, DateTimeOffset now) => _clearedAt[roomId] = now;
@@ -46,7 +34,6 @@ public sealed class BotScreens
     public IEnumerable<BotPresentation> All => _byRoom.Values;
     public BotPresentation? Get(string roomId) => _byRoom.TryGetValue(roomId, out var p) ? p : null;
 
-    /// <summary>Lấy (hoặc mở mới) lượt chiếu của bot ở phòng; bot khác đang chiếu ở đó thì thay luôn (như người chiếu đè).</summary>
     public BotPresentation Begin(string userId, string roomId) =>
         _byRoom.AddOrUpdate(roomId,
             _ => New(userId, roomId),
@@ -59,7 +46,6 @@ public sealed class BotScreens
 
     public static string FrameUrl(BotPresentation p) => $"{FramePathPrefix}/{p.RoomId}/{p.Token}?v={p.Frame?.Version ?? 0}";
 
-    /// <summary>Nhận diện ảnh bằng chữ ký đầu file (không tin content-type client gửi): PNG, JPEG, WebP; khác → null.</summary>
     public static string? DetectImage(ReadOnlySpan<byte> b)
     {
         if (b.Length >= 8 && b[..8].SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A })) return "image/png";
@@ -68,7 +54,6 @@ public sealed class BotScreens
         return null;
     }
 
-    /// <summary>Kiểm nội dung present_markdown: bỏ ký tự điều khiển (trừ xuống dòng / tab), không rỗng, ≤ <see cref="MaxMarkdownChars"/>.</summary>
     public static string? CleanMarkdown(string? input, out string? error)
     {
         error = null;
@@ -78,7 +63,6 @@ public sealed class BotScreens
         return s;
     }
 
-    /// <summary>Base64 (có thể kèm tiền tố data:image/…;base64,) → byte; lỗi / quá cỡ → null + lý do tiếng Việt.</summary>
     public static byte[]? DecodeImage(string? input, out string? error)
     {
         error = null;

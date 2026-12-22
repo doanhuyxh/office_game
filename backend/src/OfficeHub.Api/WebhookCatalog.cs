@@ -1,27 +1,16 @@
 namespace OfficeHub.Api;
 
-/// <summary>Một tham số của endpoint nhận dữ liệu. <c>In</c>: path | query | header | body.</summary>
 public sealed record WebhookParamDto(string Name, string In, string Type, bool Required, string Description);
 
-/// <summary>
-/// Một endpoint nhận dữ liệu từ bên ngoài phiên đăng nhập của nhân viên. <c>AuthSettings</c> chỉ là TÊN biến .env — không bao giờ có giá trị.
-/// <c>Sources</c>: file (tương đối <c>backend/src</c>) khai báo / map endpoint — WebhookCatalogTests đối chiếu với code.
-/// </summary>
 public sealed record WebhookDto(
     string Id, string Group, string Host, string Method, string Path, string Title, string Description, string Caller, string Exposure,
     string Auth, string? AuthHeader, IReadOnlyList<string> AuthSettings, IReadOnlyList<WebhookParamDto> Params, string Response, string? Limits,
     IReadOnlyList<string> Sources);
 
-/// <summary>Endpoint không cần cookie nhưng không tính là webhook nhận dữ liệu (đăng nhập, metadata, chỉ đọc…).</summary>
 public sealed record WebhookExcludedDto(string Path, string Reason, IReadOnlyList<string> Sources);
 
 public sealed record WebhookCatalogDto(IReadOnlyList<WebhookDto> Items, IReadOnlyList<WebhookExcludedDto> Excluded);
 
-/// <summary>
-/// Danh mục endpoint nhận dữ liệu từ bên ngoài (TEST-326) — màn hình "Webhook nhận dữ liệu" (<c>GET /api/system/webhooks</c>, chỉ admin).
-/// Bảo trì thủ công như catalog MCP (luật 10 AGENTS.md): thêm / sửa / xoá endpoint <c>AllowAnonymous</c>, <c>/internal</c>, <c>/public</c>,
-/// <c>/rt/internal</c>, <c>/mcp/*</c> → sửa ở đây. Tests/OfficeHub.Architecture.Tests/WebhookCatalogTests fail nếu code có endpoint chưa khai.
-/// </summary>
 public static class WebhookCatalog
 {
     private const string PublicGroup = "Công khai — trình duyệt / người có link";

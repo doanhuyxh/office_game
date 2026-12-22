@@ -13,10 +13,6 @@ import { POST_STATUS, TARGET_STATUS } from '../../utils/facebook-labels';
 import { FacebookMediaThumb } from '../facebook-media-thumb';
 import { FacebookPostEditDialog } from '../facebook-post-edit-dialog';
 
-/**
- * Một bài đã gửi: nội dung, ảnh / video, kết quả từng trang (link bài, lỗi, đăng lại), sửa bài còn chờ (TEST-208), huỷ phần chưa đăng,
- * xoá khỏi danh sách OfficeHub khi đã xong (TEST-214 — bài trên Facebook giữ nguyên). Bài đã xoá: nhãn "Đã xoá · bởi … lúc …", không nút thao tác.
- */
 export function FacebookPostCard({ post }: { post: IFacebookPost }) {
   const cancel = useFacebookMutation(() => facebookApi.cancel(post.id));
   const retry = useFacebookMutation((targetId: string) => facebookApi.retry(targetId));
@@ -54,7 +50,6 @@ export function FacebookPostCard({ post }: { post: IFacebookPost }) {
               let res: IFacebookCancelResult | undefined;
               if (!await confirmDialog({ title: 'Huỷ đăng bài?', description: 'Các trang chưa đăng sẽ không đăng nữa. Trang đã đăng giữ nguyên.', confirmText: 'Huỷ đăng', destructive: true,
                 onConfirm: async () => { res = await cancel.mutateAsync(undefined); } }) || !res) return;
-              // TEST-209: trang job đang đăng không huỷ được — báo rõ thay vì "Đã huỷ" chung chung
               if (res.publishing > 0) toast.warning(`Đã huỷ ${res.cancelled} trang · ${res.publishing} trang đang đăng, không huỷ được`);
               else toast.success('Đã huỷ');
             }}><XCircle /> Huỷ</Button>

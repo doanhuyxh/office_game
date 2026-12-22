@@ -18,14 +18,12 @@ import { duplicateInfo, type IDuplicateInfo } from '../../utils/duplicate';
 
 const empty: ICustomerRequest = { name: '', kind: 'Company', taxCode: '', address: '', phone: '', email: '', source: '', note: '', ownerEmployeeId: null, isActive: true };
 
-/** Thêm / sửa khách hàng. Người phụ trách mặc định = tôi; giao cho người khác chỉ được nếu là cấp dưới (back-end kiểm tra). */
 export function CustomerFormDialog({ open, detail, onClose, onCreated }: { open: boolean; detail?: ICustomerDetail | null; onClose: () => void; onCreated?: (id: string) => void }) {
   const [f, setF] = useState<ICustomerRequest>(empty);
   const [attr, setAttr] = useState<IAttributionInput>({});
   const employees = useEmployees().data ?? [];
   const save = useSalesMutation((b: ICustomerRequest) => salesApi.saveCustomer(detail?.customer.id, b));
   const touch = useSalesMutation((id: string) => salesApi.addTouch(id, { attribution: attr, note: 'Nhập trùng SĐT / email khi tạo khách mới' }));
-  // Trùng SĐT / email khi tạo (409) — giữ lại khi đang nhập lý do "vẫn tạo khách mới" (lỗi lúc đó là lỗi khác).
   const [dup, setDup] = useState<IDuplicateInfo | null>(null);
   useEffect(() => {
     if (!open) return;
@@ -36,12 +34,10 @@ export function CustomerFormDialog({ open, detail, onClose, onCreated }: { open:
     setF(c ? { name: c.name, kind: c.kind, taxCode: c.taxCode ?? '', address: detail?.address ?? '', phone: c.phone ?? '', email: c.email ?? '', source: c.source ?? '',
       note: detail?.note ?? '', ownerEmployeeId: c.ownerEmployeeId, isActive: c.isActive } : empty);
     setAttr(attributionToInput(c?.attribution));
-    /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [open, detail?.customer.id]);
   const errors = fieldErrors(save.error);
   const set = <K extends keyof ICustomerRequest>(k: K, v: ICustomerRequest[K]) => setF((x) => ({ ...x, [k]: v }));
   const submit = (force?: { reason: string }) => {
-    // Khách mới luôn gửi nguồn (BE bắt buộc kênh); sửa khách: chưa nhập gì → không gửi, BE giữ nguyên.
     const attribution = !detail || hasAttributionInput(attr) ? attr : undefined;
     save.mutate({ ...f, ownerEmployeeId: f.ownerEmployeeId || null, attribution, ...(force ? { forceCreate: true, forceReason: force.reason } : {}) }, {
       onSuccess: (id) => { toast.success('Đã lưu khách hàng'); onClose(); if (!detail && typeof id === 'string') onCreated?.(id); },

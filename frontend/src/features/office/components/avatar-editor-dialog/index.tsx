@@ -22,10 +22,6 @@ const TABS: { id: string; label: string; slot?: Slot; colors: { key: ColorKey; l
 
 const POSES: { id: PreviewPose; label: string }[] = [{ id: 'idle', label: 'Đứng' }, { id: 'walk', label: 'Đi' }, { id: 'sit', label: 'Ngồi' }];
 
-/**
- * Chỉnh nhân vật văn phòng 3D: dáng người, da, tóc, mắt, áo, quần, giày (+ màu). Lưu qua PUT /api/auth/avatar.
- * `onSaved(look | null)` — null = về mặc định; OfficeView dùng để đổi nhân vật trong cảnh + báo hub.
- */
 export function AvatarEditorDialog({ open, onOpenChange, onSaved }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -37,8 +33,7 @@ export function AvatarEditorDialog({ open, onOpenChange, onSaved }: {
   const [wave, setWave] = useState(0);
   const save = useSaveAvatar();
 
-  // Mở lại → bắt đầu từ nhân vật đang lưu
-  useEffect(() => { if (open) { setLook(current); setPose('idle'); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { setLook(current); setPose('idle'); } }, [open]);
 
   const set = (patch: Partial<AvatarLook>) => setLook((l) => ({ ...l, ...patch }));
   const changed = !sameLook(look, current);
@@ -152,7 +147,6 @@ function Choice({ active, onClick, children, testId }: { active: boolean; onClic
   );
 }
 
-/** Ô màu: "Gốc" (null = màu của model) + bảng màu. Màu ô là dữ liệu nhân vật (không phải màu giao diện). */
 function Swatches({ value, colors, onChange, testId }: { value: number | null; colors: string[]; onChange: (v: number | null) => void; testId?: string }) {
   const ring = (on: boolean) => cn('size-8 rounded-full border transition-transform hover:scale-110', on && 'ring-2 ring-primary ring-offset-2 ring-offset-background');
   return (

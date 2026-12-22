@@ -9,16 +9,16 @@ public class ProjectCostRulesTests
     public void Labor_cost_is_month_cost_times_allocation()
     {
         Assert.Equal(15_000_000, LaborCost(30_000_000, 20, 50));
-        Assert.Equal(10_000_000, LaborCost(30_000_000, 5, 33.333333m)); // làm tròn tới đồng
+        Assert.Equal(10_000_000, LaborCost(30_000_000, 5, 33.333333m));
         Assert.Equal(30_000_000, LaborCost(30_000_000, 21, 100));
     }
 
     [Fact]
     public void Labor_cost_is_zero_without_attendance_or_allocation()
     {
-        Assert.Equal(0, LaborCost(30_000_000, 0, 100));   // nghỉ cả tháng → vào chi phí chung, không vào dự án
-        Assert.Equal(0, LaborCost(30_000_000, 20, 0));    // đặt 0 %
-        Assert.Equal(0, LaborCost(0, 20, 100));           // chưa có hợp đồng / lương
+        Assert.Equal(0, LaborCost(30_000_000, 0, 100));
+        Assert.Equal(0, LaborCost(30_000_000, 20, 0));
+        Assert.Equal(0, LaborCost(0, 20, 100));
     }
 
     [Fact]
@@ -27,7 +27,6 @@ public class ProjectCostRulesTests
     [Fact]
     public void Revenue_is_value_after_tax_and_vat_is_a_cost()
     {
-        // 100tr trước thuế, VAT 10% → doanh thu 110tr, VAT 10tr (chủ dự án chốt: thuế tính vào chi phí)
         Assert.Equal((110_000_000L, 10_000_000L), ContractRevenue("Active", 100_000_000, 110_000_000, 0));
         Assert.Equal((110_000_000L, 10_000_000L), ContractRevenue("Completed", 100_000_000, 110_000_000, 110_000_000));
     }
@@ -39,7 +38,7 @@ public class ProjectCostRulesTests
         Assert.Equal((0L, 0L), ContractRevenue("Cancelled", 100_000_000, 110_000_000, 0));
         Assert.Equal(0, Outstanding("Cancelled", 110_000_000, 55_000_000));
         Assert.Equal(55_000_000, Outstanding("Active", 110_000_000, 55_000_000));
-        Assert.Equal(0, Outstanding("Active", 110_000_000, 120_000_000)); // thu dư không âm
+        Assert.Equal(0, Outstanding("Active", 110_000_000, 120_000_000));
     }
 
     [Fact]
@@ -47,7 +46,7 @@ public class ProjectCostRulesTests
     {
         var profit = Profit(revenue: 110_000_000, vat: 10_000_000, otherIncome: 2_000_000, labor: 60_000_000, directExpense: 12_000_000);
         Assert.Equal(30_000_000, profit);
-        Assert.Equal(26.8m, MarginPercent(profit, 110_000_000, 2_000_000)); // 30 / 112
+        Assert.Equal(26.8m, MarginPercent(profit, 110_000_000, 2_000_000));
     }
 
     [Fact]
@@ -76,10 +75,10 @@ public class ProjectCostRulesTests
     [InlineData(-1L, 10.0, null, true, false, false)]
     [InlineData(0L, 10.0, null, false, false, false)]
     [InlineData(5L, 79.9, 100.0, false, false, false)]
-    [InlineData(5L, 80.0, 100.0, false, false, true)]      // sắp vượt: ≥ 80 %
-    [InlineData(5L, 100.0, 100.0, false, false, true)]     // đúng bằng ngân sách: chưa vượt
-    [InlineData(-5L, 100.5, 100.0, true, true, false)]   // vượt thì không còn "sắp vượt"
-    [InlineData(5L, 50.0, 0.0, false, false, false)]       // ngân sách 0 = không có
+    [InlineData(5L, 80.0, 100.0, false, false, true)]
+    [InlineData(5L, 100.0, 100.0, false, false, true)]
+    [InlineData(-5L, 100.5, 100.0, true, true, false)]
+    [InlineData(5L, 50.0, 0.0, false, false, false)]
     public void Alerts_flag_loss_over_and_near_budget(long profit, double manDays, double? budget, bool loss, bool over, bool near) =>
         Assert.Equal((loss, over, near), Alerts(profit, (decimal)manDays, (decimal?)budget));
 

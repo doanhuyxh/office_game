@@ -3,7 +3,6 @@ import { ApiError } from '@/services/api-client';
 import { profileApi, profileKeys } from '../api/profile.api';
 import type { IContact, ISensitive, ISensitiveChange } from '../types/profile.types';
 
-/** Hồ sơ của tôi. null = tài khoản chưa gắn hồ sơ nhân viên (admin hệ thống). */
 export const useMyProfile = () => useQuery({
   queryKey: profileKeys.me, retry: false, staleTime: 60_000,
   queryFn: () => profileApi.me().catch((e) => { if (e instanceof ApiError && e.status === 404) return null; throw e; }),
@@ -33,7 +32,6 @@ export function useCancelProfileRequest() {
   const invalidate = useInvalidate();
   return useMutation({ mutationFn: profileApi.cancel, onSuccess: invalidate });
 }
-// HR
 export const useProfileRequests = (status?: string, enabled = true) =>
   useQuery({ queryKey: profileKeys.requests(status), queryFn: () => profileApi.requests(status), enabled });
 export function useDecideProfileRequest() {

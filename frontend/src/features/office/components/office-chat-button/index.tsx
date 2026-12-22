@@ -2,7 +2,6 @@ import { MessageSquare } from 'lucide-react';
 import { useChatUnread } from '@/features/chat';
 import { useOffice } from '../../store/office.store';
 
-/** Nút chat trên thẻ trạng thái HUD (TEST-126): số tin chưa đọc (cùng badge header `/chat`), bấm = mở / đóng khung chat 3D. */
 export function OfficeChatButton() {
   const unread = useChatUnread();
   const open = useOffice((s) => s.chatOpen);

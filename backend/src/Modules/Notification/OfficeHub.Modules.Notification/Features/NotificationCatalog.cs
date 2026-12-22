@@ -3,16 +3,8 @@ using OfficeHub.Modules.Notification.Contracts;
 
 namespace OfficeHub.Modules.Notification.Features;
 
-/// <summary>Email của một sự kiện: không gửi · gửi (người nhận tắt được ở hồ sơ) · tuỳ trường hợp (xem ghi chú) · luôn gửi kể cả khi đã tắt.</summary>
 internal enum EmailMode { None, Optional, Conditional, Always }
 
-/// <summary>Một sự kiện thông báo trong <see cref="NotificationCatalog"/>.</summary>
-/// <param name="Key">Mã sự kiện "nhóm.tên" (vd project.task_assigned) — duy nhất.</param>
-/// <param name="Category">Hằng <see cref="NotificationCategories"/> khi sự kiện đi qua chuông (→ kèm push + webhook "notification"); null = không có chuông (vd tin nhắn).</param>
-/// <param name="EmailNote">Khi nào có email (bắt buộc với <see cref="EmailMode.Conditional"/>).</param>
-/// <param name="Telegram">Tên phương thức <see cref="ITelegramWakeup"/> gửi kèm (null = không có Telegram).</param>
-/// <param name="Push">Có push riêng ngoài chuông (tin nhắn).</param>
-/// <param name="WebhookEvent">Sự kiện webhook riêng ngoài "notification" (<see cref="WebhookEvents"/>).</param>
 internal sealed record NotificationEvent(string Key, string Group, string Title, string Description, string? Category,
     EmailMode Email = EmailMode.None, string? EmailNote = null, string? Telegram = null, bool Push = false, string? WebhookEvent = null);
 
@@ -20,11 +12,6 @@ public sealed record EventChannelDto(string Channel, string? Note);
 public sealed record NotificationEventDto(string Key, string Title, string Description, string? Category, IReadOnlyList<EventChannelDto> Channels);
 public sealed record NotificationEventGroupDto(string Key, string Name, IReadOnlyList<NotificationEventDto> Events);
 
-/// <summary>
-/// Danh mục DUY NHẤT các sự kiện thông báo + kênh gửi (TEST-59) — trang Hệ thống → Kênh thông báo hiển thị từ đây (cả chip "Dùng cho").
-/// Thêm / xoá hằng <see cref="NotificationCategories"/>, phương thức <see cref="ITelegramWakeup"/> hay <see cref="WebhookEvents"/> → sửa danh mục này
-/// trong cùng commit; NotificationCatalogTests fail nếu lệch với code.
-/// </summary>
 internal static class NotificationCatalog
 {
     public const string Bell = "bell", Email = "email", PushKey = "push", Webhook = "webhook", TelegramKey = "telegram";
@@ -38,7 +25,6 @@ internal static class NotificationCatalog
 
     public static readonly IReadOnlyList<NotificationEvent> Events =
     [
-        // Phê duyệt (đơn nghỉ phép, tăng ca, giải trình, đề nghị chi… đều qua module Approval)
         new("approval.requested", "approval", "Có đơn chờ duyệt", "Người duyệt bước hiện tại (kể cả người duyệt thay) khi có đơn mới hoặc bước trước vừa duyệt.",
             NotificationCategories.ApprovalRequested, EmailMode.Optional),
         new("approval.approved", "approval", "Đơn được duyệt", "Người gửi đơn khi một bước duyệt xong hoặc đơn được duyệt hẳn.",
@@ -161,20 +147,12 @@ internal static class NotificationCatalog
             NotificationCategories.AiAlert, EmailMode.Conditional, "Chỉ khi bot duyệt / từ chối đơn"),
     ];
 
-    /// <summary>Webhook kỹ thuật, không phải sự kiện thông báo (nút "Gửi thử").</summary>
     public static readonly IReadOnlySet<string> TechnicalWebhookEvents = new HashSet<string> { WebhookEvents.Ping };
 
-    /// <summary>Phương thức <see cref="ITelegramWakeup"/> không phải sự kiện (nút "Gửi thử").</summary>
     public static readonly IReadOnlySet<string> TechnicalTelegramMethods = new HashSet<string> { nameof(ITelegramWakeup.SendTestAsync) };
 
-    /// <summary>Mọi hằng category khai báo trong <see cref="NotificationCategories"/>.</summary>
     public static IReadOnlyList<string> AllCategoryKeys { get; } = ConstantsOf(typeof(NotificationCategories));
 
-    /// <summary>
-    /// TEST-237: loại đối tượng (<see cref="NotificationTargetTypes"/>) được phép gửi kèm mỗi category. Gửi loại khác → Notifier ghi cảnh báo;
-    /// NotificationCatalogTests quét code (category + factory NotificationTarget trong cùng câu lệnh) và fail nếu lệch, hoặc thiếu category / loại
-    /// mà NotificationLinkBuilder chưa xử lý. <c>page</c> chỉ dùng khi không có đối tượng cụ thể.
-    /// </summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> CategoryTargets = new Dictionary<string, IReadOnlySet<string>>
     {
         [NotificationCategories.ApprovalRequested] = Set(NotificationTargetTypes.ApprovalRequest),
@@ -221,7 +199,6 @@ internal static class NotificationCatalog
         [NotificationCategories.AiAlert] = Set(NotificationTargetTypes.Page),
     };
 
-    /// <summary>Loại đối tượng của push tin nhắn (không qua chuông).</summary>
     public static readonly IReadOnlySet<string> ChatPushTargets = Set(NotificationTargetTypes.ChatConversation);
 
     public static bool AllowsTarget(string category, string targetType) =>
@@ -232,10 +209,6 @@ internal static class NotificationCatalog
     public static IReadOnlyList<string> ConstantsOf(Type t) =>
         [.. t.GetFields(BindingFlags.Public | BindingFlags.Static).Where(f => f.IsLiteral && f.FieldType == typeof(string)).Select(f => (string)f.GetRawConstantValue()!)];
 
-    /// <summary>
-    /// Kênh của một sự kiện theo thứ tự cột: chuông → email → push → webhook → Telegram. Ghi chú chỉ khi khác mặc định (mặc định — FE ghi ở chú thích:
-    /// email người nhận tắt được ở hồ sơ, webhook sự kiện "notification", Telegram chỉ khi người làm là bot có "Bot Telegram").
-    /// </summary>
     public static IReadOnlyList<EventChannelDto> ChannelsOf(NotificationEvent e)
     {
         var list = new List<EventChannelDto>();
@@ -253,7 +226,6 @@ internal static class NotificationCatalog
         return list;
     }
 
-    /// <summary>Danh mục theo nhóm (thứ tự <see cref="Groups"/>) cho FE.</summary>
     public static IReadOnlyList<NotificationEventGroupDto> Grouped() =>
     [
         .. Groups.Select(g => new NotificationEventGroupDto(g.Key, g.Name,
@@ -261,7 +233,6 @@ internal static class NotificationCatalog
             .Where(g => g.Events.Count > 0),
     ];
 
-    /// <summary>Chip "Dùng cho" của một kênh: các sự kiện gửi qua kênh đó.</summary>
     public static IReadOnlyList<ChannelUseDto> UsedBy(string channel) =>
         [.. Events.Where(e => ChannelsOf(e).Any(c => c.Channel == channel)).Select(e => new ChannelUseDto(e.Key, e.Title))];
 }

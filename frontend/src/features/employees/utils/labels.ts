@@ -20,7 +20,6 @@ export const ROLE_LABEL: Record<string, string> = {
   employee: 'Nhân viên',
 };
 
-/** Vai trò HR được cấp (admin chỉ admin cấp). "employee" luôn có. */
 export const GRANTABLE_ROLES = ['manager', 'hr', 'admin'] as const;
 
-export const today = todayVn; // yyyy-MM-dd theo giờ VN
+export const today = todayVn;

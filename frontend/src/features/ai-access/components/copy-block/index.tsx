@@ -4,7 +4,6 @@ import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
 import { cn } from '@/utils/cn';
 
-/** Khối mã có nút chép (lệnh, file cấu hình, token). */
 export function CopyBlock({ value, label, className }: { value: string; label?: string; className?: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {

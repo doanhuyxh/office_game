@@ -10,19 +10,7 @@ import {
   sanitize,
 } from '../../events';
 
-/**
- * stream-json của Claude Code → sự kiện có cấu trúc (TEST-93). Có trạng thái theo từng lần chạy CLI: nhớ `tool_use` đã thấy để ghép
- * `tool_result` (message `user`) vào đúng sự kiện bằng cùng `id`.
- *
- * - `Bash` → `command` (lệnh); kết quả về → cùng id + `output` (phần cuối) + `ok`. Lệnh đụng file / biến bí mật → ẩn kết quả.
- * - `Edit` / `MultiEdit` / `NotebookEdit` → `file_edit` (diff `-` / `+`); `Write` → `file_write` (toàn dòng `+`). File nhạy cảm → không diff.
- * - `Read` → `file_read` (CHỈ đường dẫn); `Grep` / `Glob` → `search` (mẫu tìm). Kết quả của các tool này không gửi (là nội dung file).
- * - khối `thinking` → `thinking`; khối `text` → `say`.
- * - `mcp__officehub__*` và tool khác → `tool` (chỉ tên — tham số / kết quả có thể là dữ liệu nhân sự, tài chính).
- * Sự kiện phiên (`session_start` / `session_end`) do runner dựng (`sessionStart` / `sessionEnd`), không ở đây.
- */
 export function claudeEvents(cwd: string): (line: string) => ActivityEvent[] {
-  /** tool_use id → có gửi kết quả lệnh không (chỉ Bash không nhạy cảm). */
   const pending = new Map<string, { kind: ActivityEvent['kind']; output: boolean; hidden: boolean }>();
   let seq = 0;
 
@@ -149,7 +137,6 @@ export function claudeEvents(cwd: string): (line: string) => ActivityEvent[] {
   };
 }
 
-/** Nội dung `tool_result`: chuỗi, hoặc mảng khối `{ type: "text", text }` (ảnh / khối khác bỏ qua). */
 function resultText(content: unknown): string {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';

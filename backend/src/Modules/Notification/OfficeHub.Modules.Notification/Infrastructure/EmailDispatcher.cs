@@ -12,11 +12,6 @@ using OfficeHub.Modules.Notification.Domain;
 
 namespace OfficeHub.Modules.Notification.Infrastructure;
 
-/// <summary>
-/// Gửi email thông báo nền: mỗi 5 giây lấy các dòng EmailStatus = Pending đã tới hạn, gửi từng thư.
-/// Lỗi SMTP → thử lại theo <see cref="EmailPolicy.NextAttempt"/>, hết lượt → Failed. Hàng đợi nằm trong DB nên khởi động lại không mất thư.
-/// Chỉ chạy trong host Api (Realtime không nạp module) và giả định một instance Api (VPS đơn).
-/// </summary>
 internal sealed class EmailDispatcher(IServiceScopeFactory scopes, IOptions<AppSettings> app, TimeProvider clock, ILogger<EmailDispatcher> log, JobMonitor monitor)
     : BackgroundService
 {
@@ -60,14 +55,13 @@ internal sealed class EmailDispatcher(IServiceScopeFactory scopes, IOptions<AppS
                 n.EmailError = ex.Message.Length > 1000 ? ex.Message[..1000] : ex.Message;
                 log.LogWarning(ex, "Gửi email thông báo {Id} tới {Email} lỗi (lần {Attempt})", n.Id, n.EmailTo, n.EmailAttempts);
             }
-            await db.SaveChangesAsync(ct); // lưu từng thư: lỗi giữa chừng không gửi lại thư đã gửi
+            await db.SaveChangesAsync(ct);
         }
     }
 
     private string Html(Domain.Notification n)
     {
         static string e(string? s) => WebUtility.HtmlEncode(s ?? "");
-        // TEST-238: không lưu link — dựng URL ngay lúc gửi từ target (App__BaseUrl + NotificationLinkBuilder); loại chưa biết → trang chủ.
         var url = $"{app.Value.BaseUrl.TrimEnd('/')}{NotificationLinkBuilder.Build(NotificationTargets.ToTarget(n)) ?? "/"}";
         return $"""
             <div style="font-family:Arial,sans-serif;max-width:560px;color:#0f172a">

@@ -1,4 +1,3 @@
-/** Liên hệ — nhân viên tự sửa, có hiệu lực ngay. */
 export interface IContact {
   phone: string | null;
   currentAddress: string | null;
@@ -7,7 +6,6 @@ export interface IContact {
   emergencyContactRelation: string | null;
   emergencyContactPhone: string | null;
 }
-/** Cần HR duyệt khi nhân viên tự đổi. */
 export interface ISensitive {
   dateOfBirth: string | null;
   idNumber: string | null;
@@ -28,7 +26,6 @@ export interface IMyProfile {
   jobTitle: string | null; managerName: string | null; joinedAt: string; status: string; avatarUrl: string | null;
   contact: IContact; sensitive: ISensitive; pending: IProfileRequest | null; lastDecided: IProfileRequest | null;
 }
-/** null = không đổi; '' = xoá. */
 export interface ISensitiveChange {
   dateOfBirth?: string | null; clearDateOfBirth?: boolean; idNumber?: string | null; idIssuedOn?: string | null; idIssuedPlace?: string | null;
   bankName?: string | null; bankAccount?: string | null; bankAccountHolder?: string | null;

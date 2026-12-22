@@ -5,7 +5,6 @@ import { CopyBlock } from '@/features/ai-access';
 import type { IInboundWebhookSecret } from '../../types/sales.types';
 import { curlSample, WEBHOOK_HEADER, webhookUrl } from '../../utils/webhook';
 
-/** Hiện URL + khoá ngay sau khi tạo / cấp lại — khoá chỉ xem được lần này (DB giữ hash). */
 export function WebhookSecretDialog({ value, onClose }: { value: IInboundWebhookSecret | null; onClose: () => void }) {
   return (
     <Dialog open={!!value} onOpenChange={(o) => !o && onClose()}>

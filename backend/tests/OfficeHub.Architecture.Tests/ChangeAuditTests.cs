@@ -4,7 +4,6 @@ using OfficeHub.BuildingBlocks.Auditing;
 
 namespace OfficeHub.Architecture.Tests;
 
-/// <summary>Interceptor lịch sử sửa: đúng trường, che bí mật, bỏ trường kỹ thuật, chỉ gửi khi lưu thành công.</summary>
 public class ChangeAuditTests
 {
     [Audited]
@@ -70,8 +69,8 @@ public class ChangeAuditTests
         Assert.DoesNotContain(added.Changes, c => c.Field is "Id" or "UpdatedAt");
 
         sink.Records.Clear();
-        p.UpdatedAt = DateTimeOffset.UtcNow;            // chỉ trường kỹ thuật → không ghi
-        p.Home.City = "Hà Nội";                         // entity owned → bỏ qua
+        p.UpdatedAt = DateTimeOffset.UtcNow;
+        p.Home.City = "Hà Nội";
         await db.SaveChangesAsync();
         Assert.Empty(sink.Records);
 
@@ -115,21 +114,18 @@ public class ChangeAuditTests
         await db.SaveChangesAsync();
         sink.Records.Clear();
 
-        // Khác thứ tự khoá + khoảng trắng (Postgres jsonb chuẩn hoá) → không phải thay đổi, EF không UPDATE cột
         p.Settings = """{"status": "granted", "list": [1, 2], "permission": "x"}""";
-        p.SyncedAt = DateTimeOffset.UtcNow;             // [AuditIgnore] → không ghi
+        p.SyncedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync();
         Assert.Empty(sink.Records);
         Assert.Equal(EntityState.Unchanged, db.Entry(p).State);
 
-        // Đổi thật (thứ tự mảng / giá trị) → ghi, chỉ trường jsonb
         p.Settings = """{"status": "granted", "list": [2, 1], "permission": "x"}""";
         p.SyncedAt = DateTimeOffset.UtcNow.AddMinutes(1);
         await db.SaveChangesAsync();
         var mod = Assert.Single(sink.Records);
         Assert.Equal("Settings", Assert.Single(mod.Changes).Field);
 
-        // JSON hỏng → so chuỗi
         sink.Records.Clear();
         p.Settings = "{hỏng";
         await db.SaveChangesAsync();

@@ -1,10 +1,5 @@
-/** Một tiêu đề Markdown cho mục lục: dòng nguồn (1-based, khớp `node.position` của react-markdown) + chữ đã bỏ ký hiệu. */
 export interface IMarkdownHeading { line: number; text: string }
 
-/**
- * Tiêu đề `##` (ATX) của văn bản Markdown, theo thứ tự — dựng mục lục tab Hướng dẫn (TEST-183). Chỉ đọc chữ ở FE, bỏ qua dòng
- * trong khối code ``` / ~~~. Chữ tiêu đề bỏ đậm / nghiêng / code, link → chữ của link.
- */
 export function markdownHeadings(text: string | null | undefined, depth = 2): IMarkdownHeading[] {
   if (!text) return [];
   const out: IMarkdownHeading[] = [];

@@ -7,8 +7,8 @@ public class EmailPolicyTests
     [Theory]
     [InlineData("nhanvien@gmail.com", true)]
     [InlineData("a.b@company.vn", true)]
-    [InlineData("giamdoc@officehub.test", false)]  // tài khoản thử nghiệm
-    [InlineData("admin@example.com", false)]       // admin seed mặc định
+    [InlineData("giamdoc@officehub.test", false)]
+    [InlineData("admin@example.com", false)]
     [InlineData("x@mail.example.org", false)]
     [InlineData("x@host.invalid", false)]
     [InlineData("x@pc.local", false)]
@@ -32,9 +32,9 @@ public class EmailPolicyTests
 
     [Theory]
     [InlineData(true, true, "approval_requested", true)]
-    [InlineData(true, false, "approval_requested", false)]  // người dùng tắt email
-    [InlineData(false, true, "approval_requested", false)]  // module chỉ gửi in-app
-    [InlineData(true, false, "account_security", true)]     // bảo mật: luôn gửi
+    [InlineData(true, false, "approval_requested", false)]
+    [InlineData(false, true, "approval_requested", false)]
+    [InlineData(true, false, "account_security", true)]
     [InlineData(false, false, "account_security", false)]
     public void Email_respects_user_preference_except_mandatory(bool requested, bool userEnabled, string category, bool expected) =>
         Assert.Equal(expected, EmailPolicy.ShouldEmail(requested, userEnabled, category));

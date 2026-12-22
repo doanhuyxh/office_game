@@ -17,7 +17,7 @@ Nghiệp vụ: [notifications.md](../../business/notifications.md) · danh mục
 
 ## 2. Back-end
 
-1. Category mới → hằng trong `NotificationCategories` (`backend/src/Modules/Notification/OfficeHub.Modules.Notification.Contracts/INotifier.cs`), comment một dòng.
+1. Category mới → hằng trong `NotificationCategories` (`backend/src/Modules/Notification/OfficeHub.Modules.Notification.Contracts/INotifier.cs`), không comment (luật 11).
 2. Nơi phát (module nghiệp vụ, qua Contracts `INotifier`): `NotifyAsync(...)` với category, tiêu đề / nội dung **tiếng Việt**, `target`, `SendEmail` khớp chế độ email. Lỗi gửi không được làm hỏng thao tác chính.
 3. `NotificationCatalog` (`…/OfficeHub.Modules.Notification/Features/NotificationCatalog.cs`):
    - thêm `new("nhóm.tên", "nhóm", "Tên", "Ai nhận, khi nào.", NotificationCategories.X, EmailMode.…, "ghi chú nếu Conditional")` vào `Events`, đúng thứ tự nhóm `Groups`;

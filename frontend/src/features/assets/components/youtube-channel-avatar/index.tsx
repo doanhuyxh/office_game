@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { cn } from '@/utils/cn';
 
-/** Ảnh kênh YouTube (link CDN Google); chưa có / lỗi tải → chữ cái đầu trên nền `bg-muted`. */
 export function YouTubeChannelAvatar({ url, name, className }: { url: string | null | undefined; name: string; className?: string }) {
   const [broken, setBroken] = useState(false);
   if (url && !broken) {

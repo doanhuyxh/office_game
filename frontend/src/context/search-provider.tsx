@@ -2,7 +2,6 @@ import { createContext, useContext, useEffect, useState, type Dispatch, type Rea
 
 const SearchContext = createContext<{ open: boolean; setOpen: Dispatch<SetStateAction<boolean>> } | null>(null);
 
-/** Trạng thái hộp tìm nhanh (Ctrl/⌘ + K). Hộp thoại nằm ở components/layout/CommandMenu. */
 export function SearchProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
 

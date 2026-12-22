@@ -10,7 +10,6 @@ import { errorMessage } from '@/utils/errors';
 import { useStorageReport } from '../../hooks/useSystem';
 import type { IStorageReport } from '../../types/system.types';
 
-/** 1 234 567 → "1,2 MB" */
 export function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   const units = ['KB', 'MB', 'GB', 'TB'];
@@ -20,7 +19,6 @@ export function formatBytes(bytes: number) {
   return `${v.toLocaleString('vi-VN', { maximumFractionDigits: v < 10 ? 2 : 1 })} ${units[i]}`;
 }
 
-/** CSV (UTF-8 BOM để Excel đọc đúng tiếng Việt): tổng quan, theo mục, theo lớp lưu trữ, theo tháng, file lớn nhất. */
 function downloadCsv(r: IStorageReport) {
   const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows: unknown[][] = [
@@ -53,11 +51,10 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
-/** Dung lượng S3 đang dùng (chỉ admin, trang Hệ thống → Cấu hình → Lưu trữ (S3), dưới form cấu hình): mở mục là quét (mục chỉ render khi mở); "Quét lại" bỏ qua kết quả giữ 10 phút. */
 export function StorageCard() {
   const r = useStorageReport();
   const { load } = r;
-  useEffect(() => { load(); }, [load]); // mục chỉ render khi mở → mở mục là quét (server giữ kết quả 10 phút)
+  useEffect(() => { load(); }, [load]);
   const data = r.data;
   const max = Math.max(1, ...(data?.groups.map((g) => g.bytes) ?? []));
   const maxMonth = Math.max(1, ...(data?.monthly.map((m) => m.bytes) ?? []));

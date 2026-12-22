@@ -18,10 +18,6 @@ import type { ISaveSettingsRequest, ISettingsGroup } from '../../types/system.ty
 import { isDefaultsGroup } from '../../utils/settings-groups';
 import { YouTubeKeyScope } from '../youtube-key-scope';
 
-/**
- * Khung chung của một nhóm cấu hình (tab Cấu hình): nguồn đang dùng (DB / .env / mặc định), Lưu, Kiểm tra, Dùng lại .env / Về mặc định.
- * Form bên trong do card con vẽ (`children(errors)`); `build()` trả body PUT; `onSaved` để card con xoá ô bí mật đã nhập.
- */
 export function SettingsCardShell({ group, icon: Icon, description, dirty, build, onSaved, children, testLabel = 'Kiểm tra' }: {
   group: ISettingsGroup;
   icon: LucideIcon;
@@ -30,19 +26,14 @@ export function SettingsCardShell({ group, icon: Icon, description, dirty, build
   build: () => ISaveSettingsRequest;
   onSaved: () => void;
   children: (errors: Record<string, string>) => ReactNode;
-  /** Nhãn nút kiểm tra (Telegram: "Gửi thử"). */
   testLabel?: string;
 }) {
   const { save, reset, test } = useSettingsMutations(group.group);
   const { data: me } = useMe();
   const isSmtp = group.group === 'smtp';
-  /** Nhóm không có biến .env (Telegram): "chưa lưu" = chưa cấu hình, xoá = tắt hẳn. */
   const noEnv = group.group === 'telegram';
-  /** YouTube (TEST-298): chưa lưu trên trang và .env cũng trống → "Chưa cấu hình". */
   const envEmpty = group.group === 'youtube' && group.source === 'env' && !group.secrets.apiKey;
-  /** Nhóm chỉ có mặc định trong code (bảo mật): "chưa lưu" = mặc định, xoá = về mặc định, không có nút kiểm tra. */
   const defaults = isDefaultsGroup(group);
-  // SMTP: email nhận thư thử, mặc định email tài khoản đang đăng nhập (sửa được).
   const [testTo, setTestTo] = useState('');
   useEffect(() => { if (me?.email) setTestTo((x) => x || me.email!); }, [me?.email]);
   const testErrors = fieldErrors(test.error);

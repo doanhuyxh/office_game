@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authApi, authKeys, twoFactorApi } from '../api/auth.api';
 import type { ILoginTwoFactorRequest } from '../types/auth.types';
 
-/** Bước 2 đăng nhập: thành công → lưu `me` như đăng nhập thường. */
 export function useLoginTwoFactor() {
   const qc = useQueryClient();
   return useMutation({
@@ -13,10 +12,8 @@ export function useLoginTwoFactor() {
 
 export const useTwoFactorStatus = () => useQuery({ queryKey: authKeys.twoFactor, queryFn: twoFactorApi.status });
 
-/** Khoá + URI cho mã QR. Là mutation (POST) để gọi đúng một lần khi mở trang và khi bấm "Tạo mã mới". */
 export const useTwoFactorSetup = () => useMutation({ mutationFn: (reset: boolean) => twoFactorApi.setup(reset) });
 
-/** Bật / tắt đổi security stamp → server cấp lại cookie; làm mới `me` (hết cờ mustSetupTwoFactor) + trạng thái. */
 function useInvalidateAuth() {
   const qc = useQueryClient();
   return () => Promise.all([qc.invalidateQueries({ queryKey: authKeys.me }), qc.invalidateQueries({ queryKey: authKeys.twoFactor })]);

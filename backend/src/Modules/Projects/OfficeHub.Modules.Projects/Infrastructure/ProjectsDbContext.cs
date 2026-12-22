@@ -42,13 +42,10 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
     public DbSet<WikiSharePage> WikiSharePages => Set<WikiSharePage>();
     public DbSet<WikiShareView> WikiShareViews => Set<WikiShareView>();
 
-    /// <summary>Giới hạn đội agent đang áp dụng (đọc mỗi lần: chỉ request qua token AI cần, truy vấn theo khoá chính).</summary>
     public async Task<AgentLimits> AgentLimitsAsync(CancellationToken ct) =>
         await AgentSettings.AsNoTracking().Where(x => x.Id == Domain.AgentSettings.SingletonId)
             .Select(x => new AgentLimits(x.MaxBotTasksPerDay, x.MaxBotStreak)).FirstOrDefaultAsync(ct) ?? AgentLimits.Default;
 
-    /// <summary>Sự kiện lịch sử + bình luận của các việc cho luật <see cref="BotWaitRules"/> (TEST-119 / TEST-157) — 2 truy vấn cho cả lô, không N+1.
-    /// Dùng chung bởi <c>/internal/bot-waiting</c> (văn phòng 3D) và <c>/tasks/mine</c> (<c>awaitingHuman</c>).</summary>
     public async Task<ILookup<Guid, WaitEvent>> WaitEventsAsync(IReadOnlyCollection<Guid> taskIds, CancellationToken ct)
     {
         var acts = await Activities.AsNoTracking().Where(a => taskIds.Contains(a.TaskId))
@@ -60,12 +57,6 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
             .ToLookup(x => x.TaskId, x => x.Event);
     }
 
-    /// <summary>
-    /// TEST-199: cột "đủ" (<see cref="DependencyRules.ReadyColumnIds"/>) không phải cột hoàn thành, của mọi dự án có cột bật "Việc sau được bắt đầu từ cột này".
-    /// Việc trước "đủ" ⇔ <c>CompletedAt != null</c> hoặc <c>ColumnId</c> nằm trong danh sách này — dùng trong truy vấn đếm việc còn chờ (không N+1).
-    /// Không dự án nào bật cờ → rỗng (như trước: chỉ việc đã xong mới đủ).
-    /// <paramref name="projectIds"/> (TEST-240): chỉ xét các dự án này — việc phụ thuộc luôn cùng dự án nên đủ cho danh sách / chi tiết việc; null = mọi dự án.
-    /// </summary>
     public async Task<List<Guid>> UnblockingColumnIdsAsync(CancellationToken ct, IReadOnlyCollection<Guid>? projectIds = null)
     {
         var columns = Columns.AsNoTracking();
@@ -86,7 +77,7 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
         b.Entity<Project>(e =>
         {
             e.ToTable("projects");
-            e.Property(x => x.Code).HasMaxLength(30); // = documents.projects.Code (chép sang)
+            e.Property(x => x.Code).HasMaxLength(30);
             e.Property(x => x.Name).HasMaxLength(200);
             e.Property(x => x.Description).HasMaxLength(2000);
             e.Property(x => x.CreatedByName).HasMaxLength(200);
@@ -123,7 +114,7 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
         {
             e.ToTable("contracts");
             e.HasKey(x => new { x.ProjectId, x.ContractId });
-            e.HasIndex(x => x.ContractId).IsUnique().HasDatabaseName("ux_project_contracts_contract"); // một hợp đồng chỉ thuộc một dự án
+            e.HasIndex(x => x.ContractId).IsUnique().HasDatabaseName("ux_project_contracts_contract");
             e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<AgentSettings>(e =>
@@ -188,8 +179,8 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
             e.ToTable("task_columns");
             e.Property(x => x.Name).HasMaxLength(TaskColumnRules.MaxName);
             e.Property(x => x.Color).HasMaxLength(7);
-            e.Property(x => x.WakeBotIds).HasDefaultValueSql("'{}'::uuid[]"); // TEST-184: bot được đánh thức (rỗng = mọi bot theo dõi)
-            e.Property(x => x.Guide).HasMaxLength(TaskColumnRules.MaxGuide); // TEST-186: hướng dẫn cho bot ở cột
+            e.Property(x => x.WakeBotIds).HasDefaultValueSql("'{}'::uuid[]");
+            e.Property(x => x.Guide).HasMaxLength(TaskColumnRules.MaxGuide);
             e.HasIndex(x => new { x.ProjectId, x.Position }).HasDatabaseName("ix_task_columns_project");
             e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -204,7 +195,7 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
             e.HasIndex(x => new { x.ProjectId, x.Number }).IsUnique().HasDatabaseName("ux_tasks_number");
             e.HasIndex(x => new { x.AssigneeEmployeeId, x.CompletedAt }).HasDatabaseName("ix_tasks_assignee");
             e.HasIndex(x => x.ColumnId).HasDatabaseName("ix_tasks_column");
-            e.HasOne<TaskColumn>().WithMany().HasForeignKey(x => x.ColumnId).OnDelete(DeleteBehavior.Restrict); // xoá cột: chuyển hết việc trước
+            e.HasOne<TaskColumn>().WithMany().HasForeignKey(x => x.ColumnId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Milestone>().WithMany().HasForeignKey(x => x.MilestoneId).OnDelete(DeleteBehavior.SetNull);
         });
@@ -216,7 +207,7 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
             e.Property(x => x.ClientIp).HasMaxLength(64);
             e.Property(x => x.UserAgent).HasMaxLength(300);
             e.HasIndex(x => new { x.TaskId, x.CreatedAt }).HasDatabaseName("ix_task_comments_task");
-            e.HasIndex(x => x.CreatedAt).HasDatabaseName("ix_task_comments_time"); // luồng thay đổi (/activity)
+            e.HasIndex(x => x.CreatedAt).HasDatabaseName("ix_task_comments_time");
             e.HasOne<TaskItem>().WithMany().HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Attachments).WithOne().HasForeignKey(a => a.CommentId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -251,7 +242,6 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
             e.ToTable("task_dependencies");
             e.HasKey(x => new { x.TaskId, x.DependsOnId });
             e.HasIndex(x => x.DependsOnId).HasDatabaseName("ix_task_dependencies_on");
-            // Xoá việc → xoá luôn quan hệ chờ (cả hai chiều)
             e.HasOne<TaskItem>().WithMany().HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<TaskItem>().WithMany().HasForeignKey(x => x.DependsOnId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -259,8 +249,8 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
         {
             e.ToTable("task_followers");
             e.HasKey(x => new { x.TaskId, x.EmployeeId });
-            e.HasIndex(x => x.EmployeeId).HasDatabaseName("ix_task_followers_employee"); // việc tôi theo dõi
-            e.HasOne<TaskItem>().WithMany().HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.Cascade); // xoá việc → xoá người theo dõi
+            e.HasIndex(x => x.EmployeeId).HasDatabaseName("ix_task_followers_employee");
+            e.HasOne<TaskItem>().WithMany().HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<TaskActivity>(e =>
         {
@@ -271,10 +261,9 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
             e.Property(x => x.Note).HasMaxLength(TaskWorkflow.MaxNote);
             e.Property(x => x.ActorName).HasMaxLength(200);
             e.HasIndex(x => new { x.TaskId, x.At }).HasDatabaseName("ix_task_activities_task");
-            e.HasIndex(x => x.At).HasDatabaseName("ix_task_activities_time"); // luồng thay đổi (/activity)
+            e.HasIndex(x => x.At).HasDatabaseName("ix_task_activities_time");
             e.HasOne<TaskItem>().WithMany().HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.Cascade);
         });
-        // Sổ tay dự án (TEST-215): trang Markdown theo cây + mọi phiên bản. Tên trang không trùng trong cùng cha — kiểm ở WikiEndpoints (xoá mềm, gốc ParentId null).
         b.Entity<WikiPage>(e =>
         {
             e.ToTable("wiki_pages");
@@ -300,14 +289,12 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
             e.HasIndex(x => new { x.PageId, x.Version }).IsUnique().HasDatabaseName("ux_wiki_page_versions_page_version");
             e.HasOne<WikiPage>().WithMany().HasForeignKey(x => x.PageId).OnDelete(DeleteBehavior.Cascade);
         });
-        // Dự án làm việc gần nhất theo người (TEST-275). Không FK sang Organization (khác schema).
         b.Entity<ProjectRecent>(e =>
         {
             e.ToTable("project_recents");
             e.HasKey(x => new { x.EmployeeId, x.ProjectId });
             e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
         });
-        // Tuỳ chọn giao diện sổ tay theo người + dự án (vị trí mục lục). Không FK sang Identity (khác schema).
         b.Entity<WikiViewPref>(e =>
         {
             e.ToTable("wiki_view_prefs");
@@ -315,7 +302,6 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
             e.Property(x => x.TocSide).HasMaxLength(5);
             e.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
         });
-        // Chia sẻ công khai trang sổ tay có thời hạn (TEST-228). DB giữ SHA-256 token (unique) + mật khẩu băm.
         b.Entity<WikiShareLink>(e =>
         {
             e.ToTable("wiki_share_links");
@@ -358,10 +344,6 @@ public sealed class DesignTimeFactory : IDesignTimeDbContextFactory<ProjectsDbCo
             .Options);
 }
 
-/// <summary>
-/// Chạy migration, rồi chép dự án + thành viên còn thiếu từ module Documents (dự án tạo trước 2026-11-08) — giữ nguyên Id.
-/// Idempotent: chỉ thêm dự án chưa có; bảng cũ không bị sửa / xoá. Đăng ký SAU DocumentsModule (bảng cũ đã migrate).
-/// </summary>
 internal sealed class ProjectsMigrator(IServiceProvider sp, IConfiguration config, ILogger<ProjectsMigrator> log) : IHostedService
 {
     public async Task StartAsync(CancellationToken ct)
@@ -400,7 +382,6 @@ internal sealed class ProjectsMigrator(IServiceProvider sp, IConfiguration confi
         }
     }
 
-    /// <summary>Dự án chưa có cột trạng thái (vd vừa chép từ Documents) → thêm 4 cột mặc định. Idempotent.</summary>
     private static async Task EnsureColumnsAsync(ProjectsDbContext db, CancellationToken ct)
     {
         var missing = await db.Projects.Where(p => !db.Columns.Any(c => c.ProjectId == p.Id)).Select(p => p.Id).ToListAsync(ct);

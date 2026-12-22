@@ -1,13 +1,10 @@
 import type { StatusTone } from '@/components/common/StatusBadge';
 import type { InboundCallStatus } from '../types/sales.types';
 
-/** Header mang khoá — khớp `InboundWebhookRules.Header` ở BE. */
 export const WEBHOOK_HEADER = 'X-Webhook-Key';
 
-/** URL công khai của kết nối (nginx chuyển /api về Api). */
 export const webhookUrl = (id: string) => `${window.location.origin}/api/sales/public/webhooks/${id}`;
 
-/** Body mẫu — trường khớp `InboundLead` ở BE; trường lạ ở cấp gốc vào ghi chú khách. */
 export const SAMPLE_PAYLOAD = {
   externalId: 'lead-1001',
   name: 'Nguyễn Văn A',
@@ -41,7 +38,6 @@ export const CALL_STATUS: Record<InboundCallStatus, { label: string; tone: Statu
   Failed: { label: 'Lỗi cấu hình', tone: 'danger' },
 };
 
-/** Trường nhận — bảng hướng dẫn trên trang (khớp WebhookCatalog ở BE). */
 export const WEBHOOK_FIELDS: { name: string; type: string; required?: boolean; description: string }[] = [
   { name: 'name', type: 'string', required: true, description: 'Tên khách (≤ 200 ký tự). Trống thì lấy email / SĐT.' },
   { name: 'phone / email', type: 'string', required: true, description: 'Cần ít nhất một — dùng để chống trùng. SĐT Việt Nam gõ 09… được; số nước ngoài ghi +mã quốc gia.' },

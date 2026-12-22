@@ -1,6 +1,5 @@
 export interface ITaxBracket { upTo: number | null; rate: number }
 
-/** Khớp PayrollRules (back-end) — thông số luật HR sửa được. */
 export interface IPayrollRules {
   baseSalary: number;
   regionMinWage: number;
@@ -30,7 +29,6 @@ export interface IPayProfile {
 
 export interface IPayLine { label: string; amount: number; taxable: boolean }
 
-/** Khớp PayslipData — mọi số tiền đã làm tròn tới đồng. */
 export interface IPayslipData {
   employeeCode: string; fullName: string; departmentName: string | null; contractNumber: string | null; contractType: string | null;
   salary: number; allowance: number; standardDays: number; paidDays: number; hourlyWage: number;

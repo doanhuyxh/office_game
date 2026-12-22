@@ -1,68 +1,41 @@
 namespace OfficeHub.BuildingBlocks.Storage;
 
-/// <summary>
-/// Kiểu file do SERVER quyết định từ đuôi file (TEST-13) — không tin Content-Type trình duyệt gửi:
-/// <list type="bullet">
-/// <item>Danh sách đuôi được phép (allowlist) + MIME tương ứng; đuôi lạ → không nhận.</item>
-/// <item>Chỉ ảnh raster, PDF, video, âm thanh được mở inline; còn lại (HTML, SVG, XML, văn bản…) luôn tải về với MIME an toàn
-/// → không chạy được script trên domain S3 / app.</item>
-/// <item>Chữ ký đầu file (magic bytes) phải khớp đuôi với các loại nhị phân phổ biến (đổi tên .exe thành .png bị chặn).</item>
-/// </list>
-/// </summary>
 public static class FileTypes
 {
     public const string OctetStream = "application/octet-stream";
 
     private static readonly Dictionary<string, string> Mime = new(StringComparer.OrdinalIgnoreCase)
     {
-        // Ảnh raster
         [".jpg"] = "image/jpeg", [".jpeg"] = "image/jpeg", [".png"] = "image/png", [".gif"] = "image/gif", [".webp"] = "image/webp",
         [".heic"] = "image/heic", [".heif"] = "image/heif", [".bmp"] = "image/bmp", [".tif"] = "image/tiff", [".tiff"] = "image/tiff",
-        // Ảnh vector / thiết kế — KHÔNG inline (SVG chứa được script)
         [".svg"] = OctetStream, [".psd"] = OctetStream, [".ai"] = OctetStream, [".eps"] = OctetStream, [".fig"] = OctetStream,
         [".sketch"] = OctetStream, [".xd"] = OctetStream, [".indd"] = OctetStream, [".dwg"] = OctetStream, [".dxf"] = OctetStream,
-        // Video / âm thanh
         [".mp4"] = "video/mp4", [".m4v"] = "video/mp4", [".mov"] = "video/quicktime", [".webm"] = "video/webm", [".mkv"] = "video/x-matroska",
         [".avi"] = "video/x-msvideo", [".mp3"] = "audio/mpeg", [".m4a"] = "audio/mp4", [".wav"] = "audio/wav", [".ogg"] = "audio/ogg",
         [".aac"] = "audio/aac", [".flac"] = "audio/flac",
-        // Văn bản / văn phòng
         [".pdf"] = "application/pdf",
         [".doc"] = "application/msword", [".docx"] = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         [".xls"] = "application/vnd.ms-excel", [".xlsx"] = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         [".ppt"] = "application/vnd.ms-powerpoint", [".pptx"] = "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         [".odt"] = "application/vnd.oasis.opendocument.text", [".ods"] = "application/vnd.oasis.opendocument.spreadsheet",
         [".odp"] = "application/vnd.oasis.opendocument.presentation", [".rtf"] = "application/rtf",
-        // Chữ thuần — tải về dạng text/plain (HTML / XML / JSON không bao giờ được trình duyệt dựng thành trang)
         [".txt"] = "text/plain", [".csv"] = "text/plain", [".md"] = "text/plain", [".json"] = "text/plain", [".xml"] = "text/plain",
         [".html"] = "text/plain", [".htm"] = "text/plain", [".log"] = "text/plain",
-        // Nén
         [".zip"] = "application/zip", [".rar"] = "application/vnd.rar", [".7z"] = "application/x-7z-compressed", [".tar"] = "application/x-tar",
         [".gz"] = "application/gzip", [".tgz"] = "application/gzip",
-        // Phông chữ
         [".ttf"] = "font/ttf", [".otf"] = "font/otf", [".woff"] = "font/woff", [".woff2"] = "font/woff2",
     };
 
-    /// <summary>Đuôi file (chữ thường, có dấu chấm) nằm trong danh sách cho phép.</summary>
     public static bool IsAllowed(string fileName) => Mime.ContainsKey(Path.GetExtension(fileName));
 
-    /// <summary>MIME theo đuôi; đuôi ngoài danh sách → application/octet-stream.</summary>
     public static string ContentTypeFor(string fileName) => Mime.GetValueOrDefault(Path.GetExtension(fileName), OctetStream);
 
-    /// <summary>
-    /// Được mở trực tiếp trong trình duyệt: ảnh raster, PDF, video, âm thanh, chữ thuần (text/plain — HTML / XML / JSON cũng phục vụ dạng này
-    /// nên chỉ hiện mã nguồn, trình duyệt không dựng trang). SVG / file văn phòng / nén → luôn tải về.
-    /// </summary>
     public static bool IsInlineSafe(string contentType) =>
         contentType is "image/jpeg" or "image/png" or "image/gif" or "image/webp" or "image/heic" or "image/heif" or "image/bmp" or "application/pdf" or "text/plain"
         || contentType.StartsWith("video/", StringComparison.Ordinal) || contentType.StartsWith("audio/", StringComparison.Ordinal);
 
-    /// <summary>Số byte đầu file cần đọc để kiểm chữ ký.</summary>
     public const int SignatureBytes = 16;
 
-    /// <summary>
-    /// Chữ ký đầu file khớp đuôi (chỉ kiểm các loại nhị phân có chữ ký rõ ràng; loại khác — văn bản, thiết kế… — luôn true).
-    /// File rỗng / ngắn hơn chữ ký → false với loại có chữ ký.
-    /// </summary>
     public static bool SignatureMatches(string fileName, ReadOnlySpan<byte> head)
     {
         static bool At(ReadOnlySpan<byte> b, int offset, ReadOnlySpan<byte> sig) => b.Length >= offset + sig.Length && b.Slice(offset, sig.Length).SequenceEqual(sig);
@@ -92,7 +65,6 @@ public static class FileTypes
         };
     }
 
-    /// <summary>Đọc chữ ký đầu stream (file tải qua Api: ảnh đại diện, file hợp đồng) rồi so với đuôi. Không đổi vị trí stream gốc khi seek được.</summary>
     public static bool StreamMatches(Stream s, string fileNameOrExt)
     {
         var buf = new byte[SignatureBytes];

@@ -5,20 +5,14 @@ import { SelectField } from '@/components/common/SelectField';
 import type { AcquisitionChannel, IAttributionInput, ICustomerAttribution } from '../../types/sales.types';
 import { CHANNEL, PLATFORM } from '../../utils/labels';
 
-/** Bản ghi đã lưu → dữ liệu điền form (sửa khách). */
 export const attributionToInput = (a: ICustomerAttribution | null | undefined): IAttributionInput => (a ? {
   channel: a.channel, platform: a.platform, source: a.source, medium: a.medium, campaign: a.campaign, campaignId: a.campaignId, adGroup: a.adGroup, ad: a.ad,
   term: a.term, content: a.content, landingUrl: a.landingUrl, referrerUrl: a.referrerUrl, referredBy: a.referredBy,
   gclid: a.clickIds?.gclid, fbclid: a.clickIds?.fbclid, ttclid: a.clickIds?.ttclid, extra: a.extra,
 } : {});
 
-/** Có nhập gì vào phần nguồn khách chưa (sửa khách cũ chưa có nguồn: không nhập gì → không gửi, BE giữ nguyên). */
 export const hasAttributionInput = (i: IAttributionInput) => Object.entries(i).some(([k, v]) => k !== 'extra' && typeof v === 'string' ? v.trim() !== '' : v != null);
 
-/**
- * Mục "Nguồn khách" trong form khách hàng (TEST-321): kênh (bắt buộc với khách mới), nền tảng, nguồn, chiến dịch, link landing;
- * phần "Nâng cao" cho UTM / quảng cáo / mã nhấp. Dán link có `utm_…` → BE tự tách vào ô còn trống khi lưu.
- */
 export function AttributionFields({ value, onChange, errors, required }: {
   value: IAttributionInput;
   onChange: (v: IAttributionInput) => void;

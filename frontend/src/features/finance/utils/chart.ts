@@ -1,4 +1,3 @@
-/** Thang trục Y "đẹp" (bước 1 / 2 / 5 × 10^n) phủ [min, max], luôn gồm 0 — chỉ để vẽ, không tính số liệu. */
 export function niceScale(min: number, max: number, count = 4) {
   const lo = Math.min(0, min);
   const hi = Math.max(0, max);

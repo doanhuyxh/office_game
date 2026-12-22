@@ -3,11 +3,6 @@ import { ChevronDown, ChevronRight, FileText, Lock } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import type { IWikiNode } from '../../utils/wiki-tree';
 
-/**
- * Cây trang sổ tay (TEST-217): thu / mở từng nhánh (mặc định mở hết; nhánh chứa trang đang chọn luôn mở được), trang đang chọn tô nền,
- * 🔒 trang đã khoá, số trang con ở nhánh đang thu. Bấm tên → `onSelect`.
- * Lưới 1 cột `minmax(0,1fr)` (TEST-231): tiêu đề dài / không dấu cách cắt `truncate` (title = tên đầy đủ) thay vì đẩy rộng cột trang.
- */
 export function WikiPageTree({ nodes, selectedId, onSelect }: { nodes: IWikiNode[]; selectedId: string | null; onSelect: (id: string) => void }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const toggle = (id: string) => setCollapsed((s) => {

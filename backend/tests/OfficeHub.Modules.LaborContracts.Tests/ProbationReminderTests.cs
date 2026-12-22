@@ -18,13 +18,13 @@ public class ProbationReminderTests
     [InlineData(7, false, false, false, ProbationReminderKind.Days7)]
     [InlineData(4, true, false, false, null)]
     [InlineData(3, true, false, false, ProbationReminderKind.Days3)]
-    [InlineData(2, false, false, false, ProbationReminderKind.Days3)]   // tạo muộn: chỉ nhắc mốc gần nhất
-    [InlineData(0, true, false, false, ProbationReminderKind.Days3)]    // hết thử việc hôm nay
+    [InlineData(2, false, false, false, ProbationReminderKind.Days3)]
+    [InlineData(0, true, false, false, ProbationReminderKind.Days3)]
     [InlineData(1, true, true, false, null)]
-    [InlineData(-1, true, true, false, ProbationReminderKind.Overdue)]  // hôm sau ngày kết thúc
-    [InlineData(-7, true, true, false, ProbationReminderKind.Overdue)]  // bù khi job ngừng
-    [InlineData(-8, false, false, false, null)]                         // quá cửa sổ: không cảnh báo hợp đồng cũ
-    [InlineData(-1, true, true, true, null)]                            // chỉ cảnh báo một lần
+    [InlineData(-1, true, true, false, ProbationReminderKind.Overdue)]
+    [InlineData(-7, true, true, false, ProbationReminderKind.Overdue)]
+    [InlineData(-8, false, false, false, null)]
+    [InlineData(-1, true, true, true, null)]
     public void Due_by_days_left(int left, bool r7, bool r3, bool overdue, ProbationReminderKind? expected) =>
         Assert.Equal(expected, ContractRules.DueProbationReminder(Today.AddDays(left), Today, r7, r3, overdue));
 
@@ -34,13 +34,13 @@ public class ProbationReminderTests
         var p = Contract(ContractType.Probation, -50, 5);
         Assert.Equal(ProbationReminderKind.Days7, ContractRules.DueProbationReminder(p, [p], Today));
 
-        var next = Contract(ContractType.Fixed, 6, 400);                 // HĐLĐ ký sẵn từ hôm sau ngày kết thúc
+        var next = Contract(ContractType.Fixed, 6, 400);
         Assert.Null(ContractRules.DueProbationReminder(p, [p, next], Today));
 
-        next.DeletedAt = DateTimeOffset.UnixEpoch;                       // HĐ nhập nhầm đã xoá → vẫn nhắc
+        next.DeletedAt = DateTimeOffset.UnixEpoch;
         Assert.Equal(ProbationReminderKind.Days7, ContractRules.DueProbationReminder(p, [p, next], Today));
 
-        var earlier = Contract(ContractType.Probation, -200, -100);      // hợp đồng trước đó không tính là "tiếp theo"
+        var earlier = Contract(ContractType.Probation, -200, -100);
         Assert.Equal(ProbationReminderKind.Days7, ContractRules.DueProbationReminder(p, [earlier, p], Today));
 
         var otherEmp = Contract(ContractType.Indefinite, 6, null);
@@ -55,7 +55,7 @@ public class ProbationReminderTests
         Assert.Null(ContractRules.DueProbationReminder(fixedTerm, [fixedTerm], Today));
         var p = Contract(ContractType.Probation, -30, -1);
         Assert.Equal(ProbationReminderKind.Overdue, ContractRules.DueProbationReminder(p, [p], Today));
-        p.TerminatedOn = Today.AddDays(-2);                              // không đạt, đã chấm dứt
+        p.TerminatedOn = Today.AddDays(-2);
         Assert.Null(ContractRules.DueProbationReminder(p, [p], Today));
     }
 

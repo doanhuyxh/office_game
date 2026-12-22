@@ -19,7 +19,6 @@ import { useAssetMutation, useSeats, useServices } from '../../hooks/useAssets';
 import { employeeOptions, SERVICE_STATUS } from '../../utils/labels';
 import { ServiceFormDialog } from '../service-form-dialog';
 
-/** Ghế (tài khoản) của một dịch vụ: cấp / thu hồi, sửa dịch vụ, huỷ dịch vụ. */
 export function SeatsSheet({ serviceId, onClose }: { serviceId: string | null; onClose: () => void }) {
   const { data: services = [] } = useServices();
   const service = services.find((s) => s.id === serviceId) ?? null;

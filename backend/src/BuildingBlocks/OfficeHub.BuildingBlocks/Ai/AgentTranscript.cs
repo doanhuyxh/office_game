@@ -1,17 +1,8 @@
 namespace OfficeHub.BuildingBlocks.Ai;
 
-/// <summary>
-/// Transcript phiên agent lưu trên cloud (TEST-144, chủ dự án chốt 2026-11-17: cả transcript, giữ 90 ngày, mã hoá như lương, admin + HR xem).
-/// runner —(token AI của bot)→ <see cref="McpPath"/> trên host OfficeHub.Mcp (chỉ tài khoản bot) —(khoá nội bộ, kèm userId của token)→
-/// <see cref="Path"/> trên Api (module Audit: metadata <c>audit.agent_transcripts</c>, nội dung đã mã hoá trên S3).
-/// Một bản / (bot, <see cref="AgentTranscriptUpload.Key"/>) — gửi lại = thay bản cũ. Runner che bí mật + gzip trước khi gửi; máy chủ mã hoá
-/// (<c>IFieldEncryptor</c>, khoá <c>Encryption__Key</c>) trước khi lên S3. Bot chỉ đọc lại transcript của chính mình (khôi phục lười khi máy mất).
-/// </summary>
 public static class AgentTranscriptRoute
 {
-    /// <summary>POST = ghi (body <see cref="AgentTranscriptUpload"/>), GET <c>?key=</c> = đọc lại của chính bot.</summary>
     public const string McpPath = "/mcp/transcripts";
-    /// <summary>Đường nội bộ Mcp → Api (nginx chặn từ ngoài): POST body <see cref="AgentTranscriptBatch"/>, GET <c>?userId=&amp;key=</c>.</summary>
     public const string Path = "/api/audit/internal/agent-transcripts";
 
     public const int RetentionDays = 90;
@@ -20,14 +11,11 @@ public static class AgentTranscriptRoute
     public const int MaxCwd = 500;
     public const int MaxBranch = 200;
     public const int MaxSummary = 4000;
-    /// <summary>Transcript đã gzip tối đa 6 MB (base64 ≈ 8 MB) — lớn hơn thì runner không gửi.</summary>
     public const int MaxGzipBytes = 6 * 1024 * 1024;
-    /// <summary>Body tối đa (base64 + metadata).</summary>
     public const int MaxBodyBytes = 9 * 1024 * 1024;
 
     public static readonly IReadOnlySet<string> Kinds = new HashSet<string>(StringComparer.Ordinal) { "task", "chat", "meeting" };
 
-    /// <summary>Kiểm tra bản gửi lên; null = hợp lệ, khác = câu lỗi tiếng Việt (400). Trả kèm nội dung gzip đã giải base64.</summary>
     public static string? Validate(AgentTranscriptUpload? u, out byte[] gzip)
     {
         gzip = [];
@@ -47,15 +35,9 @@ public static class AgentTranscriptRoute
     }
 }
 
-/// <param name="Key">Khoá phiên của runner: id việc, hoặc <c>&lt;mã NV&gt;:&lt;id hội thoại / phiên họp&gt;</c>.</param>
-/// <param name="SessionId">Id phiên CLI (Claude Code) — tên file transcript khi khôi phục.</param>
-/// <param name="Summary">Bản bàn giao ngắn (câu cuối của agent), không bắt buộc.</param>
-/// <param name="ContentBase64">Transcript .jsonl đã che bí mật + gzip, base64.</param>
 public sealed record AgentTranscriptUpload(string? Key, string? Kind, string? SessionId, string? Cwd, string? Branch, string? Summary, string? ContentBase64);
 
-/// <summary>Body Mcp → Api: userId lấy từ token của bot, không do runner tự khai.</summary>
 public sealed record AgentTranscriptBatch(Guid UserId, AgentTranscriptUpload? Upload);
 
-/// <summary>Bản đã lưu (bot đọc lại): metadata + nội dung gzip base64 đã giải mã. <c>Sha256</c> của gzip.</summary>
 public sealed record AgentTranscriptDto(string Key, string Kind, string SessionId, string? Cwd, string? Branch, string? Summary, string Sha256,
     long SizeBytes, DateTimeOffset UpdatedAt, DateTimeOffset ExpiresAt, string? ContentBase64);

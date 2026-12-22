@@ -16,17 +16,11 @@ namespace OfficeHub.Modules.Notification.Features;
 
 public sealed record WebhookDeliveryDto(Guid Id, string Event, WebhookStatus Status, int Attempts, int? ResponseStatus, string? Error,
     DateTimeOffset CreatedAt, DateTimeOffset? SentAt);
-/// <param name="Configured">false = chưa đặt webhook (các trường khác rỗng).</param>
 public sealed record WebhookDto(bool Configured, string? Url, bool Enabled, DateTimeOffset? CreatedAt, DateTimeOffset? LastSuccessAt, DateTimeOffset? LastFailureAt,
     string? LastError, int ConsecutiveFailures, IReadOnlyList<WebhookDeliveryDto> Recent);
 public sealed record SaveWebhookRequest(string? Url, bool Enabled = true);
-/// <param name="Secret">Khoá ký — CHỈ trả lúc tạo mới / đổi khoá, không xem lại được.</param>
 public sealed record WebhookSecretDto(string? Secret);
 
-/// <summary>
-/// Webhook cá nhân của tài khoản đang đăng nhập (<c>/api/notifications/webhook</c>): đặt / sửa URL, bật / tắt, đổi khoá ký, gửi thử, xoá.
-/// Chỉ đăng nhập web (token AI → 403: agent không tự đổi nơi nhận sự kiện của mình). Mọi truy vấn theo UserId của chính người gọi.
-/// </summary>
 internal static class WebhookEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -52,7 +46,6 @@ internal static class WebhookEndpoints
         return TypedResults.Ok(new WebhookDto(true, w.Url, w.Enabled, w.CreatedAt, w.LastSuccessAt, w.LastFailureAt, w.LastError, w.ConsecutiveFailures, recent));
     }
 
-    /// <summary>Tạo (trả khoá ký một lần) hoặc đổi URL / bật tắt (giữ khoá cũ). Bật lại → đếm lỗi về 0.</summary>
     private static async Task<Results<Ok<WebhookSecretDto>, ValidationProblem, ProblemHttpResult>> SaveAsync(SaveWebhookRequest req, ClaimsPrincipal user,
         NotificationDbContext db, IFieldEncryptor enc, IHostEnvironment env, TimeProvider clock, CancellationToken ct)
     {
@@ -87,7 +80,6 @@ internal static class WebhookEndpoints
         return TypedResults.Ok(new WebhookSecretDto(secret));
     }
 
-    /// <summary>Gửi sự kiện <c>ping</c> (vào hàng đợi, vài giây sau có kết quả ở "Gần đây").</summary>
     private static async Task<Results<NoContent, ProblemHttpResult>> TestAsync(ClaimsPrincipal user, NotificationDbContext db, TimeProvider clock, CancellationToken ct)
     {
         if (user.IsAccessToken()) return WebOnly();

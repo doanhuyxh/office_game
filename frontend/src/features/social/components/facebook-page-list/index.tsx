@@ -4,7 +4,6 @@ import { StatusBadge } from '@/components/common/StatusBadge';
 import { PATHS } from '@/config/paths';
 import type { IFacebookPage } from '../../types/facebook.types';
 
-/** Danh sách Fanpage người xem được đăng (HR / người giữ BM) → bấm mở trang chi tiết (bài viết đồng bộ từ Facebook — TEST-206). */
 export function FacebookPageList({ pages }: { pages: IFacebookPage[] }) {
   return (
     <section className="grid gap-2 rounded-xl border bg-card p-3" data-testid="social-page-list">

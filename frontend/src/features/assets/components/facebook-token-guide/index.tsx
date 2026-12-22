@@ -1,7 +1,6 @@
 import { ChevronDown } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/common/collapsible';
 
-/** Hướng dẫn tạo token System User trong Business Manager (thu gọn mặc định). */
 export function FacebookTokenGuide() {
   return (
     <Collapsible className="rounded-md border bg-muted/40 text-xs">

@@ -5,7 +5,6 @@ using OfficeHub.Realtime.Simulation;
 
 namespace OfficeHub.Realtime.Tests;
 
-/// <summary>Luồng "agent đang làm gì" (TEST-92): cập nhật theo id, vòng đệm 200, cắt độ dài, vòng đời đệm theo phiên / offline, endpoint nội bộ.</summary>
 public class BotActivityFeedTests
 {
     private const string Bot = "bot-a";
@@ -27,9 +26,9 @@ public class BotActivityFeedTests
         Assert.All(saved, e => Assert.Equal(T0, e.At));
 
         var upd = feed.Append(Bot, [new BotActivityEvent("c1", "command", Output: "Passed!", Ok: true)], T0.AddSeconds(5)).Single();
-        Assert.Equal(1, upd.Seq);                  // giữ seq + giờ gốc
+        Assert.Equal(1, upd.Seq);
         Assert.Equal(T0, upd.At);
-        Assert.Equal("dotnet test", upd.Text);     // trường null giữ giá trị cũ
+        Assert.Equal("dotnet test", upd.Text);
         Assert.Equal("Passed!", upd.Output);
         Assert.True(upd.Ok);
         var snap = feed.Snapshot(Bot);
@@ -61,7 +60,7 @@ public class BotActivityFeedTests
         feed.Append(Bot, [new BotActivityEvent("s2", BotActivityFeedRoute.SessionEnd, Turns: 12, CostUsd: 0.42m)], T0);
         Assert.Empty(feed.Snapshot(Bot));
         Assert.Equal(BotActivityFeedRoute.SessionEnd, heard[^1].Kind);
-        Assert.Equal(5, heard[^1].Seq); // seq vẫn tăng qua các phiên
+        Assert.Equal(5, heard[^1].Seq);
     }
 
     [Fact]
@@ -73,11 +72,11 @@ public class BotActivityFeedTests
         feed.Append(Bot, [Ev("a")], T0);
         feed.Append("bot-b", [Ev("b")], T0.AddMinutes(4));
 
-        Assert.True(feed.Clear(Bot)); // BotSweeper: bot offline
+        Assert.True(feed.Clear(Bot));
         Assert.Empty(feed.Snapshot(Bot));
         Assert.False(feed.Clear(Bot));
 
-        Assert.Empty(feed.Sweep(T0.AddMinutes(8)));                // bot-b mới rảnh 4 phút
+        Assert.Empty(feed.Sweep(T0.AddMinutes(8)));
         Assert.Equal(["bot-b"], feed.Sweep(T0.AddMinutes(9).AddSeconds(1)));
         Assert.Empty(feed.Snapshot("bot-b"));
         Assert.Equal([Bot, "bot-b"], cleared);
@@ -96,7 +95,7 @@ public class BotActivityFeedTests
         Assert.Equal(BotActivityFeedRoute.MaxDiffLines, e.Diff!.Split('\n').Length);
         Assert.StartsWith("+dòng 1\n", e.Diff);
         Assert.Equal(BotActivityFeedRoute.MaxOutput, e.Output!.Length);
-        Assert.EndsWith("CUỐI", e.Output);    // output giữ phần cuối
+        Assert.EndsWith("CUỐI", e.Output);
         Assert.StartsWith("…", e.Output);
 
         var big = Clean(new BotActivityEvent("d", "file_edit", Diff: new string('+', 20_000)));
@@ -108,7 +107,7 @@ public class BotActivityFeedTests
     {
         var e = Clean(new BotActivityEvent("x\u0000", "say", Title: "a\nb\u001b[31m", Text: "dòng 1\r\n\tdòng 2\u0007", Output: "   "));
         Assert.Equal("x", e.Id);
-        Assert.Equal("a b [31m", e.Title);        // một dòng: xuống dòng → dấu cách
+        Assert.Equal("a b [31m", e.Title);
         Assert.Equal("dòng 1\n\tdòng 2", e.Text);
         Assert.Null(e.Output);
     }
@@ -133,7 +132,7 @@ public class BotActivityFeedTests
         Assert.Equal(401, Status(BotActivityFeedEndpoints.Receive(Batch(Ev("a")), "sai", Key, feed, T0)));
         Assert.Equal(401, Status(BotActivityFeedEndpoints.Receive(Batch(Ev("a")), "", Key, feed, T0)));
         Assert.Equal(400, Status(BotActivityFeedEndpoints.Receive(Batch(Ev("a"), Ev("b", "video")), Key, Key, feed, T0)));
-        Assert.Empty(feed.Snapshot(uid.ToString()));  // lô lỗi không ghi gì
+        Assert.Empty(feed.Snapshot(uid.ToString()));
         Assert.Equal(400, Status(BotActivityFeedEndpoints.Receive(new BotActivityBatch(Guid.Empty, [Ev("a")]), Key, Key, feed, T0)));
         Assert.Equal(400, Status(BotActivityFeedEndpoints.Receive(Batch(), Key, Key, feed, T0)));
         Assert.Equal(400, Status(BotActivityFeedEndpoints.Receive(Batch(Enumerable.Range(0, 51).Select(i => Ev($"e{i}")).ToArray()), Key, Key, feed, T0)));

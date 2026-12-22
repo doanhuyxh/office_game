@@ -2,10 +2,6 @@ using System.Reflection;
 
 namespace OfficeHub.Architecture.Tests;
 
-/// <summary>
-/// Giữ ranh giới module: module A KHÔNG được tham chiếu trực tiếp module B.
-/// Nếu cần dùng chung, tách phần công khai của B ra project "OfficeHub.Modules.B.Contracts".
-/// </summary>
 public class ModuleBoundaryTests
 {
     private static readonly Assembly[] Modules = Assembly.Load("OfficeHub.Api")

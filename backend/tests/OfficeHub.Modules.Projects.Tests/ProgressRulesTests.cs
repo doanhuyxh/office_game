@@ -2,7 +2,6 @@ using OfficeHub.Modules.Projects.Domain;
 
 namespace OfficeHub.Modules.Projects.Tests;
 
-/// <summary>Tổng quan tiến độ: % hoàn thành, % thời gian, mốc tiếp theo, tình trạng Đúng tiến độ / Có rủi ro / Trễ.</summary>
 public class ProgressRulesTests
 {
     private static readonly DateOnly Today = new(2026, 11, 9);
@@ -26,8 +25,8 @@ public class ProgressRulesTests
 
     [Theory]
     [InlineData(-10, 10, 50)]
-    [InlineData(5, 15, 0)]    // chưa bắt đầu
-    [InlineData(-30, -1, 100)] // đã qua ngày kết thúc
+    [InlineData(5, 15, 0)]
+    [InlineData(-30, -1, 100)]
     public void TimeElapsed(int start, int end, int expected) => Assert.Equal(expected, Run([], start: D(start), end: D(end)).TimeElapsedPercent);
 
     [Fact]
@@ -67,7 +66,6 @@ public class ProgressRulesTests
     [Fact]
     public void TimeAheadOfProgress_IsAtRisk()
     {
-        // 50% thời gian, 0% việc xong
         var p = Run([T(Open), T(Open)], start: D(-30), end: D(30));
         Assert.Equal(ProjectHealth.AtRisk, p.Health);
         Assert.Contains(p.HealthReasons, r => r.Contains("thời gian"));

@@ -13,7 +13,6 @@ import { groupDigits, parseMoney, todayVn, TX_KIND_LABEL } from '../../utils/lab
 
 const empty = (): IEntryRequest => ({ kind: 'Expense', date: todayVn(), amount: 0, accountId: '', toAccountId: null, categoryId: null, businessLineId: null, projectId: null, counterparty: '', description: '', invoiceNumber: '' });
 
-/** Ghi một dòng sổ (người có quyền Ghi sổ). Chuyển quỹ: không có danh mục; trừ quỹ gửi, cộng quỹ nhận. */
 export function EntryFormDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [f, setF] = useState<IEntryRequest>(empty);
   const accounts = (useAccounts().data ?? []).filter((a) => a.isActive);
@@ -21,7 +20,7 @@ export function EntryFormDialog({ open, onClose }: { open: boolean; onClose: () 
   const lines = (useLines().data ?? []).filter((l) => l.isActive);
   const projects = useFinanceProjects(open).data ?? [];
   const save = useFinanceMutation(financeApi.createEntry);
-  useEffect(() => { if (open) { save.reset(); setF(empty()); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open]);
+  useEffect(() => { if (open) { save.reset(); setF(empty()); } }, [open]);
   const errors = fieldErrors(save.error);
   const set = <K extends keyof IEntryRequest>(k: K, v: IEntryRequest[K]) => setF((x) => ({ ...x, [k]: v }));
   const transfer = f.kind === 'Transfer';

@@ -4,11 +4,9 @@ import type { ActivityEvent } from '../src/executor/events';
 import { parseConfig } from '../src/config';
 import { baseRaw } from './fixtures/config';
 
-/** Máy chủ giả /mcp/activity: ghi từng lô, trả theo kịch bản `replies` (hết kịch bản → 204). */
 const batches: ActivityEvent[][] = [];
 let replies: (number | 'hang')[] = [];
 let auth: string | null = null;
-/** Gọi một lần khi máy chủ giả nhận request kế tiếp (để chen sự kiện vào đúng lúc đang gửi). */
 let onRequest: (() => void) | undefined;
 let server: ReturnType<typeof Bun.serve>;
 let url = '';
@@ -72,7 +70,7 @@ describe('gửi hoạt động xem trực tiếp (TEST-99)', () => {
     s.push(ev(1));
     s.push(ev(2));
     s.push(ev(3));
-    expect(batches.length).toBe(0); // chưa tới nhịp
+    expect(batches.length).toBe(0);
     await sleep(150);
     expect(ids()).toEqual([['e1', 'e2', 'e3']]);
     s.push(ev(4));
@@ -85,7 +83,7 @@ describe('gửi hoạt động xem trực tiếp (TEST-99)', () => {
     ActivitySender.intervalMs = 60_000;
     const s = new ActivitySender(url, 't', 'NV120');
     for (let i = 0; i < 120; i++) s.push(ev(i));
-    await sleep(200); // nhịp 60 giây chưa tới mà đã gửi hết: lượt gửi đang chạy lấy luôn phần còn lại
+    await sleep(200);
     expect(batches.map((b) => b.length)).toEqual([50, 50, 20]);
     expect(batches.flat().map((e) => e.id)).toEqual(Array.from({ length: 120 }, (_, i) => `e${i}`));
   });
@@ -94,7 +92,7 @@ describe('gửi hoạt động xem trực tiếp (TEST-99)', () => {
     ActivitySender.maxBytes = 1_000;
     const s = new ActivitySender(url, 't', 'NV120');
     for (let i = 0; i < 5; i++) s.push(ev(i, { text: 'x'.repeat(400) }));
-    s.push(ev(9, { text: 'y'.repeat(5_000) })); // một sự kiện lớn hơn giới hạn vẫn đi riêng một lô
+    s.push(ev(9, { text: 'y'.repeat(5_000) }));
     await s.drain();
     expect(batches.map((b) => b.length)).toEqual([2, 2, 1, 1]);
   });
@@ -127,15 +125,15 @@ describe('gửi hoạt động xem trực tiếp (TEST-99)', () => {
   test('5xx / 429 → thử lại lô đó 1 lần; vẫn lỗi → bỏ lô, lô sau vẫn gửi', async () => {
     ActivitySender.retryDelayMs = 10;
     const s = new ActivitySender(url, 't', 'NV120');
-    replies = [503]; // lần đầu lỗi, thử lại được
+    replies = [503];
     s.push(ev(1));
     await s.drain();
     expect(ids()).toEqual([['e1']]);
-    replies = [429, 500]; // lỗi cả hai lần → bỏ
+    replies = [429, 500];
     s.push(ev(2));
     await s.drain();
     expect(ids()).toEqual([['e1']]);
-    s.push(ev(3)); // vẫn hoạt động
+    s.push(ev(3));
     await s.drain();
     expect(ids()).toEqual([['e1'], ['e3']]);
     expect(s.active).toBe(true);
@@ -149,7 +147,7 @@ describe('gửi hoạt động xem trực tiếp (TEST-99)', () => {
     replies = [404];
     s.push(ev(2));
     await s.drain();
-    expect(replies.length).toBe(0); // mỗi lô đúng 1 request
+    expect(replies.length).toBe(0);
     s.push(ev(3));
     await s.drain();
     expect(ids()).toEqual([['e3']]);
@@ -175,19 +173,17 @@ describe('gửi hoạt động xem trực tiếp (TEST-99)', () => {
   });
 
   test('sự kiện tới giữa lúc đang gửi rồi nhịp chạy với hàng chờ rỗng → không kẹt cờ đang gửi, drain kết thúc ngay', async () => {
-    // Lỗi 2026-11-14 (job TEST-97): lượt gửi đang chạy lấy luôn sự kiện mới, nhịp 1 giây sau đó chạy với hàng chờ rỗng → `sending` kẹt →
-    // drain cuối job lặp vô hạn, runner treo 100% CPU, không bình luận chi phí.
     ActivitySender.intervalMs = 40;
     const s = new ActivitySender(url, 't', 'NV120');
-    onRequest = () => s.push(ev(2)); // e2 vào hàng chờ khi lô [e1] đang trên đường → đặt nhịp mới
+    onRequest = () => s.push(ev(2));
     s.push(ev(1));
-    await sleep(200); // lô e1, rồi lô e2 (cùng lượt gửi); nhịp của e2 chạy khi hàng chờ đã rỗng
+    await sleep(200);
     expect(ids()).toEqual([['e1'], ['e2']]);
     expect((s as any).sending).toBeUndefined();
     const t = Date.now();
     await s.drain();
     expect(Date.now() - t).toBeLessThan(500);
-    s.push(ev(3)); // vẫn gửi tiếp được
+    s.push(ev(3));
     await s.drain();
     expect(ids()).toEqual([['e1'], ['e2'], ['e3']]);
   });
@@ -215,7 +211,7 @@ describe('gửi hoạt động xem trực tiếp (TEST-99)', () => {
     s.push(ev(2));
     const t = Date.now();
     s.flushNow();
-    s.flushNow(); // đồng bộ, trả về ngay
+    s.flushNow();
     expect(Date.now() - t).toBeLessThan(50);
     s.stop();
   });

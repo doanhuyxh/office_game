@@ -1,7 +1,7 @@
 import { documentApi } from '../api/document.api';
 import type { IAssetDetail, IUploadTicket } from '../types/document.types';
 
-/** PUT file thẳng lên S3 bằng presigned URL (XHR để có tiến độ). Bucket phải bật CORS cho PUT từ domain app. */
+/* PUT presigned thẳng lên S3 từ trình duyệt: bucket phải bật CORS cho PUT từ domain app. */
 export function putToS3(ticket: IUploadTicket, file: File, onProgress: (ratio: number) => void, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -16,27 +16,23 @@ export function putToS3(ticket: IUploadTicket, file: File, onProgress: (ratio: n
   });
 }
 
-/** Vé + PUT S3; trả ticketId để đăng ký tài liệu / phiên bản. */
 export async function uploadToStorage(file: File, onProgress: (ratio: number) => void, signal?: AbortSignal) {
   const ticket = await documentApi.upload(file);
   await putToS3(ticket, file, onProgress, signal);
   return ticket.ticketId;
 }
 
-/** Tải phiên bản mới cho tài liệu có sẵn. */
 export async function uploadNewVersion(assetId: string, file: File, note: string | null, onProgress: (r: number) => void): Promise<IAssetDetail> {
   const ticketId = await uploadToStorage(file, onProgress);
   return documentApi.addVersion(assetId, ticketId, note);
 }
 
-/** Đường dẫn thư mục tương đối của file khi chọn / kéo cả thư mục ("a/b/c.pdf" → "a/b"); file lẻ → "". */
 export const relativeDir = (file: File & { relPath?: string }) => {
   const p = file.relPath ?? (file as File & { webkitRelativePath?: string }).webkitRelativePath ?? '';
   const i = p.lastIndexOf('/');
   return i > 0 ? p.slice(0, i) : '';
 };
 
-/** Đọc mọi file trong các mục kéo thả (gồm thư mục con) — gắn relPath để giữ cấu trúc. */
 export async function filesFromDrop(items: DataTransferItemList): Promise<(File & { relPath?: string })[]> {
   const entries = [...items].map((i) => i.webkitGetAsEntry?.()).filter((e): e is FileSystemEntry => !!e);
   const out: (File & { relPath?: string })[] = [];

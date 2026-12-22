@@ -3,7 +3,6 @@ using OfficeHub.Mcp.Tools;
 
 namespace OfficeHub.Mcp.Tests;
 
-/// <summary>update_project_guide (TEST-35): "none" = xoá, trống / quá dài bị chặn trước khi gọi Api.</summary>
 public class ProjectGuideToolTests
 {
     [Fact]

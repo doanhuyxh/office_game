@@ -3,20 +3,13 @@ using System.Text.Json.Nodes;
 
 namespace OfficeHub.Modules.Identity.Domain;
 
-/// <summary>
-/// Ngoại hình nhân vật trong văn phòng 3D (bảng <c>identity.user_avatars</c>). Chỉ là JSON nhỏ do FE dựng; server kiểm tra
-/// theo danh mục <c>shared/avatar-catalog.json</c> (nhúng vào assembly, sinh bởi <c>scripts/dev/import-characters.ts</c>).
-/// Không có dòng = nhân vật mặc định chung (<c>default</c> trong danh mục).
-/// </summary>
 public sealed class UserAvatar
 {
     public Guid UserId { get; set; }
-    /// <summary>JSON đã chuẩn hoá bởi <see cref="AvatarRules.Normalize"/>.</summary>
     public string Look { get; set; } = "{}";
     public DateTimeOffset UpdatedAt { get; set; }
 }
 
-/// <summary>Danh mục dáng người → id các phần (đầu, áo, quần, giày) + số màu của mỗi bảng màu.</summary>
 public sealed record AvatarCatalog(
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, HashSet<string>>> Bodies,
     IReadOnlyDictionary<string, int> PaletteSizes)
@@ -39,7 +32,6 @@ public sealed record AvatarCatalog(
         return new AvatarCatalog(bodies, palettes);
     }
 
-    /// <summary>Danh mục nhúng trong assembly (từ shared/avatar-catalog.json lúc build).</summary>
     public static AvatarCatalog Embedded { get; } = LoadEmbedded();
 
     private static AvatarCatalog LoadEmbedded()
@@ -55,13 +47,9 @@ public sealed record AvatarCatalog(
 public static class AvatarRules
 {
     public static readonly string[] Slots = ["head", "top", "bottom", "shoes"];
-    /// <summary>Ô màu → bảng màu trong danh mục. Giá trị null = màu gốc của model.</summary>
     public static readonly (string Field, string Palette)[] Colors =
         [("skin", "skin"), ("hair", "hair"), ("eyes", "eyes"), ("topColor", "cloth"), ("bottomColor", "cloth"), ("shoesColor", "cloth")];
 
-    /// <summary>
-    /// Kiểm tra + chuẩn hoá (bỏ trường lạ, sắp xếp cố định). Trả về JSON gọn, hoặc null kèm lỗi (field → thông điệp tiếng Việt).
-    /// </summary>
     public static string? Normalize(JsonElement look, AvatarCatalog catalog, out Dictionary<string, string> errors)
     {
         errors = [];

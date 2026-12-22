@@ -10,11 +10,6 @@ import { ConversationList } from '../conversation-list';
 import { MessagePane } from '../message-pane';
 import { NewChatDialog } from '../new-chat-dialog';
 
-/**
- * Trang /chat: trái danh sách hội thoại (kênh văn phòng, kênh phòng, tin 1-1, nhóm), phải khung chat. Điện thoại: hai màn hình có nút quay lại.
- * Hội thoại đang mở lưu trên URL (`?c=<id>`) → reload / gửi link vẫn mở đúng cuộc trò chuyện. `?room=<roomId>` mở kênh của phòng đó
- * (vd vừa mở "Họp với AI" từ trang Phòng họp) rồi đổi thành `?c=`.
- */
 export function ChatPage() {
   const isMobile = useIsMobile();
   const { data: conversations, isLoading, refetch } = useConversations();
@@ -29,21 +24,18 @@ export function ChatPage() {
   useEffect(() => {
     if (!roomParam || !conversations) return;
     const room = conversations.find((c) => c.type === 'Room' && c.roomId === roomParam);
-    // Vừa được thêm vào kênh phòng (người mở họp) mà danh sách còn bản cũ → tải lại một lần trước khi bỏ qua
     if (!room && !roomRefetched.current) { roomRefetched.current = true; void refetch(); return; }
     setSelectedId(room?.id ?? selectedId);
   }, [roomParam, conversations, selectedId, setSelectedId, refetch]);
-  const [opened, setOpened] = useState<IConversation | null>(null); // hội thoại vừa mở từ "Tin nhắn mới" khi danh sách chưa kịp tải lại
+  const [opened, setOpened] = useState<IConversation | null>(null);
   const [newOpen, setNewOpen] = useState(false);
 
   const selected = conversations?.find((c) => c.id === selectedId) ?? (opened?.id === selectedId ? opened : null);
 
-  // Màn hình rộng: chưa chọn (hoặc id trên URL không còn trong danh sách) → mở hội thoại đầu tiên (kênh toàn văn phòng).
   useEffect(() => {
     if (isMobile || !conversations?.length || selected || roomParam) return;
     setSelectedId(conversations[0].id);
   }, [isMobile, conversations, selected, roomParam, setSelectedId]);
-  // Điện thoại: id trên URL không còn (bị xoá khỏi kênh…) → về danh sách.
   useEffect(() => {
     if (isMobile && selectedId && conversations && !selected) setSelectedId(null);
   }, [isMobile, selectedId, conversations, selected, setSelectedId]);

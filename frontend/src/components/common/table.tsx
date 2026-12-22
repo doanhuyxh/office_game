@@ -3,7 +3,6 @@
 import * as React from "react"
 import { cn } from "@/utils/cn"
 
-/** containerClassName: lớp cho khung cuộn bọc bảng (vd `max-h-[…] overflow-auto` để header sticky bám trong khung). */
 function Table({ className, containerClassName, ...props }: React.ComponentProps<"table"> & { containerClassName?: string }) {
   return (
     <div

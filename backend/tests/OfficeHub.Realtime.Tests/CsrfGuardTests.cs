@@ -11,7 +11,7 @@ public class CsrfGuardTests
     [InlineData("same-origin", Verdict.Allow)]
     [InlineData("none", Verdict.Allow)]
     [InlineData("SAME-ORIGIN", Verdict.Allow)]
-    [InlineData("same-site", Verdict.Block)]   // subdomain khác cùng tên miền — SameSite=Lax không chặn được
+    [InlineData("same-site", Verdict.Block)]
     [InlineData("cross-site", Verdict.Block)]
     public void SecFetchSite_quyết_định(string site, Verdict expected) =>
         Assert.Equal(expected, Decide(site, origin: "https://evil.example", referer: null, Allowed));
@@ -25,7 +25,7 @@ public class CsrfGuardTests
     [InlineData("https://office.lokid.me", Verdict.Allow)]
     [InlineData("https://OFFICE.lokid.me", Verdict.Allow)]
     [InlineData("https://office.lokid.me:443", Verdict.Allow)]
-    [InlineData("http://office.lokid.me", Verdict.Block)]     // khác scheme
+    [InlineData("http://office.lokid.me", Verdict.Block)]
     [InlineData("https://chat.lokid.me", Verdict.Block)]
     [InlineData("https://office.lokid.me.evil.com", Verdict.Block)]
     [InlineData("null", Verdict.Block)]

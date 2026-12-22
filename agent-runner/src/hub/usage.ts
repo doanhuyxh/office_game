@@ -4,24 +4,12 @@ import { type Job, reportKind, type Store, taskIdOf } from '../store';
 import { FailureLog, failureKey, HubEndpoint, hubUrl } from './endpoint';
 import type { ModelUse } from '../executor/types';
 
-/**
- * Gửi mức dùng AI (chi phí / token) của từng phiên agent lên OfficeHub (TEST-135) — xem theo ngày / tháng / năm, theo model ở
- * Kết nối AI → "Mức dùng AI". POST `<mcp_url>/usage` (token AI của bot) `{ sessions: AiUsageSession[] }`; hợp đồng ở
- * `backend/src/BuildingBlocks/OfficeHub.BuildingBlocks/Ai/AiUsage.cs`, mô tả ở `.claude/business/ai-usage.md`.
- * - Mọi loại job (việc / chat / họp), cả thành công lẫn lỗi — miễn là đã chạy CLI (`jobs.cli_ran`).
- * - Không biết chi phí / token → null (không gửi 0). Token vào = tổng − cache khi CLI báo cache; không báo → tổng, cache null.
- * - Không bao giờ làm hỏng job: chạy nền, lỗi chỉ ghi log; `jobs.usage_sent_at` đánh dấu đã gửi, phiên chưa gửi được gửi lại theo nhịp.
- * - Máy chủ upsert theo `sourceId` → gửi lại không đếm hai lần.
- */
-
-/** Giới hạn của máy chủ (`AiUsageRoute`). */
 export const USAGE_MAX_SESSIONS = 50;
 const MAX_MODELS = 20,
   MAX_MODEL = 100,
   MAX_TASK_CODE = 50,
   MAX_EXECUTOR = 30;
 
-/** Nhịp gửi lại phiên chưa gửi (máy chủ tạm lỗi / chưa có bản mới). */
 export const USAGE_RETRY_MS = 5 * 60_000;
 
 export interface AiUsageModel {
@@ -50,7 +38,6 @@ export interface AiUsageSession {
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Tên máy trong `sourceId`: bỏ dấu `:` (ngăn cách), tối đa 40 ký tự. */
 export function sourceHost(name = hostname()): string {
   return (
     name
@@ -60,7 +47,6 @@ export function sourceHost(name = hostname()): string {
   );
 }
 
-/** `<máy>:<mã runner.db>:<mã NV>:<id job>` — duy nhất theo tài khoản bot; DB mới (máy bị xoá) có mã khác → không ghi đè phiên cũ. */
 export function sourceId(job: Pick<Job, 'id' | 'agent'>, host: string, dbId: string): string {
   return `${host}:${dbId}:${job.agent}:${job.id}`;
 }
@@ -71,7 +57,6 @@ const tokens = (x: unknown): number | null => {
   return n === null ? null : Math.max(0, Math.round(n));
 };
 
-/** Tổng token vào (gồm cache) + phần cache → token vào không cache / đọc cache / ghi cache (thiếu cache → giữ tổng, cache null). */
 export function splitInput(total: number | null, read: number | null, write: number | null) {
   if (read === null && write === null) return { inputTokens: total, cacheReadTokens: null, cacheWriteTokens: null };
   return {
@@ -81,7 +66,6 @@ export function splitInput(total: number | null, read: number | null, write: num
   };
 }
 
-/** Model của phiên: `model_usage` (mọi model) → từng dòng; không có → một dòng = model chính với số tổng của phiên; không rõ model → không gửi (máy chủ ghi "không rõ"). */
 export function usageModels(job: Job): AiUsageModel[] | undefined {
   let usage: Record<string, ModelUse> | undefined;
   try {
@@ -101,7 +85,6 @@ export function usageModels(job: Job): AiUsageModel[] | undefined {
       }),
     );
   if (rows.length) return rows;
-  // `jobs.model` có thể kèm " (cấu hình)" (CLI không báo model → model cấu hình) — gửi tên model
   const model = job.model?.replace(/\s*\(cấu hình\)$/, '').trim();
   if (!model) return undefined;
   return [
@@ -114,7 +97,6 @@ export function usageModels(job: Job): AiUsageModel[] | undefined {
   ];
 }
 
-/** Job đã xong → một phiên theo hợp đồng `AiUsageSession`. `executor` của job cũ (trước TEST-135) lấy từ cấu hình agent hiện tại. */
 export function usageSession(job: Job, host: string, dbId: string, fallbackExecutor?: string): AiUsageSession {
   const kind = reportKind(job.kind) as AiUsageSession['kind'];
   const s: AiUsageSession = {
@@ -127,7 +109,6 @@ export function usageSession(job: Job, host: string, dbId: string, fallbackExecu
     costUsd: num(job.cost_usd),
   };
   if (kind === 'task') {
-    // Chat / họp: task_id là khoá `<mã NV>:<id>`, task_code là nhãn log — không phải việc. Review / deploy: id việc sau tiền tố.
     const taskId = taskIdOf(job);
     if (taskId && GUID.test(taskId)) s.taskId = taskId;
     if (GUID.test(job.project_id)) s.projectId = job.project_id;
@@ -140,23 +121,14 @@ export function usageSession(job: Job, host: string, dbId: string, fallbackExecu
   return s;
 }
 
-/** `http://host/mcp` → `http://host/mcp/usage`. */
 export const usageUrl = (mcpUrl: string) => hubUrl(mcpUrl, 'usage');
 
 export interface UsageFlushResult {
   sent: number;
   rejected: number;
-  /** Dừng giữa chừng (mạng / máy chủ lỗi / chưa có endpoint / bị từ chối token) — phiên còn lại gửi sau. */
   stopped?: string;
 }
 
-/**
- * Bộ gửi mức dùng AI của MỘT agent (token AI riêng). `flush()` gửi các phiên chưa gửi theo lô ≤ 50:
- * - 200 → đánh dấu đã gửi.
- * - 400 / 413 (dữ liệu sai / lô quá lớn) → gửi lại từng phiên; phiên vẫn 400 → ghi `usage_error`, runner không tự gửi lại (`usage push` thử lại).
- * - 401 / 403 (token sai / tài khoản không phải bot) → ngừng gửi cho agent này, log một lần (như `presence`).
- * - 404 / 405 (máy chủ chưa có bản mới) và lỗi khác → giữ nguyên, thử lại ở nhịp sau, log một lần.
- */
 export class UsageReporter {
   private disabled = false;
   private sending?: Promise<UsageFlushResult>;
@@ -183,10 +155,6 @@ export class UsageReporter {
     return this.disabled;
   }
 
-  /**
-   * Gửi phiên chưa gửi. Đang gửi dở → chờ lượt đó rồi gửi thêm một lượt (phiên vừa xong không phải chờ nhịp 5 phút).
-   * `all` (`usage push`): cả job cũ trước TEST-135 + phiên từng bị từ chối; `sinceIso`: chỉ job xong từ mốc này.
-   */
   flush(o: { all?: boolean; sinceIso?: string } = {}): Promise<UsageFlushResult> {
     if (this.sending) {
       this.again = true;
@@ -228,7 +196,6 @@ export class UsageReporter {
         out.stopped = r.detail;
         break;
       }
-      // Lô bị từ chối → từng phiên một để chỉ bỏ phiên sai
       for (const j of jobs) {
         const one = jobs.length === 1 ? r : await this.send([j]);
         if (one.status === 'ok') {
@@ -290,7 +257,6 @@ export class UsageReporter {
     return this.retryLater(key, 'gửi mức dùng AI lỗi — thử lại sau');
   }
 
-  /** Giữ phiên, thử lại ở nhịp sau; lỗi giống lần trước không ghi lại (nhịp 5 phút không làm đầy log). */
   private retryLater(key: string, message: string): SendResult {
     this.failures.warn(key, message);
     return { status: 'retry', detail: key };
@@ -302,5 +268,4 @@ interface SendResult {
   detail: string;
 }
 
-/** Hạn gửi một lô phiên. */
 const SEND_TIMEOUT_MS = 20_000;

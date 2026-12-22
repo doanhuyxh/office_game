@@ -154,7 +154,7 @@ public class SettingsRulesTests
         Assert.False(v.Failed);
         Assert.Equal("settings/company/logo-1.png", n.Values["logoKey"]!.GetValue<string>());
 
-        var (n2, _) = Run(SettingsGroups.Company, """{"name":"B","logoKey":"settings/company/x.png"}"""); // chưa lưu → không có logo
+        var (n2, _) = Run(SettingsGroups.Company, """{"name":"B","logoKey":"settings/company/x.png"}""");
         Assert.Null(n2.Values["logoKey"]);
     }
 
@@ -205,7 +205,6 @@ public class TelegramSettingsRulesTests
         Assert.False(Run("""{"enabled":true,"chatId":"-1001234567890"}""", current: _ => "123456789:AAH-abcdefghijklmnopqrstuvwxyz012345").Failed);
 }
 
-/// <summary>Khoá YouTube Data API trên trang (TEST-298).</summary>
 public class YouTubeSettingsRulesTests
 {
     private const string Key = "AIzaSyA-1234567890abcdefghijklmnopqrstu";

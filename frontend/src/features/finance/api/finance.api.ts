@@ -30,9 +30,7 @@ export const financeKeys = {
 
 export const financeApi = {
   overview: () => http<IOverview>(`${base}/overview`),
-  /** Tổng quan giám đốc: thu / chi / lãi theo tháng × mảng + công nợ + pipeline (quyền Xem tài chính). */
   dashboard: (months: number) => http<IDashboard>(`${base}/dashboard?months=${months}`),
-  /** Dự án đang chạy lỗ / vượt / sắp vượt ngân sách — route module Projects, tải riêng vì tính nhân công chậm. */
   projectAlerts: () => http<IProjectAlert[]>('/api/projects/financials/alerts'),
   forecast: () => http<IForecast>(`${base}/forecast`),
   saveForecastSettings: (b: IForecastSettings) => send<void>('PUT', `${base}/forecast/settings`, b),
@@ -58,7 +56,7 @@ export const financeApi = {
   attachments: (type: AttachmentOwner, id: string) => http<IAttachment[]>(`${base}/attachments?${qs({ ownerType: type, ownerId: id })}`),
   attachmentUrl: (id: string, download: boolean) => http<{ url: string }>(`${base}/attachments/${id}/url${download ? '?download=true' : ''}`),
   deleteAttachment: (id: string) => send<void>('DELETE', `${base}/attachments/${id}`),
-  /** Xin link → trình duyệt PUT thẳng lên S3 (đúng Content-Type) → xác nhận. */
+  /* PUT lên link presigned S3 phải gửi đúng Content-Type server trả. */
   uploadAttachment: async (type: AttachmentOwner, id: string, file: File) => {
     const t = await httpPost<{ id: string; uploadUrl: string; contentType: string }>(`${base}/attachments`,
       { ownerType: type, ownerId: id, fileName: file.name, contentType: file.type || null, size: file.size });
@@ -66,6 +64,5 @@ export const financeApi = {
     if (!put.ok) throw new Error(`Tải "${file.name}" lên kho thất bại (${put.status})`);
     return httpPost<IAttachment>(`${base}/attachments/${t.id}/confirm`, {});
   },
-  /** Excel sổ thu chi + sổ quỹ + tổng hợp (quyền Xem tài chính). */
   exportUrl: (f: { from?: string; to?: string; accountId?: string; lineId?: string; projectId?: string }) => `${base}/entries/export.xlsx?${qs({ ...f })}`,
 };

@@ -1,13 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 
-/**
- * PWA: đăng ký service worker (public/sw.js — chỉ bản build production) và nút "Cài ứng dụng".
- * Không nhắc "có bản mới" (bỏ ở TEST-263): SW mới cài nền, tự kích hoạt khi đóng hết tab; tab mở lâu lên bản mới khi tải lại
- * hoặc khi gặp lỗi tải chunk sau deploy (tự tải lại — .claude/architecture/frontend-errors.md).
- * public/sw.js cũng xử lý push FCM (chuông / Chat / Bảng tin) — xem features/notifications, services/firebase.ts.
- * iOS Safari: push chỉ hoạt động khi đã "Thêm vào màn hình chính" (giới hạn của Apple), không phải trong tab Safari thường.
- */
+/* iOS Safari: push chỉ hoạt động khi đã "Thêm vào màn hình chính" (giới hạn của Apple), không phải trong tab Safari thường. */
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
@@ -19,7 +13,6 @@ const emit = () => listeners.forEach((l) => l());
 
 export const isStandalone = () =>
   matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-/** iPhone / iPad không có sự kiện cài đặt → hướng dẫn "Thêm vào Màn hình chính" thủ công. */
 export const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 export function registerPwa() {
@@ -30,13 +23,11 @@ export function registerPwa() {
   addEventListener('load', async () => {
     try {
       const reg = await navigator.serviceWorker.register('/sw.js');
-      // Kiểm tra sw.js mới mỗi giờ (app mở cả ngày trên điện thoại) → cài nền, kích hoạt khi đóng hết tab
       setInterval(() => void reg.update(), 60 * 60 * 1000);
-    } catch { /* không có SW vẫn dùng bình thường */ }
+    } catch { }
   });
 }
 
-/** Trạng thái cài đặt: 'prompt' (Chrome / Android / Edge), 'ios' (hướng dẫn tay), 'installed', 'unsupported'. */
 export function usePwaInstall() {
   const state = useSyncExternalStore(
     (cb) => { listeners.add(cb); return () => listeners.delete(cb); },

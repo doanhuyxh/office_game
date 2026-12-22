@@ -9,11 +9,6 @@ import { SOCIAL_STATUS, TOKEN_STATUS } from '../../utils/labels';
 import { FacebookAccountFormDialog } from '../facebook-account-form-dialog';
 import { FacebookAccountSheet } from '../facebook-account-sheet';
 
-/**
- * Sub-tab Facebook BM của Tài sản → MXH (HR — TEST-207): các Business Manager của công ty, người đang giữ, số trang, trạng thái token
- * (bấm dòng mở chi tiết; nút "Thêm BM Facebook" ở đầu trang, chỉ hiện ở sub-tab này).
- * BM đang dùng có token lỗi (job kiểm tra mỗi 5 giờ / đăng bài phát hiện) → hộp cảnh báo đầu bảng + badge đỏ (trên điện thoại hiện ngay dưới tên BM).
- */
 export function FacebookAccountsPanel({ creating, onCreatedClose }: { creating: boolean; onCreatedClose: () => void }) {
   const { data = [], isLoading } = useFacebookAccounts();
   const [openId, setOpenId] = useState<string | null>(null);

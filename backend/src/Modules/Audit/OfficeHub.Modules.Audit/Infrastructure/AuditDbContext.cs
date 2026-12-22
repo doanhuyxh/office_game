@@ -36,7 +36,6 @@ public sealed class AuditDbContext(DbContextOptions<AuditDbContext> options) : D
             e.HasIndex(x => x.OccurredAt).HasDatabaseName("ix_ai_requests_time");
             e.HasIndex(x => new { x.UserId, x.OccurredAt }).HasDatabaseName("ix_ai_requests_user_time");
         });
-        // Mức dùng AI theo phiên agent (TEST-134): runner gửi qua /mcp/usage, duy nhất theo (UserId, SourceId).
         b.Entity<AiSessionUsage>(e =>
         {
             e.ToTable("ai_usage_sessions");
@@ -58,7 +57,6 @@ public sealed class AuditDbContext(DbContextOptions<AuditDbContext> options) : D
             e.Property(x => x.CostUsd).HasPrecision(12, 6);
             e.HasIndex(x => new { x.SessionId, x.Model }).IsUnique().HasDatabaseName("ux_ai_usage_models_session_model");
         });
-        // Transcript phiên agent (TEST-144): một bản / (UserId, Key); nội dung mã hoá trên S3.
         b.Entity<AgentTranscript>(e =>
         {
             e.ToTable("agent_transcripts");
@@ -80,7 +78,6 @@ public sealed class AuditDbContext(DbContextOptions<AuditDbContext> options) : D
             e.HasIndex(x => x.CreatedAt).HasDatabaseName("ix_ai_alerts_time");
             e.HasIndex(x => new { x.UserId, x.Rule, x.CreatedAt }).HasDatabaseName("ix_ai_alerts_user_rule");
         });
-        // Ngưỡng cảnh báo AI (TEST-232): một dòng Id = 1, chưa có → mặc định.
         b.Entity<AiAlertSettings>(e =>
         {
             e.ToTable("ai_alert_settings");

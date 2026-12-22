@@ -28,7 +28,6 @@ import { ViewersDialog } from '../viewers-dialog';
 
 const COLLAPSE_CHARS = 500;
 
-/** Một bài trên bảng tin (kiểu Facebook). `expanded` = trang chi tiết: hiện đủ nội dung + mở sẵn bình luận. */
 export function PostCard({ post, expanded, focusComment }: { post: IPost; expanded?: boolean; focusComment?: string | null }) {
   const [showComments, setShowComments] = useState(!!expanded);
   const [more, setMore] = useState(!!expanded);
@@ -41,7 +40,6 @@ export function PostCard({ post, expanded, focusComment }: { post: IPost; expand
   const scheduled = !!post.publishAt;
   const own = post.canEdit;
 
-  // "Đã xem": bài của người khác hiện ≥ 50% trên màn hình trong 1 giây
   useEffect(() => {
     const el = cardRef.current;
     if (!el || own || scheduled || typeof IntersectionObserver === 'undefined') return;

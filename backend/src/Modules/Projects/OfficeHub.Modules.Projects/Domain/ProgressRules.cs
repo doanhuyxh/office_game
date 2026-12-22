@@ -2,25 +2,16 @@ using System.Text.Json.Serialization;
 
 namespace OfficeHub.Modules.Projects.Domain;
 
-/// <summary>Đúng tiến độ / Có rủi ro / Trễ — chỉ tính cho dự án đang chạy.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<ProjectHealth>))]
 public enum ProjectHealth { OnTrack = 0, AtRisk = 1, Late = 2 }
 
-/// <param name="Done">Đang ở cột hoàn thành.</param>
 public sealed record ProgressTask(bool Done, DateOnly? DueOn);
 public sealed record ProgressMilestone(int Order, string Title, DateOnly? DueOn, MilestoneStatus Status);
 public sealed record NextMilestone(string Title, DateOnly? DueOn, bool Overdue);
 
-/// <summary>Tổng quan tiến độ một dự án (thẻ dự án + tab Tổng quan).</summary>
 public sealed record ProjectProgress(int Total, int Done, int Overdue, int? PercentDone, int? TimeElapsedPercent,
     NextMilestone? NextMilestone, int MilestonesOverdue, ProjectHealth? Health, List<string> HealthReasons);
 
-/// <summary>
-/// Tiến độ dự án — hàm thuần, test: tests/OfficeHub.Modules.Projects.Tests/ProgressRulesTests.cs.
-/// % hoàn thành = việc ở cột hoàn thành / tổng việc. % thời gian = (hôm nay − bắt đầu) / (kết thúc − bắt đầu), kẹp 0–100.
-/// Trễ: quá ngày kết thúc mà còn việc mở, có mốc chưa nghiệm thu đã quá hạn, hoặc việc quá hạn ≥ max(3, 20% việc mở).
-/// Có rủi ro: có việc quá hạn, % thời gian vượt % hoàn thành ≥ 25 điểm, hoặc còn ≤ 14 ngày đến hạn kết thúc mà hoàn thành &lt; 80%.
-/// </summary>
 public static class ProgressRules
 {
     public const int LagPoints = 25;

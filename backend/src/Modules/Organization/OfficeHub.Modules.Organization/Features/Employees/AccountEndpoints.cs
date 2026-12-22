@@ -14,7 +14,6 @@ using OfficeHub.Modules.Organization.Infrastructure;
 
 namespace OfficeHub.Modules.Organization.Features.Employees;
 
-/// <summary>HR cấp / quản lý tài khoản đăng nhập cho nhân viên (gọi sang Identity qua IAccountService).</summary>
 internal static class AccountEndpoints
 {
     public static void Map(RouteGroupBuilder org)
@@ -28,17 +27,13 @@ internal static class AccountEndpoints
         g.MapPut("/bot", SetBotAsync);
     }
 
-    /// <summary>
-    /// Đánh dấu tài khoản do bot / agent AI vận hành → bot hiện trong văn phòng 3D khi gọi MCP (không đổi quyền).
-    /// Bàn giao tài khoản cho người thật → bỏ cờ.
-    /// </summary>
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> SetBotAsync(
         Guid id, SetBotRequest req, ClaimsPrincipal user, OrgDbContext db, IAccountService accounts, CancellationToken ct)
     {
         var e = await db.Employees.FindAsync([id], ct);
         if (e?.UserId is not { } uid) return TypedResults.NotFound();
         var targetIsAdmin = (await accounts.GetAsync(uid, ct))?.Roles.Contains(Roles.Admin) == true;
-        if (ToProblem(AdminProtection.CanSetBot(user.IsInRole(Roles.Admin), targetIsAdmin)) is { } denied) return denied; // TEST-313
+        if (ToProblem(AdminProtection.CanSetBot(user.IsInRole(Roles.Admin), targetIsAdmin)) is { } denied) return denied;
         if (!await accounts.SetBotAsync(uid, req.IsBot, ct)) return TypedResults.NotFound();
         return TypedResults.NoContent();
     }
@@ -62,8 +57,6 @@ internal static class AccountEndpoints
         if (mode == "invite" && string.IsNullOrWhiteSpace(e.Email))
             return new Validation().Add("mode", "Nhân viên chưa có email, hãy nhập email hoặc chọn cấp mật khẩu tạm").Problem();
 
-        // Thứ tự quan trọng (giữ nguyên khi sửa): 1) tạo tài khoản → 2) gắn vào hồ sơ → 3) gửi email.
-        // Email lỗi ở bước 3 thì tài khoản vẫn đã gắn, HR bấm "Gửi lại lời mời" được — không còn tài khoản mồ côi.
         var temp = mode == "password" ? GenerateTempPassword(runtime.Password) : null;
         var result = temp is null
             ? await accounts.CreateInvitedAsync(account, ct)
@@ -109,7 +102,6 @@ internal static class AccountEndpoints
         var temp = GenerateTempPassword(runtime.Password);
         var r = await accounts.ResetToTempPasswordAsync(uid, temp, ct);
         if (!r.Succeeded) return Problems.Conflict(string.Join(" ", r.Errors));
-        // Báo chính chủ (email + chuông): phiên + token AI cũ đã bị thu hồi — nếu không phải họ nhờ HR thì phát hiện được ngay.
         if (uid != user.GetUserId())
             await notifier.NotifyAsync(new NotificationRequest([uid], NotificationCategories.AccountSecurity, "Mật khẩu đã được đặt lại",
                 $"{user.FindFirstValue(ClaimNames.FullName) ?? "Bộ phận Nhân sự"} vừa đặt lại mật khẩu tài khoản của bạn bằng mật khẩu tạm. " +
@@ -128,7 +120,6 @@ internal static class AccountEndpoints
         if (await IsAdminTargetByNonAdminAsync(user, uid, accounts, ct)) return Forbidden("Chỉ admin được đổi vai trò của admin");
         if (uid == user.GetUserId() && user.IsInRole(Roles.Admin) && !roles.Contains(Roles.Admin))
             return Forbidden("Không thể tự gỡ vai trò admin của chính mình");
-        // TEST-313: gỡ admin của tài khoản đang hoạt động → phải còn admin hoạt động khác
         if (await accounts.GetAsync(uid, ct) is { IsActive: true } target && target.Roles.Contains(Roles.Admin) && !roles.Contains(Roles.Admin))
         {
             var admins = (await accounts.ListByRoleAsync(Roles.Admin, ct)).Select(a => a.Id).ToList();
@@ -138,10 +129,6 @@ internal static class AccountEndpoints
         return r.Succeeded ? TypedResults.NoContent() : Problems.Conflict(string.Join(" ", r.Errors));
     }
 
-    /// <summary>
-    /// Nhân viên mất điện thoại: tắt 2FA + xoá khoá, đăng xuất mọi phiên. Admin / HR bị buộc bật lại khi đăng nhập.
-    /// Không tự đặt lại cho chính mình (tránh phiên bị chiếm tự gắn điện thoại khác); chỉ admin đặt lại cho admin.
-    /// </summary>
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> ResetTwoFactorAsync(
         Guid id, ClaimsPrincipal user, OrgDbContext db, IAccountService accounts, INotifier notifier, CancellationToken ct)
     {
@@ -158,11 +145,9 @@ internal static class AccountEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Luôn có "employee"; bỏ trùng.</summary>
     private static string[] NormalizeRoles(string[]? roles) =>
         [.. (roles ?? []).Select(r => r.Trim().ToLowerInvariant()).Append(Roles.Employee).Distinct()];
 
-    /// <summary>Chỉ admin được cấp vai trò admin (HR không tự nâng quyền).</summary>
     private static ProblemHttpResult? CheckRoleGrant(ClaimsPrincipal user, string[] roles) =>
         roles.Contains(Roles.Admin) && !user.IsInRole(Roles.Admin) ? Forbidden("Chỉ admin được cấp vai trò admin") : null;
 
@@ -174,10 +159,6 @@ internal static class AccountEndpoints
     internal static ProblemHttpResult? ToProblem(AdminProtection.Check c) =>
         c.Forbidden is { } f ? Forbidden(f) : c.Conflict is { } x ? Problems.Conflict(x) : null;
 
-    /// <summary>
-    /// TEST-313: trước khi cho nghỉ việc (khoá đăng nhập) — không tự cho mình nghỉ, tài khoản admin chỉ admin cho nghỉ, còn ≥ 1 admin hoạt động.
-    /// 403 / 409 hoặc null = được.
-    /// </summary>
     internal static async Task<ProblemHttpResult?> ResignGuardAsync(ClaimsPrincipal user, IEnumerable<Employee> rows, IAccountService accounts,
         CancellationToken ct)
     {
@@ -189,10 +170,6 @@ internal static class AccountEndpoints
         return ToProblem(AdminProtection.CanResign(user.GetUserId(), user.IsInRole(Roles.Admin), targets, admins));
     }
 
-    /// <summary>
-    /// Mật khẩu tạm: chữ thường + chữ hoa + số (bỏ ký tự dễ nhầm 0/O, 1/l/I), dài max(10, độ dài tối thiểu của chính sách);
-    /// chính sách bắt ký tự đặc biệt → thêm một ký tự trong <c>!@#$%*-_</c> (TEST-260).
-    /// </summary>
     internal static string GenerateTempPassword(PasswordPolicySettings policy)
     {
         const string lower = "abcdefghijkmnpqrstuvwxyz", upper = "ABCDEFGHJKLMNPQRSTUVWXYZ", digits = "23456789", special = "!@#$%*-_";

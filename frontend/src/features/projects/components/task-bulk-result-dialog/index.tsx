@@ -2,7 +2,6 @@ import { Button } from '@/components/common/button';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import type { IBulkTasksResult } from '../../types/project.types';
 
-/** Kết quả thao tác hàng loạt khi có việc bị bỏ qua: số việc đã làm + danh sách việc bỏ qua kèm lý do (việc đó vẫn được giữ chọn). */
 export function TaskBulkResultDialog({ result, label, onClose }: { result: IBulkTasksResult | null; label: string; onClose: () => void }) {
   if (!result) return null;
   return (

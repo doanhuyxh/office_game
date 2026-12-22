@@ -1,23 +1,16 @@
 import { FileSpreadsheet, PencilLine, UserX, X } from 'lucide-react';
 import { Button } from '@/components/common/button';
 
-/**
- * Thanh thao tác khi đã tích chọn nhân viên. Đã chọn hết trang mà bộ lọc còn nhiều hơn → gợi ý "Chọn tất cả N nhân viên khớp bộ lọc".
- */
 export function BulkActionBar({ count, pageAllSelected, total, allMatching, loadingAll, onSelectAll, onClear, onEdit, onExport, onResign }: {
   count: number;
-  /** Mọi dòng trong trang đang xem đều được chọn. */
   pageAllSelected: boolean;
-  /** Tổng số người khớp bộ lọc. */
   total: number;
-  /** Đang chọn toàn bộ người khớp bộ lọc. */
   allMatching: boolean;
   loadingAll: boolean;
   onSelectAll: () => void;
   onClear: () => void;
   onEdit: () => void;
   onExport: () => void;
-  /** Không truyền = ẩn nút (tab Đã nghỉ việc). */
   onResign?: () => void;
 }) {
   if (count === 0) return null;

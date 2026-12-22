@@ -16,12 +16,6 @@ import {
 } from './git';
 import type { PreparedWorkspace, Published, WorkspaceContext, WorkspaceStrategy } from './strategy';
 
-/**
- * Mode worktree (mặc định): mỗi việc một worktree + nhánh `agent/<nv>/<việc>`; sau phiên runner push nhánh và mở PR vào nhánh base.
- * Nhánh chạm `agent-runner/` → không push (hook pre-push cũng chặn).
- * Dự án nhiều repo (TEST-269): `{NV}/{việc}/` là thư mục cha (không phải repo), mỗi repo một worktree con `{tên repo}/` cùng nhánh; sau phiên
- * repo nào có commit thì push + PR repo đó, PR dẫn link qua lại.
- */
 export const worktreeWorkspace: WorkspaceStrategy = {
   mode: 'worktree',
   noBuiltinTools: false,
@@ -31,13 +25,11 @@ export const worktreeWorkspace: WorkspaceStrategy = {
 const prBody = (job: Job) =>
   `Việc OfficeHub **${job.label}** — agent ${job.agent}, tạo tự động bởi agent-runner (TEST-44). Người thật review trước khi merge.`;
 
-/** Kiểm tra / cài hook + cảnh báo main trước job, rồi dựng worktree của một repo (`sub` = thư mục con khi dự án nhiều repo). */
 async function prepareRepo(c: WorkspaceContext, job: Job, repo: string, sub?: string) {
   const { git, place, config } = c;
   const fields = { job: job.id, agent: job.agent, ...(sub ? { repo: sub } : {}) };
   const onMain = await mainBranchWarning(git, place, repo);
   if (onMain) log('warn', 'repo đang ở main / master', { ...fields, task: job.label, message: onMain });
-  // Hook có thể bị xoá sau lúc khởi động → trước mỗi job kiểm tra, thiếu thì tạo lại (hook khác của người dùng: không ghi đè, chỉ cảnh báo).
   for (const message of await installHooks(git, repo, repoBaseBranches(config, repo)))
     log('warn', 'hook git', { ...fields, message });
   const ws = await prepareWorktree(git, repo, config.worktreesDir, job.agent, job.label, place.baseBranch, sub);
@@ -46,7 +38,6 @@ async function prepareRepo(c: WorkspaceContext, job: Job, repo: string, sub?: st
   return ws;
 }
 
-/** Kết quả đẩy một worktree: số commit mới, link PR, lỗi (đã ghi rõ), có chạm `agent-runner/`, còn thay đổi chưa commit. */
 interface RepoPush {
   ahead: number;
   prUrl?: string;
@@ -114,7 +105,6 @@ async function prepareMulti(c: WorkspaceContext, job: Job): Promise<PreparedWork
       });
     const prs = results.filter((r) => r.prUrl);
     if (prs.length > 1) {
-      // PR cùng việc dẫn link qua lại — tạo xong cả rồi mới biết link nên sửa lại thân PR; lỗi chỉ ghi log (PR vẫn có).
       const links = prs.map((r) => `- ${r.name}: ${r.prUrl}`).join('\n');
       for (const r of prs)
         await editPrBody(git, r.path, r.prUrl!, `${body}\n\nPR cùng việc:\n${links}`).catch((e) =>

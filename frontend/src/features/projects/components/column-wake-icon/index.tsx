@@ -3,10 +3,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/common/too
 import { cn } from '@/utils/cn';
 import type { IMember, ITaskColumn } from '../../types/project.types';
 
-/**
- * Biểu tượng bot trên tiêu đề cột kanban (TEST-189) — chỉ hiện khi cột bật "Đánh thức bot theo dõi".
- * Tooltip: bot nào được gọi (hoặc mọi bot theo dõi việc) + có / chưa có hướng dẫn riêng. `onEdit` (người sửa được cột) → bấm mở hộp thoại sửa cột.
- */
 export function ColumnWakeIcon({ column, members, onEdit }: { column: ITaskColumn; members: IMember[]; onEdit?: () => void }) {
   if (!column.wakeFollowers) return null;
   const names = (column.wakeBotIds ?? []).map((id) => members.find((m) => m.employeeId === id)?.fullName).filter((n): n is string => !!n);

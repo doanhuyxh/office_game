@@ -7,14 +7,8 @@ using OfficeHub.BuildingBlocks.Hosting;
 
 namespace OfficeHub.BuildingBlocks.Security;
 
-/// <summary>Một cột mã hoá cần theo dõi khi xoay khoá — module khai báo qua <see cref="FieldEncryptionExtensions.AddEncryptedColumns{TContext, TEntity}"/>.</summary>
 public sealed record EncryptedColumn(Type ContextType, Type EntityType, string Property);
 
-/// <summary>
-/// Xoay <c>Encryption__Key</c> (TEST-17): định kỳ tìm giá trị CHƯA mã hoá bằng khoá hiện hành (v1 cũ / v2 khoá cũ) ở mọi cột đã khai báo,
-/// giải mã bằng keyring rồi mã hoá lại. Ghi bằng <c>ExecuteUpdate … WHERE cột = giá trị cũ</c>: không qua change tracker (không sinh lịch sử sửa giả)
-/// và an toàn khi người dùng sửa cùng lúc (giá trị đã đổi thì bỏ qua). Giá trị không giải mã được (thiếu khoá cũ) → log lỗi, giữ nguyên.
-/// </summary>
 public sealed class FieldReEncryptionJob(IServiceScopeFactory scopes, IEnumerable<EncryptedColumn> columns, IFieldEncryptor enc, JobMonitor monitor,
     ILogger<FieldReEncryptionJob> log) : BackgroundService
 {
@@ -24,9 +18,9 @@ public sealed class FieldReEncryptionJob(IServiceScopeFactory scopes, IEnumerabl
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         var cols = columns.ToList();
-        if (cols.Count == 0) return; // host không có module dùng mã hoá (Realtime / Mcp)
+        if (cols.Count == 0) return;
         var job = monitor.Register("security.reencrypt", "Mã hoá lại dữ liệu sang khoá hiện hành", Interval);
-        await Task.Delay(TimeSpan.FromSeconds(60), stop); // đợi migration xong
+        await Task.Delay(TimeSpan.FromSeconds(60), stop);
         using var timer = new PeriodicTimer(Interval);
         do
         {
@@ -35,7 +29,6 @@ public sealed class FieldReEncryptionJob(IServiceScopeFactory scopes, IEnumerabl
         } while (await timer.WaitForNextTickAsync(stop));
     }
 
-    /// <summary>Một lượt qua mọi cột. Trả (đã mã hoá lại, không giải mã được).</summary>
     public async Task<(int Updated, int Failed)> RunOnceAsync(CancellationToken ct)
     {
         int updated = 0, failed = 0;

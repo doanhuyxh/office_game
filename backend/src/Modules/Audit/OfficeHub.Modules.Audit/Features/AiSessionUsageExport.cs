@@ -11,10 +11,6 @@ using OfficeHub.Modules.Identity.Contracts;
 
 namespace OfficeHub.Modules.Audit.Features;
 
-/// <summary>
-/// Excel mức dùng AI theo phiên (TEST-134), cùng tham số + quyền với <c>/api/ai-usage/summary</c>:
-/// sheet "Tổng hợp" (kỳ × model + tổng kỳ), sheet "Phiên" (tối đa <see cref="MaxSessions"/> phiên mới nhất). Giờ trong file là giờ văn phòng.
-/// </summary>
 internal static class AiSessionUsageExport
 {
     public const int MaxSessions = 20_000;

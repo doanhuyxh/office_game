@@ -1,7 +1,6 @@
 import { PATHS } from '@/config/paths';
 import type { INotificationTarget } from '../types/notification.types';
 
-/** Đích điều hướng cho `navigate({ to, search })`. */
 export interface IRoute {
   to: string;
   search?: Record<string, string>;
@@ -12,14 +11,8 @@ const withSearch = (to: string, search: Record<string, string | undefined | null
   return Object.keys(s).length ? { to, search: s } : { to };
 };
 
-/** Khoá trang của loại `page` (khớp BE NotificationLinkBuilder): chữ thường / số / '-' / '/', không bắt đầu bằng '/'. */
 const PAGE_KEY = /^([a-z0-9-]+(\/[a-z0-9-]+)*)?$/;
 
-/**
- * TEST-237: đối tượng thông báo (`target`) → màn hình web, theo từng loại (BE `NotificationTargetTypes`). Khớp `NotificationLinkBuilder` ở BE:
- * màn hình chưa mở được theo id (phê duyệt, lịch họp, hợp đồng, phiếu lương, tài sản, đề nghị chi) vẫn về trang danh sách.
- * Loại chưa biết / thiếu id → null (người gọi mở trang `/notifications`).
- */
 export function targetToRoute(t: INotificationTarget | null | undefined): IRoute | null {
   if (!t) return null;
   const p = t.params ?? {};
@@ -79,12 +72,10 @@ export function targetToRoute(t: INotificationTarget | null | undefined): IRoute
   }
 }
 
-/** Đích của một thông báo: theo `target` (nguồn duy nhất — TEST-238 bỏ `link`); loại chưa biết / thiếu → trang `/notifications`. */
 export function notificationRoute(n: { target?: INotificationTarget | null }): IRoute {
   return targetToRoute(n.target) ?? { to: PATHS.notifications };
 }
 
-/** Đích từ `data` của push FCM (map chuỗi: targetType / targetId / targetParams JSON). */
 export function pushRoute(data: Record<string, string> | undefined): IRoute {
   if (!data) return { to: PATHS.notifications };
   let params: Record<string, string> | null = null;
@@ -97,7 +88,6 @@ export function pushRoute(data: Record<string, string> | undefined): IRoute {
   return notificationRoute({ target });
 }
 
-/** Chuỗi URL của đích (mở tab mới ở văn phòng ảo). */
 export function routeHref(r: IRoute): string {
   return r.search ? `${r.to}?${new URLSearchParams(r.search).toString()}` : r.to;
 }

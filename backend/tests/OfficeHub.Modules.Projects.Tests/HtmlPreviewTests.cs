@@ -3,7 +3,6 @@ using OfficeHub.BuildingBlocks.Security;
 
 namespace OfficeHub.Modules.Projects.Tests;
 
-/// <summary>TEST-284: làm sạch tệp HTML (biên bản / email xác nhận) trước khi xem trước — không script, sự kiện, khung nhúng, tài nguyên ngoài.</summary>
 public class HtmlPreviewTests
 {
     [Fact]
@@ -82,13 +81,12 @@ public class HtmlPreviewTests
     [Fact]
     public void Counts_removed_items()
     {
-        // script (1) + onerror (1) + ảnh ngoài (1) + iframe (1) + link href ngoài (1)
         var (html, removed) = HtmlPreview.Sanitize("<p>Ok</p><script>alert(1)</script><img src=\"data:image/png;base64,iVBORw0KGgo=\" onerror=\"x()\">"
             + "<img src=\"https://evil.example/t.gif\"><iframe src=\"https://evil.example\"></iframe><a href=\"https://khach.vn\">Link</a>");
         Assert.Contains("Ok", html);
         Assert.Equal(5, removed);
         Assert.Equal(0, HtmlPreview.Sanitize("<p>Không có gì để bỏ</p>").Removed);
-        Assert.Equal(0, HtmlPreview.Sanitize("<html><head><title>Tab</title></head><body><p>x</p></body></html>").Removed); // tiêu đề tab không tính
+        Assert.Equal(0, HtmlPreview.Sanitize("<html><head><title>Tab</title></head><body><p>x</p></body></html>").Removed);
     }
 
     [Fact]
@@ -104,7 +102,7 @@ public class HtmlPreviewTests
     {
         var html = HtmlPreview.Clean("<h1>Biên bản</h1><table><tr><td style=\"color: red\">Đạt</td></tr></table><b>Ký</b>");
         Assert.Contains("<h1>", html);
-        Assert.Contains("<td style=\"color:", html); // CSS giữ (đã lọc url ngoài)
+        Assert.Contains("<td style=\"color:", html);
         Assert.Contains("Đạt</td>", html);
         Assert.Contains("<b>Ký</b>", html);
     }

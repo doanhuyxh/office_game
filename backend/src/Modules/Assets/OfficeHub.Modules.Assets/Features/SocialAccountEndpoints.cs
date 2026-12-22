@@ -14,10 +14,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Assets.Features;
 
-/// <summary>
-/// Tài khoản mạng xã hội (Facebook Business Manager) — chỉ HR: đăng ký, token System User (mã hoá, chỉ ghi), đồng bộ trang, bàn giao / thu hồi
-/// cho nhân viên, ngừng dùng. Token không bao giờ trả ra API.
-/// </summary>
 internal static class SocialAccountEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -36,7 +32,6 @@ internal static class SocialAccountEndpoints
 
     private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
-    /// <summary>Chỉ BM Facebook — ID kênh YouTube (cùng bảng social_accounts, TEST-297) gọi qua route Facebook → 404.</summary>
     internal static IQueryable<SocialAccount> Facebook(AssetsDbContext db) => db.SocialAccounts.Where(a => a.Platform == SocialPlatform.Facebook);
 
     internal static SocialAccountDto ToDto(SocialAccount a, int pages, IReadOnlyDictionary<Guid, EmployeeRef> emps, IReadOnlyDictionary<Guid, DepartmentRef> depts)
@@ -140,7 +135,6 @@ internal static class SocialAccountEndpoints
         return TypedResults.Ok(await DetailAsync(a, db, access, dir, ct));
     }
 
-    /// <summary>Đặt token mới (chỉ ghi) → kiểm tra với Facebook + đồng bộ trang. Token sai vẫn lưu (trạng thái "Lỗi" + lý do) để HR thấy.</summary>
     private static async Task<Results<Ok<SocialAccountDetailDto>, ValidationProblem, ProblemHttpResult>> SetTokenAsync(Guid id, SocialTokenRequest req,
         AssetsDbContext db, AssetAccess access, IEmployeeDirectory dir, IFieldEncryptor enc, SocialService social, AssetClock clock, CancellationToken ct)
     {
@@ -153,7 +147,7 @@ internal static class SocialAccountEndpoints
         a.TokenEncrypted = enc.Encrypt(token!);
         a.TokenStatus = SocialTokenStatus.None;
         a.TokenError = null;
-        a.TokenPermissions = null; // token mới → bỏ danh sách quyền của token cũ trước khi kiểm tra
+        a.TokenPermissions = null;
         a.TokenPermissionsError = null;
         a.UpdatedAt = clock.Now;
         await db.SaveChangesAsync(ct);
@@ -195,7 +189,6 @@ internal static class SocialAccountEndpoints
         return TypedResults.Ok(await DetailAsync(a, db, access, dir, ct));
     }
 
-    /// <summary>Thu hồi BM: đóng bàn giao + huỷ bài đang chờ đăng của người đó trên các trang của BM.</summary>
     private static async Task<Results<Ok<SocialAccountDetailDto>, ProblemHttpResult>> ReturnAsync(Guid id, ReturnRequest req, ClaimsPrincipal user,
         AssetsDbContext db, AssetAccess access, AssetOps ops, SocialService social, IEmployeeDirectory dir, AssetClock clock, CancellationToken ct)
     {
@@ -224,7 +217,6 @@ internal static class SocialAccountEndpoints
         a.UpdatedAt = clock.Now;
     }
 
-    /// <summary>Ngừng dùng (phải thu hồi trước; huỷ mọi bài chờ trên trang của BM) ↔ dùng lại.</summary>
     private static async Task<Results<Ok<SocialAccountDetailDto>, ProblemHttpResult>> StatusAsync(Guid id, SocialStatusRequest req, ClaimsPrincipal user,
         AssetsDbContext db, AssetAccess access, SocialService social, IEmployeeDirectory dir, AssetClock clock, CancellationToken ct)
     {

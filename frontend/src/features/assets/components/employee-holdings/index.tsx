@@ -4,10 +4,6 @@ import { Spinner } from '@/components/feedback/Spinner';
 import { formatDate } from '@/utils/date';
 import { useHoldings } from '../../hooks/useAssets';
 
-/**
- * Thiết bị + tài khoản dịch vụ nhân viên đang giữ (HR, quản lý của người đó). Không đủ quyền / lỗi → không hiện gì (im lặng).
- * `warn` = dạng cảnh báo gọn (hộp thoại cho nghỉ việc): chỉ hiện khi còn giữ tài sản.
- */
 export function EmployeeHoldings({ employeeId, warn }: { employeeId: string | null; warn?: boolean }) {
   const { data, isLoading, isError } = useHoldings(employeeId);
   if (!employeeId || isError) return null;
@@ -63,7 +59,6 @@ export function EmployeeHoldings({ employeeId, warn }: { employeeId: string | nu
   );
 }
 
-/** Hộp thoại "Tài sản đang giữ" của một nhân viên (menu nhân viên). */
 export function EmployeeHoldingsDialog({ employeeId, name, onClose }: { employeeId: string | null; name?: string; onClose: () => void }) {
   return (
     <Dialog open={!!employeeId} onOpenChange={(o) => !o && onClose()}>

@@ -1,4 +1,3 @@
-// Prompt theo mode / chat / họp, cấu hình MCP của job, che bí mật, hook git.
 import { describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -35,9 +34,7 @@ describe('prompt theo dõi (TEST-180 / 187)', () => {
         '**Bàn giao**',
       ])
         expect(p).toContain(t);
-      // runner không viết cứng việc của vai trò nào
       expect(p).not.toContain('MAX_REVIEW');
-      // TEST-187: đọc việc (columnGuide) trước, hướng dẫn dự án chỉ khi cột không có hướng dẫn riêng
       expect(p.indexOf('1. get_task')).toBeLessThan(p.indexOf('get_my_role'));
       expect(p.indexOf('CÓ columnGuide')).toBeLessThan(p.indexOf('get_project p'));
     }
@@ -216,7 +213,6 @@ describe('prompt / mcp / log', () => {
       expect(p).toContain('BÀN GIAO');
       expect(p).toContain('Việc TEST-50 đang chờ việc này');
     }
-    // phiên nối tiếp đã đọc → không lặp bước 3b; vẫn nhắc bàn giao
     const resumed = buildPrompt(w, { mode: 'worktree', branch: 'b', resumed: true, related });
     expect(resumed).not.toContain('3b.');
     expect(resumed).toContain('Việc TEST-50 đang chờ việc này');
@@ -265,7 +261,7 @@ describe('prompt / mcp / log', () => {
     for (const r of ['git', 'comment_task', 'NỐI TIẾP']) expect(p).not.toContain(r);
     const again = meetingPrompt('NV120', 'sess-1', true);
     expect(again).toContain('NỐI TIẾP');
-    expect(again).not.toContain('get_my_role'); // phiên nối tiếp đã biết vai trò
+    expect(again).not.toContain('get_my_role');
   });
   test('prompt việc (TEST-142): nối phiên / làm tiếp ở phiên mới / mới hẳn; luôn đòi mục Bàn giao', () => {
     const w = { employee_code: 'NV120', project_id: 'p', task_id: 't', task_code: 'TEST-45' };
@@ -279,10 +275,10 @@ describe('prompt / mcp / log', () => {
     expect(fresh).toContain('1. get_my_role');
     expect(cont).toContain('ĐÃ TỪNG LÀM');
     expect(cont).toContain('git log');
-    expect(cont).toContain('1. get_my_role'); // phiên mới: không nhớ gì → đọc lại vai trò / dự án
+    expect(cont).toContain('1. get_my_role');
     expect(res).toContain('NỐI TIẾP');
     expect(res).not.toContain('ĐÃ TỪNG LÀM');
-    expect(res).not.toContain('1. get_my_role'); // còn nhớ → bỏ đọc lại
+    expect(res).not.toContain('1. get_my_role');
     expect(buildPrompt(w, { mode: 'none', branch: '', resumed: false, continued: true })).toContain('ĐÃ TỪNG LÀM');
   });
   test('claudeHasSession (TEST-142): transcript ở <HOME>/.claude/projects/<cwd đổi ký tự lạ thành "-">/<session>.jsonl', () => {
@@ -291,13 +287,12 @@ describe('prompt / mcp / log', () => {
     try {
       expect(claudeProjectDir('/h', '/srv/a_b/TEST-45')).toBe('/h/.claude/projects/-srv-a-b-TEST-45');
       expect(claudeHasSession(home, cwd, 's1')).toBe(false);
-      // CLI ghi theo đường dẫn thật (macOS: /var → /private/var) — runner thử cả hai
       const dir = claudeProjectDir(home, realpathSync(cwd));
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, 's1.jsonl'), '{}\n');
       expect(claudeHasSession(home, cwd, 's1')).toBe(true);
       expect(claudeHasSession(home, cwd, 's2')).toBe(false);
-      expect(claudeHasSession(home, join(cwd, 'đã-xoá'), 's1')).toBe(false); // cwd không còn → không lỗi
+      expect(claudeHasSession(home, join(cwd, 'đã-xoá'), 's1')).toBe(false);
     } finally {
       rmSync(home, { recursive: true, force: true });
       rmSync(cwd, { recursive: true, force: true });
@@ -321,7 +316,6 @@ describe('prompt / mcp / log', () => {
   });
   test('cấu hình MCP không chứa token', () => {
     expect(JSON.stringify(mcpConfig('http://x/mcp'))).toContain('${OFFICEHUB_TOKEN}');
-    // TEST-143: hồ sơ tool theo loại phiên
     expect(mcpConfig('http://x/mcp').mcpServers.officehub.url).toBe('http://x/mcp');
     expect(mcpConfig('http://x/mcp', 'chat').mcpServers.officehub.url).toBe('http://x/mcp?profile=chat');
     expect(mcpConfig('https://x/mcp?a=1', 'meeting').mcpServers.officehub.url).toBe(

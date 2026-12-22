@@ -11,10 +11,8 @@ import { requestTone, TOOL_LABEL, WRITE_TOOLS } from '../../utils/labels';
 import { DeviceCell } from '../device-cell';
 import { RequestSummary } from '../request-summary';
 
-/** Cùng định nghĩa "lệnh ghi" với BE (AuditRules.IsWrite). */
 const isWriteMethod = (m: string) => !['GET', 'HEAD', 'OPTIONS'].includes(m.toUpperCase());
 
-/** Nhật ký request của trợ lý AI (module Audit), phân trang ở BE. `all` (HR) = mọi người, lọc `userId`; `showUser` = cột nhân viên. */
 export function ActivityTable({ all, userId, showUser }: { all?: boolean; userId?: string | null; showUser?: boolean }) {
   const pg = usePageState(all ? 'ai-activity-all' : 'ai-activity', userId ?? '');
   const { data, isLoading } = useAiActivityPage({ all, userId, query: pg.query });

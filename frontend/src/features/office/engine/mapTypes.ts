@@ -1,5 +1,3 @@
-// Kiểu dữ liệu bản đồ v2 (shared/office-map.json, schema shared/schemas/office-map.schema.json).
-// File này KHÔNG import gì để design/tools dùng lại được.
 
 export type Side = 'n' | 's' | 'e' | 'w';
 export interface Rect { x0: number; x1: number; z0: number; z1: number }

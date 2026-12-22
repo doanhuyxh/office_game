@@ -32,7 +32,7 @@ Biến: $ARGUMENTS
 
 ## 2. Front-end (`VITE_*`)
 
-- Khai báo trong `frontend/src/config/env.ts` (có mặc định `?? ''`, comment một dòng); code khác chỉ đọc qua `ENV` / hằng ở đó, không gọi `import.meta.env` trực tiếp.
+- Khai báo trong `frontend/src/config/env.ts` (có mặc định `?? ''`, không comment — luật 11); code khác chỉ đọc qua `ENV` / hằng ở đó, không gọi `import.meta.env` trực tiếp.
 - Thêm vào `frontend/.env.example`. Giá trị build production truyền qua build arg của `frontend/Dockerfile` / `infra/docker-compose.yml` → kiểm và thêm nếu cần.
 
 ## 3. Tài liệu + mẫu cấu hình (cùng commit)

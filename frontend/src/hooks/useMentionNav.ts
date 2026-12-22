@@ -1,10 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
 
-/**
- * Điều khiển bàn phím cho danh sách gợi ý @nhắc: ↑↓ chọn, Enter / Tab chèn, Esc đóng.
- * `handleKey` ổn định (đọc giá trị mới nhất qua ref) — dùng được trong cả onKeyDown của textarea lẫn editorProps của Tiptap.
- * Trả true khi đã xử lý phím (gọi preventDefault ở chỗ dùng). Danh sách đổi → gọi `setActive(0)`.
- */
 export function useMentionNav<T>(options: T[], onPick: (o: T) => void, onClose: () => void) {
   const [active, setActive] = useState(0);
   const idx = Math.max(0, Math.min(active, options.length - 1));

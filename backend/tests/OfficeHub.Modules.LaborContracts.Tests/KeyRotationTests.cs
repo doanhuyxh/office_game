@@ -5,12 +5,10 @@ using OfficeHub.BuildingBlocks.Security;
 
 namespace OfficeHub.Modules.LaborContracts.Tests;
 
-/// <summary>TEST-17: Encryption__Key xoay được — keyId trong token, keyring giải mã khoá cũ, vẫn đọc định dạng v1.</summary>
 public class KeyRotationTests
 {
     private static string NewKey() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
-    /// <summary>Token định dạng cũ "v1:" (trước keyring, không AAD) — như dữ liệu đang có trong DB.</summary>
     private static string LegacyV1(string base64Key, string plain)
     {
         var data = Encoding.UTF8.GetBytes(plain);
@@ -27,7 +25,6 @@ public class KeyRotationTests
         var k1 = NewKey();
         var v1 = LegacyV1(k1, "15000000");
         Assert.Equal("15000000", new AesGcmFieldEncryptor(k1).Decrypt(v1));
-        // Đã xoay: k1 nằm trong PreviousKeys → v1 vẫn đọc được
         var rotated = new AesGcmFieldEncryptor(NewKey(), "k2", $"k1:{k1}");
         Assert.Equal("15000000", rotated.Decrypt(v1));
         Assert.False(rotated.IsCurrent(v1));
@@ -56,8 +53,8 @@ public class KeyRotationTests
     }
 
     [Theory]
-    [InlineData("k1:abc")]                     // khoá không đủ 32 byte
-    [InlineData("K1:AAAA")]                    // keyId chữ hoa
+    [InlineData("k1:abc")]
+    [InlineData("K1:AAAA")]
     [InlineData("nocolon")]
     public void Invalid_previous_keys_are_rejected(string value) => Assert.Null(EncryptionSettings.ParsePrevious(value));
 
@@ -67,7 +64,7 @@ public class KeyRotationTests
         var a = NewKey();
         Assert.Equal(2, EncryptionSettings.ParsePrevious($"k1:{a}; k0:{NewKey()}")!.Count);
         Assert.Empty(EncryptionSettings.ParsePrevious(null)!);
-        Assert.Throws<InvalidOperationException>(() => new AesGcmFieldEncryptor(NewKey(), "k1", $"k1:{a}")); // trùng keyId hiện hành
+        Assert.Throws<InvalidOperationException>(() => new AesGcmFieldEncryptor(NewKey(), "k1", $"k1:{a}"));
         Assert.Throws<InvalidOperationException>(() => new AesGcmFieldEncryptor(NewKey(), "Bad Id"));
     }
 }

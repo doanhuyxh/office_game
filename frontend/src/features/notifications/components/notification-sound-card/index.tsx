@@ -9,7 +9,6 @@ import { usePush } from '../../hooks/usePush';
 import { playNotificationSound } from '../../utils/sound';
 import { errorMessage } from '@/utils/errors';
 
-/** Tùy chọn âm thanh chuông + thông báo đẩy (lưu trên trình duyệt này) + email (lưu theo tài khoản). Hiện ở trang hồ sơ cho mọi tài khoản. */
 export function NotificationSoundCard() {
   const [soundOn, setSoundOn] = useNotificationSound();
   const push = usePush();

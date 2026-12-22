@@ -22,11 +22,6 @@ const ADD: Partial<Record<Section, string>> = {
   customers: 'Thêm khách', opportunities: 'Thêm cơ hội', quotes: 'Báo giá mới', contracts: 'Tạo hợp đồng',
 };
 
-/**
- * Kinh doanh (TEST-319): mỗi màn một trang trong nhóm menu "Kinh doanh" — Khách hàng · Cơ hội · Báo giá · Hợp đồng bán · Công nợ.
- * Ai cũng dùng được; mỗi người thấy dữ liệu mình phụ trách + cấp dưới, Ban giám đốc / kế toán (quyền Xem tài chính theo chức vụ) thấy tất cả —
- * kiểm tra ở back-end. Sheet khách / báo giá / hợp đồng có ở mọi trang (mở chéo nhau). `?customer=<id>` mở thẳng khách (link từ thông báo).
- */
 function SalesSection({ section }: { section: Section }) {
   const search = useSearch({ strict: false }) as { customer?: string };
   const [creating, setCreating] = useState(false);

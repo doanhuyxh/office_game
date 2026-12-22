@@ -16,7 +16,6 @@ import { groupDigits, parseMoney } from '../../utils/labels';
 
 const EMPTY: IRecurringItemRequest = { name: '', kind: 'Expense', amount: 0, dayOfMonth: 5, businessLineId: null, isActive: true, note: null };
 
-/** Thêm / sửa một khoản định kỳ dự kiến (`item` null = thêm, undefined = đóng). Không xoá — bỏ chọn "Đang dùng" để ngừng. */
 export function RecurringItemFormDialog({ item, onClose }: { item: IRecurringItem | null | undefined; onClose: () => void }) {
   const lines = (useLines().data ?? []).filter((l) => l.isActive || l.id === item?.businessLineId);
   const [f, setF] = useState<IRecurringItemRequest>(EMPTY);
@@ -28,7 +27,6 @@ export function RecurringItemFormDialog({ item, onClose }: { item: IRecurringIte
     const init = item ? { name: item.name, kind: item.kind, amount: item.amount, dayOfMonth: item.dayOfMonth, businessLineId: item.businessLineId, isActive: item.isActive, note: item.note } : EMPTY;
     setF(init);
     setDay(String(init.dayOfMonth));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item]);
   const errors = fieldErrors(save.error);
   const set = <K extends keyof IRecurringItemRequest>(k: K, v: IRecurringItemRequest[K]) => setF((p) => ({ ...p, [k]: v }));

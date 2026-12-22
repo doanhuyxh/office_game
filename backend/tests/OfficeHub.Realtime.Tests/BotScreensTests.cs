@@ -2,7 +2,6 @@ using OfficeHub.Realtime.Screens;
 
 namespace OfficeHub.Realtime.Tests;
 
-/// <summary>Bot chiếu màn hình: nhận diện ảnh theo chữ ký file, giới hạn cỡ, base64 / data URL, lượt chiếu theo phòng.</summary>
 public class BotScreensTests
 {
     private static readonly byte[] Png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13];
@@ -29,7 +28,7 @@ public class BotScreensTests
     [Theory]
     [InlineData("", "Thiếu ảnh màn hình")]
     [InlineData("không phải base64!!", "Ảnh không phải base64 hợp lệ")]
-    [InlineData("PHN2Zz4=", "Chỉ nhận ảnh PNG, JPEG hoặc WebP")] // "<svg>"
+    [InlineData("PHN2Zz4=", "Chỉ nhận ảnh PNG, JPEG hoặc WebP")]
     public void Rejects_bad_input(string input, string error)
     {
         Assert.Null(BotScreens.DecodeImage(input, out var err));

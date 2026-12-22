@@ -12,10 +12,6 @@ import { ForecastTab } from '../forecast-tab';
 import { OverviewTab } from '../overview-tab';
 import { SettingsTab } from '../settings-tab';
 
-/**
- * Tài chính. Mọi nhân viên: tab "Đề nghị chi" (của mình). Người có quyền tài chính theo CHỨC VỤ (không theo vai trò admin / hr):
- * Tổng quan · Dự báo (13 tuần, `?tab=forecast`) · Sổ thu chi · Đề nghị chi (tất cả) · Cấu hình. Quyền kiểm tra lại ở back-end cho mọi request.
- */
 export function FinancePage() {
   const perms = useFinancePerms();
   const tabs = perms.view ? ['overview', 'forecast', 'entries', 'expenses', 'settings'] : ['expenses'];

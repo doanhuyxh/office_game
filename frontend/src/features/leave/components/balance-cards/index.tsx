@@ -4,7 +4,6 @@ import { formatMoney } from '@/utils/money';
 import type { IBalance } from '../../types/leave.types';
 import { fmtDays } from '../../utils/labels';
 
-/** Số dư phép năm của tôi. */
 export function BalanceCard({ b }: { b: IBalance }) {
   const rows: [string, number, string?][] = [
     [`Tích luỹ năm ${b.year} (${b.entitlementThisYear} ngày/năm)`, b.accruedThisYear],
@@ -34,7 +33,6 @@ export function BalanceCard({ b }: { b: IBalance }) {
   );
 }
 
-/** Phép còn lại cuối năm: tự chuyển sang năm sau (không hết hạn); quy ra tiền khi nghỉ việc (Điều 113 BLLĐ) — hiện giá trị ước tính. */
 export function YearEndCard({ b }: { b: IBalance }) {
   const payout = useMyLeavePayout();
   return (

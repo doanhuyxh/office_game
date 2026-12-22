@@ -75,8 +75,6 @@ function SheetContent({
             "inset-x-0 bottom-0 h-auto border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
           className
         )}
-        // Click ra ngoài: theo tuỳ chọn cá nhân (mặc định không đóng — utils/sheet-preference.ts); bấm vào toast không bao giờ đóng.
-        // Màn hình tự truyền onPointerDownOutside / onInteractOutside thì ghi đè.
         onPointerDownOutside={keepOpen}
         onInteractOutside={keepOpen}
         {...props}
@@ -103,7 +101,6 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-/** Vùng nội dung cuộn của bảng bên: header + footer đứng yên, chỉ phần này cuộn. Padding do chỗ dùng đặt (thường `px-4 pb-6`). */
 function SheetBody({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div

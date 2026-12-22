@@ -16,10 +16,7 @@ const TABS: { kind: LibraryKind; label: string; empty: string }[] = [
   { kind: 'links', label: 'Link', empty: 'Chưa có link nào trong hội thoại.' },
 ];
 
-/**
- * Kho Ảnh · Tệp · Link của hội thoại (ngăn cài đặt — TEST-285). Tab chưa mở thì chưa tải (Radix bỏ nội dung tab ẩn).
- * Ảnh: lưới, bấm mở trình xem dùng chung (chuyển qua ảnh của kho); Tệp: tải về; Link: mở tab mới. Cuộn tới cuối → tải trang cũ hơn.
- */
+/* Radix bỏ (unmount) nội dung tab ẩn → tab chưa mở thì chưa tải. */
 export function ConversationLibrary({ conversationId }: { conversationId: string }) {
   const [tab, setTab] = useState<LibraryKind>('media');
   return (

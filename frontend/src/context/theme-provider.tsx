@@ -24,7 +24,6 @@ const write = (key: string, value: string | null) => {
     if (value == null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
   } catch {
-    /* chế độ riêng tư: chỉ đổi trong phiên */
   }
 };
 
@@ -51,15 +50,10 @@ const readPalette = (custom: CustomPalette | null): string => {
 
 const systemDark = () => window.matchMedia('(prefers-color-scheme: dark)').matches;
 
-/**
- * Gắn class "dark" + biến bảng màu (inline, đè :root / .dark của global.css) lên <html>.
- * public/theme-init.js làm bản rút gọn trước khi React tải để không nháy màu (đọc STORAGE_KEY.themeVars).
- */
 function apply(theme: Theme, palette: DerivedPalette | null) {
   const dark = theme === 'dark' || (theme === 'system' && systemDark());
   const root = document.documentElement;
   root.classList.toggle('dark', dark);
-  // Gỡ mọi biến inline cũ (kể cả do theme-init.js gắn) rồi gắn bảng màu mới.
   for (const k of Array.from(root.style).filter((x) => x.startsWith('--'))) root.style.removeProperty(k);
   const vars = palette ? palette[dark ? 'dark' : 'light'] : {};
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
@@ -68,28 +62,18 @@ function apply(theme: Theme, palette: DerivedPalette | null) {
 }
 
 interface ThemeContextValue {
-  /** Chế độ sáng / tối / theo hệ thống. */
   theme: Theme;
   setTheme: (t: Theme) => void;
-  /** Id bảng màu (PALETTE_PRESETS) hoặc 'custom'. */
   palette: string;
   setPalette: (id: string) => void;
-  /** Màu gốc tự chỉnh gần nhất (giữ lại cả khi đang chọn bảng màu có sẵn). */
   custom: CustomPalette | null;
-  /** Lưu màu tự chỉnh và chuyển sang dùng nó. */
   setCustom: (c: CustomPalette) => void;
-  /** Màu gốc đang hiệu lực (bảng có sẵn hoặc tự chỉnh). */
   seeds: PaletteSeeds;
-  /** Thay cả bộ (bản lưu theo tài khoản, TEST-317) — ghi localStorage, giá trị sai thì về mặc định như khi đọc localStorage. */
   replace: (saved: { theme: Theme; palette: string; custom: CustomPalette | null }) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-/**
- * Theme (chế độ + bảng màu) — tuỳ chọn hiển thị, lưu localStorage của trình duyệt (áp trước khi React tải, không nháy màu).
- * Khi đã đăng nhập, `ThemeAccountSync` (features/appearance) đồng bộ với tài khoản qua `replace` + lưu lên server.
- */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(readTheme);
   const [custom, setCustomState] = useState<CustomPalette | null>(readCustom);

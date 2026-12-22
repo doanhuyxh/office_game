@@ -7,10 +7,6 @@ using W = DocumentFormat.OpenXml.Wordprocessing;
 
 namespace OfficeHub.Modules.Assets.Infrastructure;
 
-/// <summary>
-/// File Word biên bản giao nhận thiết bị: mẫu riêng của công ty (Danh mục → Mẫu biên bản, S3 <c>assets/templates/</c>) hoặc mẫu mặc định sinh bằng code.
-/// Trường <c>{{Ten}}</c> như mẫu hợp đồng lao động / báo giá (<see cref="DocxTemplate"/>). Thời gian in theo múi giờ văn phòng.
-/// </summary>
 internal static class HandoverDocument
 {
     public const string DocxType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -52,7 +48,6 @@ internal static class HandoverDocument
 
     public static string FileName(HandoverRecord h) => $"bien-ban-{h.Number}.docx";
 
-    /// <summary>Mẫu mặc định (A4, Times New Roman) — cũng là file để công ty tải về sửa thành mẫu riêng.</summary>
     public static byte[] DefaultTemplate()
     {
         using var ms = new MemoryStream();

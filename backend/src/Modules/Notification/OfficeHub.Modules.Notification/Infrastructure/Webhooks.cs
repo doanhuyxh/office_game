@@ -18,7 +18,6 @@ internal static class WebhookJson
 {
     public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 
-    /// <summary>Thêm sự kiện vào hàng đợi cho những người (trong <paramref name="userIds"/>) có webhook đang bật. Chưa SaveChanges.</summary>
     public static async Task<int> EnqueueAsync(NotificationDbContext db, IReadOnlyCollection<Guid> userIds, string eventType,
         Func<Guid, object> data, DateTimeOffset now, CancellationToken ct)
     {
@@ -33,7 +32,6 @@ internal static class WebhookJson
     }
 }
 
-/// <summary>Module khác gửi sự kiện không tạo chuông (vd tin nhắn 1-1) tới webhook.</summary>
 internal sealed class WebhookPublisher(NotificationDbContext db, TimeProvider clock, ILogger<WebhookPublisher> log) : IWebhookPublisher
 {
     public async Task PublishAsync(IReadOnlyCollection<Guid> userIds, string eventType, object data, CancellationToken ct = default)
@@ -50,12 +48,6 @@ internal sealed class WebhookPublisher(NotificationDbContext db, TimeProvider cl
     }
 }
 
-/// <summary>
-/// Gửi hàng đợi webhook mỗi 3 giây (≤ 20 sự kiện / lượt). Ký HMAC (<see cref="WebhookRules.Sign"/>), không theo chuyển hướng, timeout 10 giây.
-/// Chống SSRF: kết nối thẳng tới IP đã kiểm tra (<see cref="WebhookRules.IsPublic"/>) — tên miền trỏ về IP nội bộ bị chặn kể cả khi đổi DNS
-/// giữa lúc kiểm tra và lúc kết nối. Môi trường Development cho phép địa chỉ nội bộ (e2e gửi về máy dev).
-/// Lỗi tạm thời → thử lại 1 / 5 / 15 / 60 phút; hết lượt → Failed; 20 sự kiện liên tiếp thất bại → tự tắt webhook. Chỉ chạy trong host Api, một instance.
-/// </summary>
 internal sealed class WebhookDispatcher(IServiceScopeFactory scopes, IHttpClientFactory http, TimeProvider clock,
     ILogger<WebhookDispatcher> log, JobMonitor monitor) : BackgroundService
 {
@@ -63,7 +55,6 @@ internal sealed class WebhookDispatcher(IServiceScopeFactory scopes, IHttpClient
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(3);
     private DateTimeOffset _lastCleanup = DateTimeOffset.MinValue;
 
-    /// <summary>Handler cho HttpClient webhook: chặn IP nội bộ ngay lúc mở kết nối, không tự chuyển hướng.</summary>
     public static SocketsHttpHandler CreateHandler(bool allowPrivate) => new()
     {
         AllowAutoRedirect = false,
@@ -168,11 +159,10 @@ internal sealed class WebhookDispatcher(IServiceScopeFactory scopes, IHttpClient
                     log.LogWarning("Tự tắt webhook của {UserId} sau {N} lần thất bại liên tiếp", hook.UserId, hook.ConsecutiveFailures);
                 }
             }
-            await db.SaveChangesAsync(ct); // lưu từng sự kiện: lỗi giữa chừng không gửi lại cái đã gửi
+            await db.SaveChangesAsync(ct);
         }
     }
 
-    /// <summary>Body gửi đi: <c>{ id, event, createdAt, data }</c>.</summary>
     internal static string Envelope(WebhookDelivery d) => new JsonObject
     {
         ["id"] = d.Id.ToString(),

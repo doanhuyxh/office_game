@@ -7,11 +7,6 @@ using static OfficeHub.Mcp.Tools.ToolHelpers;
 
 namespace OfficeHub.Mcp.Tools;
 
-/// <summary>
-/// Cuộc họp agent (TEST-82, sau TEST-74 phiên họp + TEST-75 lượt nói) — CHỈ tài khoản bot đang dự phiên; người thật gọi → Api trả 403.
-/// Không có tool mở / dừng họp (chỉ người thật trên web). Phát biểu = tin trong kênh phòng họp (POST chat như send_chat_message, Api chặn khi
-/// không giữ lượt); bỏ lượt / chỉ định lượt gọi /api/meetings/sessions/{id}/pass|assign. Mọi kiểm tra lượt do Api quyết định.
-/// </summary>
 [McpServerToolType]
 public static class MeetingSessionTools
 {
@@ -121,7 +116,6 @@ public static class MeetingSessionTools
             new JsonObject { ["employeeId"] = target["employeeId"]?.DeepClone() }, ct)));
     }
 
-    /// <summary>Phiên đang họp của bot gọi (Api /sessions/mine); không dự phiên nào / phòng chưa có kênh → lỗi rõ ràng.</summary>
     private static async Task<(JsonObject Session, string Conversation, List<JsonObject> Attendees)> CurrentAsync(OfficeHubApi api, CancellationToken ct)
     {
         var mine = await api.GetAsync("/api/meetings/sessions/mine", ct);
@@ -130,7 +124,6 @@ public static class MeetingSessionTools
         return (s, conv, (mine["attendees"] as JsonArray ?? []).OfType<JsonObject>().ToList());
     }
 
-    /// <summary>Chưa tới lượt → lỗi nêu ai đang giữ (Api vẫn chặn lần cuối — 409).</summary>
     internal static void RequireTurn(JsonObject session, IReadOnlyList<JsonObject> attendees)
     {
         if (session["isMyTurn"]?.GetValue<bool>() == true) return;
@@ -140,7 +133,6 @@ public static class MeetingSessionTools
             : $"Chưa tới lượt của bạn — đang là lượt của {holder["name"]} ({holder["code"]}). Chờ meeting_turn rồi gọi get_my_meeting");
     }
 
-    /// <summary>Bot dự họp theo mã (không phân biệt hoa thường, bỏ @) hoặc họ tên; không khớp → lỗi liệt kê bot dự.</summary>
     internal static JsonObject Attendee(IReadOnlyList<JsonObject> attendees, string who)
     {
         var key = who.Trim().TrimStart('@');

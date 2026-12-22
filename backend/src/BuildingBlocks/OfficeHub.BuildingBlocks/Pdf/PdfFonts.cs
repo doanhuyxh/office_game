@@ -3,11 +3,7 @@ using PdfSharp.Fonts;
 
 namespace OfficeHub.BuildingBlocks.Pdf;
 
-/// <summary>
-/// Font cho PDFsharp (Noto Sans Regular / Bold, OFL, nhúng trong BuildingBlocks) — container Alpine không có font hệ thống, cần đủ dấu
-/// tiếng Việt. <see cref="GlobalFontSettings.FontResolver"/> là biến TOÀN TIẾN TRÌNH nên mọi module vẽ PDF (ký hợp đồng, đóng dấu tài liệu)
-/// phải dùng chung resolver này, không tự đặt resolver riêng. Họ font: <see cref="Family"/>.
-/// </summary>
+// PDFsharp: GlobalFontSettings.FontResolver là biến toàn tiến trình → mọi module dùng chung resolver này; container Alpine không có font hệ thống
 public static class PdfFonts
 {
     public const string Family = "Noto Sans";

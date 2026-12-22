@@ -8,12 +8,6 @@ using OfficeHub.Realtime.Hubs;
 
 namespace OfficeHub.Realtime.Simulation;
 
-/// <summary>
-/// Bot cần chú ý — việc chờ người (TEST-120, mẫu <see cref="AgentMeetingWatch"/>): mỗi <see cref="BotWaitingRoute.PollSeconds"/> giây, có bot
-/// đang online → POST Api <see cref="BotWaitingRoute.Path"/> (khoá chiều Realtime → Api, header <see cref="AgentMeetingLiveRoute.KeyHeader"/>)
-/// với userId các bot (≤ <see cref="BotWaitingRoute.MaxUsers"/>) → <see cref="BotPresence.SyncWaiting"/> → phát <c>BotStatus</c> + <c>BotAlert</c>
-/// cho bot đổi. Api lỗi → giữ nguyên trạng thái cũ, chỉ ghi log lần đầu, thử lại lần sau.
-/// </summary>
 public sealed class BotWaitingWatch(IHttpClientFactory http, IOptions<ChatSettings> settings, BotPresence bots,
     IHubContext<OfficeRoomHub, IOfficeClient> hub, ILogger<BotWaitingWatch> log) : BackgroundService
 {
@@ -67,7 +61,6 @@ public sealed class BotWaitingWatch(IHttpClientFactory http, IOptions<ChatSettin
         }
     }
 
-    /// <summary>Chỉ ghi log lần đầu lỗi (tránh tràn log khi Api tắt).</summary>
     private List<BotWaiting>? Fail(string reason)
     {
         if (!_failing) log.LogWarning("Không hỏi được việc bot chờ người từ Api: {Reason}", reason);

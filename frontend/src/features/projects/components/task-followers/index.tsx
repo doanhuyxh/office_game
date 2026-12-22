@@ -9,10 +9,6 @@ import { projectApi } from '../../api/project.api';
 import { useProjectMutation } from '../../hooks/useProjects';
 import type { IMember, ITaskFollower } from '../../types/project.types';
 
-/**
- * Người theo dõi việc (TEST-160): thành viên dự án (người hoặc bot — nhãn BOT) muốn theo dõi việc không giao cho mình, vd bot DevOps chờ việc xong để deploy.
- * Chọn thành viên → thêm ngay; ✕ → bỏ. Back-end kiểm thành viên dự án + quyền làm việc, ghi lịch sử. Chưa có thông báo riêng cho người theo dõi.
- */
 export function TaskFollowers({ taskId, followers, members, canWork }: {
   taskId: string; followers: ITaskFollower[]; members: IMember[]; canWork: boolean;
 }) {

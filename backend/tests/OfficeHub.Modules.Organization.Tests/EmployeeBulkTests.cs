@@ -5,7 +5,6 @@ namespace OfficeHub.Modules.Organization.Tests;
 
 public class EmployeeBulkTests
 {
-    // Cây: director ← lead ← dev1, dev2 ; outsider không có quản lý
     private static readonly Guid Director = Guid.NewGuid(), Lead = Guid.NewGuid(), Dev1 = Guid.NewGuid(), Dev2 = Guid.NewGuid(), Outsider = Guid.NewGuid();
     private static readonly Dictionary<Guid, Guid?> Tree = new()
     {
@@ -18,7 +17,6 @@ public class EmployeeBulkTests
 
     [Fact]
     public void Manager_who_is_a_subordinate_of_someone_in_the_group_is_a_cycle() =>
-        // dev1 đang dưới lead (gián tiếp dưới director) → không thể làm quản lý của director
         Assert.True(EmployeeBulk.CreatesCycle(Dev1, new HashSet<Guid> { Director }, Tree));
 
     [Fact]

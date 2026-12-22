@@ -106,10 +106,6 @@ function WebhookCard({ w, onEdit, onLog, onSecret }: { w: IInboundWebhook; onEdi
   );
 }
 
-/**
- * Webhook nhận khách hàng — nhân viên tự tạo kết nối để hệ thống ngoài đẩy khách vào danh sách Khách hàng (menu Chung, dưới "Công cụ AI (MCP)").
- * Thấy / sửa theo người tạo + quyền xem khách của người phụ trách — kiểm ở back-end. Danh mục kỹ thuật mọi endpoint nhận dữ liệu (admin) ở /webhooks.
- */
 export function SalesWebhooksPage() {
   const list = useInboundWebhooks();
   const navigate = useNavigate();

@@ -6,7 +6,6 @@ import type { IDashboard } from '../../types/finance.types';
 import { STAGE_LABEL } from '../../utils/labels';
 import { BlockCard } from '../block-card';
 
-/** Pipeline: cơ hội đang mở, giá trị + có trọng số (giá trị × xác suất) theo giai đoạn → tab Cơ hội của Kinh doanh. */
 export function PipelineCard({ data }: { data: IDashboard['pipeline'] }) {
   return (
     <BlockCard testId="pipeline-card" title="Pipeline cơ hội" hint={`${data.openCount} cơ hội đang mở · tổng giá trị ${formatMoney(data.openValue)}`}

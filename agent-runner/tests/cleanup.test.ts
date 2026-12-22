@@ -1,4 +1,3 @@
-// Dọn dữ liệu việc đã xong khỏi máy (TEST-247): Cleaner với repo git thật (origin là repo bare tạm) + OfficeHub giả (chỉ get_task).
 import { afterAll, beforeEach, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -27,7 +26,6 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 let n = 0;
 let dir: string, repo: string, home: string, config: RunnerConfig, store: Store;
-/** Trạng thái `done` mà get_task giả trả theo id việc; không có → lỗi (việc đã xoá / mạng). */
 let doneOf: Record<string, boolean>;
 let taskCalls: string[];
 let transcriptsOn: boolean;
@@ -78,7 +76,6 @@ function cleaner(nowMs = Date.now() + 2 * DAY) {
   return new Cleaner(config, store, git, new Map([['NV120', s]]), () => nowMs);
 }
 
-/** Một phiên đã chạy xong của khoá `key` (job + task_sessions), id phiên `session`. */
 function ranSession(
   key: string,
   cwd: string,
@@ -92,7 +89,6 @@ function ranSession(
   return job.id;
 }
 
-/** Transcript giả của phiên (file .jsonl + thư mục phụ) trong HOME của agent. */
 function transcript(cwd: string, session: string) {
   const d = claudeProjectDir(home, cwd);
   mkdirSync(join(d, session), { recursive: true });
@@ -101,7 +97,6 @@ function transcript(cwd: string, session: string) {
   return d;
 }
 
-/** Worktree việc có một commit, đã push nhánh lên origin (như runner làm sau phiên). */
 async function pushedWorktree(code: string) {
   const ws = await prepareWorktree(git, repo, config.worktreesDir, 'NV120', code, 'main');
   writeFileSync(join(ws.path, 'a.txt'), code);
@@ -116,7 +111,7 @@ async function pushedWorktree(code: string) {
 test('việc đã Xong: --dry-run chỉ liệt kê; chạy thật xoá worktree + nhánh local + mọi transcript của cwd, đánh dấu đã dọn', async () => {
   const ws = await pushedWorktree('TEST-1');
   ranSession('t1', ws.path, 's1', { branch: ws.branch });
-  ranSession('t1', ws.path, 's2', { branch: ws.branch }); // phiên mới sau 10 phút → transcript thứ hai
+  ranSession('t1', ws.path, 's2', { branch: ws.branch });
   const tdir = transcript(ws.path, 's1');
   transcript(ws.path, 's2');
   doneOf.t1 = true;
@@ -137,7 +132,6 @@ test('việc đã Xong: --dry-run chỉ liệt kê; chạy thật xoá worktree 
   expect(store.session('t1')).toMatchObject({ session_id: null });
   expect(store.session('t1')!.cleaned_at).not.toBeNull();
 
-  // lượt sau không xét lại; việc mở lại → phiên mới bỏ dấu đã dọn, nhánh lấy lại từ origin
   expect((await cleaner().run()).items).toHaveLength(0);
   const again = await prepareWorktree(git, repo, config.worktreesDir, 'NV120', 'TEST-1', 'main');
   expect(again.existing).toBe('origin');
@@ -149,13 +143,13 @@ test('việc chưa Xong, chưa quá stale_days → không đụng; get_task lỗ
   const ws = await pushedWorktree('TEST-2');
   ranSession('t2', ws.path, 's1', { branch: ws.branch });
   ranSession('t2b', join(config.worktreesDir, 'NV120', 'TEST-2B'), 's9');
-  doneOf.t2 = false; // t2b: get_task lỗi
+  doneOf.t2 = false;
   expect((await cleaner().run()).items).toHaveLength(0);
   expect(taskCalls.sort()).toEqual(['t2', 't2b']);
   expect(existsSync(ws.path)).toBe(true);
 
   taskCalls = [];
-  expect((await cleaner(Date.now() + 3_600_000).run()).items).toHaveLength(0); // mới chạy 1 giờ trước
+  expect((await cleaner(Date.now() + 3_600_000).run()).items).toHaveLength(0);
   expect(taskCalls).toEqual([]);
 });
 
@@ -220,7 +214,7 @@ test('lâu không chạy (quá stale_days) → dọn không cần hỏi; job đa
   const ws7 = await pushedWorktree('TEST-7');
   ranSession('t7', ws7.path, 's1', { branch: ws7.branch });
   store.markTranscript('t7', 'task', null);
-  store.enqueue('NV120', 't6', 'TEST-6', 'p'); // việc bị mở lại, đang chờ chạy
+  store.enqueue('NV120', 't6', 'TEST-6', 'p');
   transcriptsOn = true;
   const kept = await cleaner(Date.now() + 31 * DAY).run();
   expect(kept.items.map((i) => i.key)).toEqual(['t7']);
@@ -251,12 +245,12 @@ test('tin task_closed: dọn NGAY (không chờ after_done_hours) cả phiên l�
   } as unknown as AgentState;
   const c = new Cleaner(config, store, git, new Map([['NV120', s]]));
 
-  doneOf.t8 = false; // tin giả / việc bị mở lại ngay → hỏi lại OfficeHub, không xoá
+  doneOf.t8 = false;
   expect(await c.closeTask(s, 't8')).toEqual({ items: [], waiting: false, skipped: 'việc chưa xong' });
   expect(existsSync(ws.path)).toBe(true);
 
   doneOf.t8 = true;
-  const r = await c.closeTask(s, 't8'); // vừa chạy xong (updated_at = bây giờ) vẫn dọn
+  const r = await c.closeTask(s, 't8');
   expect(r.waiting).toBe(false);
   expect(r.items.map((i) => [i.key, i.reason, i.kept])).toEqual([
     ['t8', 'việc đã Xong', undefined],

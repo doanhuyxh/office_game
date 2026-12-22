@@ -10,10 +10,6 @@ import { errorMessage } from '@/utils/errors';
 import { documentApi } from '../../api/document.api';
 import { useDocMutation, useDocumentSettings } from '../../hooks/useDocuments';
 
-/**
- * "Tài liệu: duyệt trước khi ban hành" (trang Hệ thống → Cấu hình, TEST-111). Tắt (mặc định) → tải lên là Ban hành ngay; bật → Nháp → gửi duyệt.
- * Chỉ admin — back-end (`AuthPolicies.Admin`) trả 403 cho người khác. Đổi cấu hình không ảnh hưởng tài liệu đã có / đơn đang chờ duyệt.
- */
 export function DocumentSettingsCard() {
   const { data, isLoading, error } = useDocumentSettings();
   const [on, setOn] = useState(false);

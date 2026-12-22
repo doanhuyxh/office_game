@@ -12,7 +12,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Assets.Features;
 
-/// <summary>Tài sản đang giữ theo nhân viên (mọi vai trò, theo quyền xem) + tổng quan cho HR.</summary>
 internal static class HoldingEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -61,12 +60,10 @@ internal static class HoldingEndpoints
         AssetAccess access, CancellationToken ct)
     {
         var me = await access.ViewerAsync(user, ct);
-        // Không có quyền → 404 (không lộ nhân viên có tồn tại / có tài sản hay không)
         if (!await access.CanSeeAsync(me, id, ct)) return Problems.NotFound("nhân viên");
         return TypedResults.Ok(await LoadAsync(db, id, ct));
     }
 
-    /// <summary>Nhân viên đã nghỉ mà còn giữ thiết bị / ghế / tài khoản mạng xã hội (BM, kênh YouTube) (dùng cho tổng quan và job nhắc).</summary>
     internal static async Task<List<ResignedHoldingDto>> ResignedHoldingAsync(AssetsDbContext db, IReadOnlyDictionary<Guid, EmployeeRef> emps, CancellationToken ct)
     {
         var dev = await db.Devices.AsNoTracking().Where(d => d.Status == DeviceStatus.InUse && d.HolderEmployeeId != null)

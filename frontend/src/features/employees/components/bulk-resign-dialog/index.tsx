@@ -9,7 +9,6 @@ import { errorMessage } from '@/utils/errors';
 import { useBulkResignEmployees } from '../../hooks/useOrg';
 import type { IEmployee } from '../../types/employee.types';
 
-/** Cho nhiều người nghỉ việc cùng một ngày (người đã nghỉ được bỏ qua). Phải gõ số người để xác nhận. */
 export function BulkResignDialog({ employees, open, onOpenChange, onDone }: {
   employees: IEmployee[]; open: boolean; onOpenChange: (o: boolean) => void; onDone: () => void;
 }) {

@@ -15,15 +15,9 @@ namespace OfficeHub.Modules.Approval.Features;
 
 public sealed record DelegationDto(Guid Id, PersonBrief Delegator, PersonBrief Delegate, DateOnly FromDate, DateOnly ToDate, string? Note,
     string Status, DateTimeOffset CreatedAt, string CreatedByName, DateTimeOffset? RevokedAt, string? RevokedByName, bool CanRevoke);
-/// <param name="EmployeeId">Hồ sơ nhân viên của tôi (null = tài khoản không có hồ sơ, vd admin hệ thống).</param>
 public sealed record MyDelegationsDto(Guid? EmployeeId, bool CanDelegate, IReadOnlyList<DelegationDto> Given, IReadOnlyList<DelegationDto> Received);
-/// <param name="DelegatorEmployeeId">Trống = chính tôi. Khác tôi → chỉ HR / admin.</param>
 public sealed record CreateDelegationRequest(Guid? DelegatorEmployeeId, Guid DelegateEmployeeId, DateOnly FromDate, DateOnly ToDate, string? Note);
 
-/// <summary>
-/// Uỷ quyền duyệt (/api/approval/delegations): người quản lý cho một nhân viên đang làm duyệt thay bước Manager trong khoảng ngày.
-/// HR / admin tạo / thu hồi thay bất kỳ người quản lý nào và xem toàn bộ. Quy tắc: <see cref="DelegationRules"/>.
-/// </summary>
 internal static class DelegationEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -48,7 +42,6 @@ internal static class DelegationEndpoints
             [.. dtos.Where(d => d.Delegator.Id == me.Id)], [.. dtos.Where(d => d.Delegate.Id == me.Id)]));
     }
 
-    /// <summary>HR: mọi uỷ quyền. <c>status</c> = current (đang / sắp hiệu lực, mặc định) | all.</summary>
     private static async Task<Results<Ok<List<DelegationDto>>, Ok<PagedResult<DelegationDto>>>> AllAsync(ClaimsPrincipal user, ApprovalDbContext db,
         IEmployeeDirectory dir, DelegationLookup lookup, string? status, int? page, int? pageSize, CancellationToken ct)
     {
@@ -75,7 +68,6 @@ internal static class DelegationEndpoints
         if (req.DelegatorEmployeeId is { } given && given != me?.Id)
         {
             if (!user.IsHr()) return TypedResults.Problem("Chỉ HR được tạo uỷ quyền thay người khác", statusCode: StatusCodes.Status403Forbidden);
-            // Tách nhiệm vụ (TEST-10): HR không tự trao cho mình quyền duyệt thay quản lý khác — nhờ HR khác hoặc chính người quản lý tạo.
             if (me is not null && req.DelegateEmployeeId == me.Id)
                 return TypedResults.Problem("Không tự uỷ quyền duyệt thay cho chính mình khi tạo hộ người khác — nhờ HR khác hoặc chính người quản lý tạo",
                     statusCode: StatusCodes.Status403Forbidden);
@@ -96,7 +88,6 @@ internal static class DelegationEndpoints
         var today = lookup.Today();
         var note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim();
 
-        // Khoá theo người uỷ quyền trong transaction: hai lần bấm cùng lúc không cùng lọt qua bước chặn trùng thời gian.
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({"approval-delegation:" + delegatorId}))", ct);
         var existing = await db.Delegations.AsNoTracking().Where(d => d.DelegatorEmployeeId == delegatorId && d.RevokedAt == null && d.ToDate >= today)
@@ -118,11 +109,10 @@ internal static class DelegationEndpoints
         var pending = DelegationRules.IsActiveOn(d, today)
             ? await db.Steps.CountAsync(s => s.Status == StepStatus.Pending && s.Kind == ApprovalStepKind.Manager && s.ApproverEmployeeId == delegatorId, ct)
             : 0;
-        await notify.DelegationCreatedAsync(d, uid, pending, ct); // không ném lỗi
+        await notify.DelegationCreatedAsync(d, uid, pending, ct);
         return TypedResults.Ok((await ToDtosAsync([d], user, me?.Id, today, dir, ct))[0]);
     }
 
-    /// <summary>Thu hồi (người uỷ quyền hoặc HR / admin) khi còn hiệu lực hoặc chưa tới ngày bắt đầu.</summary>
     private static async Task<Results<Ok<DelegationDto>, NotFound, ProblemHttpResult>> RevokeAsync(Guid id, ClaimsPrincipal user, ApprovalDbContext db,
         IEmployeeDirectory dir, DelegationLookup lookup, ApprovalNotifications notify, TimeProvider clock, CancellationToken ct)
     {
@@ -142,7 +132,7 @@ internal static class DelegationEndpoints
         d.RevokedByUserId = uid;
         d.RevokedByName = ActorName(user);
         await db.SaveChangesAsync(ct);
-        await notify.DelegationRevokedAsync(d, uid, ct); // không ném lỗi
+        await notify.DelegationRevokedAsync(d, uid, ct);
         return TypedResults.Ok((await ToDtosAsync([d], user, me, today, dir, ct))[0]);
     }
 

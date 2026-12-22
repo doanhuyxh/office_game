@@ -14,10 +14,6 @@ import type { IYouTubeChannelDetail, IYouTubeChannelRequest } from '../../types/
 
 const empty = (): IYouTubeChannelRequest => ({ channel: '', name: '', loginHint: null, ownerDepartmentId: null, note: null });
 
-/**
- * Thêm / sửa kênh YouTube (HR — TEST-297). Nhập link kênh, @handle hoặc ID (chưa có khoá YouTube → chỉ ID `UC…`); back-end tra ID kênh, không tải
- * link người dùng nhập. Đổi sang kênh khác → back-end xoá số liệu + video kênh cũ rồi đồng bộ lại.
- */
 export function YouTubeChannelFormDialog({ open, onOpenChange, detail, apiKeyConfigured, onSaved }: {
   open: boolean; onOpenChange: (o: boolean) => void; detail?: IYouTubeChannelDetail | null; apiKeyConfigured: boolean; onSaved?: (id: string) => void;
 }) {
@@ -32,7 +28,6 @@ export function YouTubeChannelFormDialog({ open, onOpenChange, detail, apiKeyCon
       channel: apiKeyConfigured && c.handle ? c.handle : c.channelId, name: c.name, loginHint: detail.loginHint, ownerDepartmentId: c.ownerDepartmentId,
       note: detail.note,
     } : empty());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, c?.id]);
   const set = <K extends keyof IYouTubeChannelRequest>(k: K, v: IYouTubeChannelRequest[K]) => setForm((f) => ({ ...f, [k]: v }));
   const errors = fieldErrors(save.error);

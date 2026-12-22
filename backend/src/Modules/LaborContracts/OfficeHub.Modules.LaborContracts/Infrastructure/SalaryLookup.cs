@@ -5,7 +5,6 @@ using OfficeHub.Modules.LaborContracts.Domain;
 
 namespace OfficeHub.Modules.LaborContracts.Infrastructure;
 
-/// <summary>Hợp đồng phủ ngày D (bắt đầu ≤ D ≤ ngày cuối thực tế); nhiều hợp đồng → lấy hợp đồng bắt đầu muộn nhất.</summary>
 internal sealed class SalaryLookup(ContractsDbContext db, IFieldEncryptor enc) : ISalaryLookup
 {
     public async Task<IReadOnlyDictionary<Guid, SalaryInfo>> GetAsync(IReadOnlyCollection<Guid> employeeIds, DateOnly date, CancellationToken ct = default)

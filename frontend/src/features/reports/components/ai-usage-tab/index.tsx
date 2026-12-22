@@ -19,7 +19,6 @@ import { AiUsageStats } from '../ai-usage-stats';
 import { AiUsageUserSheet, type AiUsagePerson } from '../ai-usage-user-sheet';
 
 const ALL = '__all__';
-/** Khớp hạn lưu nhật ký AI ở back-end (AuditRules.AiRetentionDays). */
 const RANGES = [
   { value: '1', label: 'Hôm nay' },
   { value: '7', label: '7 ngày qua' },
@@ -47,7 +46,6 @@ function FilterSelect({ value, onChange, options, allLabel, label, className }: 
   );
 }
 
-/** Tiêu đề cột bấm được để sắp xếp (giảm dần; back-end sắp xếp + phân trang). */
 function SortHead({ id, sort, onSort, children, className }: {
   id: AiUsageSort; sort: AiUsageSort; onSort: (s: AiUsageSort) => void; children: React.ReactNode; className?: string;
 }) {
@@ -60,10 +58,6 @@ function SortHead({ id, sort, onSort, children, className }: {
   );
 }
 
-/**
- * Báo cáo → Trợ lý AI: lượng request nhân viên gọi qua MCP / token AI (nhật ký module Audit, lưu 180 ngày).
- * HR / admin: cả công ty, lọc phòng ban; quản lý: bản thân + cấp dưới (back-end giới hạn).
- */
 export function AiUsageTab() {
   const { data: me } = useMe();
   const isHr = hasRole(me, 'admin', 'hr');
@@ -84,7 +78,6 @@ export function AiUsageTab() {
   const users = useAiUsageUsersPage(filter, sort, pg.query);
   const rows = users.data?.items ?? [];
 
-  // Danh sách ứng dụng lấy từ kết quả hiện tại; giữ lựa chọn đang lọc để không mất khỏi danh sách.
   const clientOptions = useMemo(() => {
     const names = new Set((report.data?.byClient ?? []).map((c) => c.clientName));
     if (client) names.add(client);

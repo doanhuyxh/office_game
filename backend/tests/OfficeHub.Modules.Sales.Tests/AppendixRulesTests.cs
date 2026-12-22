@@ -15,7 +15,7 @@ public class AppendixRulesTests
     {
         Assert.Equal(22_000_000, Total(20_000_000, 10));
         Assert.Empty(Fields(20_000_000, items: Items(10_000_000, 12_000_000)));
-        Assert.Empty(Fields(20_000_000)); // đợt thu thêm sau cũng được
+        Assert.Empty(Fields(20_000_000));
     }
 
     [Fact]
@@ -25,7 +25,7 @@ public class AppendixRulesTests
     public void Decrease_must_keep_value_above_scheduled_installments()
     {
         Assert.Equal(-11_000_000, Total(-10_000_000, 10));
-        Assert.Contains("valueBeforeTaxDelta", Fields(-10_000_000)); // đã lên lịch đủ 110tr
+        Assert.Contains("valueBeforeTaxDelta", Fields(-10_000_000));
         Assert.Empty(Fields(-10_000_000, scheduled: 99_000_000));
         Assert.Contains("installments", Fields(-10_000_000, scheduled: 0, items: Items(1)));
     }

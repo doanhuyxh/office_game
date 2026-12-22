@@ -1,4 +1,3 @@
-// Giao diện web cục bộ (TEST-296): sửa agents.yaml, API (bảo vệ Host / header, không lộ token), truy vấn Store, luồng trực tiếp.
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -56,7 +55,7 @@ describe('sửa agents.yaml', () => {
     expect(kept.agents[0].projects).toHaveLength(1);
     const replaced = upsertAgent(raw, 'NV120', agentInput({ token: 'ohk_newnewnew12345678' }));
     expect(replaced.agents[0].token).toBe('ohk_newnewnew12345678');
-    expect(raw.agents[0].executor.model).toBe('claude-sonnet-5-5'); // bản gốc không bị đổi
+    expect(raw.agents[0].executor.model).toBe('claude-sonnet-5-5');
   });
 
   test('thêm agent có repo cần dự án đầu tiên; mode none không cần', () => {
@@ -241,7 +240,7 @@ describe('store + luồng trực tiếp', () => {
     expect(s.listJobs({ kind: 'follow' }).jobs[0]!.agent).toBe('NV2');
     s.claimNext(2, ['NV1']);
     s.finish(a, 'done', { cost_usd: 0.5 });
-    s.db.run(`UPDATE jobs SET finished_at = '2026-12-14T18:30:00.000Z' WHERE id = ?`, [a]); // 01:30 ngày 15 giờ VN
+    s.db.run(`UPDATE jobs SET finished_at = '2026-12-14T18:30:00.000Z' WHERE id = ?`, [a]);
     expect(s.dailyCosts('2026-01-01', 420)).toEqual([{ day: '2026-12-15', agent: 'NV1', cost: 0.5, jobs: 1 }]);
     expect(s.jobCounts('2026-12-14T17:00:00.000Z')).toEqual({ queued: 2, running: 0, doneSince: 1 });
   });

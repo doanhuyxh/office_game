@@ -3,22 +3,8 @@ import { execHome, ignoredLimitsWarning, jsonLine, readMcpServers, sharedHomeWar
 import { antigravityActivity, antigravityEvents } from './events';
 import { antigravityEverRan, antigravityHasSession, writeAntigravityMcp } from './session';
 
-/**
- * Google Antigravity CLI không giao diện (`agy`, kiểm với 1.5.14 — `agy --help`, chạy thật với tài khoản đã đăng nhập):
- * `agy -p <prompt> --output-format stream-json [--model] [--conversation <id>]` in NDJSON: `init` (model thật, `conversation_id`) →
- * `step_update` (từng bước: lời agent, công cụ, token) → `result` (trạng thái, câu trả lời, `denied_actions`).
- * - MCP: không có cờ khai → ghi `<HOME>/.gemini/config/mcp_config.json` trước khi chạy ({@link writeAntigravityMcp}); header HTTP không
- *   thay được biến môi trường nên máy chủ khai kiểu stdio qua cầu nối `mcp-bridge` của runner — token chỉ nằm trong env.
- * - Quyền: chế độ headless không hỏi được người → thao tác cần duyệt bị TỪ CHỐI nhưng CLI vẫn thoát 0, `status: SUCCESS`
- *   (chỉ ghi stderr + `result.denied_actions`). Phiên có công cụ: `--dangerously-skip-permissions`. Phiên chỉ MCP (`noBuiltinTools`):
- *   không cờ đó, `--sandbox` + `--settings` cho phép `mcp(<máy chủ>/*)` và cấm `command(*)` — lệnh bị chặn (đã thử), nhưng công cụ
- *   ghi file trong thư mục làm việc vẫn chạy → `caps.toolRestriction = false`, `doctor` cảnh báo.
- * - Token: mỗi bước `agent_response` có `usage`; `input_tokens` KHÔNG gồm phần đọc cache (runner quy ước tổng token vào gồm cache → cộng lại).
- *   `result.usage` / `num_turns` là số LUỸ KẾ của cả hội thoại (sai khi nối phiên) → chỉ dùng khi không có số theo bước.
- * - Không có chi phí USD, không có trần ngân sách / số vòng — chỉ `timeout_min`.
- */
+/* Antigravity (agy 1.5.14) headless: thao tác cần duyệt bị từ chối nhưng vẫn thoát 0, `status: SUCCESS`; `input_tokens` không gồm cache; `result.usage` là luỹ kế. */
 
-/** Luật quyền cho phiên: cho phép tool của các máy chủ MCP của job; phiên chỉ MCP thì cấm chạy lệnh. */
 export function antigravitySettings(servers: string[], noBuiltinTools: boolean): string {
   return JSON.stringify({
     permissions: {
@@ -28,7 +14,6 @@ export function antigravitySettings(servers: string[], noBuiltinTools: boolean):
   });
 }
 
-/** Một bước tính là "lượt" khi công cụ đã chạy xong (kể cả lỗi) — gần với `num_turns` của claude. */
 const toolFinished = (u: any) => u?.step_type === 'tool' && (u.state === 'DONE' || u.state === 'ERROR');
 
 const INVALID_MODEL = /invalid model selection|not recognized as a known model/i;
@@ -81,7 +66,6 @@ export const antigravityAdapter: Adapter = {
     if (ctx.resumeSessionId) args.push('--conversation', ctx.resumeSessionId);
     if (ctx.noBuiltinTools) args.push('--sandbox');
     else args.push('--dangerously-skip-permissions');
-    // `-p <prompt>` đặt cuối: giá trị của cờ nên prompt bắt đầu bằng "-" cũng không bị hiểu thành cờ.
     args.push(...e.extraArgs, '-p', ctx.prompt);
     return { bin: e.bin, args };
   },
@@ -102,16 +86,14 @@ export const antigravityAdapter: Adapter = {
       const res = m.result ?? {};
       if (str(res.conversation_id)) r.sessionId = res.conversation_id;
       if (str(res.response).trim()) r.summary = res.response.trim();
-      // Không có số theo bước (bản CLI khác) → dùng số của `result` (luỹ kế cả hội thoại — lệch khi nối phiên).
       if (r.inputTokens === undefined && res.usage) addUsage(r, res.usage);
-      r.turns = (r.turns ?? 0) + 1; // lượt trả lời cuối; mỗi lần gọi công cụ đã cộng ở trên
+      r.turns = (r.turns ?? 0) + 1;
       const denied = Array.isArray(res.denied_actions) ? res.denied_actions : [];
       if (res.status !== 'SUCCESS') {
         r.isError = true;
         r.errorKind = str(res.status) || 'ERROR';
         r.summary = str(res.error).split('\n')[0] || r.summary;
       } else if (denied.length) {
-        // Headless không hỏi được người → thao tác bị từ chối mà CLI vẫn thoát 0 / SUCCESS: không báo thành công giả.
         const names = [...new Set(denied.map((d: any) => str(d?.action) || str(d?.display_name)).filter(Boolean))];
         r.isError = true;
         r.errorKind = 'denied_actions';
@@ -130,7 +112,6 @@ export const antigravityAdapter: Adapter = {
   hasSession: antigravityHasSession,
 };
 
-/** Cộng token của một bước: tổng token vào của runner gồm cả phần đọc cache. */
 function addUsage(r: ExecResult, usage: any) {
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
   const cacheRead = num(usage.cache_read_tokens);

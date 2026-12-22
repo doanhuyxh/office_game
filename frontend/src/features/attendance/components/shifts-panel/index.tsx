@@ -25,7 +25,6 @@ function ShiftDialog({ shift, onClose }: { shift: IShift | null | undefined; onC
     save.reset();
     setF(shift ? { ...blank, ...shift, startTime: shift.startTime ?? blank.startTime, endTime: shift.endTime ?? blank.endTime,
       earliestIn: shift.earliestIn ?? blank.earliestIn, latestIn: shift.latestIn ?? blank.latestIn } : blank);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shift]);
   const set = <K extends keyof IUpsertShift>(k: K, v: IUpsertShift[K]) => setF((x) => ({ ...x, [k]: v }));
   const err = fieldErrors(save.error);

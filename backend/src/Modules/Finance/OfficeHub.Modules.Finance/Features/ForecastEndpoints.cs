@@ -14,8 +14,6 @@ using OfficeHub.Modules.Sales.Contracts;
 namespace OfficeHub.Modules.Finance.Features;
 
 public sealed record ForecastSettingsDto(int PayrollPayDay, int PipelineDelayDays);
-/// <param name="MonthlyCost">Tổng chi phí công ty tháng hiện tại (Gross + BH công ty) — chỉ tổng, không theo người.</param>
-/// <param name="Estimated">true = kỳ lương tháng này chưa chốt (ước tính đủ công).</param>
 public sealed record ForecastPayrollDto(long MonthlyCost, bool Estimated);
 public sealed record CashForecastDto(DateOnly Today, DateOnly To, long Opening, ForecastSettingsDto Settings, ForecastPayrollDto Payroll,
     List<ForecastWeek> Weeks, List<ForecastItem> Items, int? FirstNegativeConservative, int? FirstNegativeExpected,
@@ -25,11 +23,6 @@ public sealed record RecurringItemDto(Guid Id, string Name, CategoryKind Kind, l
     bool IsActive, string? Note);
 public sealed record UpsertRecurringItem(string Name, CategoryKind Kind, long Amount, int DayOfMonth, Guid? BusinessLineId, bool IsActive = true, string? Note = null);
 
-/// <summary>
-/// Dự báo dòng tiền 13 tuần (Tổng quan giám đốc 2/3, TEST-221): tính khi đọc, không lưu. Endpoint chỉ gom dữ liệu (quỹ, Sales, Payroll, Assets, đề nghị chi,
-/// khoản định kỳ) rồi gọi <see cref="CashForecastRules.Build"/>. Xem: quyền Xem tài chính; sửa cấu hình / khoản định kỳ: Quản trị tài chính.
-/// Token AI không có route nào ở đây (không nằm trong allowlist <c>AccessTokenAuth</c>), không có tool MCP.
-/// </summary>
 internal static class ForecastEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -79,7 +72,6 @@ internal static class ForecastEndpoints
         return TypedResults.NoContent();
     }
 
-    // ---------- Khoản định kỳ dự kiến ----------
     private static async Task<Ok<List<RecurringItemDto>>> ListRecurringAsync(FinanceDbContext db, CancellationToken ct)
     {
         var lines = await db.Lines.AsNoTracking().ToDictionaryAsync(l => l.Id, l => l.Name, ct);

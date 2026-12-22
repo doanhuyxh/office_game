@@ -4,11 +4,6 @@ using OfficeHub.Modules.Assets.Domain;
 
 namespace OfficeHub.Modules.Assets.Infrastructure;
 
-/// <summary>
-/// Dò quyền hạn của khoá YouTube (TEST-299) bằng cách GỌI THỬ các API Google trong <see cref="YouTubeKeyScopeRules.Probes"/> — song song, mỗi lời
-/// gọi có timeout riêng, một API lỗi không làm hỏng kết quả chung. Khoá chỉ đi qua header <c>X-Goog-Api-Key</c> tới host cố định (hoặc
-/// <c>YouTube__ProbeUrl</c> khi test); không ghi log khoá / nguyên văn lỗi Google. Không lưu kết quả.
-/// </summary>
 internal sealed class YouTubeKeyScopeProbe(IHttpClientFactory factory, IOptions<YouTubeSettings> options)
 {
     public async Task<YouTubeKeyScope> ProbeAsync(string key, CancellationToken ct)
@@ -36,7 +31,7 @@ internal sealed class YouTubeKeyScopeProbe(IHttpClientFactory factory, IOptions<
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException && !ct.IsCancellationRequested)
         {
-            status = null; // mạng / quá giờ → Không xác định được
+            status = null;
         }
         return YouTubeKeyScopeRules.Row(def, YouTubeKeyScopeRules.Classify(status, body));
     }

@@ -11,12 +11,11 @@ import { useAccounts, useFinanceMutation } from '../../hooks/useFinance';
 import type { IExpense, IPayExpense } from '../../types/finance.types';
 import { todayVn } from '../../utils/labels';
 
-/** Kế toán (quyền Ghi sổ) chi tiền cho đề nghị đã duyệt → sinh một dòng chi trong sổ (bấm hai lần cũng chỉ ghi một). */
 export function PayExpenseDialog({ expense, onClose }: { expense: IExpense | null; onClose: () => void }) {
   const accounts = (useAccounts(!!expense).data ?? []).filter((a) => a.isActive);
   const [f, setF] = useState<IPayExpense>({ accountId: '', date: todayVn(), invoiceNumber: '' });
   const pay = useFinanceMutation((a: { id: string; body: IPayExpense }) => financeApi.payExpense(a.id, a.body));
-  useEffect(() => { if (expense) { pay.reset(); setF({ accountId: '', date: todayVn(), invoiceNumber: '' }); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [expense?.id]);
+  useEffect(() => { if (expense) { pay.reset(); setF({ accountId: '', date: todayVn(), invoiceNumber: '' }); } }, [expense?.id]);
   const errors = fieldErrors(pay.error);
   return (
     <Dialog open={!!expense} onOpenChange={(o) => !o && onClose()}>

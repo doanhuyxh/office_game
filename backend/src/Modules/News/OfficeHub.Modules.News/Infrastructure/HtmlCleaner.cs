@@ -3,10 +3,6 @@ using Ganss.Xss;
 
 namespace OfficeHub.Modules.News.Infrastructure;
 
-/// <summary>
-/// Lọc HTML của trình soạn thảo trước khi lưu (không tin client): chỉ giữ thẻ định dạng cơ bản; link chỉ http(s) / mailto / tel và luôn
-/// mở tab mới + rel an toàn; <c>span[data-mention]</c> chỉ nhận Guid. Không cho ảnh / style / script / sự kiện — ảnh đi theo tệp đính kèm.
-/// </summary>
 public sealed partial class HtmlCleaner
 {
     private readonly HtmlSanitizer _s;
@@ -38,7 +34,6 @@ public sealed partial class HtmlCleaner
         };
     }
 
-    /// <summary>HTML an toàn; rỗng / chỉ khoảng trắng → "".</summary>
     public string Clean(string? html)
     {
         if (string.IsNullOrWhiteSpace(html)) return "";

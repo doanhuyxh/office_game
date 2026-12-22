@@ -15,26 +15,16 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Audit.Features;
 
-/// <param name="Errors">Status ≥ 400, trừ bị chặn.</param>
-/// <param name="Blocked">403 (route / quyền không cho phép) + 429 (vượt giới hạn request / phút).</param>
 public sealed record AiUsageSummary(int Total, int Users, int Writes, int Errors, int Blocked, int AvgDurationMs, DateTimeOffset? LastAt);
 public sealed record AiUsageDay(DateOnly Date, int Total, int Errors, int Blocked);
-/// <param name="Tool">Tên tool MCP; null = gọi API trực tiếp bằng token (kể cả Mcp kiểm tra token).</param>
 public sealed record AiUsageTool(string? Tool, int Total, int Errors, int Users);
 public sealed record AiUsageClient(string ClientName, int Total, int Users);
 public sealed record AiUsageIp(string Ip, int Total, DateTimeOffset LastAt);
-/// <param name="Ips">Chỉ khi lọc một người (<c>userId</c>): các IP đã dùng, nhiều nhất trước.</param>
 public sealed record AiUsageReport(DateOnly From, DateOnly To, AiUsageSummary Summary, IReadOnlyList<AiUsageDay> Daily,
     IReadOnlyList<AiUsageTool> ByTool, IReadOnlyList<AiUsageClient> ByClient, IReadOnlyList<AiUsageIp>? Ips);
 public sealed record AiUsageUserRow(Guid UserId, string? FullName, string? UserName, string? EmployeeCode, string? DepartmentName, bool IsBot,
     int Total, int Writes, int Errors, int Blocked, int Ips, string? TopClient, DateTimeOffset LastAt);
 
-/// <summary>
-/// Báo cáo sử dụng trợ lý AI (trang Báo cáo → tab Trợ lý AI), tổng hợp từ <c>audit.ai_requests</c> bằng GROUP BY trên DB.
-/// HR / admin: mọi người (lọc phòng ban); quản lý: bản thân + cấp dưới. Token AI không đọc được.
-/// Lọc chung: <c>from</c>/<c>to</c> (yyyy-MM-dd, lịch VN, mặc định 30 ngày, tối đa hạn lưu 180 ngày), <c>departmentId</c>,
-/// <c>client</c> (tên token / ứng dụng), <c>kind</c> = tool | api.
-/// </summary>
 internal static class AiUsageEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -49,14 +39,12 @@ internal static class AiUsageEndpoints
 
     private sealed record Filter(DateOnly From, DateOnly To, AiUsageScope Scope, IQueryable<AiRequestLog> Query);
 
-    /// <summary>Lỗi của <see cref="BuildAsync"/>: đúng một trong hai.</summary>
     private sealed record Failure(ValidationProblem? Invalid, ProblemHttpResult? Denied)
     {
         public static Failure Forbid(string msg) => new(null, TypedResults.Problem(msg, statusCode: StatusCodes.Status403Forbidden));
         public static Failure Field(string field, string msg) => new(new Validation().Add(field, msg).Problem(), null);
     }
 
-    /// <summary>Kiểm tra quyền + tham số, trả truy vấn đã lọc; lỗi → kết quả HTTP.</summary>
     private static async Task<(Filter? F, Failure? Error)> BuildAsync(ClaimsPrincipal user, string? from, string? to, Guid? departmentId,
         Guid? userId, string? client, string? kind, AuditDbContext db, IEmployeeDirectory dir, IOptions<OfficeSettings> office, TimeProvider clock,
         CancellationToken ct)
@@ -102,10 +90,6 @@ internal static class AiUsageEndpoints
         return TypedResults.Ok(new AiUsageReport(f.From, f.To, summary, daily, byTool, byClient, ips));
     }
 
-    /// <summary>
-    /// Xếp hạng theo người (chỉ người có request trong kỳ). <c>sort</c> = total (mặc định) | writes | errors | blocked | ips | last | name.
-    /// Số người ít (≤ vài trăm) → tính đủ rồi sắp xếp / cắt trang trong bộ nhớ.
-    /// </summary>
     private static async Task<Results<Ok<List<AiUsageUserRow>>, Ok<PagedResult<AiUsageUserRow>>, ValidationProblem, ProblemHttpResult>> UsersAsync(string? from, string? to, Guid? departmentId, string? client, string? kind, string? sort,
         int? page, int? pageSize, ClaimsPrincipal user, AuditDbContext db, IEmployeeDirectory dir, IAccountService accounts,
         IOptions<OfficeSettings> office, TimeProvider clock, CancellationToken ct)

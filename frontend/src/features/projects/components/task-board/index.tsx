@@ -25,13 +25,8 @@ import { TaskBulkBar } from '../task-bulk-bar';
 import { TaskDialog } from '../task-dialog';
 import { TaskList } from '../task-list';
 
-/** Khoảng trống dưới bảng: padding dưới của <main> (py-6) + lề SidebarInset. */
 const BOTTOM_GAP = 32;
 
-/**
- * Chiều cao để bảng kéo tới đáy màn hình (tính từ vị trí của bảng trong trang, không phụ thuộc trang đang cuộn).
- * Đo lại khi đổi cỡ cửa sổ; tối thiểu 360px để màn thấp vẫn dùng được.
- */
 function useFillHeight(ready: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState<number>();
@@ -45,16 +40,14 @@ function useFillHeight(ready: boolean) {
     measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, [ready]); // bảng chỉ có trong DOM sau khi tải xong
+  }, [ready]);
   return { ref, height };
 }
 
-/** Kiểu dữ liệu kéo thả: thẻ việc / tiêu đề cột. */
 const TASK = 'text/task';
 const COLUMN = 'text/column';
 const DESC_KEY = 'projects.taskBoard.descColumns';
 
-/** Id các cột đang xem giảm dần (nhớ theo trình duyệt). */
 function readDesc() {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(DESC_KEY) ?? '[]');
@@ -62,7 +55,6 @@ function readDesc() {
   } catch { return new Set<string>(); }
 }
 
-/** Nút chuyển chế độ xem Cột / Danh sách (TEST-192) — nhớ theo trình duyệt. */
 function ViewToggle({ view, onChange }: { view: TaskView; onChange: (v: TaskView) => void }) {
   const item = (v: TaskView, label: string, Icon: typeof List) => (
     <button type="button" aria-pressed={view === v} onClick={() => onChange(v)} data-testid={`view-${v}`}
@@ -78,8 +70,6 @@ function ViewToggle({ view, onChange }: { view: TaskView; onChange: (v: TaskView
   );
 }
 
-/** Đưa cột `id` tới vị trí của cột `target` (kéo thả tiêu đề cột). */
-/** Nút chọn / bỏ chọn cả cột (thao tác hàng loạt) — cùng kiểu nút biểu tượng với sắp xếp / cài đặt; biểu tượng theo trạng thái: không / một phần / cả cột. */
 function ColumnSelectButton({ name, state, onToggle }: { name: string; state: boolean | 'indeterminate'; onToggle: (on: boolean) => void }) {
   const Icon = state === true ? SquareCheck : state === 'indeterminate' ? SquareMinus : Square;
   return (
@@ -99,17 +89,6 @@ function reorder(ids: string[], id: string, target: string) {
   return [...rest.slice(0, at), id, ...rest.slice(at)];
 }
 
-/**
- * Kanban theo cột trạng thái tự do của dự án (cao hết màn hình, cuộn ngang khi nhiều cột, mỗi cột tự cuộn bên trong).
- * Thành viên kéo thẻ sang cột khác; bấm thẻ để sửa / bình luận; lọc "việc của tôi".
- * Chức vụ có quyền "Quản lý trạng thái công việc": kéo tiêu đề cột để sắp xếp, ⚙ để sửa tên / màu / cờ / xoá, nút "Thêm trạng thái" trên thanh công cụ.
- * Back-end kiểm quy trình (đi lần lượt, cột cần người duyệt) → toast lỗi; kéo lùi khi đi lần lượt → hỏi lý do trước.
- * Kéo thẻ (TEST-72): thẻ nguồn mờ, cột không thả được mờ + ghi lý do (quy tắc FE chỉ gợi ý); thả → thẻ sang cột mới ngay (`useMoveTask` optimistic),
- * spinner + khoá thẻ tới khi lưu xong, nháy viền khi xong (primary) / khi lỗi thẻ quay về cột cũ (destructive).
- * Việc đang mở nằm trên URL `?task=<id>` (+ `&comment=<id>` từ chuông bình luận → cuộn tới) để link chuông / copy link mở thẳng hộp thoại (TEST-66);
- * lấy theo id nên mở được cả việc đã xong / đang bị lọc. Đóng hộp thoại → bỏ task / comment khỏi URL (replace).
- * Nút Cột / Danh sách (TEST-192, nhớ theo trình duyệt): Danh sách = `TaskList` trên cùng dữ liệu, dùng chung hộp thoại việc / tạo việc ở đây.
- */
 export function TaskBoard({ d, myEmployeeId }: { d: IProjectDetail; myEmployeeId: string | null }) {
   const p = d.project;
   const tasks = useTasks(p.id);
@@ -122,7 +101,6 @@ export function TaskBoard({ d, myEmployeeId }: { d: IProjectDetail; myEmployeeId
   const openTask = (task: string | undefined) =>
     void navigate({ to: '.', search: ((prev: Record<string, unknown>) => ({ ...prev, task, comment: undefined })) as never, replace: true });
   const linked = useTaskDetail(search.task ?? null);
-  // TEST-242: rê chuột / focus thẻ hoặc dòng ≥ 150 ms → tải trước chi tiết việc (lướt chuột qua bảng không bắn request cho từng thẻ)
   const qc = useQueryClient();
   const hoverTimer = useRef<number | undefined>(undefined);
   const hoverTask = (id: string | null) => {
@@ -130,15 +108,12 @@ export function TaskBoard({ d, myEmployeeId }: { d: IProjectDetail; myEmployeeId
     if (id) hoverTimer.current = window.setTimeout(() => prefetchTask(qc, id), 150);
   };
   useEffect(() => () => window.clearTimeout(hoverTimer.current), []);
-  // TEST-242: chỉ 4xx (không có / không có quyền) hoặc việc không nằm trong danh sách mới đóng hộp thoại; lỗi tạm (500, mạng) với việc đang có trong
-  // danh sách → giữ hộp thoại, vùng mô tả hiện "Không tải được chi tiết việc" + Thử lại.
   const notFound = linked.error instanceof ApiError && linked.error.status >= 400 && linked.error.status < 500;
   const missing = !!search.task && ((linked.isError && (notFound || !data.some((t) => t.id === search.task))) || (!!linked.data && linked.data.task.projectId !== p.id));
   useEffect(() => {
     if (!missing) return;
     toast.error(linked.isError && !notFound ? errorMessage(linked.error, 'Không tải được việc') : 'Không tìm thấy việc');
     openTask(undefined);
-    /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [missing]);
   const [colEdit, setColEdit] = useState<ITaskColumn | null | undefined>(undefined);
   const [mine, setMine] = useState(false);
@@ -154,7 +129,6 @@ export function TaskBoard({ d, myEmployeeId }: { d: IProjectDetail; myEmployeeId
   const moving = new Set(useMutationState({ filters: { mutationKey: moveTaskKey(p.id), status: 'pending' },
     select: (m) => (m.state.variables as IMoveTaskArgs | undefined)?.task.id }));
   const reorderCols = useProjectMutation((ids: string[]) => projectApi.reorderColumns(p.id, ids));
-  // Thao tác hàng loạt (danh sách + kanban dùng chung một tập chọn); lựa chọn gắn với việc đang hiện: bộ lọc / "Chỉ việc của tôi" / việc bị xoá → bỏ chọn.
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const lastPick = useRef<string | null>(null);
   const keepOnly = useCallback((ids: string[]) => setSelected((prev) => {
@@ -165,13 +139,11 @@ export function TaskBoard({ d, myEmployeeId }: { d: IProjectDetail; myEmployeeId
   useEffect(() => {
     if (view === 'board' && !isLoading) keepOnly(data.filter((t) => !mine || t.assigneeEmployeeId === myEmployeeId).map((t) => t.id));
   }, [view, isLoading, data, mine, myEmployeeId, keepOnly]);
-  // TEST-241: danh sách việc tải song song với chi tiết dự án — chi tiết về trước thì hiện khung kanban giả theo cột của dự án
   if (isLoading && view === 'board') return <KanbanSkeleton columns={d.columns} />;
   const manage = p.canManageColumns && p.status === 'Active';
   const byId = new Map(d.columns.map((c) => [c.id, c]));
   const columns = pendingOrder ? pendingOrder.map((id) => byId.get(id)).filter((c): c is ITaskColumn => !!c) : d.columns;
   const creatable = new Set(createColumns(columns, p.sequential, p.canManage).map((c) => c.id));
-  /** Chỉ xem (TEST-192): không có quyền làm việc. Dự án đã đóng: back-end chỉ cho quản lý dự án / HR canWork (TEST-213). */
   const readOnly = !p.canWork;
   const firstCreatable = columns.find((c) => creatable.has(c.id));
   const opened: ITask | undefined = search.task && !missing ? data.find((t) => t.id === search.task) ?? linked.data?.task : undefined;
@@ -190,7 +162,6 @@ export function TaskBoard({ d, myEmployeeId }: { d: IProjectDetail; myEmployeeId
       if (r === null) return;
       note = r;
     }
-    // mutateAsync: mỗi lần thả có promise riêng (callback của mutate chỉ chạy cho lần gọi cuối); toast lỗi đã ở hook.
     move.mutateAsync({ task: t, column, note }).then(() => blink(id, 'ok'), () => blink(id, 'err'));
   };
   const blink = (id: string, kind: 'ok' | 'err') => {
@@ -211,7 +182,7 @@ export function TaskBoard({ d, myEmployeeId }: { d: IProjectDetail; myEmployeeId
     const next = new Set(desc);
     if (!next.delete(columnId)) next.add(columnId);
     setDesc(next);
-    try { localStorage.setItem(DESC_KEY, JSON.stringify([...next])); } catch { /* bỏ qua: trình duyệt chặn lưu trữ */ }
+    try { localStorage.setItem(DESC_KEY, JSON.stringify([...next])); } catch { }
   };
   const onDragOver = (e: DragEvent, columnId: string) => {
     const isCol = e.dataTransfer.types.includes(COLUMN);
@@ -226,7 +197,6 @@ export function TaskBoard({ d, myEmployeeId }: { d: IProjectDetail; myEmployeeId
     else void dropTask(columnId, e.dataTransfer.getData(TASK));
   };
   return (
-    // Khung của tab Công việc (TEST-192, thiết kế TEST-191 bản 2): nối liền tab đang chọn, vùng công cụ nền `muted`.
     <div className="grid min-w-0 rounded-b-lg border border-t-0" data-testid="task-panel">
       <div className={cn('flex flex-wrap items-center gap-3 bg-muted px-3 pt-3', view === 'list' ? 'pb-2' : 'border-b pb-3')}>
         <ViewToggle view={view} onChange={setView} />
@@ -248,7 +218,6 @@ export function TaskBoard({ d, myEmployeeId }: { d: IProjectDetail; myEmployeeId
       : <div ref={board.ref} style={board.height ? { '--board-h': `${board.height}px` } as CSSProperties : undefined}
         className="flex gap-3 overflow-x-auto p-3 xl:h-(--board-h)">
         {columns.map((c) => {
-          // API trả theo rank tăng dần → giảm dần chỉ đảo thứ tự hiển thị, rank trong DB giữ nguyên.
           const col = shown.filter((t) => t.columnId === c.id);
           const isDesc = desc.has(c.id);
           if (isDesc) col.reverse();

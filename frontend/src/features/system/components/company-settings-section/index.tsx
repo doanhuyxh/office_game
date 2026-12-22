@@ -13,7 +13,6 @@ const COMPANY_FIELDS: ISettingsField[] = [
   { key: 'address', label: 'Địa chỉ', kind: 'text', placeholder: 'Số 1 Phố A, Phường B, Hà Nội' },
 ];
 
-/** Mục Chung → Thông tin công ty của tab Cấu hình (TEST-261): logo + tên / thông tin pháp lý. */
 export function CompanySettingsSection() {
   return (
     <DbSettingsSection group="company">

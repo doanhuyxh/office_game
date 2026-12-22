@@ -1,4 +1,3 @@
-// Tin đánh thức: parseWake (không gọi mạng) + checkTask / checkChat / checkMeeting (kết quả tool MCP).
 import { describe, expect, test } from 'bun:test';
 import {
   actedOnTask,
@@ -65,7 +64,6 @@ describe('validator', () => {
       const legacy = parseWake(msg(good.replace('"task_code"', extra(old))), opts);
       expect(legacy.ok && legacy.value.kind).toBe('follow');
     }
-    // vẫn kiểm GUID / mã việc như tin việc
     expect(
       parseWake(
         msg(good.replace('"task_code"', extra('column_entered')).replace(`"task_id":"${T}"`, '"task_id":"x"')),
@@ -84,14 +82,12 @@ describe('validator', () => {
       columns,
     });
     expect(checkFollow(detail(), w, 'me')).toEqual({ ok: true, value: { title: 'X', code: 'TEST-45' } });
-    // việc đã xong vẫn chạy được nếu cột hoàn thành bật đánh thức
     expect(checkFollow(detail({ done: true }), w, 'me').ok).toBe(true);
     expect(checkFollow(detail({}, [{ employeeId: 'other' }]), w, 'me')).toEqual({
       ok: false,
       reason: 'agent không còn theo dõi việc này',
     });
     expect(checkFollow(detail({}, null), w, 'me').ok).toBe(false);
-    // việc đã sang cột không đánh thức (máy chủ bỏ trường false)
     expect(checkFollow(detail({ columnId: 'c-doing' }), w, 'me')).toEqual({
       ok: false,
       reason: 'việc không còn ở cột đánh thức bot theo dõi',
@@ -115,9 +111,7 @@ describe('validator', () => {
     });
     expect(checkFollow(detail([]) as any, w, 'me').ok).toBe(true);
     expect(checkFollow(detail() as any, w, 'me').ok).toBe(true);
-    // dữ liệu ngoài sai kiểu → coi như không chọn bot
     expect(checkFollow(detail('other') as any, w, 'me').ok).toBe(true);
-    // được chọn nhưng không còn theo dõi việc → vẫn bỏ
     expect(checkFollow({ ...detail(['me']), followers: [] } as any, w, 'me').ok).toBe(false);
   });
 
@@ -140,16 +134,14 @@ describe('validator', () => {
       comments: [{ id: 'c1', authorName: 'Bot Thử', byBot: true }],
       activities: [{ id: 'a1', actorName: 'Bot Thử', byBot: true }],
     };
-    // không có gì mới → tự dừng
     expect(actedOnTask(before, before, 'Bot Thử')).toBe(false);
-    // bình luận mới của người / bot khác không tính
     const others = {
       ...before,
       comments: [
         ...before.comments,
         { id: 'c2', authorName: 'Người thật', byBot: false },
         { id: 'c3', authorName: 'Bot khác', byBot: true },
-        { id: 'c4', authorName: 'Bot Thử', byBot: false }, // cùng tên nhưng không phải qua token AI
+        { id: 'c4', authorName: 'Bot Thử', byBot: false },
       ],
     };
     expect(actedOnTask(before, others, 'Bot Thử')).toBe(false);
@@ -160,7 +152,6 @@ describe('validator', () => {
         'Bot Thử',
       ),
     ).toBe(true);
-    // kéo lùi việc (lịch sử Moved) cũng tính
     expect(
       actedOnTask(
         before,
@@ -168,7 +159,6 @@ describe('validator', () => {
         'Bot Thử',
       ),
     ).toBe(true);
-    // không đọc được kết quả sau phiên / không biết tên → coi như có (vẫn bình luận chi phí)
     expect(actedOnTask(before, undefined, 'Bot Thử')).toBe(true);
     expect(actedOnTask(before, before, undefined)).toBe(true);
     expect(actedOnTask(undefined, { comments: [{ id: 'c1', authorName: 'Bot Thử', byBot: true }] }, 'Bot Thử')).toBe(
@@ -183,7 +173,6 @@ describe('validator', () => {
       byBot,
       content,
     });
-    // hash ngắn trong backtick + hash đầy đủ trong link; không lặp
     const full = '7ac93010550e4b403ce5cd2edfe3501eb78fde6e';
     expect(
       commitRefs(
@@ -191,15 +180,12 @@ describe('validator', () => {
         'Bot Thử',
       ),
     ).toEqual(['7ac9301', full]);
-    // không phải hash: đoạn UUID, số token, từ toàn chữ, hex quá ngắn / quá dài, chữ hoa, dính tên nhánh / tên file
     const noise =
       'Phiên 01a207dd-27e8-729b-96c6-dd356390e2e9 · 19025523 token · defaced · abc123 · ' +
       `${'a1'.repeat(21)} · 7AC9301 · agent/nv018/test-1a2b3c4 · anh_1a2b3c4d.png`;
     expect(commitRefs({ comments: [c('1', noise)] }, 'Bot Thử')).toEqual([]);
-    // bình luận của chính agent không tính (cùng tên nhưng không qua token AI = người thật → vẫn tính)
     expect(commitRefs({ comments: [c('1', 'Không thấy abc1234', 'Bot Thử')] }, 'Bot Thử')).toEqual([]);
     expect(commitRefs({ comments: [c('1', 'Đã push abc1234', 'Bot Thử', false)] }, 'Bot Thử')).toEqual(['abc1234']);
-    // chỉ 5 bình luận mới nhất của người khác (danh sách cũ → mới); bình luận của agent không chiếm chỗ
     const many = [
       c('0', 'cũ quá aaaaaa0'),
       ...[1, 2, 3, 4].map((i) => c(String(i), `vòng ${i}: bbbbbb${i}`)),
@@ -207,7 +193,6 @@ describe('validator', () => {
       c('6', 'mới nhất cccccc6'),
     ];
     expect(commitRefs({ comments: many }, 'Bot Thử')).toEqual(['bbbbbb1', 'bbbbbb2', 'bbbbbb3', 'bbbbbb4', 'cccccc6']);
-    // tối đa 10 hash; thiếu nội dung / thiếu việc → rỗng
     const lots = Array.from({ length: 14 }, (_, i) => `a${String(i).padStart(6, '0')}`).join(' ');
     expect(commitRefs({ comments: [c('1', lots)] }, 'Bot Thử')).toHaveLength(10);
     expect(commitRefs({ comments: [{ id: 'x', authorName: 'Dev Thử', byBot: true }] }, 'Bot Thử')).toEqual([]);
@@ -217,7 +202,6 @@ describe('validator', () => {
   test('tin đúng', () => {
     const r = parseWake(msg(good), opts);
     expect(r.ok && r.value.kind === 'task' && r.value.task_code).toBe('TEST-45');
-    // tin việc có event (assigned / returned / ready / mentioned) vẫn đi luồng việc
     const ev = parseWake(msg(good.replace('"task_code"', '"event":"returned","task_code"')), opts);
     expect(ev.ok && ev.value.kind).toBe('task');
   });
@@ -241,7 +225,7 @@ describe('validator', () => {
     expect(bad(chat({ employee_code: 'NV999' }))).toContain('không phải của agent');
     expect(bad(chat({ message_id: undefined }))).toContain('thiếu trường');
     expect(bad(chat({ conversation_id: 'office' }))).toContain('không phải GUID');
-    expect(bad(chat({ event: 'chat_mention_x' }))).toContain('thiếu trường'); // event lạ không có trường việc → bỏ
+    expect(bad(chat({ event: 'chat_mention_x' }))).toContain('thiếu trường');
   });
 
   test('meeting_turn (TEST-84): employee_code + session_id + conversation_id; checkMeeting đúng phiên + đang giữ lượt', () => {
@@ -319,7 +303,6 @@ describe('validator', () => {
     });
     expect(checkTask(d({ done: true }), w, 'me').ok).toBe(false);
     expect(checkTask(d({ projectId: 'khac' }), w, 'me').ok).toBe(false);
-    // việc trước chưa xong nhưng đã tới cột cho phép việc sau bắt đầu (ready) → chạy được; ready = false thắng done (máy chủ quyết)
     expect(checkTask(d({}, [{ code: 'TEST-41', done: false, ready: true }]), w, 'me').ok).toBe(true);
     expect(checkTask(d({}, [{ code: 'TEST-41', done: true, ready: false }]), w, 'me')).toEqual({
       ok: false,
@@ -335,7 +318,6 @@ describe('validator', () => {
     );
     expect(waiting.ok === false && waiting.reason).toBe('việc còn chờ TEST-42');
     expect(checkTask(null, w, 'me').ok).toBe(false);
-    // TEST-164: mã việc liên quan cho prompt — chỉ mã đúng dạng, không tên
     const related = checkTask(
       {
         ...d({}, [{ code: 'TEST-41', done: true }, { code: 'xấu; rm -rf', done: true }, { done: true }]),

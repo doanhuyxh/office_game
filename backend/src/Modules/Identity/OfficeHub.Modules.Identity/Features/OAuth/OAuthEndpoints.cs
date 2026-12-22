@@ -22,7 +22,6 @@ public sealed record RegisterClientRequest(
     [property: JsonPropertyName("redirect_uris")] string[]? RedirectUris,
     [property: JsonPropertyName("token_endpoint_auth_method")] string? TokenEndpointAuthMethod);
 
-/// <summary>Tham số trang đồng ý (giữ nguyên tên OAuth: snake_case trong query lẫn JSON).</summary>
 public sealed record AuthorizeParams
 {
     [FromQuery(Name = "response_type"), JsonPropertyName("response_type")] public string? ResponseType { get; init; }
@@ -40,7 +39,6 @@ public sealed record AuthorizeDecision : AuthorizeParamsBody
     [JsonPropertyName("approve")] public bool Approve { get; init; }
 }
 
-/// <summary>Body JSON của POST /authorize (cùng trường với query của GET).</summary>
 public record AuthorizeParamsBody
 {
     [JsonPropertyName("response_type")] public string? ResponseType { get; init; }
@@ -59,21 +57,14 @@ public record AuthorizeParamsBody
     };
 }
 
-/// <summary>Lỗi trang đồng ý. <c>RedirectTo</c> có giá trị = trả lỗi về ứng dụng; null = chỉ hiện cho người dùng (client / redirect sai).</summary>
 public sealed record AuthorizeErrorDto(string Error, string Message, string? RedirectTo);
 public sealed record AuthorizeInfoDto(string ClientId, string ClientName, string RedirectUri, string RedirectHost, DateTimeOffset ClientCreatedAt);
 public sealed record AuthorizeResultDto(string RedirectTo);
 public sealed record GrantDto(Guid Id, string ClientName, DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt, DateTimeOffset ExpiresAt,
     DateTimeOffset? RevokedAt, string Status,
-    // Thiết bị (TEST-290): nhãn suy từ User-Agent (UserAgents.Label) + IP + UA đầy đủ, lúc tạo và lần dùng cuối; grant cũ → null.
     string? CreatedDevice = null, string? CreatedIp = null, string? CreatedUserAgent = null,
     string? LastDevice = null, string? LastIp = null, string? LastUserAgent = null);
 
-/// <summary>
-/// OAuth 2.1 tối thiểu cho trợ lý AI (MCP Authorization): DCR (RFC 7591) → trang đồng ý (FE /oauth/authorize, cần đăng nhập web)
-/// → mã + PKCE S256 → access token ngắn hạn (dòng access_tokens, cùng định dạng ohk_ như token cá nhân) + refresh token xoay vòng.
-/// Access token đi qua đúng AccessTokenHandler + danh sách route cho phép như token cá nhân.
-/// </summary>
 internal static class OAuthEndpoints
 {
     public const string CorsPolicy = "oauth-public";
@@ -83,21 +74,16 @@ internal static class OAuthEndpoints
     {
         var g = api.MapGroup("/oauth").WithTags("OAuth");
 
-        // Ẩn danh theo chuẩn, gọi từ máy chủ / ứng dụng của bên AI → CORS mở, giới hạn theo IP.
         g.MapPost("/register", RegisterAsync).AllowAnonymous().RequireCors(CorsPolicy).RequireRateLimiting(RateLimits.OAuth);
         g.MapPost("/token", TokenAsync).AllowAnonymous().RequireCors(CorsPolicy).RequireRateLimiting(RateLimits.OAuth).DisableAntiforgery();
         g.MapPost("/revoke", RevokeTokenAsync).AllowAnonymous().RequireCors(CorsPolicy).RequireRateLimiting(RateLimits.OAuth).DisableAntiforgery();
 
-        // Trang đồng ý (FE) — cần phiên web (cookie), không CORS.
         g.MapGet("/authorize", AuthorizeInfoAsync).RequireAuthorization();
         g.MapPost("/authorize", AuthorizeAsync).RequireAuthorization();
 
-        // Ứng dụng đã kết nối của tôi.
         g.MapGet("/grants", ListGrantsAsync).RequireAuthorization();
         g.MapDelete("/grants/{id:guid}", RevokeGrantAsync).RequireAuthorization();
     }
-
-    // ---------------- Đăng ký ứng dụng (RFC 7591) ----------------
 
     private static async Task<IResult> RegisterAsync(RegisterClientRequest req, OfficeIdentityDbContext db, TimeProvider clock, CancellationToken ct)
     {
@@ -108,7 +94,6 @@ internal static class OAuthEndpoints
             return Error("invalid_redirect_uri", $"redirect_uri không hợp lệ: {bad}");
 
         var now = clock.GetUtcNow();
-        // Dọn ứng dụng đăng ký mà chưa từng được ai cho phép sau 7 ngày (DCR là ẩn danh → chống rác).
         await db.OAuthClients.Where(c => c.LastUsedAt == null && c.CreatedAt < now.AddDays(-7)).ExecuteDeleteAsync(ct);
         if (await db.OAuthClients.CountAsync(ct) >= MaxClients)
             return Error("temporarily_unavailable", "Quá nhiều ứng dụng đã đăng ký, thử lại sau", StatusCodes.Status503ServiceUnavailable);
@@ -124,7 +109,6 @@ internal static class OAuthEndpoints
         db.OAuthClients.Add(client);
         await db.SaveChangesAsync(ct);
 
-        // Chỉ hỗ trợ client công khai: dù client xin client_secret_* vẫn trả về "none" (RFC 7591 §3.2.1 cho phép server ghi đè).
         return Results.Json(new Dictionary<string, object>
         {
             ["client_id"] = client.ClientId,
@@ -137,8 +121,6 @@ internal static class OAuthEndpoints
             ["scope"] = OAuthMetadata.Scope,
         }, statusCode: StatusCodes.Status201Created);
     }
-
-    // ---------------- Trang đồng ý ----------------
 
     private sealed record Validated(OAuthClient Client, string RedirectUri);
 
@@ -207,8 +189,6 @@ internal static class OAuthEndpoints
         return TypedResults.Ok(new AuthorizeResultDto(OAuthRules.AppendQuery(ok.RedirectUri, [new("code", raw), new("state", p.State)])));
     }
 
-    // ---------------- Cấp token ----------------
-
     private static async Task<IResult> TokenAsync(HttpContext http, OfficeIdentityDbContext db, AuthCacheInvalidator cache, UserManager<AppUser> users,
         IOptions<AppSettings> app, IOptionsMonitor<AccessTokenSettings> settings, RuntimeConfig runtime, TimeProvider clock, ILogger<OAuthClient> log, CancellationToken ct)
     {
@@ -229,11 +209,10 @@ internal static class OAuthEndpoints
                 if (code is null || code.ClientId != client.Id) return Error("invalid_grant", "Mã ủy quyền không hợp lệ");
                 if (code.ConsumedAt is not null)
                 {
-                    // Mã bị dùng lại → có thể bị đánh cắp: thu hồi grant đã cấp từ mã này.
                     if (code.GrantId is { } gid)
                     {
                         await db.OAuthGrants.Where(g => g.Id == gid && g.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(g => g.RevokedAt, now), ct);
-                        await cache.InvalidateAsync([AuthCacheTags.Grant(gid)]); // ExecuteUpdate không qua SaveChanges
+                        await cache.InvalidateAsync([AuthCacheTags.Grant(gid)]);
                     }
                     log.LogWarning("OAuth: mã ủy quyền bị dùng lại (client {ClientId}) → thu hồi grant", client.ClientId);
                     return Error("invalid_grant", "Mã ủy quyền đã được dùng");
@@ -256,7 +235,6 @@ internal static class OAuthEndpoints
                     LastUsedAt = now,
                     RefreshHash = AccessTokens.Hash(refresh),
                     RefreshExpiresAt = OAuthRules.NextRefreshExpiry(now, now),
-                    // Thiết bị bấm "Cho phép"; mã cũ (trước TEST-290) không có → IP + UA của chính lần gọi /token.
                     CreatedIp = code.Ip ?? http.Connection.RemoteIpAddress?.ToString(),
                     CreatedUserAgent = code.Ip is null && code.UserAgent is null ? UserAgents.Original(http.Request.Headers.UserAgent) : code.UserAgent,
                 };
@@ -277,7 +255,7 @@ internal static class OAuthEndpoints
                     var reused = await db.OAuthGrants.FirstOrDefaultAsync(g => g.PreviousRefreshHash == hash, ct);
                     if (reused is { RevokedAt: null })
                     {
-                        reused.RevokedAt = now; // refresh token cũ bị dùng lại → bị lộ: chặn cả grant
+                        reused.RevokedAt = now;
                         await db.SaveChangesAsync(ct);
                         log.LogWarning("OAuth: refresh token cũ bị dùng lại (grant {Grant}) → thu hồi", reused.Id);
                     }
@@ -343,7 +321,6 @@ internal static class OAuthEndpoints
         return null;
     }
 
-    /// <summary>RFC 7009: luôn 200 kể cả token không tồn tại.</summary>
     private static async Task<IResult> RevokeTokenAsync(HttpContext http, OfficeIdentityDbContext db, AuthCacheInvalidator cache, TimeProvider clock,
         CancellationToken ct)
     {
@@ -358,12 +335,9 @@ internal static class OAuthEndpoints
                 .ExecuteUpdateAsync(s => s.SetProperty(g => g.RevokedAt, now), ct);
         await db.AccessTokens.Where(t => t.TokenHash == hash && t.GrantId != null && t.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
-        // ExecuteUpdate không qua SaveChanges; grant tìm theo refresh token (chưa biết id) → xoá cache mọi token AI (hiếm gọi).
         await cache.InvalidateAsync([AuthCacheTags.Tokens]);
         return Results.Ok();
     }
-
-    // ---------------- Ứng dụng đã kết nối ----------------
 
     private static async Task<Ok<List<GrantDto>>> ListGrantsAsync(ClaimsPrincipal user, OfficeIdentityDbContext db, TimeProvider clock, CancellationToken ct)
     {

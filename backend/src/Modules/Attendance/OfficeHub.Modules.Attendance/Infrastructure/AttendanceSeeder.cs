@@ -6,7 +6,6 @@ using OfficeHub.Modules.Attendance.Domain;
 
 namespace OfficeHub.Modules.Attendance.Infrastructure;
 
-/// <summary>Migration + dữ liệu mặc định lần đầu: ca hành chính, ca linh hoạt, lịch công ty thứ 2–6.</summary>
 internal sealed class AttendanceSeeder(IServiceProvider sp, IConfiguration config, TimeProvider clock) : IHostedService
 {
     public async Task StartAsync(CancellationToken ct)

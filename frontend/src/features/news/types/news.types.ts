@@ -12,11 +12,8 @@ export interface IPost {
   targets: IAudienceTarget[]; commentsDisabled: boolean; pinned: boolean; createdAt: string; editedAt: string | null;
   hidden: boolean; hiddenReason: string | null; media: IMedia[]; reactionCount: number; reactions: Partial<Record<ReactionType, number>>;
   myReaction: ReactionType | null; commentCount: number; emailSent: boolean; canEdit: boolean; canDelete: boolean; canHide: boolean;
-  /** Giờ hẹn đăng (bài chưa đăng — chỉ tác giả thấy). */
   publishAt?: string | null;
-  /** Số người đã xem — chỉ tác giả / HR (người khác null). */
   viewCount?: number | null;
-  /** Bài gốc được chia sẻ; sharedPost null = người xem không xem được bài gốc / bài gốc đã xoá. */
   sharedPostId?: string | null;
   sharedPost?: IPost | null;
 }
@@ -43,11 +40,9 @@ export interface IPostRequest {
 }
 export interface IEditPostRequest {
   contentHtml: string; audience: PostAudience; targets: ITargetRequest[]; uploadIds: string[]; removeMediaIds: string[]; commentsDisabled: boolean;
-  /** Chỉ với bài đang hẹn giờ: đổi giờ hẹn / đăng ngay. */
   publishAt?: string | null; publishNow?: boolean;
 }
 
 export interface IUploadTicket { id: string; url: string; contentType: string; kind: MediaKind; expiresAt: string }
-/** Người tìm được (gợi ý @nhắc, chọn phạm vi): title = chức danh / chức vụ, phân biệt người trùng tên (TEST-71). */
 export interface IPerson { userId: string; fullName: string; code: string; departmentName: string | null; title: string | null; avatarUrl: string | null; isBot: boolean }
 export interface IDepartment { id: string; name: string; parentId: string | null }

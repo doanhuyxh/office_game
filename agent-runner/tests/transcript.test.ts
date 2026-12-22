@@ -1,5 +1,3 @@
-// TEST-144: transcript phiên agent lên cloud — che bí mật giữ JSON hợp lệ, gửi / thay, lỗi theo mã, khôi phục lười đúng một phiên.
-// Máy chủ giả: Bun.serve lưu một bản / (key) như Api.
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -64,7 +62,6 @@ beforeEach(() => {
 });
 const locate = (dir: string, sessionId: string) => join(claudeProjectDir(home, dir), `${sessionId}.jsonl`);
 const reporter = () => new TranscriptReporter(`http://localhost:${server.port}/mcp`, TOKEN, 'NV120', store, locate);
-/** Phiên vừa chạy: transcript ở HOME/.claude/projects/<cwd>, dòng task_sessions + hàng chờ. */
 const session = (key: string, sid: string, lines: object[], kind = 'task') => {
   const dir = claudeProjectDir(home, realpathSync(cwd));
   mkdirSync(dir, { recursive: true });
@@ -99,7 +96,7 @@ describe('che bí mật', () => {
     expect(a.message.content[0].content).not.toContain('abc123');
     expect(b.text).not.toContain(TOKEN);
     expect(b.text).toContain('Bearer ***');
-    expect(b.token).toBe('sk-thật'); // tên khoá JSON không phải nội dung "token=…" — chỉ che chuỗi có mẫu bí mật
+    expect(b.token).toBe('sk-thật');
     expect(lines[2]).toBe('không phải json password=***');
   });
 });
@@ -122,16 +119,14 @@ describe('gửi', () => {
         .trim()
         .split('\n')
         .map((l) => JSON.parse(l).type),
-    ).toEqual(['user', 'assistant']); // vẫn đọc được để --resume
+    ).toEqual(['user', 'assistant']);
     expect(store.session('T1')).toMatchObject({
       transcript_pending: 0,
       transcript_sha: sha256Hex(Buffer.from(p.contentBase64, 'base64')),
     });
-    // Đánh dấu lại nhưng file không đổi → không gửi
     store.markTranscript('T1', 'task', null);
     expect(await r.flush()).toBe(0);
     expect(posts.length).toBe(1);
-    // Phiên nối tiếp ghi thêm → gửi bản mới (máy chủ thay)
     session('T1', 's-1', [
       { type: 'user', text: 'a' },
       { type: 'assistant', text: 'b' },
@@ -151,7 +146,7 @@ describe('gửi', () => {
     mode = '404';
     const r = reporter();
     expect(await r.flush()).toBe(0);
-    expect(store.session('T2')!.transcript_pending).toBe(1); // thử lại ở nhịp sau
+    expect(store.session('T2')!.transcript_pending).toBe(1);
     mode = '400';
     expect(await r.flush()).toBe(0);
     expect(store.session('T2')).toMatchObject({ transcript_pending: 0, transcript_error: 'OfficeHub từ chối (400)' });
@@ -178,20 +173,16 @@ describe('khôi phục lười', () => {
       'meeting',
     );
     await reporter().flush();
-    // "Máy mới": HOME khác, chưa có transcript
     home = join(root, `home-new${n}`);
     expect(transcriptFile(locate, cwd, 's-4')).toBeUndefined();
     expect(await reporter().restore('T4', cwd)).toBe('s-4');
     const f = transcriptFile(locate, cwd, 's-4')!;
     expect(readFileSync(f, 'utf8')).toContain('đang dở');
-    // Chưa có trên cloud
     expect(await reporter().restore('KHÔNG-CÓ', cwd)).toBeUndefined();
-    // Quá ngưỡng nối phiên → không tải (phiên mới rẻ hơn)
     saved.get('T4').updatedAt = new Date(Date.now() - 11 * 60_000).toISOString();
     rmSync(f);
     expect(await reporter().restore('T4', cwd)).toBeUndefined();
     expect(existsSync(f)).toBe(false);
-    // Lệch sha256 → bỏ
     saved.get('T4').updatedAt = new Date().toISOString();
     saved.get('T4').sha256 = '0'.repeat(64);
     expect(await reporter().restore('T4', cwd)).toBeUndefined();

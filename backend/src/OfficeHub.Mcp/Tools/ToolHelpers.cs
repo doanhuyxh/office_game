@@ -11,10 +11,6 @@ internal static class ToolHelpers
 
     public static string Out(object value) => System.Text.Json.JsonSerializer.Serialize(value, OfficeHubApi.Json);
 
-    /// <summary>
-    /// Bỏ mọi thuộc tính có giá trị null (đệ quy, cả trong mảng) — kết quả tool vào context của model ở mọi lượt sau, trường null chỉ tốn token
-    /// (TEST-143). Phần tử null trong mảng giữ nguyên. Trả lại chính node đã sửa.
-    /// </summary>
     public static JsonNode? Compact(JsonNode? node)
     {
         switch (node)
@@ -30,7 +26,6 @@ internal static class ToolHelpers
         return node;
     }
 
-    /// <summary>Giữ <paramref name="limit"/> phần tử CUỐI (mới nhất) của mảng; trả tổng ban đầu. limit &lt; 0 → giữ hết.</summary>
     public static int KeepLast(JsonArray? array, int limit)
     {
         if (array is null) return 0;
@@ -40,7 +35,6 @@ internal static class ToolHelpers
         return total;
     }
 
-    /// <summary>"yyyy-MM-dd" → giữ nguyên chuỗi chuẩn hoá; sai định dạng → lỗi tiếng Việt.</summary>
     public static string Date(string? value, string label)
     {
         if (DateOnly.TryParseExact(value?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
@@ -58,7 +52,6 @@ internal static class ToolHelpers
 
     public static string Q(string value) => Uri.EscapeDataString(value);
 
-    /// <summary>Id nhân viên từ id, mã, email hoặc họ tên (tìm qua danh bạ — <see cref="MeetingTools.ResolveEmployeeAsync"/>).</summary>
     public static async Task<Guid> EmployeeIdAsync(OfficeHubApi api, string? employee, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(employee)) throw new McpException("Thiếu nhân viên (mã, email, họ tên hoặc id)");
@@ -66,7 +59,6 @@ internal static class ToolHelpers
         return Guid.TryParse(key, out var id) ? id : await MeetingTools.ResolveEmployeeAsync(api, key, ct);
     }
 
-    /// <summary>So khớp không phân biệt hoa thường với danh sách giá trị enum của Api.</summary>
     public static string Pick(string? value, string label, params string[] allowed) =>
         allowed.FirstOrDefault(a => string.Equals(a, value?.Trim(), StringComparison.OrdinalIgnoreCase))
         ?? throw new McpException($"{label} phải là một trong: {string.Join(" / ", allowed)}");

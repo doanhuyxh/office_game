@@ -2,7 +2,6 @@ using OfficeHub.Modules.Sales.Domain;
 
 namespace OfficeHub.Modules.Sales.Tests;
 
-/// <summary>TEST-324: gộp khách trùng — điều kiện, lấy thông tin còn trống, nguồn lần đầu, chuỗi gộp.</summary>
 public class CustomerMergeRulesTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
@@ -30,7 +29,7 @@ public class CustomerMergeRulesTests
         src.Address = "HN";
         var dst = C(2, "+84902222222");
         var taken = CustomerMergeRules.FillBlanks(src, dst);
-        Assert.Equal("+84902222222", dst.Phone); // giữ SĐT của khách giữ lại
+        Assert.Equal("+84902222222", dst.Phone);
         Assert.Equal("a@x.vn", dst.Email);
         Assert.Equal("0101", dst.TaxCode);
         Assert.Equal("HN", dst.Address);
@@ -44,8 +43,8 @@ public class CustomerMergeRulesTests
         var dst = C(2, attr: "{\"channel\":\"Other\"}");
         Assert.Equal(src.Attribution, CustomerMergeRules.FirstAttribution(src, T0, dst, T0.AddDays(1)));
         Assert.Equal(dst.Attribution, CustomerMergeRules.FirstAttribution(src, T0.AddDays(1), dst, T0));
-        Assert.Equal(dst.Attribution, CustomerMergeRules.FirstAttribution(C(3), T0.AddDays(-5), dst, T0)); // khách bị gộp không có nguồn
-        Assert.Equal(src.Attribution, CustomerMergeRules.FirstAttribution(src, T0.AddDays(5), C(4), T0)); // khách giữ lại chưa có nguồn
+        Assert.Equal(dst.Attribution, CustomerMergeRules.FirstAttribution(C(3), T0.AddDays(-5), dst, T0));
+        Assert.Equal(src.Attribution, CustomerMergeRules.FirstAttribution(src, T0.AddDays(5), C(4), T0));
     }
 
     [Fact]
@@ -54,7 +53,7 @@ public class CustomerMergeRulesTests
         Guid a = Guid.NewGuid(), b = Guid.NewGuid(), c = Guid.NewGuid();
         Assert.Equal(c, CustomerMergeRules.Resolve(a, new Dictionary<Guid, Guid?> { [a] = b, [b] = c }));
         Assert.Equal(a, CustomerMergeRules.Resolve(a, new Dictionary<Guid, Guid?>()));
-        var cycle = CustomerMergeRules.Resolve(a, new Dictionary<Guid, Guid?> { [a] = b, [b] = a }); // dữ liệu hỏng không treo
+        var cycle = CustomerMergeRules.Resolve(a, new Dictionary<Guid, Guid?> { [a] = b, [b] = a });
         Assert.True(cycle == a || cycle == b);
     }
 

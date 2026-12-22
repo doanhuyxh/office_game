@@ -13,10 +13,8 @@ import { useDeletePosition, useMyFinanceAccess, usePositions, useSavePosition } 
 import { FINANCE_PERMISSION as FP, type IPosition } from '../../types/employee.types';
 import { GuideDialog, type GuideTarget } from '../guide-dialog';
 
-/** Cấp Chuyên viên (PositionLadder.SpecialistLevel ở back-end). */
 const SPECIALIST_LEVEL = 6;
 
-/** Quyền tài chính: Ghi sổ / Duyệt chi / Quản trị đều bao hàm Xem (khớp `FinancePermissions.Normalize` ở back-end). */
 const FINANCE_OPTIONS = [
   { bit: FP.view, label: 'Xem tài chính', hint: 'Số dư, sổ thu chi, công nợ, hợp đồng bán, lãi / lỗ' },
   { bit: FP.record, label: 'Ghi sổ', hint: 'Ghi thu / chi, ghi nhận đợt thu, chi theo đề nghị đã duyệt (kế toán)' },
@@ -48,17 +46,14 @@ export function PositionsPanel({ canEdit }: { canEdit: boolean }) {
     setManageColumns(editing?.manageTaskColumns ?? false);
     setNewsViaAi(editing?.postNewsViaAi ?? false);
     setFinance(editing?.financePermissions ?? 0);
-    /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [editing]);
   const errors = fieldErrors(save.error);
-  /** Chỉ chức vụ cấp 1–6 (Chuyên viên trở lên) được tự ban hành tài liệu — back-end kiểm tra lại. */
   const canSelf = Number(level) >= 1 && Number(level) <= SPECIALIST_LEVEL;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     save.mutate({ id: editing?.id, body: { name, level: Number(level) || 0, sortOrder: editing?.sortOrder ?? 0, selfPublishDocuments: selfPublish && canSelf,
       manageTaskColumns: manageColumns, postNewsViaAi: newsViaAi,
-      // Không có quyền quản trị tài chính thì không gửi trường này → back-end giữ nguyên giá trị cũ.
       ...(canManageFinance ? { financePermissions: normalizeFinance(finance) } : {}) } }, {
       onSuccess: () => { toast.success('Đã lưu chức vụ'); setEditing(undefined); },
       onError: (err) => !Object.keys(fieldErrors(err)).length && toast.error(errorMessage(err)),

@@ -7,11 +7,6 @@ using OfficeHub.Modules.Organization.Contracts;
 
 namespace OfficeHub.Modules.Meetings.Infrastructure;
 
-/// <summary>
-/// Giữ lượt nói của phiên họp agent (TEST-75): mọi lần đổi lượt chạy trong giao dịch có khoá theo phòng (cùng khoá với lúc mở họp), quy tắc ở
-/// <see cref="AgentMeetingTurnRules"/>. Sau khi ghi: đánh thức đúng bot vừa nhận lượt (Telegram <c>meeting_turn</c> + webhook <c>meeting.turn</c>),
-/// phiên vừa kết thúc → tin hệ thống trong kênh phòng. Chat gọi qua <see cref="IAgentMeetingTurns"/>.
-/// </summary>
 internal sealed class AgentMeetingTurnService(MeetingsDbContext db, IMeetingRoomChannel channel, IEmployeeDirectory dir, ITelegramWakeup telegram,
     IWebhookPublisher webhooks, MeetingRooms rooms, TimeProvider clock, ILogger<AgentMeetingTurnService> log) : IAgentMeetingTurns
 {
@@ -22,7 +17,6 @@ internal sealed class AgentMeetingTurnService(MeetingsDbContext db, IMeetingRoom
         if (m is null) return null;
         if (AgentMeetingRules.LimitReached(m, clock.GetUtcNow()) is not null)
         {
-            // Quá trần mà job chưa kịp đóng → đóng luôn, phòng chat lại như thường
             await SweepAsync(m.Id, ct);
             return null;
         }
@@ -40,16 +34,11 @@ internal sealed class AgentMeetingTurnService(MeetingsDbContext db, IMeetingRoom
         {
             var mentioned = mentionedUserIds.Select(u => m.Bots.FirstOrDefault(b => b.UserId == u)?.EmployeeId).OfType<Guid>().ToList();
             var sender = m.Bots.FirstOrDefault(b => b.UserId == senderUserId);
-            // Bot giữ lượt gửi hai tin sát nhau: tin sau lọt cổng trước khi tin đầu đổi lượt → không tính thêm (Spoke tự bỏ qua khi không giữ lượt)
             return sender is null ? AgentMeetingTurnRules.HumanSpoke(m, mentioned, now) : AgentMeetingTurnRules.Spoke(m, sender.EmployeeId, mentioned, now);
         }, ct);
         return m is not null && change.Next is { } next ? [m.Bots.First(b => b.EmployeeId == next).UserId] : [];
     }
 
-    /// <summary>
-    /// Đổi lượt phiên <paramref name="sessionId"/> dưới khoá theo phòng: nạp lại phiên (đang họp), áp <paramref name="apply"/>, lưu, rồi đánh thức /
-    /// báo kết thúc. Phiên không tồn tại / đã kết thúc → (null, None).
-    /// </summary>
     public async Task<(AgentMeeting? Meeting, TurnChange Change)> ApplyAsync(Guid sessionId, Func<AgentMeeting, DateTimeOffset, TurnChange> apply,
         CancellationToken ct)
     {
@@ -63,7 +52,7 @@ internal sealed class AgentMeetingTurnService(MeetingsDbContext db, IMeetingRoom
             await LockRoomAsync(db, roomId, ct);
             m = await db.AgentMeetings.Include(x => x.Bots).FirstOrDefaultAsync(x => x.Id == sessionId, ct);
             if (m is null || m.Status != AgentMeetingStatus.Active) return (m, TurnChange.None);
-            if (db.Entry(m).State == EntityState.Unchanged) await db.Entry(m).ReloadAsync(ct); // đã nạp trước khoá trong cùng context → lấy bản mới
+            if (db.Entry(m).State == EntityState.Unchanged) await db.Entry(m).ReloadAsync(ct);
             change = apply(m, clock.GetUtcNow());
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
@@ -72,7 +61,6 @@ internal sealed class AgentMeetingTurnService(MeetingsDbContext db, IMeetingRoom
         return (m, change);
     }
 
-    /// <summary>Job nền: phiên quá trần → kết thúc; bot giữ lượt quá giờ chờ → coi như bỏ lượt.</summary>
     public Task<(AgentMeeting? Meeting, TurnChange Change)> SweepAsync(Guid sessionId, CancellationToken ct) =>
         ApplyAsync(sessionId, (m, now) =>
         {
@@ -80,17 +68,14 @@ internal sealed class AgentMeetingTurnService(MeetingsDbContext db, IMeetingRoom
             return AgentMeetingTurnRules.TimedOut(m, now) ? AgentMeetingTurnRules.Passed(m, m.CurrentSpeakerEmployeeId!.Value, now) : TurnChange.None;
         }, ct);
 
-    /// <summary>Phiên vừa mở (đã lưu, lượt đầu thuộc bot chủ trì): cho bot dự họp + người mở vào kênh phòng, tin hệ thống báo mở họp, rồi đánh thức bot chủ trì.</summary>
     public async Task OpenedAsync(AgentMeeting m, CancellationToken ct)
     {
-        // Người mở cũng vào kênh phòng (TEST-83): mở từ trang Phòng họp mà chưa từng đi vào phòng ở 3D vẫn theo dõi / nhắn xen trên trang Tin nhắn
         try { await channel.EnsureMembersAsync(m.RoomId, m.Bots.Select(b => b.UserId).Append(m.OpenedByUserId).ToList(), ct); }
         catch (Exception ex) when (!ct.IsCancellationRequested) { log.LogError(ex, "Không thêm được bot dự họp vào kênh phòng {Room}", m.RoomId); }
         await channel.PostSystemAsync(m.RoomId, AgentMeetingTurnRules.OpenNotice(m), ct);
         await WakeAsync(m, m.ChairEmployeeId, ct);
     }
 
-    /// <summary>Tin hệ thống báo kết thúc trong kênh phòng (người dừng, job, phiên quá hạn bị đóng khi mở phiên mới).</summary>
     public Task AnnounceEndAsync(AgentMeeting m, CancellationToken ct) => channel.PostSystemAsync(m.RoomId, AgentMeetingTurnRules.EndNotice(m), ct);
 
     private async Task AfterAsync(AgentMeeting m, TurnChange change, CancellationToken ct)
@@ -99,7 +84,6 @@ internal sealed class AgentMeetingTurnService(MeetingsDbContext db, IMeetingRoom
         if (change.Ended is not null) await AnnounceEndAsync(m, ct);
     }
 
-    /// <summary>Đánh thức đúng bot vừa nhận lượt: Telegram (chỉ tài khoản bot, lọc trong TelegramWakeup) + webhook cá nhân. Lỗi chỉ ghi log.</summary>
     private async Task WakeAsync(AgentMeeting m, Guid employeeId, CancellationToken ct)
     {
         try
@@ -123,7 +107,6 @@ internal sealed class AgentMeetingTurnService(MeetingsDbContext db, IMeetingRoom
         }
     }
 
-    /// <summary>Khoá theo phòng trong giao dịch hiện tại — dùng chung với lúc mở họp (một phiên đang họp mỗi phòng).</summary>
     public static Task LockRoomAsync(MeetingsDbContext db, string roomId, CancellationToken ct) =>
         db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({"meetings:agent:" + roomId}))", ct);
 }

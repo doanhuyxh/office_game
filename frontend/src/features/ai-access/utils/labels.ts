@@ -7,7 +7,6 @@ export const TOKEN_STATUS: Record<AccessTokenStatus, { label: string; tone: Stat
   Revoked: { label: 'Đã thu hồi', tone: 'danger' },
 };
 
-/** Khớp AccessTokenEndpoints.AllowedLifetimes ở back-end. */
 export const LIFETIMES = [
   { value: '30', label: '30 ngày' },
   { value: '90', label: '90 ngày' },
@@ -15,7 +14,6 @@ export const LIFETIMES = [
   { value: '365', label: '1 năm' },
 ];
 
-/** Địa chỉ máy chủ MCP: cùng domain với web (container web chuyển /mcp → OfficeHub.Mcp). */
 export const mcpUrl = () => `${window.location.origin}/mcp`;
 
 export type ConnectMode = 'oauth' | 'token';
@@ -23,7 +21,6 @@ export type ConnectMode = 'oauth' | 'token';
 export interface ClientGuide {
   id: string;
   label: string;
-  /** Không có = client không hỗ trợ cách đó. */
   oauth?: { steps: string; where: string; snippet?: (url: string) => string };
   token?: { steps: string; where: string; snippet: (url: string, token: string) => string };
 }
@@ -31,10 +28,6 @@ export interface ClientGuide {
 const TOKEN_PLACEHOLDER = '<TOKEN>';
 export const tokenOrPlaceholder = (t: string | null) => t ?? TOKEN_PLACEHOLDER;
 
-/**
- * Hướng dẫn từng ứng dụng. "Đăng nhập" (OAuth) = ứng dụng mở trang OfficeHub để bạn bấm Cho phép, không cần chép token;
- * "Token" = dán token tạo ở trang này (cho ứng dụng / môi trường không mở được trình duyệt).
- */
 export const CLIENT_GUIDES: ClientGuide[] = [
   {
     id: 'claude',
@@ -106,7 +99,6 @@ export const CLIENT_GUIDES: ClientGuide[] = [
   },
 ];
 
-/** Gợi ý câu hỏi để nhân viên thử ngay sau khi kết nối. */
 export const EXAMPLE_PROMPTS = [
   'Tháng này tôi đi muộn mấy lần, tổng bao nhiêu phút?',
   'Tôi còn bao nhiêu ngày phép? Xin nghỉ chiều thứ Sáu tuần này.',
@@ -115,7 +107,6 @@ export const EXAMPLE_PROMPTS = [
   'Hôm qua tôi quên chấm công ra lúc 18:05, gửi giải trình giúp tôi.',
 ];
 
-/** Nhãn tool MCP cho nhật ký (khớp tên tool trong OfficeHub.Mcp/Tools). */
 export const TOOL_LABEL: Record<string, string> = {
   get_my_profile: 'Xem thông tin của tôi',
   list_notifications: 'Xem thông báo',
@@ -149,7 +140,6 @@ export const TOOL_LABEL: Record<string, string> = {
   cancel_my_request: 'Huỷ đơn',
 };
 
-/** Tool ghi dữ liệu — tô đậm trong nhật ký. */
 export const WRITE_TOOLS = new Set([
   'check_in_out', 'submit_attendance_correction', 'register_overtime', 'submit_leave_request',
   'approve_request', 'reject_request', 'cancel_my_request', 'mark_notifications_read',

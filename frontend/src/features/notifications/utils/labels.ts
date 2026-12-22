@@ -2,7 +2,6 @@ import type { LucideIcon } from 'lucide-react';
 import { AlarmClock, BookOpenCheck, Bot, Boxes, ClipboardCheck, Laptop, Undo2, AtSign, Ban, Bell, MessageCircle, Megaphone, BadgeCheck, UserRoundCog, CalendarClock, CalendarX, CheckCircle2, FileClock, FileInput, FilePen, FileSignature, FolderKanban, Inbox, ShieldAlert, UserCheck, UserPen, UserX, Wallet, XCircle } from 'lucide-react';
 import { formatDate } from '@/utils/date';
 
-/** Icon + màu (token theme) theo loại thông báo; `label` = nhãn loại hiện trên dòng thông báo (loại cần giải thích thêm). */
 export const CATEGORY: Record<string, { icon: LucideIcon; className: string; label?: string }> = {
   approval_requested: { icon: Inbox, className: 'text-primary' },
   approval_approved: { icon: CheckCircle2, className: 'text-success' },
@@ -39,7 +38,6 @@ export const CATEGORY: Record<string, { icon: LucideIcon; className: string; lab
 };
 export const FALLBACK: { icon: LucideIcon; className: string; label?: string } = { icon: Bell, className: 'text-muted-foreground' };
 
-/** "vừa xong" / "5 phút trước" / "3 giờ trước" / "2 ngày trước" / dd/MM/yyyy */
 export function timeAgo(iso: string, now = Date.now()) {
   const s = Math.max(0, Math.floor((now - Date.parse(iso)) / 1000));
   if (s < 60) return 'vừa xong';

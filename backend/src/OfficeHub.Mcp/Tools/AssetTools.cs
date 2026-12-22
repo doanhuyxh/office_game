@@ -6,10 +6,6 @@ using static OfficeHub.Mcp.Tools.ToolHelpers;
 
 namespace OfficeHub.Mcp.Tools;
 
-/// <summary>
-/// Tài sản công ty — CHỈ ĐỌC. Api tự kiểm quyền (nhân viên: của mình; quản lý: cấp dưới; HR: mọi người). Cấp phát / thu hồi / rà soát chỉ làm trên web.
-/// Không có mật khẩu tài khoản trong hệ thống.
-/// </summary>
 [McpServerToolType]
 public sealed class AssetTools
 {

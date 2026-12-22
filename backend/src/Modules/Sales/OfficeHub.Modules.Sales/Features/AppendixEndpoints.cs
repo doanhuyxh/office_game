@@ -17,10 +17,6 @@ public sealed record CreateAppendix(string Code, string Title, DateOnly SignedOn
     Guid? ChangeRequestId = null, string? Note = null);
 public sealed record CancelAppendix(string? Reason);
 
-/// <summary>
-/// Phụ lục hợp đồng bán (giai đoạn 2b-2): tăng / giảm giá trị, kèm đợt thu mới, lập từ yêu cầu thay đổi (CR) đã được khách đồng ý của dự án sở hữu hợp đồng.
-/// Quyền như sửa hợp đồng (người phụ trách / quản lý của họ / Quản trị tài chính — không theo vai trò HR). Giá trị hợp đồng luôn là giá trị hiện tại → lãi / lỗ dự án tự gồm phụ lục.
-/// </summary>
 internal static class AppendixEndpoints
 {
     public static void Map(RouteGroupBuilder g)
@@ -29,7 +25,6 @@ internal static class AppendixEndpoints
         g.MapPost("/appendices/{id:guid}/cancel", CancelAsync);
     }
 
-    /// <summary>CR đã được khách đồng ý, có tính tiền, chưa có phụ lục còn hiệu lực — để chọn khi lập phụ lục.</summary>
     internal static async Task<List<ChangeRequestRef>> PendingChangeRequestsAsync(Guid contractId, SalesDbContext db, IProjectDirectory projects, CancellationToken ct)
     {
         var all = await projects.ChangeRequestsForContractAsync(contractId, ct);
@@ -85,7 +80,6 @@ internal static class AppendixEndpoints
         return TypedResults.Created($"/api/sales/appendices/{a.Id}", a.Id);
     }
 
-    /// <summary>Huỷ phụ lục: các đợt của nó chưa có tiền thu → huỷ các đợt + trừ lại giá trị. Giá trị mới vẫn phải ≥ các đợt còn lại.</summary>
     private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> CancelAsync(Guid id, CancelAppendix r, ClaimsPrincipal user,
         SalesDbContext db, SalesAccess access, CollectedCalculator calc, CancellationToken ct)
     {

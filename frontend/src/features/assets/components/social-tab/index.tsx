@@ -4,11 +4,6 @@ import { FacebookAccountsPanel } from '../facebook-accounts-panel';
 import { UnsupportedPlatformPanel } from '../unsupported-platform-panel';
 import { YouTubeChannelsPanel } from '../youtube-channels-panel';
 
-/**
- * Tab MXH (HR) — mỗi nền tảng một sub-tab (`SOCIAL_PLATFORMS`, TEST-207), nhớ trên URL `?tab=social&platform=<key>` (thiếu → Facebook BM).
- * Facebook BM: tài khoản, token, bàn giao. YouTube (TEST-297): kênh + số liệu, bấm dòng mở trang kênh. Zalo OA / TikTok: "Chưa hỗ trợ".
- * Thêm nền tảng: thay panel "Chưa hỗ trợ" của nó bằng panel thật ở đây. `creating` = nền tảng đang mở hộp thoại thêm (nút ở thanh tab).
- */
 export function SocialTab({ platform, onPlatformChange, creating, onCreatedClose }: {
   platform: SocialPlatformKey; onPlatformChange: (p: SocialPlatformKey) => void; creating: SocialPlatformKey | null; onCreatedClose: () => void;
 }) {

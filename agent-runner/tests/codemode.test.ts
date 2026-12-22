@@ -1,4 +1,3 @@
-// MCP Code Mode cho phiên chat / họp (TEST-273): runner.mcp_codemode, URL MCP có codemode=1, đoạn prompt Code Mode, doctor kiểm máy chủ.
 import { describe, expect, test } from 'bun:test';
 import { codeModeFor, ConfigError, parseConfig } from '../src/config';
 import { checkCodeMode } from '../src/doctor/agent';
@@ -63,7 +62,7 @@ describe('mcpConfig + prompt', () => {
     expect(chat).toContain('officehub.read_chat({');
     expect(chat).toContain('mark_chat_read');
     expect(chat).toContain('KHÔNG đặt trong execute');
-    expect(chat).toContain('send_chat_message office'); // bước trả lời vẫn là tool gọi trực tiếp
+    expect(chat).toContain('send_chat_message office');
     const meeting = meetingPrompt('NV120', 'sess-1', false, true);
     expect(meeting).toContain('CODE MODE');
     expect(meeting).toContain('get_my_meeting, get_my_role, read_chat');
@@ -106,7 +105,7 @@ describe('doctor: máy chủ có Code Mode không', () => {
     expect(report.findings[0]!.level).toBe('warn');
     expect(report.findings[0]!.text).toContain('tạm tắt Code Mode cho phiên chat');
     expect(config.mcpCodeMode).toEqual(['meeting']);
-    expect(ref).toBe(config.mcpCodeMode); // sửa tại chỗ — nơi đang giữ mảng cũng thấy
+    expect(ref).toBe(config.mcpCodeMode);
     expect(codeModeFor(config, 'chat')).toBe(false);
   });
 });

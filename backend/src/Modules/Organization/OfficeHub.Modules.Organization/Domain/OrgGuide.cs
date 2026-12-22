@@ -1,12 +1,10 @@
 namespace OfficeHub.Modules.Organization.Domain;
 
-/// <summary>Mô tả + hướng dẫn của phòng ban / chức vụ (cho nhân viên và trợ lý AI). Hàm thuần — test ở tests/OfficeHub.Modules.Organization.Tests.</summary>
 public static class OrgGuide
 {
     public const int DescriptionMax = 2_000;
     public const int GuideMax = 40_000;
 
-    /// <summary>Khung gợi ý khi soạn hướng dẫn phòng ban.</summary>
     public const string DepartmentTemplate = """
         ## Trách nhiệm chính
         - 
@@ -21,7 +19,6 @@ public static class OrgGuide
         - 
         """;
 
-    /// <summary>Khung gợi ý khi soạn hướng dẫn chức vụ (cấp bậc).</summary>
     public const string PositionTemplate = """
         ## Trách nhiệm
         - 
@@ -36,12 +33,8 @@ public static class OrgGuide
         - 
         """;
 
-    /// <summary>Chuẩn hoá: trim, rỗng → null, đổi xuống dòng CRLF → LF.</summary>
     public static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Replace("\r\n", "\n").Trim();
 
-    /// <summary>
-    /// Chuỗi phòng ban từ phòng của nhân viên lên tới gốc (phòng mình trước). Dừng khi gặp vòng lặp / cha không tồn tại.
-    /// </summary>
     public static List<T> Chain<T>(IReadOnlyDictionary<Guid, T> byId, Guid? start, Func<T, Guid?> parentOf)
     {
         var chain = new List<T>();

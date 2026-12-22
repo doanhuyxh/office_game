@@ -1,4 +1,3 @@
-// Cầu nối MCP stdio → HTTP (lệnh `mcp-bridge`, TEST-201): token lấy từ biến môi trường, không vào tham số / file.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { BRIDGE_COMMAND, bridgeCommand, bridgeMessages, runMcpBridge } from '../src/hub/mcp-bridge';

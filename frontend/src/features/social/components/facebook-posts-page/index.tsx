@@ -13,11 +13,6 @@ import { FacebookPostCard } from '../facebook-post-card';
 import { FacebookPageList } from '../facebook-page-list';
 import { FacebookPostComposer } from '../facebook-post-composer';
 
-/**
- * Trang Facebook (`/social/facebook`, TEST-207 — `/social` cũ chuyển hướng tới đây). Đăng bài lên Fanpage Facebook (qua Business Manager của công ty). HR: mọi trang; nhân viên: trang của BM đang được bàn giao.
- * Trái: soạn bài; phải: bài đã gửi + kết quả từng trang (tự làm mới khi đang đăng).
- * TEST-214: bài xoá khỏi danh sách; HR / Quản trị viên xem lại ở bộ lọc "Đã xoá (N)".
- */
 export function FacebookPostsPage() {
   const me = useMe();
   const isHr = !!me.data?.roles.some((r) => r === 'admin' || r === 'hr');

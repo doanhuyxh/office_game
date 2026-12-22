@@ -8,7 +8,6 @@ const TELEGRAM_FIELDS: ISettingsField[] = [
   { key: 'botToken', label: 'Bot token (bot thông báo của OfficeHub)', kind: 'secret', placeholder: '123456789:AA…', hint: 'Lấy từ @BotFather.' },
 ];
 
-/** Mục Thông báo → Telegram (đánh thức agent) của tab Cấu hình (TEST-42). */
 export function TelegramSettingsSection() {
   return (
     <DbSettingsSection group="telegram">

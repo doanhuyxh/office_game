@@ -19,10 +19,6 @@ import { RecoveryCodesPanel } from '../recovery-codes-panel';
 
 const route = getRouteApi('/setup-2fa');
 
-/**
- * Bật xác thực 2 lớp: quét QR (hoặc nhập khoá) → nhập mã 6 số → hiện mã dự phòng một lần.
- * Admin / HR chưa bật bị guard đưa tới đây (bắt buộc); người khác vào từ thẻ "Xác thực 2 lớp" ở Hồ sơ.
- */
 export function TwoFactorSetupPage() {
   const { returnUrl } = route.useSearch();
   const navigate = useNavigate();
@@ -33,13 +29,11 @@ export function TwoFactorSetupPage() {
   const [code, setCode] = useState('');
   const [saved, setSaved] = useState(false);
   const started = useRef(false);
-  // Mã dự phòng lấy thẳng từ kết quả enable (không qua state riêng) → không nháy sang màn "đã bật" khi `me` làm mới.
   const codes = enable.data?.recoveryCodes ?? null;
   const mandatory = !!me?.mustSetupTwoFactor;
   const alreadyOn = !!me?.twoFactorEnabled && !codes && !enable.isPending;
 
   useEffect(() => {
-    // POST setup đúng một lần (StrictMode gọi effect 2 lần). Đã bật thì không cần khoá.
     if (started.current || !me || me.twoFactorEnabled) return;
     started.current = true;
     setup.mutate(false);
@@ -90,7 +84,6 @@ export function TwoFactorSetupPage() {
           <p className="text-sm text-destructive">{errorMessage(setup.error)}</p>
         ) : setup.data && (
           <div className="grid justify-items-center gap-3">
-            {/* Màu cứng có chủ đích (TEST-318): nền trắng cố định cho mã QR — máy quét cần tương phản, kể cả chế độ tối. */}
             <div className="rounded-lg bg-white p-3" data-testid="totp-qr">
               <QRCodeSVG value={setup.data.authenticatorUri} size={168} marginSize={0} title="Mã QR thiết lập xác thực 2 lớp" />
             </div>
