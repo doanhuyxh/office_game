@@ -187,7 +187,7 @@ function Approvers({ data }: { data: IApprovers }) {
   );
 }
 
-/** Xem trước ngay trong trang (ảnh, video, âm thanh, PDF, văn bản thuần); loại khác chỉ tải về. Mỗi lần mở = 1 dòng "Xem" trong nhật ký. */
+/** Xem trước ngay trong trang (ảnh, video, âm thanh, PDF, HTML dựng thật trong sandbox, văn bản thuần); loại khác chỉ tải về. Mỗi lần mở = 1 dòng "Xem" trong nhật ký. */
 function Preview({ assetId, version, protectedDoc }: { assetId: string; version: number; protectedDoc: boolean }) {
   const [file, setFile] = useState<IFileUrl | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -209,7 +209,29 @@ function Preview({ assetId, version, protectedDoc }: { assetId: string; version:
   if (file.kind === 'Image') return <img src={file.url} alt={file.fileName} className={`${box} max-h-[60vh] object-contain`} />;
   if (file.kind === 'Video') return <video src={file.url} controls preload="metadata" className={`${box} max-h-[60vh]`} />;
   if (file.kind === 'Audio') return <audio src={file.url} controls className="w-full" />;
+  if (isHtmlPreview(file)) return <HtmlPreview file={file} note={note} box={box} />;
   return <div className="grid gap-1">{note}<iframe src={file.url} title={file.fileName} className={`${box} h-[60vh]`} /></div>;
+}
+
+/** Link bản xem HTML dựng thật do Api trả (FileAsync) — khác link S3 text/plain (HTML quá 20 MB / trợ lý AI). */
+const isHtmlPreview = (f: IFileUrl) => /^\/api\/documents\/assets\/[^/]+\/html\?/.test(f.url);
+
+/**
+ * HTML dựng thật: Api gắn CSP sandbox (origin rỗng — script không đọc được cookie / dữ liệu app, chặn fetch ra ngoài, gửi form);
+ * iframe sandbox là lớp hai. Màu nền trắng cố ý: trang HTML tự lo giao diện.
+ */
+function HtmlPreview({ file, note, box }: { file: IFileUrl; note: React.ReactNode; box: string }) {
+  return (
+    <div className="grid gap-1">
+      {note}
+      <iframe src={file.url} title={file.fileName} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals" referrerPolicy="no-referrer"
+        className={`${box} h-[60vh] bg-white`} data-testid="doc-html-preview" />
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>Trang HTML chạy trong vùng cách ly: không truy cập được tài khoản / dữ liệu OfficeHub, không gọi mạng ra ngoài.</span>
+        <a href={file.url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Mở tab mới</a>
+      </div>
+    </div>
+  );
 }
 
 function Custodian({ d }: { d: IAssetDetail }) {

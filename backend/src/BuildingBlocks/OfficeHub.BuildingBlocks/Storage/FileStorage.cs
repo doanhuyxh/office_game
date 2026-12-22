@@ -190,7 +190,8 @@ public sealed class S3FileStorage(S3ClientProvider provider, TimeProvider clock)
         };
         // TEST-13: MIME do server quyết theo đuôi (không dùng MIME đã lưu từ trình duyệt); loại không an toàn luôn tải về.
         var type = FileTypes.ContentTypeFor(fileName);
-        req.ResponseHeaderOverrides.ContentType = type;
+        // Chữ thuần: ghi rõ UTF-8 — không thì trình duyệt đoán windows-1252, tiếng Việt / dấu nháy cong thành "â€™"
+        req.ResponseHeaderOverrides.ContentType = type == "text/plain" ? "text/plain; charset=utf-8" : type;
         req.ResponseHeaderOverrides.ContentDisposition = ContentDisposition(fileName, inline && FileTypes.IsInlineSafe(type));
         return s3.GetPreSignedURLAsync(req);
     }

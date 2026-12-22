@@ -31,3 +31,9 @@ Chủ dự án chốt 2026-11-12: Hạn chế / Mật **chỉ quản trị, HR v
 ## Test
 
 `OfficeHub.Modules.Documents.Tests/DocumentProtectionTests.cs` (dấu, PDF nhiều trang, PDF hỏng), `OfficeHub.Mcp.Tests/AccessTokenScopeTests.cs`; e2e `scripts/dev/documents-extra-e2e.ts` (31 kiểm tra kèm MCP thật khi đặt `MCP_URL`) — [e2e.md](../architecture/e2e.md).
+
+## Xem trước HTML (trang dựng thật)
+
+- `GET /assets/{id}/file` với file `.html` / `.htm` ≤ 20 MB, không `download` / `present`, phiên cookie → `url = /api/documents/assets/{id}/html?version=` (xin link không ghi nhật ký). Token AI, chiếu TV, tải về, file > 20 MB → link S3 như cũ (`text/plain; charset=utf-8` = mã nguồn).
+- `GET /assets/{id}/html` (cookie; token AI 403; ngoài quyền / không phải HTML 404; > 20 MB 413; đã huỷ 410): trả `text/html; charset=utf-8` + CSP `DocumentRules.HtmlPreviewCsp` — `sandbox allow-scripts allow-popups allow-modals` (origin rỗng kể cả mở tab mới: không đọc cookie / dữ liệu app, request ghi bị `CsrfGuard` chặn), `connect-src` chỉ `data:` / `blob:`, `form-action 'none'`, `frame-ancestors 'self'`; **mỗi lần gọi ghi `access_logs`** (Xem). Áp dụng cả mức Hạn chế / Mật (HTML không đóng dấu).
+- FE nhúng `<iframe sandbox>` (lớp hai) + nút Mở tab mới. nginx có location riêng `…/html` chỉ gắn HSTS + `X-Frame-Options: SAMEORIGIN` (không kèm CSP của app — `script-src 'self'` sẽ chặn script trang xem).

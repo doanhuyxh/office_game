@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using OfficeHub.BuildingBlocks.Http;
+using OfficeHub.BuildingBlocks.Security;
 using OfficeHub.BuildingBlocks.Storage;
 using OfficeHub.Modules.Approval.Contracts;
 using OfficeHub.Modules.Documents.Domain;
@@ -32,6 +33,7 @@ internal static class AssetEndpoints
         g.MapPost("/assets/{id:guid}/versions", AddVersionAsync);
         g.MapGet("/assets/{id:guid}/file", FileAsync);
         g.MapGet("/assets/{id:guid}/protected-file", ProtectedFileAsync);
+        g.MapGet("/assets/{id:guid}/html", HtmlAsync);
         g.MapGet("/assets/{id:guid}/approvers", ApproversAsync);
         g.MapGet("/assets/{id:guid}/access-log", AccessLogAsync);
         g.MapDelete("/assets/{id:guid}", TrashAsync);
@@ -411,6 +413,9 @@ internal static class AssetEndpoints
                 return TypedResults.Ok(new FileUrlDto(wm, ver.FileName, ver.ContentType, kind, ver.Number, download != true, Watermarked: true));
             }
         }
+        // HTML: xem trong app = trang dựng thật qua Api (CSP sandbox, script chạy ở origin rỗng). Trợ lý AI / chiếu TV / tải về / file quá lớn → link S3 như cũ.
+        if (download != true && present != true && !user.IsAccessToken() && DocumentRules.IsHtml(ver.FileName) && ver.Size <= DocumentRules.MaxHtmlPreviewBytes)
+            return TypedResults.Ok(new FileUrlDto($"/api/documents/assets/{a.Id}/html?version={ver.Number}", ver.FileName, ver.ContentType, kind, ver.Number, Inline: true));
         // TEST-13: xem trực tiếp theo đuôi file (khớp header S3 do FileStorage ép) — không theo MIME cũ do trình duyệt gửi (vd SVG từng lưu image/svg+xml)
         var previewable = FileTypes.IsInlineSafe(FileTypes.ContentTypeFor(ver.FileName));
         var inline = download != true && previewable;
@@ -451,6 +456,36 @@ internal static class AssetEndpoints
             Action = inline ? AccessAction.View : AccessAction.Download, At = clock.Now, Ip = http.Connection.RemoteIpAddress?.ToString() });
         await db.SaveChangesAsync(ct);
         return TypedResults.File(stamped, "application/pdf", inline ? null : ver.FileName);
+    }
+
+    /// <summary>
+    /// Bản xem HTML dựng thật (FE nhúng iframe sandbox): text/html UTF-8 + CSP <see cref="DocumentRules.HtmlPreviewCsp"/> (origin rỗng kể cả mở tab mới,
+    /// chặn fetch ra ngoài / gửi form). Chỉ phiên cookie (không token AI); mỗi lần mở ghi 1 dòng "Xem". File không phải HTML / quá 20 MB → 404 / 413.
+    /// </summary>
+    private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> HtmlAsync(Guid id, int? version, ClaimsPrincipal user,
+        HttpContext http, DocumentAccess access, DocumentsDbContext db, IFileStorage files, IEmployeeDirectory dir, DocClock clock, CancellationToken ct)
+    {
+        if (user.IsAccessToken()) return Http.Forbidden("Bản xem HTML chỉ mở trong trình duyệt đã đăng nhập");
+        var v = await access.ViewerAsync(user, ct);
+        var a = await db.Assets.AsNoTracking().Include(x => x.Versions).FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (a is null || !await CanSeeAsync(v, a, access, dir, ct)) return Problems.NotFound("tài liệu");
+        var ver = a.Versions.FirstOrDefault(x => x.Number == (version ?? a.CurrentVersion));
+        if (ver is null || !DocumentRules.IsHtml(ver.FileName)) return Problems.NotFound("phiên bản");
+        if (ver.FileKey is null) return TypedResults.Problem("File đã bị huỷ theo hạn lưu trữ", statusCode: StatusCodes.Status410Gone);
+        if (ver.Size > DocumentRules.MaxHtmlPreviewBytes)
+            return TypedResults.Problem("HTML quá 20 MB, không xem trước được — bấm Tải về", statusCode: StatusCodes.Status413PayloadTooLarge);
+
+        await using var src = await files.OpenReadAsync(ver.FileKey, ct);
+        var html = System.Text.Encoding.UTF8.GetBytes(HtmlPreview.Decode(src.ToArray()));
+        var h = http.Response.Headers;
+        h.ContentSecurityPolicy = DocumentRules.HtmlPreviewCsp;
+        h.XContentTypeOptions = "nosniff";
+        h.CacheControl = "private, no-store";
+        h["Referrer-Policy"] = "no-referrer";
+        db.AccessLogs.Add(new AccessLog { AssetId = a.Id, VersionNumber = ver.Number, UserId = v.UserId, UserName = v.Name,
+            Action = AccessAction.View, At = clock.Now, Ip = http.Connection.RemoteIpAddress?.ToString() });
+        await db.SaveChangesAsync(ct);
+        return TypedResults.File(html, "text/html; charset=utf-8");
     }
 
     /// <summary>Nhật ký xem / tải: người phụ trách, người tạo, người quản lý kho, HR.</summary>
