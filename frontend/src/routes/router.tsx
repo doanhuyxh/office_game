@@ -140,6 +140,9 @@ const employeeDetail = createRoute({
   getParentRoute: () => main,
   path: PATHS.employeeDetail,
   validateSearch: (s: Record<string, unknown>): { tab?: string } => ({ tab: str(s.tab) }),
+  beforeLoad: ({ context }) => {
+    if (!canAccessPage(context.me.roles, PATHS.employeeDetail)) throw notFound({ data: { forbidden: true } });
+  },
   component: lazyRouteComponent(() => import('@/features/employees/page'), 'EmployeeDetailPage'),
 });
 

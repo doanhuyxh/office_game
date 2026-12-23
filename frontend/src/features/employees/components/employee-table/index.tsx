@@ -154,7 +154,9 @@ export function EmployeeTable({ canEdit, resigned = false }: { canEdit: boolean;
                   <div className="flex items-center gap-2">
                     <PersonAvatar name={e.fullName} url={e.avatarUrl} className="size-8" fallbackClassName="text-xs" />
                     <div className="min-w-0">
-                      <Link to={PATHS.employeeDetail} params={{ employeeId: e.id }} className="font-medium hover:underline" data-testid="employee-link">{e.fullName}</Link>
+                      {canEdit
+                        ? <Link to={PATHS.employeeDetail} params={{ employeeId: e.id }} className="font-medium hover:underline" data-testid="employee-link">{e.fullName}</Link>
+                        : <div className="font-medium">{e.fullName}</div>}
                       <div className="text-xs text-muted-foreground">{[e.email, e.phone && formatPhone(e.phone)].filter(Boolean).join(' · ')}</div>
                     </div>
                   </div>

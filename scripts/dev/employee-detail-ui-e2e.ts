@@ -103,7 +103,7 @@ const watch = (br: Br) => {
 const bad = () => apiCalls.filter((c) => (c.status === 403 || c.status >= 500) && !c.url.endsWith('/api/me/preferences'));
 const open = async (br: Br, id: string, tab?: string) => {
   await br.go(`${BASE}/employees/${id}${tab ? `?tab=${tab}` : ''}`, 1500);
-  return until(br, `!!document.querySelector('[data-testid="employee-detail"], [data-testid="employee-not-found"]') || location.pathname === '/profile'`);
+  return until(br, `!!document.querySelector('[data-testid="employee-detail"], [data-testid="employee-not-found"], [data-testid="forbidden"]')`);
 };
 const theme = async (br: Br, mode: 'light' | 'dark') => {
   await br.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: mode }] });
@@ -187,46 +187,37 @@ try {
   await br.go(`${BASE}/employees?tab=chart`, 2500);
   ok('sơ đồ tổ chức: tên là link tới trang chi tiết', await until(br, `[...document.querySelectorAll('[data-testid="org-person-link"]')].some(a => a.getAttribute('href') === '/employees/${Sub.e.id}')`));
   await open(br, Hr.e.id);
-  ok('HR mở trang chính mình → vẫn ở trang chi tiết (không chuyển /profile)', await br.evalJs(`location.pathname`) === `/employees/${Hr.e.id}`);
+  ok('HR mở trang chính mình → xem được, không nút Nhắn tin', await br.evalJs(`location.pathname`) === `/employees/${Hr.e.id}` && await until(br, `!!document.querySelector('[data-testid="employee-detail"]') && !document.querySelector('[data-testid="employee-chat"]')`));
 
   await open(br, Sub.e.id);
   await theme(br, 'dark');
   await br.sleep(500);
   if (SHOTS) await br.shot(`${SHOTS}/t339-3-hr-overview-dark.png`);
   await theme(br, 'light');
+  await br.evalJs(`document.querySelector('[data-testid="employee-chat"]').click()`);
+  ok('HR: Nhắn tin → mở /chat?c=…', await until(br, `location.pathname === '/chat' && location.search.includes('c=')`));
   ok('HR: không gọi API bị 403 / 5xx', bad().length === 0, bad());
 
-  apiCalls.length = 0;
+  const DATA = /^\/api\/(org\/employees\/[0-9a-f-]{36}|org\/profile\/employees|contracts|attendance\/employees|leave\/employees|assets\/employees|audit)/;
+  const roles: [string, string, string, string][] = [
+    ['quản lý của người đó', Mgr.cookie, Sub.e.id, ''], ['quản lý khác', Other.cookie, Sub.e.id, '?tab=history'],
+    ['nhân viên thường', Peer.cookie, Sub.e.id, '?tab=personal'], ['chính nhân viên đó', Sub.cookie, Sub.e.id, ''], ['quản lý xem người đã nghỉ', Mgr.cookie, Gone.e.id, ''],
+  ];
+  for (const [label, cookie, id, q] of roles) {
+    await setCookie(br, cookie);
+    await br.go(`${BASE}/employees`, 300);
+    apiCalls.length = 0;
+    await br.go(`${BASE}/employees/${id}${q}`, 1500);
+    const blocked = await until(br, `!!document.querySelector('[data-testid="forbidden"]') && !document.querySelector('[data-testid="employee-detail"]')`);
+    await br.sleep(800);
+    const data = apiCalls.filter((c) => DATA.test(new URL(c.url).pathname));
+    ok(`${label}: gõ thẳng URL → trang không có quyền, không gửi request dữ liệu hồ sơ`, blocked && data.length === 0, { blocked, data });
+    if (SHOTS && label === 'nhân viên thường') await br.shot(`${SHOTS}/t339-4-forbidden.png`);
+  }
   await setCookie(br, Mgr.cookie);
-  await open(br, Sub.e.id);
-  ok('quản lý của người đó: Tổng quan + Công & phép + Tài sản', JSON.stringify(await tabs(br)) === JSON.stringify(['Tổng quan', 'Công & phép', 'Tài sản']), await tabs(br));
-  ok('quản lý: có số liệu nhanh, không cảnh báo HR / tài khoản, không Sửa hồ sơ', await until(br, `!!document.querySelector('[data-testid="employee-stats"]') && !document.querySelector('[data-testid="employee-alerts"]') && !document.querySelector('[data-testid="employee-edit"]') && !document.querySelector('[data-testid="employee-recent-changes"]')`));
-  await clickAt(br, '[data-testid="employee-tabs"] [role="tab"]:nth-child(2)');
-  ok('quản lý: tab Công & phép tải được', await until(br, `!!document.querySelector('[data-testid="employee-timesheet"] table') && !!document.querySelector('[data-testid="leave-available"]')`));
-  await open(br, Sub.e.id, 'contracts');
-  ok('quản lý: ?tab=contracts (không quyền) → Tổng quan', (await activeTab(br)) === 'Tổng quan');
-  await open(br, Gone.e.id);
-  ok('quản lý: người đã nghỉ → không tìm thấy', await until(br, `!!document.querySelector('[data-testid="employee-not-found"]')`));
-  await open(br, Mgr.e.id);
-  ok('quản lý mở trang chính mình → chuyển /profile', await until(br, `location.pathname === '/profile'`));
-  ok('quản lý: không gọi API bị 403 / 5xx', bad().length === 0, bad());
-
-  apiCalls.length = 0;
-  await setCookie(br, Other.cookie);
-  await open(br, Sub.e.id);
-  ok('quản lý khác: chỉ tab Tổng quan', JSON.stringify(await tabs(br)) === JSON.stringify(['Tổng quan']), await tabs(br));
-  ok('quản lý khác: không số liệu nhanh, vẫn thấy công việc + liên hệ', await until(br, `!document.querySelector('[data-testid="employee-stats"]') && document.querySelector('[data-testid="employee-overview"]')?.innerText.includes('Quản Lý Chi Tiết')`));
-  ok('quản lý khác: không gọi API bị 403 / 5xx', bad().length === 0, bad());
-
-  apiCalls.length = 0;
-  await setCookie(br, Peer.cookie);
-  await open(br, Sub.e.id, 'history');
-  ok('nhân viên thường: chỉ Tổng quan, ?tab=history → Tổng quan', JSON.stringify(await tabs(br)) === JSON.stringify(['Tổng quan']) && (await activeTab(br)) === 'Tổng quan');
-  ok('nhân viên thường: thấy nút Nhắn tin, không có trạng thái / ngày sinh', await until(br, `!!document.querySelector('[data-testid="employee-chat"]') && !document.querySelector('[data-testid="employee-detail"]').innerText.includes('Chính thức') && !document.querySelector('[data-testid="employee-detail"]').innerText.includes('Ngày sinh')`));
-  if (SHOTS) await br.shot(`${SHOTS}/t339-4-peer.png`);
-  await br.evalJs(`document.querySelector('[data-testid="employee-chat"]').click()`);
-  ok('nhân viên thường: Nhắn tin → mở /chat?c=…', await until(br, `location.pathname === '/chat' && location.search.includes('c=')`));
-  ok('nhân viên thường: không gọi API bị 403 / 5xx', bad().length === 0, bad());
+  await br.go(`${BASE}/employees`, 2500);
+  ok('quản lý: bảng Nhân viên hiện tên nhưng không là link', await until(br, `document.body.innerText.includes('Cấp Dưới Chi Tiết')`) && await br.evalJs(`document.querySelectorAll('[data-testid="employee-link"], a[href^="/employees/"]').length`) === 0);
+  ok('người không phải HR: không gọi API bị 403 / 5xx', bad().length === 0, bad());
 
   await setCookie(br, hrCookie);
   await br.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });

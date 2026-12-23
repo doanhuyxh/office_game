@@ -5,6 +5,7 @@ export const PAGE_ROLES: Partial<Record<string, readonly Role[]>> = {
   [PATHS.payroll]: [ROLE.admin, ROLE.hr],
   [PATHS.reports]: [ROLE.admin, ROLE.hr, ROLE.manager],
   [PATHS.audit]: [ROLE.admin, ROLE.hr],
+  [PATHS.employeeDetail]: [ROLE.admin, ROLE.hr],
   [PATHS.system]: [ROLE.admin],
   [PATHS.webhooks]: [ROLE.admin],
 };

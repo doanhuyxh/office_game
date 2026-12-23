@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react';
-import { Link, Navigate, useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { AlertTriangle, ArrowLeft, Mail, MessageSquare, MoreHorizontal, Pencil, SearchX } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/common/badge';
@@ -14,7 +14,7 @@ import { PATHS } from '@/config/paths';
 import { EmployeeHoldings, useHoldings } from '@/features/assets';
 import { EmployeeTimesheet, useEmployeeMonth } from '@/features/attendance';
 import { EmployeeHistory } from '@/features/audit';
-import { hasRole, useMe } from '@/features/auth';
+import { useMe } from '@/features/auth';
 import { useOpenDirect } from '@/features/chat';
 import { EmployeeContracts, isContractExpiring, useEmployeeContracts } from '@/features/contracts';
 import { EmployeeLeaveBalance, useEmployeeBalance } from '@/features/leave';
@@ -131,12 +131,12 @@ function AccountCard({ e }: { e: IEmployee }) {
   );
 }
 
-function Overview({ d, isHr, canWork, onTab }: { d: IEmployeeDetail; isHr: boolean; canWork: boolean; onTab: (t: string) => void }) {
+function Overview({ d, onTab }: { d: IEmployeeDetail; onTab: (t: string) => void }) {
   const e = d.employee;
   return (
     <div className="grid grid-cols-1 gap-4" data-testid="employee-overview">
-      {isHr && <HrAlerts id={e.id} />}
-      {canWork && <QuickStats id={e.id} onTab={onTab} />}
+      <HrAlerts id={e.id} />
+      <QuickStats id={e.id} onTab={onTab} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader><CardTitle className="text-base">Công việc</CardTitle></CardHeader>
@@ -163,22 +163,20 @@ function Overview({ d, isHr, canWork, onTab }: { d: IEmployeeDetail; isHr: boole
             </dl>
           </CardContent>
         </Card>
-        {isHr && <AccountCard e={e} />}
-        {isHr && (
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-2">
-              <CardTitle className="text-base">Thay đổi gần đây</CardTitle>
-              <Button size="sm" variant="ghost" onClick={() => onTab('history')}>Xem tất cả</Button>
-            </CardHeader>
-            <CardContent><EmployeeHistory employeeId={e.id} recent /></CardContent>
-          </Card>
-        )}
+        <AccountCard e={e} />
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <CardTitle className="text-base">Thay đổi gần đây</CardTitle>
+            <Button size="sm" variant="ghost" onClick={() => onTab('history')}>Xem tất cả</Button>
+          </CardHeader>
+          <CardContent><EmployeeHistory employeeId={e.id} recent /></CardContent>
+        </Card>
       </div>
     </div>
   );
 }
 
-function Header({ d, isHr, isSelf, actions }: { d: IEmployeeDetail; isHr: boolean; isSelf: boolean; actions: ReturnType<typeof useEmployeeActions> }) {
+function Header({ d, isSelf, actions }: { d: IEmployeeDetail; isSelf: boolean; actions: ReturnType<typeof useEmployeeActions> }) {
   const e = d.employee;
   const navigate = useNavigate();
   const openDirect = useOpenDirect();
@@ -211,76 +209,67 @@ function Header({ d, isHr, isSelf, actions }: { d: IEmployeeDetail; isHr: boolea
           {e.userId && !isSelf && e.status !== 'Resigned' && (
             <Button variant="outline" loading={openDirect.isPending} loadingText="Đang mở…" onClick={chat} data-testid="employee-chat"><MessageSquare /> Nhắn tin</Button>
           )}
-          {isHr && <Button variant="outline" onClick={() => actions.edit(e)} data-testid="employee-edit"><Pencil /> Sửa hồ sơ</Button>}
-          {isHr && actions.menu(e, <Button variant="outline" size="icon" aria-label={`Thao tác ${e.code}`} data-testid="employee-menu"><MoreHorizontal /></Button>)}
+          <Button variant="outline" onClick={() => actions.edit(e)} data-testid="employee-edit"><Pencil /> Sửa hồ sơ</Button>
+          {actions.menu(e, <Button variant="outline" size="icon" aria-label={`Thao tác ${e.code}`} data-testid="employee-menu"><MoreHorizontal /></Button>)}
         </div>
       </div>
     </div>
   );
 }
 
+const TABS = ['overview', 'personal', 'contracts', 'attendance', 'assets', 'history'];
+
 export function EmployeeDetailPage() {
   const { employeeId } = useParams({ strict: false }) as { employeeId: string };
   const valid = GUID.test(employeeId);
   const { data: me } = useMe();
-  const isHr = hasRole(me, 'admin', 'hr');
   const { data, isLoading, isError, error } = useEmployee(valid ? employeeId : '');
   const actions = useEmployeeActions();
+  const [tab, setTab] = useTabParam('overview', TABS);
   const e = data?.employee;
-  const isSelf = !!e?.userId && e.userId === me?.id;
-  const canWork = isHr || (hasRole(me, 'manager') && !!e?.status);
-  const tabs = ['overview', ...(isHr ? ['personal', 'contracts'] : []), ...(canWork ? ['attendance', 'assets'] : []), ...(isHr ? ['history'] : [])];
-  const [tab, setTab] = useTabParam('overview', tabs);
 
   if (!valid) return <NotFound />;
   if (isLoading) return <Spinner />;
   if (isError) return <p className="py-16 text-center text-sm text-destructive">{errorMessage(error)}</p>;
   if (!data || !e) return <NotFound />;
-  if (isSelf && !isHr) return <Navigate to={PATHS.profile} replace />;
 
   return (
     <div className="grid grid-cols-1 gap-6" data-testid="employee-detail">
       <PageHeader title={`Nhân viên ${e.fullName}`} />
-      <Header d={data} isHr={isHr} isSelf={isSelf} actions={actions} />
+      <Header d={data} isSelf={!!e.userId && e.userId === me?.id} actions={actions} />
       <Tabs value={tab} onValueChange={setTab}>
         <PageToolbar>
           <TabsList data-testid="employee-tabs">
             <TabsTrigger value="overview">Tổng quan</TabsTrigger>
-            {isHr && <TabsTrigger value="personal">Thông tin cá nhân</TabsTrigger>}
-            {isHr && <TabsTrigger value="contracts">Hợp đồng</TabsTrigger>}
-            {canWork && <TabsTrigger value="attendance">Công & phép</TabsTrigger>}
-            {canWork && <TabsTrigger value="assets">Tài sản</TabsTrigger>}
-            {isHr && <TabsTrigger value="history">Lịch sử</TabsTrigger>}
+            <TabsTrigger value="personal">Thông tin cá nhân</TabsTrigger>
+            <TabsTrigger value="contracts">Hợp đồng</TabsTrigger>
+            <TabsTrigger value="attendance">Công & phép</TabsTrigger>
+            <TabsTrigger value="assets">Tài sản</TabsTrigger>
+            <TabsTrigger value="history">Lịch sử</TabsTrigger>
           </TabsList>
         </PageToolbar>
-        <TabsContent value="overview" className="mt-4"><TabBoundary><Overview d={data} isHr={isHr} canWork={canWork} onTab={setTab} /></TabBoundary></TabsContent>
-        {isHr && <TabsContent value="personal" className="mt-4"><TabBoundary><EmployeePrivateCard employeeId={e.id} name={e.fullName} note={data.note} /></TabBoundary></TabsContent>}
-        {isHr && <TabsContent value="contracts" className="mt-4"><TabBoundary><EmployeeContracts employeeId={e.id} canEdit /></TabBoundary></TabsContent>}
-        {canWork && (
-          <TabsContent value="attendance" className="mt-4">
-            <TabBoundary>
-              <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-                <EmployeeTimesheet employeeId={e.id} />
-                <div className="xl:pt-11"><EmployeeLeaveBalance employeeId={e.id} /></div>
-              </div>
-            </TabBoundary>
-          </TabsContent>
-        )}
-        {canWork && (
-          <TabsContent value="assets" className="mt-4">
-            <TabBoundary>
-              <Card>
-                <CardHeader><CardTitle className="text-base">Thiết bị, dịch vụ và tài khoản MXH đang giữ</CardTitle></CardHeader>
-                <CardContent><EmployeeHoldings employeeId={e.id} /></CardContent>
-              </Card>
-            </TabBoundary>
-          </TabsContent>
-        )}
-        {isHr && (
-          <TabsContent value="history" className="mt-4">
-            <TabBoundary><Card><CardContent><EmployeeHistory employeeId={e.id} /></CardContent></Card></TabBoundary>
-          </TabsContent>
-        )}
+        <TabsContent value="overview" className="mt-4"><TabBoundary><Overview d={data} onTab={setTab} /></TabBoundary></TabsContent>
+        <TabsContent value="personal" className="mt-4"><TabBoundary><EmployeePrivateCard employeeId={e.id} name={e.fullName} note={data.note} /></TabBoundary></TabsContent>
+        <TabsContent value="contracts" className="mt-4"><TabBoundary><EmployeeContracts employeeId={e.id} canEdit /></TabBoundary></TabsContent>
+        <TabsContent value="attendance" className="mt-4">
+          <TabBoundary>
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+              <EmployeeTimesheet employeeId={e.id} />
+              <div className="xl:pt-11"><EmployeeLeaveBalance employeeId={e.id} /></div>
+            </div>
+          </TabBoundary>
+        </TabsContent>
+        <TabsContent value="assets" className="mt-4">
+          <TabBoundary>
+            <Card>
+              <CardHeader><CardTitle className="text-base">Thiết bị, dịch vụ và tài khoản MXH đang giữ</CardTitle></CardHeader>
+              <CardContent><EmployeeHoldings employeeId={e.id} /></CardContent>
+            </Card>
+          </TabBoundary>
+        </TabsContent>
+        <TabsContent value="history" className="mt-4">
+          <TabBoundary><Card><CardContent><EmployeeHistory employeeId={e.id} /></CardContent></Card></TabBoundary>
+        </TabsContent>
       </Tabs>
       {actions.dialogs}
     </div>
