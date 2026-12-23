@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-r
 import { Button } from '@/components/common/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/common/select';
 import { cn } from '@/utils/cn';
+import { formatNumber } from '@/utils/number';
 import { PAGE_SIZES, type PageState } from './usePageState';
 
 export function TablePagination({ state, total, unit = 'dòng', className, variant = 'full' }: {
@@ -16,13 +17,15 @@ export function TablePagination({ state, total, unit = 'dòng', className, varia
   const to = Math.min(page * pageSize, total);
   const nav = total > PAGE_SIZES[0];
   const compact = variant === 'compact';
+  const strong = 'font-medium text-foreground';
+  const [fromText, toText, totalText, pageText, pageCountText] = [from, to, total, page, pageCount].map((n) => formatNumber(n, 0));
   const wide = compact ? 'hidden' : 'hidden @min-[420px]:flex';
   const narrow = compact ? '' : '@min-[420px]:hidden';
   return (
     <div className={cn('@container border-t px-3 py-2 text-sm text-muted-foreground', className)} data-testid="pagination" data-variant={variant}>
       <div className={cn('flex items-center justify-between gap-2', compact ? 'flex-nowrap' : 'flex-nowrap @min-[420px]:flex-wrap')}>
-        <span className="min-w-0 truncate tabular-nums">
-          {nav ? `${from}–${to} / ` : ''}{total}<span className={cn(compact && 'hidden', narrow && 'hidden @min-[420px]:inline')}> {unit}</span>
+        <span className="min-w-0 truncate tabular-nums" title={`${nav ? `${fromText}–${toText} / ` : ''}${totalText} ${unit}`}>
+          {nav && <><span className={strong}>{fromText}–{toText}</span> / </>}<span className={strong}>{totalText}</span><span className={cn(compact && 'hidden', narrow && 'hidden @min-[420px]:inline')}> {unit}</span>
         </span>
         {nav && (
           <div className="flex shrink-0 items-center gap-2">
@@ -39,8 +42,8 @@ export function TablePagination({ state, total, unit = 'dòng', className, varia
               <Button type="button" variant="outline" size="icon-sm" className={wide} aria-label="Trang đầu" disabled={page <= 1} onClick={() => setPage(1)}><ChevronsLeft /></Button>
               <Button type="button" variant="outline" size="icon-sm" aria-label="Trang trước" disabled={page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft /></Button>
               <span className="min-w-12 text-center whitespace-nowrap tabular-nums" aria-live="polite">
-                <span className={cn(compact && 'hidden', narrow && 'hidden @min-[420px]:inline')}>Trang {page}/{pageCount}</span>
-                <span className={cn(narrow)} aria-label={`Trang ${page} trên ${pageCount}`}>{page} / {pageCount}</span>
+                <span className={cn(compact && 'hidden', narrow && 'hidden @min-[420px]:inline')}>Trang <span className={strong}>{pageText}</span> / {pageCountText}</span>
+                <span className={cn(narrow)} aria-label={`Trang ${pageText} trên ${pageCountText}`}><span className={strong}>{pageText}</span> / {pageCountText}</span>
               </span>
               <Button type="button" variant="outline" size="icon-sm" aria-label="Trang sau" disabled={page >= pageCount} onClick={() => setPage(page + 1)}><ChevronRight /></Button>
               <Button type="button" variant="outline" size="icon-sm" className={wide} aria-label="Trang cuối" disabled={page >= pageCount} onClick={() => setPage(pageCount)}><ChevronsRight /></Button>

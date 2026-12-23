@@ -5,6 +5,7 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, Dia
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/common/table';
 import { formatDateTime } from '@/utils/date';
 import { errorMessage } from '@/utils/errors';
+import { formatNumber } from '@/utils/number';
 import { useWikiShareViews } from '../../hooks/useWikiShare';
 import type { IWikiShare } from '../../types/wiki-share.types';
 
@@ -21,7 +22,7 @@ export function WikiShareViewsDialog({ projectId, share, onClose }: { projectId:
       <DialogContent className="sm:max-w-2xl" data-testid="wiki-share-views">
         <DialogHeader>
           <DialogTitle>Nhật ký xem</DialogTitle>
-          <DialogDescription>{share?.recipientName ?? share?.label ?? 'Link chia sẻ'} · {total} lượt mở · giờ Việt Nam</DialogDescription>
+          <DialogDescription>{share?.recipientName ?? share?.label ?? 'Link chia sẻ'} · {formatNumber(total)} lượt mở · giờ Việt Nam</DialogDescription>
         </DialogHeader>
         <DialogBody>
           {q.isPending ? <p className="py-6 text-center text-sm text-muted-foreground">Đang tải…</p>
@@ -46,9 +47,9 @@ export function WikiShareViewsDialog({ projectId, share, onClose }: { projectId:
         </DialogBody>
         {pages > 1 && (
           <div className="flex items-center justify-end gap-2 text-sm">
-            <span className="text-muted-foreground">{(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} / {total}</span>
+            <span className="text-muted-foreground">{formatNumber((page - 1) * PAGE_SIZE + 1)}–{formatNumber(Math.min(page * PAGE_SIZE, total))} / {formatNumber(total)}</span>
             <Button size="icon-sm" variant="outline" aria-label="Trang trước" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}><ChevronLeft /></Button>
-            <span>{page} / {pages}</span>
+            <span>{formatNumber(page)} / {formatNumber(pages)}</span>
             <Button size="icon-sm" variant="outline" aria-label="Trang sau" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}><ChevronRight /></Button>
           </div>
         )}

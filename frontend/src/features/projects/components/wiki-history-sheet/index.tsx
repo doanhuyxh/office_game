@@ -9,6 +9,7 @@ import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTit
 import { Spinner } from '@/components/feedback/Spinner';
 import { formatDateTime } from '@/utils/date';
 import { errorMessage } from '@/utils/errors';
+import { formatNumber } from '@/utils/number';
 import { wikiApi } from '../../api/wiki.api';
 import { useWikiMutation, useWikiVersion, useWikiVersions } from '../../hooks/useWiki';
 import type { IWikiPage } from '../../types/wiki.types';
@@ -38,7 +39,7 @@ export function WikiHistorySheet({ projectId, page, open, onClose }: { projectId
       <SheetContent className="w-full sm:max-w-2xl" data-testid="wiki-history">
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2"><History className="size-4" /> Lịch sử · {page.title}</SheetTitle>
-          <SheetDescription>Phiên bản hiện tại: {page.version}{list.data && ` · ${list.data.total} phiên bản`}</SheetDescription>
+          <SheetDescription>Phiên bản hiện tại: {page.version}{list.data && ` · ${formatNumber(list.data.total)} phiên bản`}</SheetDescription>
         </SheetHeader>
         <SheetBody className="grid content-start gap-3 px-4 pb-4">
           {viewing != null ? <>
@@ -72,7 +73,7 @@ export function WikiHistorySheet({ projectId, page, open, onClose }: { projectId
             </ul>
             {pages > 1 && <div className="flex items-center justify-end gap-2 text-xs">
               <Button size="sm" variant="outline" disabled={p <= 1} onClick={() => setP(p - 1)}>‹</Button>
-              <span className="tabular-nums">{p} / {pages}</span>
+              <span className="tabular-nums">{formatNumber(p)} / {formatNumber(pages)}</span>
               <Button size="sm" variant="outline" disabled={p >= pages} onClick={() => setP(p + 1)}>›</Button>
             </div>}
           </>}

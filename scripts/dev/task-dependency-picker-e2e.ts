@@ -265,7 +265,7 @@ try {
     return { h: Math.round(p.getBoundingClientRect().height), select: vis('[aria-label="Số dòng mỗi trang"]'), first: vis('[aria-label="Trang đầu"]'), text: p.innerText.replace(/\\s+/g, ' ').trim() }; })()`) as any;
   ok('máy tính, khung bị thu còn 360 px → tự gọn một dòng', narrow.h < 50 && !narrow.select && !narrow.first && /1 \/ \d+$/.test(narrow.text), narrow);
   await dk.evalJs(`document.querySelector('[aria-label="Trang sau"]').click()`);
-  ok('bản gọn: "›" sang trang 2 ("21–40 / …", "2 / M")', await until(dk, `/^\\d+–\\d+ \\/ \\d+ 2 \\/ \\d+$/.test(document.querySelector('[data-testid="pagination"]').innerText.replace(/\\s+/g, ' ').trim())`));
+  ok('bản gọn: "›" sang trang 2 ("21–40 / …", "2 / M")', await until(dk, `/^[\\d.]+–[\\d.]+ \\/ [\\d.]+ 2 \\/ [\\d.]+$/.test(document.querySelector('[data-testid="pagination"]').innerText.replace(/\\s+/g, ' ').trim())`));
   if (SHOTS) await dk.shot(`${SHOTS}/7-pagination-narrow.png`);
 } finally { dk.close(); }
 
