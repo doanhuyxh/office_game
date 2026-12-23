@@ -26,7 +26,7 @@ export function ContractFormDialog({ open, onClose, contract, employeeId }: {
   employeeId?: string;
 }) {
   const save = useSaveContract();
-  const { data: employees = [] } = useEmployees({});
+  const { data: employees = [] } = useEmployees({}, open);
   const [f, setF] = useState<IUpsertContract>(empty());
   const [numberEdited, setNumberEdited] = useState(false);
   const { data: next } = useNextContractNumber(f.type, open && !contract);

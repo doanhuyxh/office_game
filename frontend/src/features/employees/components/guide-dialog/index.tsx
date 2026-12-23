@@ -21,7 +21,7 @@ export function GuideDialog({ target, onClose }: { target: GuideTarget; onClose:
   const dept = useDepartmentDetail(target?.kind === 'department' ? target.id : null);
   const pos = usePositionDetail(target?.kind === 'position' ? target.id : null);
   const detail = target?.kind === 'department' ? dept : pos;
-  const templates = useGuideTemplates();
+  const templates = useGuideTemplates(!!target);
   const save = useSaveGuide();
   const [description, setDescription] = useState('');
   const [guide, setGuide] = useState('');

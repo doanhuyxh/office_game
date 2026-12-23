@@ -16,7 +16,7 @@ export const useTwoFactorSetup = () => useMutation({ mutationFn: (reset: boolean
 
 function useInvalidateAuth() {
   const qc = useQueryClient();
-  return () => Promise.all([qc.invalidateQueries({ queryKey: authKeys.me }), qc.invalidateQueries({ queryKey: authKeys.twoFactor })]);
+  return () => Promise.all([qc.invalidateQueries({ queryKey: authKeys.me }), qc.invalidateQueries({ queryKey: authKeys.twoFactor }), qc.invalidateQueries({ queryKey: ['org'] })]);
 }
 
 export function useEnableTwoFactor() {

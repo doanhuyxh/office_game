@@ -33,7 +33,7 @@ const tokenToast = (d: IFacebookAccountDetail) =>
 
 export function FacebookAccountSheet({ accountId, onClose }: { accountId: string | null; onClose: () => void }) {
   const { data, isLoading } = useFacebookAccount(accountId);
-  const employees = useEmployees();
+  const employees = useEmployees({}, !!accountId);
   const [editing, setEditing] = useState(false);
   const [token, setToken] = useState('');
   const [employeeId, setEmployeeId] = useState<string | null>(null);

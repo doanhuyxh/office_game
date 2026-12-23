@@ -102,7 +102,7 @@ export function TaskDialog({ projectId, task, initialColumnId, columns, members,
     }
     return projectApi.addComment(task!.id, content, ids);
   });
-  const detailQuery = useTaskDetail(task?.id ?? null);
+  const detailQuery = useTaskDetail(open ? (task?.id ?? null) : null);
   const detail = task && detailQuery.data?.task.id === task.id ? detailQuery.data : undefined;
   const activities = detail?.activities ?? [];
   const full = detail?.task ?? null;

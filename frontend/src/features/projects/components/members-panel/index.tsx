@@ -19,7 +19,7 @@ const roleLabel = (r: MemberRole) => ROLE_OPTIONS.find((o) => o.value === r)?.la
 
 export function MembersPanel({ d }: { d: IProjectDetail }) {
   const p = d.project;
-  const employees = useEmployees().data ?? [];
+  const employees = useEmployees({}, p.canManage).data ?? [];
   const [role, setRole] = useState<MemberRole>('Member');
   const add = useProjectMutation((ids: string[]) => projectApi.addMembers(p.id, ids, role));
   const change = useProjectMutation((a: { id: string; role: MemberRole }) => projectApi.changeRole(p.id, a.id, a.role));

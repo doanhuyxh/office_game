@@ -35,7 +35,7 @@ export const useBoardPage = (q: IPageQuery) =>
   useQuery({ queryKey: attendanceKeys.boardPage(q), queryFn: () => attendanceApi.boardPage(q), refetchInterval: 60_000, placeholderData: (prev) => prev });
 export const useReportPage = (month: string, q: IPageQuery) =>
   useQuery({ queryKey: attendanceKeys.reportPage(month, q), queryFn: () => attendanceApi.reportPage(month, q), placeholderData: (prev) => prev });
-export const useShifts = () => useQuery({ queryKey: attendanceKeys.shifts, queryFn: attendanceApi.shifts });
+export const useShifts = (enabled = true) => useQuery({ queryKey: attendanceKeys.shifts, queryFn: attendanceApi.shifts, enabled });
 export const useSchedulesPage = (q: IPageQuery) =>
   useQuery({ queryKey: attendanceKeys.schedulesPage(q), queryFn: () => attendanceApi.schedulesPage(q), placeholderData: (prev) => prev });
 export const useHolidays = (year: number) => useQuery({ queryKey: attendanceKeys.holidays(year), queryFn: () => attendanceApi.holidays(year) });

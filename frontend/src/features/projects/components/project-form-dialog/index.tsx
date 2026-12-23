@@ -33,9 +33,9 @@ function Section({ title, hint, children, testId, className = '' }: { title: str
 export function ProjectFormDialog({ open, project, workGuide, onClose, onCreated }: {
   open: boolean; project?: IProject | null; workGuide?: string | null; onClose: () => void; onCreated?: (id: string) => void;
 }) {
-  const employees = useEmployees().data ?? [];
-  const departments = useDepartments().data ?? [];
-  const lines = (useLines().data ?? []).filter((l) => l.isActive || l.id === project?.businessLineId);
+  const employees = useEmployees({}, open).data ?? [];
+  const departments = useDepartments(open).data ?? [];
+  const lines = (useLines(open).data ?? []).filter((l) => l.isActive || l.id === project?.businessLineId);
   const [f, setF] = useState<IProjectRequest>({ code: '', name: '', kind: 'Internal' });
   const [members, setMembers] = useState<string[]>([]);
   const [q, setQ] = useState('');

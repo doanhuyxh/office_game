@@ -18,7 +18,7 @@ export function WebhookFormDialog({ open, webhook, onClose, onCreated }: {
   open: boolean; webhook?: IInboundWebhook | null; onClose: () => void; onCreated: (r: IInboundWebhookSecret) => void;
 }) {
   const [f, setF] = useState<IInboundWebhookRequest>(empty);
-  const employees = useEmployees().data ?? [];
+  const employees = useEmployees({}, open).data ?? [];
   const save = useSalesMutation((b: IInboundWebhookRequest) =>
     webhook ? salesApi.updateWebhook(webhook.id, b).then(() => null) : salesApi.createWebhook(b));
   useEffect(() => {

@@ -24,8 +24,8 @@ const MAX_LINKS = 10;
 export function QuoteFormDialog({ open, quote, customerId, onClose, onCreated }: {
   open: boolean; quote?: IQuoteDetail | null; customerId?: string; onClose: () => void; onCreated?: (id: string) => void;
 }) {
-  const customers = useCustomers('', false, { page: 1, pageSize: 200 }).data?.items ?? [];
-  const limit = useSalesSettings().data?.quoteDiscountLimitPercent ?? 15;
+  const customers = useCustomers('', false, { page: 1, pageSize: 200 }, undefined, open).data?.items ?? [];
+  const limit = useSalesSettings(open).data?.quoteDiscountLimitPercent ?? 15;
   const blank = (): IQuoteRequest => ({ customerId: customerId ?? '', title: '', issuedOn: todayVn(), validUntil: plusDays(todayVn(), 30), vatRate: 10, discountPercent: 0,
     lines: [{ description: '', unit: '', quantity: 1, unitPrice: 0, group: '', detail: '' }], terms: '', note: '', links: [], subtotal: null });
   const [f, setF] = useState<IQuoteRequest>(blank);

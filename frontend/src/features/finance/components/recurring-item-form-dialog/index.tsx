@@ -17,7 +17,7 @@ import { groupDigits, parseMoney } from '../../utils/labels';
 const EMPTY: IRecurringItemRequest = { name: '', kind: 'Expense', amount: 0, dayOfMonth: 5, businessLineId: null, isActive: true, note: null };
 
 export function RecurringItemFormDialog({ item, onClose }: { item: IRecurringItem | null | undefined; onClose: () => void }) {
-  const lines = (useLines().data ?? []).filter((l) => l.isActive || l.id === item?.businessLineId);
+  const lines = (useLines(item !== undefined).data ?? []).filter((l) => l.isActive || l.id === item?.businessLineId);
   const [f, setF] = useState<IRecurringItemRequest>(EMPTY);
   const [day, setDay] = useState('5');
   const save = useFinanceMutation((b: IRecurringItemRequest) => financeApi.saveRecurring(item?.id, b));

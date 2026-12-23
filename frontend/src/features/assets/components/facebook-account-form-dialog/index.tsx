@@ -19,7 +19,7 @@ const empty = (): IFacebookAccountRequest => ({ name: '', externalId: null, logi
 export function FacebookAccountFormDialog({ open, onOpenChange, account, onCreated }: {
   open: boolean; onOpenChange: (o: boolean) => void; account?: IFacebookAccount | null; onCreated?: (id: string) => void;
 }) {
-  const { data: departments = [] } = useDepartments();
+  const { data: departments = [] } = useDepartments(open);
   const [form, setForm] = useState<IFacebookAccountRequest>(empty);
   const save = useAssetMutation((b: IFacebookAccountRequest) => facebookApi.save(account?.id, b));
   useEffect(() => {

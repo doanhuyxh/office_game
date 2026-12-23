@@ -3,7 +3,7 @@ import type { IPageQuery } from '@/types/api';
 import { assetApi, assetKeys } from '../api/asset.api';
 import type { IDeviceFilter } from '../types/asset.types';
 
-export const useCategories = () => useQuery({ queryKey: assetKeys.categories, queryFn: assetApi.categories, staleTime: 5 * 60_000 });
+export const useCategories = (enabled = true) => useQuery({ queryKey: assetKeys.categories, queryFn: assetApi.categories, enabled, staleTime: 5 * 60_000 });
 export const useDevices = (f: IDeviceFilter, q: IPageQuery, enabled = true) =>
   useQuery({ queryKey: assetKeys.devices(f, q), queryFn: () => assetApi.devices(f, q), enabled, placeholderData: (prev) => prev });
 export const useDevice = (id: string | null) =>

@@ -22,14 +22,14 @@ const ORDER = [1, 2, 3, 4, 5, 6, 0];
 const todayStr = todayVn;
 
 function ScheduleDialog({ initial, onClose }: { initial: ISchedule | 'new-employee' | null; onClose: () => void }) {
-  const { data: shifts = [] } = useShifts();
-  const { data: employees = [] } = useEmployees();
+  const open = initial !== null;
+  const { data: shifts = [] } = useShifts(open);
+  const { data: employees = [] } = useEmployees({}, open);
   const save = useSaveSchedule();
   const [employeeId, setEmployeeId] = useState<string | null>(null);
   const [from, setFrom] = useState(todayStr());
   const [days, setDays] = useState<IWeekDay[]>([]);
   const [picked, setPicked] = useState<number[]>([]);
-  const open = initial !== null;
   const isCompany = initial !== 'new-employee' && initial?.employeeId == null;
 
   useEffect(() => {

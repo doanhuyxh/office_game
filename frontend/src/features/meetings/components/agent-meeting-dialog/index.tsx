@@ -22,7 +22,7 @@ export function AgentMeetingDialog({ draft, onClose, onOpened }: {
   onClose: () => void;
   onOpened?: (m: IAgentMeeting) => void;
 }) {
-  const rooms = useMeetingRooms();
+  const rooms = useMeetingRooms(!!draft);
   const bots = useAgentBots(!!draft);
   const open = useOpenAgentMeeting();
   const [roomId, setRoomId] = useState<string | null>(null);
@@ -38,6 +38,10 @@ export function AgentMeetingDialog({ draft, onClose, onOpened }: {
     setTopic(''); setSearch(''); setPicked([]); setChairId(null);
     open.reset();
   }, [draft]);
+
+  useEffect(() => {
+    if (draft && !roomId && rooms.data?.length) setRoomId(rooms.data[0].id);
+  }, [draft, roomId, rooms.data]);
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();

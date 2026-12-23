@@ -14,8 +14,8 @@ import { STAGE } from '../../utils/labels';
 
 export function OpportunityFormDialog({ opportunity, customerId, onClose }: { opportunity: IOpportunity | null | undefined; customerId?: string; onClose: () => void }) {
   const open = opportunity !== undefined;
-  const lines = (useLines().data ?? []).filter((l) => l.isActive);
-  const customers = useCustomers('', false, { page: 1, pageSize: 200 }).data?.items ?? [];
+  const lines = (useLines(open).data ?? []).filter((l) => l.isActive);
+  const customers = useCustomers('', false, { page: 1, pageSize: 200 }, undefined, open).data?.items ?? [];
   const [f, setF] = useState<IOpportunityRequest>({ customerId: '', title: '', stage: 'Lead', value: 0 });
   const [prob, setProb] = useState('');
   const save = useSalesMutation((b: IOpportunityRequest) => salesApi.saveOpportunity(opportunity?.id, b));

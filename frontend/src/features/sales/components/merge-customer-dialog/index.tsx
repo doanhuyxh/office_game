@@ -13,7 +13,7 @@ export function MergeCustomerDialog({ open, customer, onClose, onMerged }: { ope
   const [search, setSearch] = useState('');
   const [target, setTarget] = useState<ICustomer | null>(null);
   const [reason, setReason] = useState('');
-  const found = useCustomers(search.trim(), false, { page: 1, pageSize: 8 }).data?.items.filter((x) => x.id !== customer.id) ?? [];
+  const found = useCustomers(search.trim(), false, { page: 1, pageSize: 8 }, undefined, open).data?.items.filter((x) => x.id !== customer.id) ?? [];
   const merge = useSalesMutation((b: IMergeRequest) => salesApi.mergeCustomer(customer.id, b));
   useEffect(() => {
     if (!open) return;

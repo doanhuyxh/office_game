@@ -4,16 +4,20 @@ import type { IPageQuery } from '@/types/api';
 import { departmentsApi, employeesApi, guidesApi, orgKeys, positionsApi } from '../api/org.api';
 import type { AccountMode, IBulkUpdateEmployees, IEmployeeFilter, IUpsertDepartment, IUpsertEmployee, IUpsertPosition } from '../types/employee.types';
 
-export const useEmployees = (f: IEmployeeFilter = {}) =>
-  useQuery({ queryKey: orgKeys.employees(f), queryFn: () => employeesApi.list(f), placeholderData: (prev) => prev });
+const ORG_STALE_MS = 60_000;
+
+export const useEmployees = (f: IEmployeeFilter = {}, enabled = true) =>
+  useQuery({ queryKey: orgKeys.employees(f), queryFn: () => employeesApi.list(f), enabled, staleTime: ORG_STALE_MS, placeholderData: (prev) => prev });
 export const useEmployeesPage = (f: IEmployeeFilter, q: IPageQuery) =>
   useQuery({ queryKey: orgKeys.employeesPage(f, q), queryFn: () => employeesApi.listPage(f, q), placeholderData: (prev) => prev });
 export const useEmployee = (id: string) => useQuery({
   queryKey: orgKeys.employee(id), retry: false, enabled: !!id,
   queryFn: () => employeesApi.get(id).catch((e) => { if (e instanceof ApiError && (e.status === 404 || e.status === 400)) return null; throw e; }),
 });
-export const useDepartments = () => useQuery({ queryKey: orgKeys.departments, queryFn: departmentsApi.list });
-export const usePositions = () => useQuery({ queryKey: orgKeys.positions, queryFn: positionsApi.list });
+export const useDepartments = (enabled = true) =>
+  useQuery({ queryKey: orgKeys.departments, queryFn: departmentsApi.list, enabled, staleTime: ORG_STALE_MS });
+export const usePositions = (enabled = true) =>
+  useQuery({ queryKey: orgKeys.positions, queryFn: positionsApi.list, enabled, staleTime: ORG_STALE_MS });
 export const useMyFinanceAccess = () => useQuery({ queryKey: [...orgKeys.all, 'my-finance'], queryFn: positionsApi.myFinance, staleTime: 60_000 });
 export const useNextEmployeeCode = (enabled: boolean) =>
   useQuery({ queryKey: ['org', 'next-code'], queryFn: employeesApi.nextCode, enabled, staleTime: 0 });
@@ -112,7 +116,8 @@ export const useDepartmentDetail = (id: string | null) =>
   useQuery({ queryKey: orgKeys.department(id ?? ''), queryFn: () => guidesApi.department(id!), enabled: !!id });
 export const usePositionDetail = (id: string | null) =>
   useQuery({ queryKey: orgKeys.position(id ?? ''), queryFn: () => guidesApi.position(id!), enabled: !!id });
-export const useGuideTemplates = () => useQuery({ queryKey: orgKeys.guideTemplates, queryFn: guidesApi.templates, staleTime: Infinity });
+export const useGuideTemplates = (enabled = true) =>
+  useQuery({ queryKey: orgKeys.guideTemplates, queryFn: guidesApi.templates, enabled, staleTime: Infinity });
 export const useMyRole = () => useQuery({
   queryKey: orgKeys.myRole, retry: false,
   queryFn: () => guidesApi.myRole().catch((e) => { if (e instanceof ApiError && e.status === 404) return null; throw e; }),

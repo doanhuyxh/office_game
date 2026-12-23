@@ -15,9 +15,9 @@ const empty = (): IEntryRequest => ({ kind: 'Expense', date: todayVn(), amount: 
 
 export function EntryFormDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [f, setF] = useState<IEntryRequest>(empty);
-  const accounts = (useAccounts().data ?? []).filter((a) => a.isActive);
-  const categories = (useCategories().data ?? []).filter((c) => c.isActive && c.kind === f.kind);
-  const lines = (useLines().data ?? []).filter((l) => l.isActive);
+  const accounts = (useAccounts(open).data ?? []).filter((a) => a.isActive);
+  const categories = (useCategories(open).data ?? []).filter((c) => c.isActive && c.kind === f.kind);
+  const lines = (useLines(open).data ?? []).filter((l) => l.isActive);
   const projects = useFinanceProjects(open).data ?? [];
   const save = useFinanceMutation(financeApi.createEntry);
   useEffect(() => { if (open) { save.reset(); setF(empty()); } }, [open]);

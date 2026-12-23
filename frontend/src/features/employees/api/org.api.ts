@@ -34,9 +34,15 @@ const employeeParams = (f: IEmployeeFilter) => {
   return q;
 };
 
+const withQuery = (path: string, ...parts: string[]) => {
+  const qs = parts.filter(Boolean).join('&');
+  return qs ? `${path}?${qs}` : path;
+};
+
 export const employeesApi = {
-  list: (f: IEmployeeFilter = {}) => http<IEmployee[]>(`/api/org/employees?${employeeParams(f)}`),
-  listPage: (f: IEmployeeFilter, q: IPageQuery) => http<IPaged<IEmployee>>(`/api/org/employees?${employeeParams(f)}&${pageQs(q)}`),
+  list: (f: IEmployeeFilter = {}) => http<IEmployee[]>(withQuery('/api/org/employees', employeeParams(f).toString())),
+  listPage: (f: IEmployeeFilter, q: IPageQuery) =>
+    http<IPaged<IEmployee>>(withQuery('/api/org/employees', employeeParams(f).toString(), pageQs(q))),
   get: (id: string) => http<IEmployeeDetail>(`/api/org/employees/${id}`),
   me: () => http<IEmployeeDetail>('/api/org/employees/me'),
   nextCode: () => http<{ code: string }>('/api/org/employees/next-code'),

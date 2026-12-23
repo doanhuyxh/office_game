@@ -20,10 +20,10 @@ import { employeeOptions, SERVICE_STATUS } from '../../utils/labels';
 import { ServiceFormDialog } from '../service-form-dialog';
 
 export function SeatsSheet({ serviceId, onClose }: { serviceId: string | null; onClose: () => void }) {
-  const { data: services = [] } = useServices();
+  const { data: services = [] } = useServices(!!serviceId);
   const service = services.find((s) => s.id === serviceId) ?? null;
   const seats = useSeats(serviceId);
-  const employees = useEmployees();
+  const employees = useEmployees({}, !!serviceId);
   const [employeeId, setEmployeeId] = useState<string | null>(null);
   const [login, setLogin] = useState('');
   const [role, setRole] = useState('');

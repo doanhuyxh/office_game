@@ -22,8 +22,8 @@ export const useProjectAlerts = () => useQuery({ queryKey: financeKeys.projectAl
 export const useForecast = () => useQuery({ queryKey: financeKeys.forecast, queryFn: financeApi.forecast });
 export const useRecurring = (enabled = true) => useQuery({ queryKey: financeKeys.recurring, queryFn: financeApi.recurring, enabled });
 export const useAccounts = (enabled = true) => useQuery({ queryKey: financeKeys.accounts, queryFn: financeApi.accounts, enabled });
-export const useLines = () => useQuery({ queryKey: financeKeys.lines, queryFn: financeApi.lines, staleTime: 5 * 60_000 });
-export const useCategories = () => useQuery({ queryKey: financeKeys.categories, queryFn: financeApi.categories, staleTime: 5 * 60_000 });
+export const useLines = (enabled = true) => useQuery({ queryKey: financeKeys.lines, queryFn: financeApi.lines, enabled, staleTime: 5 * 60_000 });
+export const useCategories = (enabled = true) => useQuery({ queryKey: financeKeys.categories, queryFn: financeApi.categories, enabled, staleTime: 5 * 60_000 });
 export const useFinanceProjects = (enabled = true) => useQuery({ queryKey: financeKeys.projects, queryFn: financeApi.projects, enabled, staleTime: 60_000 });
 export const useAttachments = (type: AttachmentOwner, id: string | null) =>
   useQuery({ queryKey: financeKeys.attachments(type, id ?? ''), queryFn: () => financeApi.attachments(type, id!), enabled: !!id });

@@ -22,7 +22,7 @@ export function DelegationDialog({ open, onClose, isHr, myEmployeeId, canDelegat
   canDelegateSelf: boolean;
 }) {
   const create = useCreateDelegation();
-  const { data: employees = [] } = useEmployees({});
+  const { data: employees = [] } = useEmployees({}, open);
   const today = todayVn();
   const empty = (): ICreateDelegation => ({
     delegatorEmployeeId: canDelegateSelf ? myEmployeeId : null, delegateEmployeeId: '', fromDate: today, toDate: '', note: null,

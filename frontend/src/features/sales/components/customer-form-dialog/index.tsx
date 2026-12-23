@@ -21,7 +21,7 @@ const empty: ICustomerRequest = { name: '', kind: 'Company', taxCode: '', addres
 export function CustomerFormDialog({ open, detail, onClose, onCreated }: { open: boolean; detail?: ICustomerDetail | null; onClose: () => void; onCreated?: (id: string) => void }) {
   const [f, setF] = useState<ICustomerRequest>(empty);
   const [attr, setAttr] = useState<IAttributionInput>({});
-  const employees = useEmployees().data ?? [];
+  const employees = useEmployees({}, open).data ?? [];
   const save = useSalesMutation((b: ICustomerRequest) => salesApi.saveCustomer(detail?.customer.id, b));
   const touch = useSalesMutation((id: string) => salesApi.addTouch(id, { attribution: attr, note: 'Nhập trùng SĐT / email khi tạo khách mới' }));
   const [dup, setDup] = useState<IDuplicateInfo | null>(null);

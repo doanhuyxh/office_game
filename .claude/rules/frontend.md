@@ -31,6 +31,7 @@ Bản mới khác dữ liệu huấn luyện (TypeScript 7 bỏ `baseUrl`, Vite 
 - Cấm `window.confirm / prompt / alert` → `confirmDialog` / `promptDialog`.
 - Modal: header + footer cố định, nội dung cuộn trong `DialogBody` / `SheetBody`; form bọc cả footer → `className="contents"`; không `overflow-y-auto` trên `DialogContent` / `SheetContent`; modal tự chia vùng cuộn (`modal-scroll-ok`) → mỗi vùng `overflow-y-auto` thêm `relative` (input ẩn của Checkbox kéo dài khung) (build kiểm).
 - Nút gửi dữ liệu: `loading={mutation.isPending}`, không `disabled={isPending}` trơn (build kiểm).
+- Hộp thoại / Sheet / menu / tab đang đóng không tải dữ liệu: hook danh mục nhận `enabled` (`useEmployees({}, open)`), miễn trừ có lý do bằng `// fetch-when-open-ok: …` (build kiểm). Cùng một API dùng chung một query key; không tải cả danh sách để lấy một phần tử / để đếm; danh mục ít đổi đặt `staleTime` ở hook, không đặt mặc định chung cho `QueryClient` ([architecture-cache.md](../architecture/architecture-cache.md)).
 - Không hiện tiêu đề / mô tả trang; nút hành động đặt trên hàng tab qua `PageToolbar`.
 - Bảng danh sách phân trang ở BE (`usePageState` + `use…Page` + `TablePagination`); bảng nhiều cột có nút "Cột".
 - Đổi DTO ở BE → sửa interface `I*` tương ứng trong cùng lượt.

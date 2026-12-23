@@ -37,7 +37,7 @@ bun run dev                                   # http://localhost:5173, proxy /ap
 | Test BE | `dotnet test` (mọi project `tests/*`: Architecture, từng module, Mcp, Realtime) | `backend/` |
 | Kiểm comment (luật 11) | `bun scripts/check-comments.ts` — báo comment không có URL ngoài / tên thư viện ngoài / chỉ thị công cụ (`--fix` xoá, `--kept` liệt kê comment còn giữ; thêm thư viện mới → thêm tên vào `EXTERNAL` trong script). Không quét `scripts/dev/`, `Migrations/`, file sinh tự động; CI job `comments` | gốc repo |
 | Typecheck FE | `bun run typecheck` (`tsc -b`) | `frontend/` |
-| Build FE | `bun run build` (`bun scripts/check-button-loading.ts && tsc -b && vite build` — kiểm tra nút thiếu `loading`, [frontend-buttons.md](frontend-buttons.md)) | `frontend/` |
+| Build FE | `bun run build` (`check-button-loading.ts` → `check-modal-scroll.ts` → `check-fetch-when-open.ts` → `tsc -b` → `vite build` — nút thiếu `loading` [frontend-buttons.md](frontend-buttons.md), vùng cuộn modal, hộp thoại tải dữ liệu khi đóng [architecture-cache.md](architecture-cache.md)) | `frontend/` |
 | Sinh type từ OpenAPI | `bun run api:generate` (Orval → `src/types/generated/`, thư mục **chưa tồn tại** tới khi chạy lần đầu; cần Api đang chạy) | `frontend/` |
 | Sửa bản đồ văn phòng 3D | sửa `shared/office-map.json` → `bun design/tools/render-plan.ts` (vẽ `design/floor-plan.svg`, ghi `shared/office-map.grid.txt`, kiểm tra; lỗi → exit 1) | gốc repo |
 | Tạo lại tài khoản / hợp đồng thử, e2e văn phòng 3D | `TEST_PASSWORD=… [BASE_URL=http://localhost:5173] bun scripts/dev/<seed-org\|seed-contracts\|office-e2e\|voice-e2e>.ts` (xem [progress.md](progress.md)) | gốc repo |

@@ -17,9 +17,9 @@ import { useCreateBooking, useMeetingRooms } from '../../hooks/useMeetings';
 export interface BookingDraft { roomId?: string; date: string; start?: string; end?: string }
 
 export function BookingDialog({ draft, onClose }: { draft: BookingDraft | null; onClose: () => void }) {
-  const rooms = useMeetingRooms();
+  const rooms = useMeetingRooms(!!draft);
   const me = useMe();
-  const employees = useEmployees();
+  const employees = useEmployees({}, !!draft);
   const create = useCreateBooking();
   const [roomId, setRoomId] = useState<string | null>(null);
   const [date, setDate] = useState('');
@@ -40,6 +40,10 @@ export function BookingDialog({ draft, onClose }: { draft: BookingDraft | null; 
     setTitle(''); setNote(''); setSearch(''); setInvited(new Set());
     create.reset();
   }, [draft]);
+
+  useEffect(() => {
+    if (draft && !roomId && rooms.data?.length) setRoomId(rooms.data[0].id);
+  }, [draft, roomId, rooms.data]);
 
   const people = useMemo(() => {
     const q = search.trim().toLowerCase();

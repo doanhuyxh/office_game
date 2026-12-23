@@ -145,7 +145,7 @@ function Orphans() {
 }
 
 function HandoverDialog({ from, onClose }: { from: IOrphan | null; onClose: () => void }) {
-  const employees = useEmployees();
+  const employees = useEmployees({}, !!from);
   const [to, setTo] = useState<string | null>(null);
   const run = useDocMutation(() => documentApi.handover(from!.employeeId, to!));
   if (!from) return null;

@@ -17,8 +17,8 @@ const empty = (): IExpenseRequest => ({ amount: 0, reason: '', payee: '', catego
 
 export function ExpenseFormDialog({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated?: (id: string) => void }) {
   const [f, setF] = useState<IExpenseRequest>(empty);
-  const categories = (useCategories().data ?? []).filter((c) => c.isActive && c.kind === 'Expense');
-  const lines = (useLines().data ?? []).filter((l) => l.isActive);
+  const categories = (useCategories(open).data ?? []).filter((c) => c.isActive && c.kind === 'Expense');
+  const lines = (useLines(open).data ?? []).filter((l) => l.isActive);
   const projects = useFinanceProjects(open).data ?? [];
   const save = useFinanceMutation(financeApi.createExpense);
   useEffect(() => { if (open) { save.reset(); setF(empty()); } }, [open]);

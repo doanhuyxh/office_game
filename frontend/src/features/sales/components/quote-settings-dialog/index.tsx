@@ -11,7 +11,7 @@ import { salesApi } from '../../api/sales.api';
 import { useQuoteFields, useSalesMutation, useSalesSettings } from '../../hooks/useSales';
 
 export function QuoteSettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const s = useSalesSettings().data;
+  const s = useSalesSettings(open).data;
   const fields = useQuoteFields(open).data ?? [];
   const [limit, setLimit] = useState('');
   const input = useRef<HTMLInputElement>(null);

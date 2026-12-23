@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays, vnInstant } from '@/utils/date';
 import { meetingApi, meetingKeys } from '../api/meeting.api';
 
-export const useMeetingRooms = () => useQuery({ queryKey: meetingKeys.rooms, queryFn: meetingApi.rooms, staleTime: Infinity });
+export const useMeetingRooms = (enabled = true) => useQuery({ queryKey: meetingKeys.rooms, queryFn: meetingApi.rooms, enabled, staleTime: Infinity });
 
 export const useDayBookings = (date: string) =>
   useQuery({ queryKey: meetingKeys.day(date), queryFn: () => meetingApi.list(vnInstant(date, '00:00'), vnInstant(addDays(date, 1), '00:00')), refetchInterval: 60_000 });

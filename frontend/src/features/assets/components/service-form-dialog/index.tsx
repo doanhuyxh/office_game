@@ -21,8 +21,8 @@ const empty = (): IServiceRequest => ({
 });
 
 export function ServiceFormDialog({ open, onOpenChange, service }: { open: boolean; onOpenChange: (o: boolean) => void; service?: IService | null }) {
-  const employees = useEmployees();
-  const { data: departments = [] } = useDepartments();
+  const employees = useEmployees({}, open);
+  const { data: departments = [] } = useDepartments(open);
   const [form, setForm] = useState<IServiceRequest>(empty);
   const [cost, setCost] = useState<number | null>(null);
   const [limit, setLimit] = useState('');

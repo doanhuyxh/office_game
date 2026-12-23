@@ -231,8 +231,8 @@ function HtmlPreview({ file, note, box }: { file: IFileUrl; note: React.ReactNod
 }
 
 function Custodian({ d }: { d: IAssetDetail }) {
-  const employees = useEmployees();
   const [editing, setEditing] = useState(false);
+  const employees = useEmployees({}, editing && d.can.manage);
   const save = useDocMutation((employeeId: string) => documentApi.custodian(d.asset.id, employeeId));
   if (!editing || !d.can.manage) {
     return (

@@ -18,7 +18,7 @@ const empty = (): IDeviceRequest => ({
 });
 
 export function DeviceFormDialog({ open, onOpenChange, device }: { open: boolean; onOpenChange: (o: boolean) => void; device?: IDevice | null }) {
-  const { data: categories = [] } = useCategories();
+  const { data: categories = [] } = useCategories(open);
   const [form, setForm] = useState<IDeviceRequest>(empty);
   const [price, setPrice] = useState<number | null>(null);
   const [months, setMonths] = useState('');

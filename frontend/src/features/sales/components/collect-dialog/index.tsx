@@ -13,7 +13,7 @@ import type { ICollectRequest, IInstallment } from '../../types/sales.types';
 
 export function CollectDialog({ installment, contractCode, onClose }: { installment: IInstallment | null; contractCode: string; onClose: () => void }) {
   const accounts = (useAccounts(!!installment).data ?? []).filter((a) => a.isActive);
-  const categories = (useCategories().data ?? []).filter((c) => c.isActive && c.kind === 'Income');
+  const categories = (useCategories(!!installment).data ?? []).filter((c) => c.isActive && c.kind === 'Income');
   const [f, setF] = useState<ICollectRequest>({ amount: 0, date: todayVn(), accountId: '', categoryId: null, invoiceNumber: '' });
   const run = useSalesMutation((a: { id: string; body: ICollectRequest }) => salesApi.collect(a.id, a.body));
   useEffect(() => {

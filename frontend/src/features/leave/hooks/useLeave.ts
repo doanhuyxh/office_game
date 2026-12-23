@@ -4,10 +4,10 @@ import type { IPageQuery } from '@/types/api';
 import { leaveApi, leaveKeys } from '../api/leave.api';
 import type { ICreateLeave, LeavePeriod } from '../types/leave.types';
 
-export const useLeaveTypes = () => useQuery({ queryKey: leaveKeys.types, queryFn: leaveApi.types, staleTime: 5 * 60_000 });
+export const useLeaveTypes = (enabled = true) => useQuery({ queryKey: leaveKeys.types, queryFn: leaveApi.types, enabled, staleTime: 5 * 60_000 });
 
-export function useMyBalance() {
-  const q = useQuery({ queryKey: leaveKeys.balance, queryFn: leaveApi.balance, retry: false });
+export function useMyBalance(enabled = true) {
+  const q = useQuery({ queryKey: leaveKeys.balance, queryFn: leaveApi.balance, enabled, retry: false });
   return { ...q, noProfile: q.error instanceof ApiError && q.error.problem.title === 'no_employee_profile' };
 }
 export const useEmployeeBalance = (id: string | null) => useQuery({
@@ -22,11 +22,11 @@ export const useEmployeeLeavesPage = (employeeId: string, year: number, q: IPage
   useQuery({ queryKey: leaveKeys.employeeYear(employeeId, year, q), queryFn: () => leaveApi.employeeYear(employeeId, year, q), placeholderData: (prev) => prev });
 export const useAllBalancesPage = (q: IPageQuery, enabled = true) =>
   useQuery({ queryKey: leaveKeys.balancesPage(q), queryFn: () => leaveApi.balancesPage(q), enabled, placeholderData: (prev) => prev });
-export const useLeavePreview = (start: string, end: string, period: LeavePeriod) =>
+export const useLeavePreview = (start: string, end: string, period: LeavePeriod, enabled = true) =>
   useQuery({
     queryKey: leaveKeys.preview(start, end, period),
     queryFn: () => leaveApi.preview(start, end, period),
-    enabled: !!start && !!end && end >= start,
+    enabled: enabled && !!start && !!end && end >= start,
     retry: false,
   });
 

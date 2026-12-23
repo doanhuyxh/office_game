@@ -25,8 +25,8 @@ import { GuideDialog, type GuideTarget } from '../guide-dialog';
 
 function DepartmentDialog({ open, onOpenChange, dept, parentId }: { open: boolean; onOpenChange: (o: boolean) => void; dept: IDepartment | null; parentId?: string | null }) {
   const save = useSaveDepartment();
-  const { data: departments = [] } = useDepartments();
-  const { data: employees = [] } = useEmployees();
+  const { data: departments = [] } = useDepartments(open);
+  const { data: employees = [] } = useEmployees({}, open);
   const [form, setForm] = useState<IUpsertDepartment>({ name: '' });
   useEffect(() => {
     if (!open) return;

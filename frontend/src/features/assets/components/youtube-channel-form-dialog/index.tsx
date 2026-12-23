@@ -17,7 +17,7 @@ const empty = (): IYouTubeChannelRequest => ({ channel: '', name: '', loginHint:
 export function YouTubeChannelFormDialog({ open, onOpenChange, detail, apiKeyConfigured, onSaved }: {
   open: boolean; onOpenChange: (o: boolean) => void; detail?: IYouTubeChannelDetail | null; apiKeyConfigured: boolean; onSaved?: (id: string) => void;
 }) {
-  const { data: departments = [] } = useDepartments();
+  const { data: departments = [] } = useDepartments(open);
   const [form, setForm] = useState<IYouTubeChannelRequest>(empty);
   const c = detail?.channel;
   const save = useAssetMutation((b: IYouTubeChannelRequest) => youtubeApi.save(c?.id, b));

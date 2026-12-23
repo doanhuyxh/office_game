@@ -26,8 +26,8 @@ function monthly(first: string, count: number, amount: number): IInstallmentInpu
 export function ContractFormDialog({ open, customerId, opportunities = [], fromQuote, onClose, onCreated }: {
   open: boolean; customerId?: string; opportunities?: IOpportunity[]; fromQuote?: IQuoteDetail; onClose: () => void; onCreated?: (id: string) => void;
 }) {
-  const lines = (useLines().data ?? []).filter((l) => l.isActive);
-  const customers = useCustomers('', false, { page: 1, pageSize: 200 }).data?.items ?? [];
+  const lines = (useLines(open).data ?? []).filter((l) => l.isActive);
+  const customers = useCustomers('', false, { page: 1, pageSize: 200 }, undefined, open).data?.items ?? [];
   const blank = (): IContractRequest => ({ code: '', customerId: customerId ?? '', title: '', valueBeforeTax: 0, vatRate: 10, signedOn: todayVn(), billing: 'Milestone',
     installments: [{ title: 'Đợt 1', dueOn: todayVn(), amount: 0 }], endOn: '', opportunityId: null, businessLineId: null, note: '' });
   const [f, setF] = useState<IContractRequest>(blank);

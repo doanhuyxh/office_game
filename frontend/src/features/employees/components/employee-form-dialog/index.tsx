@@ -28,9 +28,9 @@ export function EmployeeFormDialog({ open, onOpenChange, employee, note, dateOfB
 }) {
   const isEdit = !!employee;
   const save = useSaveEmployee();
-  const { data: departments = [] } = useDepartments();
-  const { data: positions = [] } = usePositions();
-  const { data: employees = [] } = useEmployees();
+  const { data: departments = [] } = useDepartments(open);
+  const { data: positions = [] } = usePositions(open);
+  const { data: employees = [] } = useEmployees({}, open);
   const { data: nextCode } = useNextEmployeeCode(open && !isEdit);
   const [form, setForm] = useState<IUpsertEmployee>(empty);
 

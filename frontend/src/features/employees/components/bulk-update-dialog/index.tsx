@@ -18,9 +18,9 @@ export function BulkUpdateDialog({ ids, open, onOpenChange, onDone }: {
   ids: string[]; open: boolean; onOpenChange: (o: boolean) => void; onDone: () => void;
 }) {
   const save = useBulkUpdateEmployees();
-  const { data: departments = [] } = useDepartments();
-  const { data: positions = [] } = usePositions();
-  const { data: employees = [] } = useEmployees();
+  const { data: departments = [] } = useDepartments(open);
+  const { data: positions = [] } = usePositions(open);
+  const { data: employees = [] } = useEmployees({}, open);
   const [on, setOn] = useState<Record<Field, boolean>>({ department: false, position: false, manager: false });
   const [val, setVal] = useState(EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});

@@ -14,8 +14,8 @@ import type { LeavePeriod } from '../../types/leave.types';
 import { fmtDays, PERIOD_LABEL, todayStr } from '../../utils/labels';
 
 export function LeaveRequestDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const { data: types = [] } = useLeaveTypes();
-  const { data: balance } = useMyBalance();
+  const { data: types = [] } = useLeaveTypes(open);
+  const { data: balance } = useMyBalance(open);
   const create = useCreateLeave();
   const [typeId, setTypeId] = useState<string | null>(null);
   const [start, setStart] = useState(todayStr());
@@ -33,7 +33,7 @@ export function LeaveRequestDialog({ open, onOpenChange }: { open: boolean; onOp
   const singleDay = start === end;
   const effectivePeriod = singleDay ? period : 'FullDay';
   const [pStart, pEnd] = [useDebounce(start, 300), useDebounce(end, 300)];
-  const preview = useLeavePreview(pStart, pEnd, effectivePeriod);
+  const preview = useLeavePreview(pStart, pEnd, effectivePeriod, open);
   const type = types.find((t) => t.id === typeId);
   const errors = fieldErrors(create.error);
 
