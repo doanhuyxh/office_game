@@ -246,7 +246,7 @@ try {
   const pp = await ph.evalJs(`(() => { const p = document.querySelector('[data-testid="pagination"]'); const vis = (sel) => [...p.querySelectorAll(sel)].some(e => e.offsetParent !== null);
     return { h: Math.round(p.getBoundingClientRect().height), text: p.innerText.replace(/\\s+/g, ' ').trim(), select: vis('[aria-label="Số dòng mỗi trang"]'),
       first: vis('[aria-label="Trang đầu"]'), next: vis('[aria-label="Trang sau"]'), over: p.scrollWidth > p.clientWidth + 1 }; })()`) as any;
-  ok('khung < 420 px: một dòng (< 50 px), "1–… / N" + "‹ 1 / M ›", không "Mỗi trang", không nút đầu / cuối', pp.h < 50 && /^1–\d+ \/ \d+ 1 \/ \d+$/.test(pp.text)
+  ok('khung < 420 px: một dòng (< 64 px, nút icon 40 px trên màn nhỏ), "1–… / N" + "‹ 1 / M ›", không "Mỗi trang", không nút đầu / cuối', pp.h < 64 && /^1–\d+ \/ \d+ 1 \/ \d+$/.test(pp.text)
     && !pp.select && !pp.first && pp.next && !pp.over, pp);
   if (SHOTS) await ph.shot(`${SHOTS}/6-pagination-phone.png`);
 } finally { ph.close(); }
@@ -258,7 +258,7 @@ try {
   await until(dk, `!!document.querySelector('[data-testid="pagination"]')`);
   const full = await dk.evalJs(`(() => { const p = document.querySelector('[data-testid="pagination"]'); const vis = (sel) => [...p.querySelectorAll(sel)].some(e => e.offsetParent !== null);
     return { text: p.innerText.replace(/\\s+/g, ' ').trim(), select: vis('[aria-label="Số dòng mỗi trang"]'), first: vis('[aria-label="Trang đầu"]'), last: vis('[aria-label="Trang cuối"]') }; })()`) as any;
-  ok('máy tính: bản đầy đủ giữ nguyên ("… thông báo", Mỗi trang, Trang x/y, nút đầu / cuối)', full.select && full.first && full.last && /thông báo/.test(full.text) && /Trang 1\/\d+/.test(full.text), full);
+  ok('máy tính: bản đầy đủ giữ nguyên ("… thông báo", Mỗi trang, Trang x / y, nút đầu / cuối)', full.select && full.first && full.last && /thông báo/.test(full.text) && /Trang 1 \/ [\d.]+/.test(full.text), full);
   // Thu hẹp khung chứa xuống 360 px → tự chuyển gọn
   const narrow = await dk.evalJs(`(async () => { const p = document.querySelector('[data-testid="pagination"]'); p.style.width = '360px'; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     const vis = (sel) => [...p.querySelectorAll(sel)].some(e => e.offsetParent !== null);
