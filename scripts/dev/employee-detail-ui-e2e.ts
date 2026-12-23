@@ -174,6 +174,17 @@ const theme = async (br: Br, mode: 'light' | 'dark') => {
   await br.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: mode }] });
   await br.evalJs(`document.documentElement.classList.toggle('dark', ${mode === 'dark'})`);
 };
+const linkColor = (br: Br, selector: string) => br.evalJs(`(() => {
+  const a = document.querySelector(${JSON.stringify(selector)});
+  if (!a) return null;
+  const p = document.createElement('span');
+  p.className = 'text-primary';
+  document.body.append(p);
+  const primary = getComputedStyle(p).color;
+  p.remove();
+  return { color: getComputedStyle(a).color, primary, text: getComputedStyle(document.body).color };
+})()`) as Promise<{ color: string; primary: string; text: string } | null>;
+const isPrimary = (c: { color: string; primary: string; text: string } | null) => !!c && c.color === c.primary && c.color !== c.text;
 
 const br = await launch(9439, `${tmpdir()}/officehub-ct-${Date.now()}`, 1440, 900);
 await br.send('Network.enable');
@@ -264,6 +275,21 @@ try {
 
   await br.go(`${BASE}/employees`, 2000);
   ok('bảng Nhân viên: tên là link tới trang chi tiết', await until(br, `[...document.querySelectorAll('[data-testid="employee-link"]')].some(a => a.getAttribute('href') === '/employees/${Sub.e.id}')`));
+  const subLink = `[data-testid="employee-link"][href="/employees/${Sub.e.id}"]`;
+  const tableLight = await linkColor(br, subLink);
+  ok('bảng Nhân viên (sáng): tên có màu link (primary), khác chữ thường', isPrimary(tableLight), tableLight);
+  if (SHOTS) await br.shot(`${SHOTS}/t342-1-table-light.png`);
+  await theme(br, 'dark');
+  await br.sleep(500);
+  const tableDark = await linkColor(br, subLink);
+  ok('bảng Nhân viên (tối): tên có màu link (primary), khác chữ thường', isPrimary(tableDark), tableDark);
+  if (SHOTS) await br.shot(`${SHOTS}/t342-2-table-dark.png`);
+  await theme(br, 'light');
+  await br.go(`${BASE}/employees?tab=resigned`, 2000);
+  await until(br, `!!document.querySelector('[data-testid="employee-link"][href="/employees/${Gone.e.id}"]')`);
+  ok('tab Đã nghỉ việc: tên có màu link', isPrimary(await linkColor(br, `[data-testid="employee-link"][href="/employees/${Gone.e.id}"]`)));
+  await br.go(`${BASE}/employees`, 2000);
+  await until(br, `!!document.querySelector('${subLink}')`);
   const menuItems = await (async () => {
     await clickAt(br, `[aria-label="Thao tác CS${stamp.toUpperCase()}"]`);
     await br.sleep(300);
@@ -278,10 +304,15 @@ try {
   ok('bấm tên trong bảng → mở trang chi tiết', await until(br, `location.pathname === '/employees/${Sub.e.id}' && !!document.querySelector('[data-testid="employee-detail"]')`));
   await br.go(`${BASE}/employees?tab=chart`, 2500);
   ok('sơ đồ tổ chức: tên là link tới trang chi tiết', await until(br, `[...document.querySelectorAll('[data-testid="org-person-link"]')].some(a => a.getAttribute('href') === '/employees/${Sub.e.id}')`));
+  const orgColors = await br.evalJs(`[...document.querySelectorAll('[data-testid="org-person-link"]')].map(a => a.className.includes('text-primary'))`) as boolean[];
+  ok('sơ đồ tổ chức: mọi tên có màu link', orgColors.length > 0 && orgColors.every(Boolean) && isPrimary(await linkColor(br, `[data-testid="org-person-link"][href="/employees/${Sub.e.id}"]`)), orgColors.length);
+  if (SHOTS) await br.shot(`${SHOTS}/t342-3-org-chart.png`);
   await open(br, Hr.e.id);
   ok('HR mở trang chính mình → xem được, không nút Nhắn tin', await br.evalJs(`location.pathname`) === `/employees/${Hr.e.id}` && await until(br, `!!document.querySelector('[data-testid="employee-detail"]') && !document.querySelector('[data-testid="employee-chat"]')`));
 
   await open(br, Sub.e.id);
+  const mgrLink = `[data-testid="employee-detail"] a[href="/employees/${Mgr.e.id}"]`;
+  ok('trang chi tiết: tên quản lý trực tiếp có màu link', await until(br, `!!document.querySelector('${mgrLink}')`) && isPrimary(await linkColor(br, mgrLink)));
   await theme(br, 'dark');
   await br.sleep(500);
   if (SHOTS) await br.shot(`${SHOTS}/t339-3-hr-overview-dark.png`);
@@ -318,6 +349,10 @@ try {
   const m = await br.evalJs(`(() => { const l = document.querySelector('[data-testid="employee-tabs"]'); return { pageOverflow: document.documentElement.scrollWidth - innerWidth, tabsScroll: l.scrollWidth > l.clientWidth, overflowX: getComputedStyle(l).overflowX }; })()`) as any;
   ok('375px: trang không tràn ngang, hàng tab cuộn ngang được', m.pageOverflow <= 0 && m.tabsScroll && /auto|scroll/.test(m.overflowX), m);
   if (SHOTS) await br.shot(`${SHOTS}/t339-5-mobile.png`);
+  await br.go(`${BASE}/employees`, 2000);
+  await until(br, `!!document.querySelector('${subLink}')`);
+  ok('375px: bảng Nhân viên tên có màu link', isPrimary(await linkColor(br, subLink)));
+  if (SHOTS) await br.shot(`${SHOTS}/t342-4-table-mobile.png`);
   await theme(br, 'dark');
   await br.sleep(400);
   if (SHOTS) await br.shot(`${SHOTS}/t339-6-mobile-dark.png`);

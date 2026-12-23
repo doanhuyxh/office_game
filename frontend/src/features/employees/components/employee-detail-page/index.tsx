@@ -53,7 +53,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 function PersonLink({ id, name }: { id: string | null; name: string | null }) {
   if (!name) return null;
-  return id ? <Link to={PATHS.employeeDetail} params={{ employeeId: id }} className="hover:underline">{name}</Link> : <>{name}</>;
+  return id ? <Link to={PATHS.employeeDetail} params={{ employeeId: id }} className="text-primary hover:underline">{name}</Link> : <>{name}</>;
 }
 
 function NotFound() {

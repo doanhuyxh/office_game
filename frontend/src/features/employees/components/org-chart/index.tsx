@@ -20,7 +20,7 @@ const roleLine = (e: IEmployee) => [e.jobTitle, e.positionName].filter(Boolean).
 
 function NameLink({ e, className }: { e: IEmployee; className?: string }) {
   return (
-    <Link to={PATHS.employeeDetail} params={{ employeeId: e.id }} className={cn('hover:underline', className)} data-testid="org-person-link"
+    <Link to={PATHS.employeeDetail} params={{ employeeId: e.id }} className={cn('text-primary hover:underline', className)} data-testid="org-person-link"
       onPointerDown={(ev) => ev.stopPropagation()}>{e.fullName}</Link>
   );
 }
