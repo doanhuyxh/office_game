@@ -14,8 +14,6 @@ namespace OfficeHub.Modules.Payroll.Infrastructure;
 internal sealed class PayrollService(PayrollDbContext db, IEmployeeDirectory dir, IAttendanceReports attendance, IWorkCalendar calendar,
     ILeaveCalendar leave, ISalaryLookup salaries, IFieldEncryptor enc, IOptions<OfficeSettings> office, TimeProvider clock)
 {
-    private static readonly HashSet<string> AttendedStatuses = ["Present", "Working", "MissingCheckout"];
-
     public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(office.Value.TimeZone)).DateTime);
 
     public async Task<(PayrollSettings Row, PayrollRules Rules)> RulesForAsync(DateOnly month, CancellationToken ct)
@@ -80,8 +78,8 @@ internal sealed class PayrollService(PayrollDbContext db, IEmployeeDirectory dir
             var working = (await calendar.WorkingDaysAsync(e.Id, from, to, ct)).ToHashSet();
             var days = timesheets.GetValueOrDefault(e.Id)?.Days ?? [];
             var facts = days.Select(d => new DayFacts(d.Date, d.Status != "NotEmployed", working.Contains(d.Date),
-                scheduled.Contains(d.Date) && !working.Contains(d.Date), AttendedStatuses.Contains(d.Status), d.LeaveFraction,
-                paidLeave.GetValueOrDefault((e.Id, d.Date))));
+                scheduled.Contains(d.Date) && !working.Contains(d.Date), PayrollCalculator.Attended(d.Status, rules), d.LeaveFraction,
+                paidLeave.GetValueOrDefault((e.Id, d.Date)), d.Status == "MissingCheckout")).ToList();
             var sal = salaryByEmp.GetValueOrDefault(e.Id);
             var probation = sal?.ContractType == "Probation";
             var profile = profiles.GetValueOrDefault(e.Id);
@@ -94,6 +92,8 @@ internal sealed class PayrollService(PayrollDbContext db, IEmployeeDirectory dir
                 EmployeeCode = e.Code, FullName = e.FullName, DepartmentName = e.DepartmentName,
                 ContractNumber = sal?.ContractNumber, ContractType = sal?.ContractType,
             };
+            if (!assumeFullAttendance && PayrollCalculator.MissingCheckoutWarning(facts, rules) is { } missed)
+                data = data with { Warnings = [.. data.Warnings, missed] };
             if (from.AddMonths(1) > Today)
                 data = data with { Warnings = [.. data.Warnings, "Kỳ lương chưa kết thúc — công tính tới hôm nay"] };
             result.Add((e.Id, data));

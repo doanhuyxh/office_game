@@ -7,7 +7,7 @@ Chủ dự án chốt 2026-11-06: **tính đầy đủ theo luật VN**, mọi t
 | Nguồn | Dùng |
 | --- | --- |
 | `IEmployeeDirectory.ListEmployedAsync` | Ai có phiếu: làm ít nhất một ngày trong tháng (gồm người nghỉ giữa tháng) |
-| `IAttendanceReports.MonthAsync` | Trạng thái từng ngày (Present / Working / MissingCheckout = có đi làm) |
+| `IAttendanceReports.MonthAsync` | Trạng thái từng ngày: Present / Working = có đi làm; MissingCheckout = có đi làm khi `MissingCheckoutCountsAsWorked` bật (mặc định) |
 | `ILeaveCalendar` | Phần ngày nghỉ **có lương** đã duyệt (cộng tối đa 1 ngày) |
 | `IAttendanceReports.ApprovedOvertimeAsync` | Tăng ca đã duyệt (phút, hệ số %) |
 | `IWorkCalendar.ScheduledDatesAsync` / `WorkingDaysAsync` | Công chuẩn = số ngày có ca; ngày lễ rơi vào ngày có ca = hưởng lương |
@@ -15,7 +15,8 @@ Chủ dự án chốt 2026-11-06: **tính đầy đủ theo luật VN**, mọi t
 
 ## Công thức (`Domain/PayrollCalculator.cs`, hàm thuần — test `tests/OfficeHub.Modules.Payroll.Tests`)
 
-1. Công hưởng lương = ngày đi làm + nghỉ có lương + lễ có ca. Lương theo công = lương HĐ × công / công chuẩn; phụ cấp cùng tỉ lệ.
+1. Công hưởng lương = ngày đi làm + nghỉ có lương + lễ có ca (`PaidDays`; ngày đi làm theo `Attended(status, rules)`). Lương theo công = lương HĐ × công / công chuẩn; phụ cấp cùng tỉ lệ.
+   - Ngày quên chấm ra (`MissingCheckout`, TEST-336): công tắc `MissingCheckoutCountsAsWorked` (mặc định `true`, `RulesJson` cũ thiếu trường đọc ra `true`). Bật → 1 công trừ phần nghỉ phép; tắt → 0 công, chỉ còn phần nghỉ có lương (vd nửa ngày có lương → 0,5), phiếu có cảnh báo "N ngày quên chấm ra không tính công". Giải trình giờ ra được duyệt → ngày thành `Present` → đủ công ở lần tính kế tiếp. Tắt thì các ngày này cũng tính vào ngưỡng `UnpaidDaysNoInsurance` (mục 3). Bảng công / báo cáo chấm công không đổi.
 2. Tăng ca = giờ × lương giờ (lương ÷ công chuẩn ÷ 8) × hệ số (`PayRules`, project `OfficeHub.Modules.Payroll.Contracts`, Reporting dùng chung). Phần vượt lương giờ thường miễn thuế (`OvertimePremiumTaxExempt`).
 3. Bảo hiểm NLĐ 8 / 1,5 / 1 % (DN 17,5 / 3 / 1 %) trên lương đóng BH = lương HĐ (+ phụ cấp nếu `InsuranceIncludesAllowance`), **không phụ thuộc số công** — trừ tháng có ≥ `UnpaidDaysNoInsurance` (mặc định 14, 0 = tắt) ngày công chuẩn không hưởng lương: tháng đó không đóng BH (có cảnh báo); trần BHXH/BHYT = 20 × lương cơ sở, BHTN = 20 × lương tối thiểu vùng.
 4. Thuế TNCN: lũy tiến từng phần trên (thu nhập chịu thuế − BH − giảm trừ bản thân − số người phụ thuộc × giảm trừ). **HĐ thử việc**: mặc định không đóng BH, khấu trừ thẳng 10 % khi thu nhập ≥ 2 triệu.
@@ -34,7 +35,7 @@ Chủ dự án chốt 2026-11-06: **tính đầy đủ theo luật VN**, mọi t
 
 | | Đường dẫn | Ghi chú |
 | --- | --- | --- |
-| HR | `GET/POST /settings` | POST `{ effectiveFrom, rules }`; validate (`Domain/PayrollSettingsRules`): `effectiveFrom` ngày 1, tỉ lệ 0–50 %, giảm trừ / ngưỡng ≥ 0, `unpaidDaysNoInsurance` 0–31, bậc thuế tăng dần + thuế suất 0–100 %, bậc cuối không giới hạn. Trùng `effectiveFrom` của bộ đã dùng cho kỳ **đã chốt** → **409** (tạo bản ngày khác — TEST-314) |
+| HR | `GET/POST /settings` | POST `{ effectiveFrom, rules }`; validate (`Domain/PayrollSettingsRules`): `effectiveFrom` ngày 1, tỉ lệ 0–50 %, giảm trừ / ngưỡng ≥ 0, `unpaidDaysNoInsurance` 0–31, `missingCheckoutCountsAsWorked` bool, bậc thuế tăng dần + thuế suất 0–100 %, bậc cuối không giới hạn. Trùng `effectiveFrom` của bộ đã dùng cho kỳ **đã chốt** → **409** (tạo bản ngày khác — TEST-314) |
 | HR | `GET /profiles`, `PUT /profiles/{employeeId}` | GET có `?page=&pageSize=` → trang (chỉ đọc hồ sơ của trang). PUT hồ sơ của **chính mình** → 403 (trừ admin — TEST-315) |
 | HR | `GET/POST /periods`, `GET /periods/{id}` | POST `{ month: "yyyy-MM" }` tạo + tính ngay; trùng → 409; tháng tương lai → 400 |
 | HR | `GET /periods/{id}/payslips?page=&pageSize=` | Phiếu theo trang, sắp theo mã NV, chỉ giải mã phiếu trong trang (FE bảng kỳ lương dùng cái này; tổng kỳ lấy ở `/periods/{id}`) |
@@ -49,11 +50,7 @@ Chủ dự án chốt 2026-11-06: **tính đầy đủ theo luật VN**, mọi t
 
 ## UI (`frontend/src/features/payroll/`)
 
-- `/payroll` (HR, menu Tổ chức → "Bảng lương"): tab **Kỳ lương** (tạo & tính, bảng tổng, bấm dòng → phiếu + khoản cộng/trừ, tính lại, Excel, chốt / mở lại), **Hồ sơ thuế**, **Thông số** (sửa + biểu thuế, lưu với ngày hiệu lực).
+- `/payroll` (HR, menu Tổ chức → "Bảng lương"): tab **Kỳ lương** (tạo & tính, bảng tổng, bấm dòng → phiếu + khoản cộng/trừ, tính lại, Excel, chốt / mở lại), **Hồ sơ thuế**, **Thông số** (sửa + biểu thuế + ô tích "Ngày quên chấm ra vẫn tính công", lưu với ngày hiệu lực).
 - `/payslips` (mọi người, menu Công việc → "Phiếu lương"): phiếu các tháng đã chốt (`PayslipView`).
 
-## Schema payroll
-
-`PayrollDbContext` (migration `InitialPayroll`). Phần chung: [database.md](../architecture/database.md).
-
-`settings` (`EffectiveFrom` unique, `RulesJson` jsonb-text, `CreatedByName`, `CreatedAt`; `[Audited]` — TEST-314: mọi lần lưu / ghi đè có lịch sử; trùng `EffectiveFrom` chỉ ghi đè khi chưa kỳ `Locked` nào dùng bộ đó, nên kỳ đã chốt luôn tái lập được bộ thông số qua `SettingsId`) — `PayrollMigrator` seed bản mặc định. `profiles` [Audited] (PK `EmployeeId`, `Dependents`, `Insured?`, `TaxCode` ≤20, `Note` ≤500, `UpdatedAt`). `periods` [Audited] (`Month` unique, `Status` Draft/Locked ≤10, `CreatedAt`, `SettingsId`, `ComputedAt`, `LockedAt`, `LockedByName`). `payslips` (`PeriodId`+`EmployeeId` unique, index `EmployeeId`, `ComputedAt`, `DataEncrypted` = JSON phiếu mã hoá AES-GCM — tính lại thì xoá + ghi trong transaction). `adjustments` [Audited] (`Label` ≤200, `AmountEncrypted`, `Taxable`; index (`PeriodId`,`EmployeeId`)). Không FK chéo schema (nhân viên chỉ lưu `EmployeeId`).
+Schema chi tiết: [payroll-schema.md](payroll-schema.md).

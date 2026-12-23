@@ -289,6 +289,10 @@ function SettingsTab() {
           <div className="grid gap-2">
             <label className="flex items-center gap-2 text-sm"><Checkbox checked={rules.insuranceIncludesAllowance} onCheckedChange={(c) => set('insuranceIncludesAllowance', c === true)} /> Lương đóng bảo hiểm gồm phụ cấp trên hợp đồng</label>
             <label className="flex items-center gap-2 text-sm"><Checkbox checked={rules.overtimePremiumTaxExempt} onCheckedChange={(c) => set('overtimePremiumTaxExempt', c === true)} /> Miễn thuế phần tiền tăng ca cao hơn lương giờ bình thường</label>
+            <div className="grid gap-0.5">
+              <label className="flex items-center gap-2 text-sm"><Checkbox checked={rules.missingCheckoutCountsAsWorked} onCheckedChange={(c) => set('missingCheckoutCountsAsWorked', c === true)} /> Ngày quên chấm ra vẫn tính công</label>
+              <p className="pl-6 text-xs text-muted-foreground">Tắt: ngày quên chấm ra không có công, nhân viên cần giải trình giờ ra được duyệt mới có công.</p>
+            </div>
           </div>
           <div className="grid gap-2">
             <Label>Biểu thuế lũy tiến (thu nhập tính thuế / tháng)</Label>

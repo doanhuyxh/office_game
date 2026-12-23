@@ -24,6 +24,7 @@ public sealed record PayrollRules
     public decimal FlatTaxThreshold { get; init; } = 2_000_000m;
     public bool OvertimePremiumTaxExempt { get; init; } = true;
     public int UnpaidDaysNoInsurance { get; init; } = 14;
+    public bool MissingCheckoutCountsAsWorked { get; init; } = true;
 }
 
 [OfficeHub.BuildingBlocks.Auditing.Audited]

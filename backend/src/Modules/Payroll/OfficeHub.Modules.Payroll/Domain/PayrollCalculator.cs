@@ -2,7 +2,8 @@ using OfficeHub.Modules.Payroll.Contracts;
 
 namespace OfficeHub.Modules.Payroll.Domain;
 
-public sealed record DayFacts(DateOnly Date, bool Employed, bool Scheduled, bool HolidayWithShift, bool Attended, decimal LeaveFraction, decimal PaidLeaveFraction);
+public sealed record DayFacts(DateOnly Date, bool Employed, bool Scheduled, bool HolidayWithShift, bool Attended, decimal LeaveFraction, decimal PaidLeaveFraction,
+    bool MissingCheckout = false);
 
 public sealed record OvertimeInput(DateOnly WorkDate, int Minutes, int Percent);
 public sealed record AdjustmentInput(string Label, decimal Amount, bool Taxable);
@@ -61,6 +62,20 @@ public sealed record PayslipData
 public static class PayrollCalculator
 {
     public static decimal R(decimal v) => PayRules.RoundVnd(v);
+
+    public static bool Attended(string status, PayrollRules r) => status switch
+    {
+        "Present" or "Working" => true,
+        "MissingCheckout" => r.MissingCheckoutCountsAsWorked,
+        _ => false,
+    };
+
+    public static string? MissingCheckoutWarning(IEnumerable<DayFacts> days, PayrollRules r)
+    {
+        if (r.MissingCheckoutCountsAsWorked) return null;
+        var n = days.Count(d => d.Employed && d.Scheduled && !d.HolidayWithShift && d.MissingCheckout);
+        return n == 0 ? null : $"{n} ngày quên chấm ra không tính công";
+    }
 
     public static decimal PaidDays(IEnumerable<DayFacts> days) => days.Sum(d =>
         !d.Employed ? 0m

@@ -38,4 +38,4 @@ Bảng `conversations`, `room_members`, `messages` (`Seq` identity), `attachment
 
 ## Schema `payroll` — `PayrollDbContext` (migration `InitialPayroll`)
 
-Bảng `settings`, `profiles`, `periods`, `payslips` (phiếu mã hoá), `adjustments`: [business/payroll.md](../business/payroll.md#schema-payroll).
+Bảng `settings`, `profiles`, `periods`, `payslips` (phiếu mã hoá), `adjustments`: [business/payroll-schema.md](../business/payroll-schema.md).

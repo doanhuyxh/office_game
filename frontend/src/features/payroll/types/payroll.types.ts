@@ -18,6 +18,7 @@ export interface IPayrollRules {
   flatTaxThreshold: number;
   overtimePremiumTaxExempt: boolean;
   unpaidDaysNoInsurance: number;
+  missingCheckoutCountsAsWorked: boolean;
 }
 
 export interface ISettings { id: string; effectiveFrom: string; rules: IPayrollRules; createdAt: string; createdByName: string | null }

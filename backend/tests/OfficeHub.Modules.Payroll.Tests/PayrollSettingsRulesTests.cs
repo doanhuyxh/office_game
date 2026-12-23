@@ -1,3 +1,4 @@
+using System.Text.Json;
 using OfficeHub.Modules.Payroll.Domain;
 
 namespace OfficeHub.Modules.Payroll.Tests;
@@ -8,6 +9,15 @@ public class PayrollSettingsRulesTests
 
     [Fact]
     public void Defaults_on_first_of_month_are_valid() => Assert.Empty(PayrollSettingsRules.Errors(Jan, new PayrollRules()));
+
+    [Fact]
+    public void Old_rules_json_without_missing_checkout_flag_reads_true()
+    {
+        var web = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        Assert.True(JsonSerializer.Deserialize<PayrollRules>("{\"baseSalary\":2340000}", web)!.MissingCheckoutCountsAsWorked);
+        Assert.True(JsonSerializer.Deserialize<PayrollRules>("{}", web)!.MissingCheckoutCountsAsWorked);
+        Assert.False(JsonSerializer.Deserialize<PayrollRules>("{\"missingCheckoutCountsAsWorked\":false}", web)!.MissingCheckoutCountsAsWorked);
+    }
 
     [Fact]
     public void Effective_date_must_be_first_of_month() =>

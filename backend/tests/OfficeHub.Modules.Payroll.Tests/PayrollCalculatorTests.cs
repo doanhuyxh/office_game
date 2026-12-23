@@ -135,6 +135,43 @@ public class PayrollCalculatorTests
     }
 
     [Theory]
+    [InlineData("Present", true, true)]
+    [InlineData("Present", false, true)]
+    [InlineData("Working", true, true)]
+    [InlineData("Working", false, true)]
+    [InlineData("MissingCheckout", true, true)]
+    [InlineData("MissingCheckout", false, false)]
+    [InlineData("Absent", true, false)]
+    [InlineData("Leave", true, false)]
+    public void Attended_by_status(string status, bool missingCounts, bool expected) =>
+        Assert.Equal(expected, PayrollCalculator.Attended(status, new PayrollRules { MissingCheckoutCountsAsWorked = missingCounts }));
+
+    [Theory]
+    [InlineData(true, 0, 0, 1)]
+    [InlineData(false, 0, 0, 0)]
+    [InlineData(false, 0.5, 0.5, 0.5)]
+    [InlineData(true, 0.5, 0.5, 1)]
+    [InlineData(true, 0.5, 0, 0.5)]
+    public void Missing_checkout_paid_days(bool counts, decimal leave, decimal paid, decimal expected)
+    {
+        var r = new PayrollRules { MissingCheckoutCountsAsWorked = counts };
+        var day = new DayFacts(new DateOnly(2026, 11, 2), true, true, false, PayrollCalculator.Attended("MissingCheckout", r), leave, paid, true);
+        Assert.Equal(expected, PayrollCalculator.PaidDays([day]));
+    }
+
+    [Fact]
+    public void Missing_checkout_warning_only_when_off_and_scheduled()
+    {
+        var d = new DateOnly(2026, 11, 2);
+        DayFacts M(bool emp = true, bool sch = true, bool hol = false, bool miss = true) => new(d, emp, sch, hol, false, 0, 0, miss);
+        List<DayFacts> days = [M(), M(), M(sch: false), M(emp: false), M(sch: false, hol: true), M(miss: false)];
+        Assert.Null(PayrollCalculator.MissingCheckoutWarning(days, new PayrollRules()));
+        Assert.Equal("2 ngày quên chấm ra không tính công",
+            PayrollCalculator.MissingCheckoutWarning(days, new PayrollRules { MissingCheckoutCountsAsWorked = false }));
+        Assert.Null(PayrollCalculator.MissingCheckoutWarning([M(miss: false)], new PayrollRules { MissingCheckoutCountsAsWorked = false }));
+    }
+
+    [Theory]
     [InlineData(0, 0)]
     [InlineData(10_000_000, 500_000)]
     [InlineData(30_000_000, 2_500_000)]

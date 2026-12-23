@@ -34,7 +34,7 @@ Sau validate: lưu `Pending` → `SubmitAsync` → lưu `ApprovalRequestId`; g�
 
 `OccurredAt` **phải** `.ToUniversalTime()` — Npgsql từ chối `DateTimeOffset` có offset khác 0 cho `timestamptz` (lỗi 500 đã gặp).
 
-Bảng công tính lại khi đọc nên tự đúng ngay. Giải trình một lần chấm `Out` cho ngày `MissingCheckout` sẽ đóng phiên mở; giải trình `In` + `Out` cho ngày `Absent` tạo một phiên mới.
+Bảng công tính lại khi đọc nên tự đúng ngay. Giải trình một lần chấm `Out` cho ngày `MissingCheckout` sẽ đóng phiên mở; giải trình `In` + `Out` cho ngày `Absent` tạo một phiên mới. Ngày `MissingCheckout` có tính công lương hay không do thông số `MissingCheckoutCountsAsWorked` của bảng lương quyết định ([payroll.md](payroll.md) mục 1).
 
 ## UI
 
