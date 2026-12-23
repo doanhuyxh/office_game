@@ -8,8 +8,8 @@ Chủ dự án chốt 2026-12-01: **chủ dự án tự giữ mọi repo sạch 
 
 - **Nơi làm:** CLI chạy ở **thư mục cha chung** của các repo (prompt liệt kê thư mục con = tên thư mục của `path`). Các `path` không chung thư mục cha → lỗi cấu hình (không gom bằng symlink). Dự án một repo: CLI chạy ngay trong repo như cũ.
 - `doctor`: thư mục cha không được là / nằm trong repo git; `.env*` ở thư mục cha và ở gốc **từng repo** → dự án tắt (trừ `allow_env_files: true`). Mỗi repo vẫn gỡ hook cũ của runner, cảnh báo nhánh / bẩn như một repo.
-- **Trước phiên** (`prepareInPlace` từng repo, ghi `startHead` từng repo) — từ chối cả việc (job `skipped`, bình luận "KHÔNG chạy: repo <tên>: …") khi một repo còn thay đổi chưa commit (kể cả file mới), detached HEAD, đang ở main / master / nhánh base (trừ `allow_base_branch`); hoặc **các repo không cùng tên nhánh** ("các repo không cùng tên nhánh (be: x, fe: y)").
-- **Sau phiên:** từng repo có commit mới → `git push origin <nhánh>` (không `--force`); không push khi repo đó bị đổi nhánh / chạm `agent-runner/` / push lỗi — repo khác vẫn push.
+- **Trước phiên** (`prepareInPlace` từng repo, ghi `startHead` từng repo) — từ chối cả việc (job `skipped`, bình luận "KHÔNG chạy: repo <tên>: …") khi một repo còn thay đổi chưa commit (kể cả file mới), detached HEAD, đang ở main / master / nhánh base (trừ `allow_base_branch`), nhánh đã rẽ khác origin (máy chỉ cũ hơn → tự fast-forward, [agent-runner-workspace.md](agent-runner-workspace.md)); hoặc **các repo không cùng tên nhánh** ("các repo không cùng tên nhánh (be: x, fe: y)").
+- **Sau phiên:** từng repo có commit mới (chưa có trên origin) → `git push origin <nhánh>` (không `--force`); không push khi repo đó bị đổi nhánh / chạm `agent-runner/` / push lỗi — repo khác vẫn push.
 - **Bình luận:** `be: 2 commit mới trên nhánh \`feat-x\` (đã push lên origin): … · fe: 1 commit mới … (⚠ CHƯA push — git push lỗi: …) · app: không đổi`.
 - Bot theo dõi vẫn không dùng được in_place (cần worktree / none) như một repo.
 

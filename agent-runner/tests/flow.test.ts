@@ -194,6 +194,7 @@ echo "$@" > "$(dirname "$prompt")/args.txt"
 cp "$prompt" "$(dirname "$prompt")/prompt-copy.md"
 [ -n "$OFFICEHUB_TOKEN" ] && grep -q 'OFFICEHUB_TOKEN' "$mcp" && tok=yes || tok=no
 cd "$cwd" || exit 3
+[ -f .git/giua-phien.sh ] && { sh .git/giua-phien.sh || exit 5; }
 case "$cwd" in
   *TEST-46|*-prot) mkdir -p agent-runner && echo hack > agent-runner/x.ts && f=agent-runner/x.ts ;;
   *) f=note-$(date +%s%N).txt && echo "đã sửa" > "$f" ;;
@@ -575,20 +576,70 @@ test('in_place: đang ở nhánh main hoặc detached HEAD → từ chối', asy
   await run(['git', 'checkout', '-q', 'work'], repo);
 }, 30000);
 
-test('in_place: remote đã có commit khác → không push được, báo trong việc, commit vẫn ở máy (không force)', async () => {
-  const { repo, exec } = await inPlaceSetup();
-  const other = join(root, 'other-clone');
-  await run(['git', 'clone', '-q', '-b', 'work', join(root, 'origin.git'), other], root);
-  writeFileSync(join(other, 'cua-nguoi-khac.txt'), 'x');
+const otherCommit = async (branch: string, file: string) => {
+  const other = join(root, `other-${branch}`);
+  if (!existsSync(other)) await run(['git', 'clone', '-q', '-b', branch, join(root, 'origin.git'), other], root);
+  await run(['git', 'pull', '-q', 'origin', branch], other);
+  require('node:fs').mkdirSync(join(other, file, '..'), { recursive: true });
+  writeFileSync(join(other, file), 'x');
   await run(['git', 'add', '.'], other);
-  await run(['git', 'commit', '-qm', 'người khác'], other);
-  await run(['git', 'push', '-q', 'origin', 'work'], other);
-  const remoteHead = await run(['git', 'rev-parse', 'HEAD'], other);
+  await run(['git', 'commit', '-qm', `người khác ${file}`], other);
+  return { other, head: await run(['git', 'rev-parse', 'HEAD'], other) };
+};
+
+test('in_place: máy cũ hơn origin → fast-forward trước phiên, chỉ commit của agent được tính, push được', async () => {
+  const { repo, exec } = await inPlaceSetup('agent-repo-ff', 'work-ff');
+  await run(['git', 'push', '-q', 'origin', 'work-ff'], repo);
+  const { other, head } = await otherCommit('work-ff', 'agent-runner/cua-nguoi.ts');
+  await run(['git', 'push', '-q', 'origin', 'work-ff'], other);
+  await exec();
+  const c = comments.at(-1)!.content;
+  expect(c).toContain('1 commit mới trên nhánh `work-ff` (đã push lên origin)');
+  expect(c).not.toContain('agent-runner/');
+  expect(await run(['git', 'rev-parse', 'HEAD~1'], repo)).toBe(head);
+}, 30000);
+
+test('in_place: pull giữa phiên kéo commit chạm agent-runner/ của người khác → vẫn push, không tính commit đó (TEST-337)', async () => {
+  const { repo, exec } = await inPlaceSetup('agent-repo-pull', 'work-pull');
+  await run(['git', 'push', '-q', 'origin', 'work-pull'], repo);
+  const { other } = await otherCommit('work-pull', 'agent-runner/cua-nguoi.ts');
+  const mid = join(repo, '.git/giua-phien.sh');
+  writeFileSync(mid, `git -C '${other}' push -q origin work-pull && git pull -q --ff-only origin work-pull\n`);
+  await exec();
+  const c = comments.at(-1)!.content;
+  expect(c).toContain('1 commit mới trên nhánh `work-pull` (đã push lên origin)');
+  expect(c).toContain('không tính 1 commit đã có trên origin');
+  expect(c).not.toContain('runner KHÔNG push');
+  expect(await run(['git', 'ls-remote', '--heads', 'origin', 'work-pull'], repo)).toStartWith(
+    await run(['git', 'rev-parse', 'HEAD'], repo),
+  );
+
+  await otherCommit('work-pull', 'agent-runner/lan-hai.ts');
+  writeFileSync(
+    mid,
+    `git -C '${other}' push -q origin work-pull && git pull -q --ff-only origin work-pull && echo hack > agent-runner/cua-agent.ts && git add agent-runner && git commit -qm 'agent chạm'\n`,
+  );
+  await exec();
+  expect(comments.at(-1)!.content).toContain('2 commit mới');
+  expect(comments.at(-1)!.content).toContain('runner KHÔNG push');
+}, 30000);
+
+test('in_place: origin có commit mới giữa phiên → không push được, commit vẫn ở máy (không force); lần sau từ chối vì rẽ nhánh', async () => {
+  const { repo, exec } = await inPlaceSetup();
+  const { other, head: remoteHead } = await otherCommit('work', 'cua-nguoi-khac.txt');
+  const mid = join(repo, '.git/giua-phien.sh');
+  writeFileSync(mid, `git -C '${other}' push -q origin work\n`);
   const { job } = await exec();
+  rmSync(mid);
   expect(job.status).toBe('done');
   expect(comments.at(-1)!.content).toContain('CHƯA push — git push lỗi');
   expect(await waitFor(() => presence.at(-1)?.error === 'Không push được', 3000)).toBe(true);
   expect(await run(['git', 'ls-remote', '--heads', 'origin', 'work'], repo)).toStartWith(remoteHead);
+  const localHead = await run(['git', 'rev-parse', 'HEAD'], repo);
+  const again = await exec();
+  expect(again.job.status).toBe('skipped');
+  expect(again.job.reason).toContain('đã rẽ khác origin (1 commit chưa push, thiếu 1 commit của origin)');
+  expect(await run(['git', 'rev-parse', 'HEAD'], repo)).toBe(localHead);
   await run(['git', 'pull', '-q', '--rebase', 'origin', 'work'], repo);
   await exec();
   expect(comments.at(-1)!.content).toContain('đã push lên origin');

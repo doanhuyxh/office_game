@@ -311,19 +311,51 @@ export async function prepareInPlace(git: Git, repo: string, baseBranch: string,
     throw new WorkspaceRefused(
       `repo còn ${dirty.length} thay đổi chưa commit (vd ${dirty[0]!.trim()}) — commit / stash trước khi giao việc`,
     );
-  return { path: repo, branch, head: await git.out(repo, 'rev-parse', 'HEAD') };
+  const syncWarning = await fastForward(git, repo, branch);
+  return { path: repo, branch, head: await git.out(repo, 'rev-parse', 'HEAD'), syncWarning };
+}
+
+const trackingRef = (branch: string) => `refs/remotes/origin/${branch}`;
+
+async function fastForward(git: Git, repo: string, branch: string): Promise<string | undefined> {
+  const remote = await git.run(repo, 'ls-remote', '--exit-code', '--heads', 'origin', `refs/heads/${branch}`);
+  if (remote.code === 2) return undefined;
+  const ref = trackingRef(branch);
+  const fetched =
+    remote.code === 0 ? await git.run(repo, 'fetch', '--quiet', 'origin', `+refs/heads/${branch}:${ref}`) : remote;
+  if (fetched.code !== 0) return `không fetch được origin/${branch}: ${(fetched.err || fetched.out).slice(0, 200)}`;
+  const count = async (range: string) => Number(await git.out(repo, 'rev-list', '--count', range));
+  const behind = await count(`HEAD..${ref}`);
+  if (!behind) return undefined;
+  const ahead = await count(`${ref}..HEAD`);
+  if (ahead)
+    throw new WorkspaceRefused(
+      `nhánh ${branch} đã rẽ khác origin (${ahead} commit chưa push, thiếu ${behind} commit của origin) — tự rebase / merge rồi push trước khi giao việc`,
+    );
+  const merged = await git.run(repo, 'merge', '--quiet', '--ff-only', ref);
+  if (merged.code !== 0)
+    throw new WorkspaceRefused(
+      `không fast-forward được nhánh ${branch} lên origin: ${(merged.err || merged.out).replace(/\s+/g, ' ').slice(0, 200)}`,
+    );
+  return undefined;
 }
 
 export async function inPlaceChanges(git: Git, repo: string, startHead: string, startBranch: string) {
-  const commits = (await git.out(repo, 'log', '--format=%h %s', `${startHead}..HEAD`)).split('\n').filter(Boolean);
-  const files = commits.length
-    ? (await git.out(repo, 'diff', '--name-only', startHead, 'HEAD')).split('\n').filter(Boolean)
-    : [];
+  const lines = async (...args: string[]) => (await git.out(repo, ...args)).split('\n').filter(Boolean);
+  const ref = trackingRef(startBranch);
+  const tracked = (await git.run(repo, 'rev-parse', '--verify', '--quiet', ref)).code === 0;
+  const own = [`${startHead}..HEAD`, ...(tracked ? ['--not', ref] : [])];
+  const commits = await lines('log', '--format=%h %s', ...own);
+  const total = Number(await git.out(repo, 'rev-list', '--count', `${startHead}..HEAD`));
+  const changed = new Set(commits.length ? await lines('diff', '--name-only', startHead, 'HEAD') : []);
+  const touched = commits.length ? await lines('log', '-c', '--name-only', '--format=', ...own) : [];
+  const files = [...new Set(touched)].filter((f) => changed.has(f));
   const dirty = (await git.out(repo, 'status', '--porcelain')).length > 0;
   const branchNow = (await git.run(repo, 'symbolic-ref', '--short', '-q', 'HEAD')).out;
   return {
     commits,
     ahead: commits.length,
+    alreadyOnOrigin: total - commits.length,
     files,
     dirty,
     branchChanged: branchNow !== startBranch,

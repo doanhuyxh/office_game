@@ -28,7 +28,10 @@ async function prepareRepo(c: WorkspaceContext, job: Job, repo: string, name?: s
   if (onMain) log('warn', 'repo đang ở main / master', { ...fields, task: job.label, message: onMain });
   const removed = await removeHooks(git, repo);
   if (removed.length) log('info', 'đã gỡ hook của runner (in_place không dùng)', { ...fields, hooks: removed });
-  return prepareInPlace(git, repo, place.baseBranch, place.workspace.allowBaseBranch);
+  const start = await prepareInPlace(git, repo, place.baseBranch, place.workspace.allowBaseBranch);
+  if (start.syncWarning)
+    log('warn', 'không cập nhật được nhánh trước phiên', { ...fields, message: start.syncWarning });
+  return start;
 }
 
 async function pushRepo(git: Git, start: { path: string; head: string; branch: string }, idle: string) {
@@ -52,6 +55,8 @@ async function pushRepo(git: Git, start: { path: string; head: string; branch: s
     const more = ch.ahead > COMMITS_SHOWN ? ', …' : '';
     note = `${ch.ahead} commit mới trên nhánh \`${ch.branchNow || start.branch}\` (${pushed}): ${commits.join(', ')}${more}`;
   }
+  if (ch.alreadyOnOrigin > 0)
+    note += ` (không tính ${ch.alreadyOnOrigin} commit đã có trên origin được đưa vào nhánh giữa phiên)`;
   if (ch.touchesProtected)
     note += ' ⚠ Có thay đổi trong `agent-runner/` — runner KHÔNG push; người thật xem lại / bỏ commit đó rồi tự push.';
   if (ch.branchChanged)
