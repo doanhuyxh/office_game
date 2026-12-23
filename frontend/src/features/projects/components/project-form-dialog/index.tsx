@@ -76,8 +76,8 @@ export function ProjectFormDialog({ open, project, workGuide, onClose, onCreated
             <DialogTitle>{project ? `Sửa dự án ${project.code}` : 'Dự án mới'}</DialogTitle>
             <DialogDescription>Mỗi dự án có kho tài liệu riêng cho thành viên. Người tạo là quản lý dự án.</DialogDescription>
           </DialogHeader>
-          <div className="grid min-h-0 flex-1 grid-cols-1 content-start overflow-y-auto lg:grid-cols-[28rem_minmax(0,1fr)] lg:content-stretch lg:overflow-hidden">
-            <div className="grid min-w-0 grid-cols-1 content-start gap-6 px-6 py-5 lg:min-h-0 lg:overflow-y-auto" data-testid="pj-col-fields">
+          <div className="relative grid min-h-0 flex-1 grid-cols-1 content-start overflow-y-auto lg:grid-cols-[28rem_minmax(0,1fr)] lg:content-stretch lg:overflow-hidden">
+            <div className="relative grid min-w-0 grid-cols-1 content-start gap-6 px-6 py-5 lg:min-h-0 lg:overflow-y-auto" data-testid="pj-col-fields">
               <Section title="Thông tin chung">
                 <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
                   <FormField id="pj-code" label="Mã *" required maxLength={30} disabled={!!project} placeholder="APP-DATLICH" value={f.code}
@@ -108,7 +108,7 @@ export function ProjectFormDialog({ open, project, workGuide, onClose, onCreated
                   <Input placeholder="Gõ số hợp đồng, tên, khách để thêm…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Tìm hợp đồng"
                     onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()} />
                   {search.length > 0 && (
-                    <div className="grid max-h-48 gap-1 overflow-y-auto rounded-md border p-1" data-testid="contract-results">
+                    <div className="relative grid max-h-48 gap-1 overflow-y-auto rounded-md border p-1" data-testid="contract-results">
                       {contracts.map((c) => (
                         <button key={c.id} type="button" className="rounded-md px-2 py-1 text-left text-sm hover:bg-muted" onClick={() => pick([...picked, c])}>
                           <b>{c.code}</b> · {c.title} <span className="text-muted-foreground">— {c.customerName}</span></button>))}
@@ -146,7 +146,7 @@ export function ProjectFormDialog({ open, project, workGuide, onClose, onCreated
                 </Section>
               )}
             </div>
-            <div className="grid min-w-0 grid-cols-1 content-start gap-6 border-t px-6 py-5 lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:border-t-0 lg:border-l" data-testid="pj-col-text">
+            <div className="relative grid min-w-0 grid-cols-1 content-start gap-6 border-t px-6 py-5 lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:border-t-0 lg:border-l" data-testid="pj-col-text">
               <Section title="Mô tả">
                 <MarkdownEditor id="pj-desc" label="Dự án là gì (Markdown, ≤ 2 000 ký tự)" value={f.description ?? ''} onChange={(v) => set('description', v)}
                   preview={descPreview} onPreviewChange={setDescPreview} rows={6} minHeightClass="min-h-32" maxLength={2000} error={errors.description} emptyText="Chưa có mô tả."

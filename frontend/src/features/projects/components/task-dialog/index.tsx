@@ -172,8 +172,8 @@ export function TaskDialog({ projectId, task, initialColumnId, columns, members,
           <DialogHeader className="shrink-0 border-b py-4 pr-12 pl-6 text-left">
             <DialogTitle className="leading-snug">{task ? `${task.code} · ${task.title}` : 'Thêm việc'}</DialogTitle>
           </DialogHeader>
-          <div className="grid min-h-0 flex-1 grid-cols-1 content-start overflow-y-auto lg:grid-cols-[minmax(0,1fr)_380px] lg:content-stretch lg:overflow-hidden">
-            <div className="flex flex-col gap-3 px-6 py-4 lg:min-h-0 lg:overflow-y-auto">
+          <div className="relative grid min-h-0 flex-1 grid-cols-1 content-start overflow-y-auto lg:grid-cols-[minmax(0,1fr)_380px] lg:content-stretch lg:overflow-hidden">
+            <div className="relative flex flex-col gap-3 px-6 py-4 lg:min-h-0 lg:overflow-y-auto">
               <fieldset disabled={!canWork} className="grid min-w-0 grid-cols-1 gap-3">
                 <FormField id="tk-title" label="Tên việc *" required autoFocus maxLength={300} value={f.title} onChange={(e) => set('title', e.target.value)} error={errors.title} />
                 {!loaded ? (detailFailed ? (
@@ -219,14 +219,14 @@ export function TaskDialog({ projectId, task, initialColumnId, columns, members,
                     files={commentFiles} onAddFiles={addCommentFiles} onRemoveFile={(i) => setCommentFiles((x) => x.filter((_, j) => j !== i))}
                     onUploadLink={uploadLinks ? () => setUploadLinkOpen(true) : undefined} />}
                   {canComment && uploadLinks && <UploadLinkDialog taskId={task.id} taskCode={task.code} open={uploadLinkOpen} onClose={() => setUploadLinkOpen(false)} />}
-                  <p className="text-xs text-muted-foreground">Tạo bởi {task.createdByName}{task.createdByBot && <BotBadge className="ml-1" />} · {fmtTime(task.createdAt)}{task.completedAt && ` · xong ${fmtTime(task.completedAt)}`}
+                  <div className="text-xs text-muted-foreground">Tạo bởi {task.createdByName}{task.createdByBot && <BotBadge className="ml-1" />} · {fmtTime(task.createdAt)}{task.completedAt && ` · xong ${fmtTime(task.completedAt)}`}
                     {!detail && !detailFailed && <Skeleton aria-hidden className={`ml-2 inline-block h-3 w-20 align-middle ${bar}`} data-testid="task-history-skeleton" />}
-                    {activities.length > 0 && <button type="button" className="ml-2 underline" onClick={() => setShowHistory((x) => !x)}>{showHistory ? 'Ẩn lịch sử' : `Lịch sử (${activities.length})`}</button>}</p>
+                    {activities.length > 0 && <button type="button" className="ml-2 underline" onClick={() => setShowHistory((x) => !x)}>{showHistory ? 'Ẩn lịch sử' : `Lịch sử (${activities.length})`}</button>}</div>
                   {showHistory && <ul className="grid gap-1 rounded-md border p-2" data-testid="task-history">{[...activities].reverse().map((a) => <ActivityLine key={a.id} a={a} />)}</ul>}
                 </div>
               )}
             </div>
-            <div className="flex flex-col gap-3 border-t px-6 py-4 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-t-0">
+            <div className="relative flex flex-col gap-3 border-t px-6 py-4 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-t-0">
               <fieldset disabled={!canWork} className="grid min-w-0 grid-cols-1 gap-3">
                 <SelectField id="tk-state" label="Trạng thái" value={f.columnId ?? null} onChange={(v) => set('columnId', v)} error={errors.columnId}
                   options={(task ? columns : createCols).map((c) => ({ value: c.id, label: c.name }))} />

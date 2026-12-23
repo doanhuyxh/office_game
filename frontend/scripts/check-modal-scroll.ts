@@ -3,8 +3,21 @@ import { join, relative } from 'node:path';
 
 const root = join(import.meta.dir, '..');
 
+const lineOf = (source: string, index: number) => source.slice(0, index).split('\n').length;
+
+export function scrollAreasWithoutRelative(source: string): string[] {
+  const out: string[] = [];
+  const re = /(["'`])((?:(?!\1)[^\\\n])*)\1/g;
+  for (let m = re.exec(source); m; m = re.exec(source)) {
+    const tokens = m[2].split(/\s+/);
+    if (tokens.some((t) => /^([\w-]+:)*overflow-y-auto$/.test(t)) && !tokens.includes('relative'))
+      out.push(`dòng ${lineOf(source, m.index)}: vùng cuộn overflow-y-auto thiếu relative — phần tử absolute bên trong (input ẩn của Checkbox) tính vị trí theo khung modal và làm khung cuộn`);
+  }
+  return out;
+}
+
 export function findViolations(source: string): string[] {
-  if (source.includes('modal-scroll-ok:')) return [];
+  if (source.includes('modal-scroll-ok:')) return scrollAreasWithoutRelative(source);
   const out: string[] = [];
   if (source.includes('<DialogFooter') && !source.includes('<DialogBody'))
     out.push('có DialogFooter nhưng thiếu DialogBody (bọc nội dung giữa header và footer)');
@@ -13,7 +26,7 @@ export function findViolations(source: string): string[] {
   const re = /<(DialogContent|SheetContent)\b[^>]*?className="([^"]*)"/g;
   for (let m = re.exec(source); m; m = re.exec(source)) {
     if (/(^|\s)overflow-y-auto(\s|$)/.test(m[2]))
-      out.push(`dòng ${source.slice(0, m.index).split('\n').length}: bỏ overflow-y-auto trên ${m[1]} — để vùng cuộn ở ${m[1] === 'DialogContent' ? 'DialogBody' : 'SheetBody'}`);
+      out.push(`dòng ${lineOf(source, m.index)}: bỏ overflow-y-auto trên ${m[1]} — để vùng cuộn ở ${m[1] === 'DialogContent' ? 'DialogBody' : 'SheetBody'}`);
   }
   return out;
 }
