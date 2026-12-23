@@ -133,3 +133,4 @@ export interface IBulkTasksRequest {
   confirm?: string;
 }
 export interface IBulkTasksResult { applied: string[]; skipped: { taskId: string; code: string; reason: string }[] }
+export interface IEmployeeProject { id: string; code: string; name: string; status: ProjectStatus; role: MemberRole; openTasks: number; canOpen: boolean }

@@ -81,6 +81,70 @@ ok('dựng dữ liệu: 7 nhân viên, 1 đã nghỉ, hồ sơ cá nhân, hợp 
   resign.status < 300 && priv.status < 300 && contract.status < 300 && assign.status < 300,
   { resign: resign.status, priv: priv.status, contract: contract.status, assign: assign.status });
 
+const ym = (back: number) => { const [y, m] = vnDate(new Date()).split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 - back, 1)); return d.toISOString().slice(0, 7); };
+const LOCKED = ym(1), DRAFT = ym(2);
+const periodOf = async (month: string) => {
+  const made = await json(admin, 'POST', '/api/payroll/periods', { month });
+  if (made.status < 300) return made.body.id as string;
+  const p = ((await json(admin, 'GET', '/api/payroll/periods')).body as any[]).find((x) => x.month === month);
+  if (p.status === 'Locked') await json(admin, 'POST', `/api/payroll/periods/${p.id}/unlock`);
+  await json(admin, 'POST', `/api/payroll/periods/${p.id}/compute`);
+  return p.id as string;
+};
+const taxProfile = await json(hrCookie, 'PUT', `/api/payroll/profiles/${Sub.e.id}`, { dependents: 2, insured: null, taxCode: '8123456789', note: 'Đăng ký giảm trừ 2 con' });
+const lockedId = await periodOf(LOCKED);
+const lock = await json(admin, 'POST', `/api/payroll/periods/${lockedId}/lock`);
+await periodOf(DRAFT);
+const projRes = (await json(hrCookie, 'POST', '/api/projects', { code: `PJ${stamp}`, name: `Dự án chi tiết ${stamp}`, kind: 'Internal', startOn: inDays(-30),
+  memberIds: [Sub.e.id], sequential: false })).body;
+const projectId = typeof projRes === 'string' ? projRes : projRes?.id;
+const task1 = await json(hrCookie, 'POST', `/api/projects/${projectId}/tasks`, { title: 'Việc của cấp dưới 1', assigneeEmployeeId: Sub.e.id });
+const task2 = await json(hrCookie, 'POST', `/api/projects/${projectId}/tasks`, { title: 'Việc của cấp dưới 2', assigneeEmployeeId: Sub.e.id });
+const weekday = (n: number) => { let d = new Date(Date.now() + n * 864e5); while ([0, 6].includes(d.getUTCDay())) d = new Date(d.getTime() + 864e5); return vnDate(d); };
+const leaveTypes = (await json(Sub.cookie, 'GET', '/api/leave/types')).body as any[];
+const unpaid = leaveTypes.find((t) => t.code === 'unpaid') ?? leaveTypes[leaveTypes.length - 1];
+const leaveDay = weekday(8);
+const subLeave = await json(Sub.cookie, 'POST', '/api/leave/requests', { leaveTypeId: unpaid.id, startDate: leaveDay, endDate: leaveDay, period: 'FullDay', reason: `Nghỉ ${stamp}` });
+const peerLeave = await json(Peer.cookie, 'POST', '/api/leave/requests', { leaveTypeId: unpaid.id, startDate: leaveDay, endDate: leaveDay, period: 'FullDay', reason: `Peer ${stamp}` });
+const Fresh = await mkEmp(`CF${stamp}`, 'Mới Vào Chưa Có Gì', null, []);
+ok('dựng dữ liệu đợt 2: hồ sơ thuế, kỳ lương đã chốt + kỳ nháp, dự án 2 việc, 2 đơn nghỉ, 1 người mới',
+  taxProfile.status < 300 && lock.status < 300 && !!projectId && task1.status < 300 && task2.status < 300 && subLeave.status < 300 && peerLeave.status < 300,
+  { taxProfile: taxProfile.status, lock: lock.body, projectId, task1: task1.status, subLeave: subLeave.body, peerLeave: peerLeave.status });
+
+const hrPay = await json(hrCookie, 'GET', `/api/payroll/employees/${Sub.e.id}`);
+ok('API lương: HR xem được, chỉ kỳ đã chốt, có hồ sơ thuế', hrPay.status === 200 && hrPay.body.payslips.length === 1 && hrPay.body.payslips[0].month === LOCKED
+  && hrPay.body.profile.dependents === 2 && hrPay.body.profile.taxCode === '8123456789', { status: hrPay.status, months: hrPay.body?.payslips?.map((p: any) => p.month) });
+ok('API lương: admin xem được', (await json(admin, 'GET', `/api/payroll/employees/${Sub.e.id}`)).status === 200);
+const gonePay = await json(hrCookie, 'GET', `/api/payroll/employees/${Gone.e.id}`);
+ok('API lương: người đã nghỉ vẫn trả', gonePay.status === 200 && gonePay.body.payslips.length === 1, gonePay.status);
+const freshPay = await json(hrCookie, 'GET', `/api/payroll/employees/${Fresh.e.id}`);
+ok('API lương: người chưa có phiếu → danh sách rỗng', freshPay.status === 200 && freshPay.body.payslips.length === 0 && freshPay.body.profile.dependents === 0, freshPay.body);
+ok('API lương: id không có → 404', (await json(hrCookie, 'GET', '/api/payroll/employees/00000000-0000-0000-0000-000000000000')).status === 404);
+const hrProj = await json(hrCookie, 'GET', `/api/projects/employees/${Sub.e.id}`);
+const pj = (hrProj.body as any[] | null)?.find((p) => p.id === projectId);
+ok('API dự án: HR thấy dự án, vai trò Member, 2 việc chưa xong, không số liệu tài chính', hrProj.status === 200 && pj?.role === 'Member' && pj?.openTasks === 2
+  && pj?.canOpen === true && Object.keys(pj ?? {}).sort().join() === 'canOpen,code,id,name,openTasks,role,status', hrProj.body);
+ok('API dự án: người chưa tham gia → rỗng', JSON.stringify((await json(hrCookie, 'GET', `/api/projects/employees/${Fresh.e.id}`)).body) === '[]');
+for (const [label, cookie] of [['quản lý của người đó', Mgr.cookie], ['quản lý khác', Other.cookie], ['nhân viên thường', Peer.cookie], ['chính nhân viên đó', Sub.cookie]] as const) {
+  const a = await json(cookie, 'GET', `/api/payroll/employees/${Sub.e.id}`), b = await json(cookie, 'GET', `/api/projects/employees/${Sub.e.id}`);
+  ok(`API lương + dự án: ${label} → 403`, a.status === 403 && b.status === 403, { payroll: a.status, projects: b.status });
+}
+const tokRes = await json(hrCookie, 'POST', '/api/auth/access-tokens', { name: `E2E ${stamp}`, expiresInDays: 30 });
+const tok = tokRes.body?.token as string;
+const byToken = async (path: string) => (await fetch(API + path, { headers: { authorization: `Bearer ${tok}` } })).status;
+const tPay = await byToken(`/api/payroll/employees/${Sub.e.id}`), tProj = await byToken(`/api/projects/employees/${Sub.e.id}`), tMe = await byToken('/api/auth/me');
+ok('token AI (của HR) bị chặn ở API lương + dự án, token vẫn hợp lệ ở API được mở', !!tok && [401, 403].includes(tPay) && [401, 403].includes(tProj) && tMe === 200,
+  { tPay, tProj, tMe, created: tokRes.status, keys: Object.keys(tokRes.body ?? {}), me: await fetch(API + '/api/auth/me', { headers: { authorization: `Bearer ${tok}` } }).then((r) => r.text()) });
+const lq = (cookie: string, id: string) => json(cookie, 'GET', `/api/leave/requests?employeeId=${id}&from=${leaveDay}&to=${leaveDay}`);
+const mgrSub = await lq(Mgr.cookie, Sub.e.id), mgrPeer = await lq(Mgr.cookie, Peer.e.id), hrSub = await lq(hrCookie, Sub.e.id), peerSub = await lq(Peer.cookie, Sub.e.id);
+const ids = (r: { body: any }) => ((r.body ?? []) as any[]).map((x) => x.employee.id);
+ok('API đơn nghỉ ?employeeId: HR chỉ thấy đơn của người đó', hrSub.status === 200 && ids(hrSub).length === 1 && ids(hrSub)[0] === Sub.e.id, ids(hrSub));
+ok('API đơn nghỉ ?employeeId: quản lý thấy cấp dưới, KHÔNG thấy người ngoài phạm vi', ids(mgrSub).join() === Sub.e.id && mgrPeer.status === 200 && ids(mgrPeer).length === 0,
+  { sub: ids(mgrSub), peer: ids(mgrPeer) });
+ok('API đơn nghỉ ?employeeId: nhân viên thường vẫn bị chặn như cũ (403)', peerSub.status === 403, peerSub.status);
+const noFilter = await json(hrCookie, 'GET', `/api/leave/requests?from=${leaveDay}&to=${leaveDay}`);
+ok('API đơn nghỉ không truyền employeeId → như cũ (thấy cả 2 người)', [Sub.e.id, Peer.e.id].every((id) => ids(noFilter).includes(id)), ids(noFilter));
+
 type Br = Awaited<ReturnType<typeof launch>>;
 const until = async (br: Br, js: string, ms = 10000) => { for (let i = 0; i < ms / 250; i++) { try { if (await br.evalJs(js)) return true; } catch { } await br.sleep(250); } return false; };
 const clickAt = async (br: Br, sel: string) => {
@@ -93,6 +157,7 @@ const tabs = (br: Br) => br.evalJs(`[...document.querySelectorAll('[data-testid=
 const activeTab = (br: Br) => br.evalJs(`document.querySelector('[data-testid="employee-tabs"] [role="tab"][data-state="active"]')?.textContent.trim() ?? null`) as Promise<string | null>;
 const setCookie = async (br: Br, cookie: string) => {
   const [name, ...rest] = cookie.split('=');
+  await br.go('about:blank', 500);
   await br.send('Network.clearBrowserCookies');
   await br.send('Network.setCookie', { name, value: rest.join('='), domain: 'localhost', path: '/', httpOnly: true });
 };
@@ -117,9 +182,11 @@ try {
   await setCookie(br, hrCookie);
   await theme(br, 'light');
   await open(br, Sub.e.id);
-  ok('HR: trang chi tiết mở, đủ 6 tab', JSON.stringify(await tabs(br)) === JSON.stringify(['Tổng quan', 'Thông tin cá nhân', 'Hợp đồng', 'Công & phép', 'Tài sản', 'Lịch sử']), await tabs(br));
+  ok('HR: trang chi tiết mở, đủ 8 tab', JSON.stringify(await tabs(br)) === JSON.stringify(['Tổng quan', 'Thông tin cá nhân', 'Hợp đồng', 'Công & phép', 'Lương', 'Dự án', 'Tài sản', 'Lịch sử']), await tabs(br));
   ok('HR: đầu trang có tên, trạng thái, nút Nhắn tin + Sửa hồ sơ + menu ⋯',
     await until(br, `document.querySelector('[data-testid="employee-name"]')?.textContent === 'Cấp Dưới Chi Tiết' && !!document.querySelector('[data-testid="employee-chat"]') && !!document.querySelector('[data-testid="employee-edit"]') && !!document.querySelector('[data-testid="employee-menu"]')`));
+  ok('HR: Tổng quan có ô Dự án (1 dự án · 2 việc chưa xong)', await until(br, `document.querySelector('[data-testid="employee-stats"]')?.textContent.includes('Dự án đang tham gia1') && document.querySelector('[data-testid="employee-stats"]')?.textContent.includes('2 việc chưa xong')`),
+    await br.evalJs(`document.querySelector('[data-testid="employee-stats"]')?.innerText`));
   ok('HR: Tổng quan có số liệu nhanh (tài sản 1) + cảnh báo HĐ sắp hết hạn + thay đổi gần đây',
     await until(br, `document.querySelector('[data-testid="employee-stats"]')?.textContent.includes('Tài sản đang giữ1') && document.querySelector('[data-testid="employee-alerts"]')?.textContent.includes('HD-${stamp}') && !!document.querySelector('[data-testid="employee-recent-changes"]')`),
     await br.evalJs(`document.querySelector('[data-testid="employee-overview"]')?.innerText.slice(0, 400)`));
@@ -140,9 +207,28 @@ try {
   ok('HR: tab Hợp đồng — lương che, có nút Hiện số', await until(br, `!!document.querySelector('[data-testid="employee-contracts"] [data-testid="masked-value"]') && !document.querySelector('[data-testid="employee-contracts"]').innerText.includes('18.500.000')`));
   await clickAt(br, '[data-testid="employee-tabs"] [role="tab"]:nth-child(4)');
   ok('HR: tab Công & phép — bảng công tháng + quỹ phép', await until(br, `!!document.querySelector('[data-testid="employee-timesheet"] table') && !!document.querySelector('[data-testid="leave-available"]')`));
+  ok('HR: tab Công & phép — danh sách đơn nghỉ năm nay có đơn của người đó', await until(br, `document.querySelector('[data-testid="employee-leaves"]')?.innerText.includes('Nghỉ ${stamp}') && !document.querySelector('[data-testid="employee-leaves"]').innerText.includes('Peer ${stamp}')`),
+    await br.evalJs(`document.querySelector('[data-testid="employee-leaves"]')?.innerText.slice(0, 300)`));
+  if (SHOTS) { await br.evalJs(`document.querySelector('[data-testid="employee-leaves"]').scrollIntoView()`); await br.sleep(300); await br.shot(`${SHOTS}/t340-4-leaves.png`); }
   await clickAt(br, '[data-testid="employee-tabs"] [role="tab"]:nth-child(5)');
-  ok('HR: tab Tài sản — thấy thiết bị ThinkPad', await until(br, `document.querySelector('[data-testid="employee-holdings"]')?.textContent.includes('ThinkPad X1')`));
+  ok('HR: tab Lương — 1 phiếu kỳ đã chốt, số tiền che, hồ sơ thuế', await until(br, `document.querySelectorAll('[data-testid="payslip-row"]').length === 1 && document.querySelectorAll('[data-testid="employee-payroll"] [data-testid="masked-value"]').length === 3 && document.querySelector('[data-testid="employee-tax-profile"]')?.innerText.includes('8123456789')`),
+    await br.evalJs(`document.querySelector('[data-testid="employee-payroll"]')?.innerText.slice(0, 400)`));
+  ok('HR: tab Lương — không có kỳ nháp', !(await br.evalJs(`document.querySelector('[data-testid="employee-payroll"]').innerText.includes('${DRAFT.slice(5)}/${DRAFT.slice(0, 4)}')`)));
+  if (SHOTS) await br.shot(`${SHOTS}/t340-1-payroll-masked.png`);
+  await clickAt(br, '[data-testid="payroll-reveal"]');
+  ok('HR: bấm "Hiện số" → thấy số tiền', await until(br, `!document.querySelector('[data-testid="employee-payroll"] [data-testid="masked-value"]') && document.querySelector('[data-testid="payslip-row"]').innerText.includes('₫')`));
+  await br.evalJs(`[...document.querySelectorAll('[data-testid="payslip-row"] button')].find(b => b.textContent === 'Xem')?.click()`);
+  ok('HR: Xem → hộp thoại phiếu lương chi tiết', await until(br, `document.querySelector('[role="dialog"]')?.innerText.includes('Phiếu lương tháng ${LOCKED.slice(5)}/${LOCKED.slice(0, 4)}')`));
+  if (SHOTS) await br.shot(`${SHOTS}/t340-2-payslip-dialog.png`);
+  await br.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await br.sleep(300);
   await clickAt(br, '[data-testid="employee-tabs"] [role="tab"]:nth-child(6)');
+  ok('HR: tab Dự án — dự án, vai trò, 2 việc, có link', await until(br, `(() => { const r = document.querySelector('[data-testid="employee-project-row"]'); return !!r && r.innerText.includes('PJ${stamp.toUpperCase()}') && r.innerText.includes('Thành viên') && r.innerText.trim().endsWith('2') && r.querySelector('a')?.getAttribute('href') === '/projects/${projectId}'; })()`),
+    await br.evalJs(`document.querySelector('[data-testid="employee-projects"]')?.innerText`));
+  if (SHOTS) await br.shot(`${SHOTS}/t340-3-projects.png`);
+  await clickAt(br, '[data-testid="employee-tabs"] [role="tab"]:nth-child(7)');
+  ok('HR: tab Tài sản — thấy thiết bị ThinkPad', await until(br, `document.querySelector('[data-testid="employee-holdings"]')?.textContent.includes('ThinkPad X1')`));
+  await clickAt(br, '[data-testid="employee-tabs"] [role="tab"]:nth-child(8)');
   ok('HR: tab Lịch sử — có thay đổi hồ sơ + phân trang', await until(br, `!!document.querySelector('[data-testid="employee-history"]') && document.querySelector('[data-testid="employee-history"]').innerText.includes('Nhân viên')`));
   await br.evalJs(`history.back()`);
   ok('nút quay lại trình duyệt → tab trước (Tài sản)', await until(br, `document.querySelector('[data-testid="employee-tabs"] [role="tab"][data-state="active"]')?.textContent.trim() === 'Tài sản'`) || (await activeTab(br)) !== 'Lịch sử', await activeTab(br));
@@ -157,7 +243,13 @@ try {
   ok('HR: người đã nghỉ vẫn xem được, có badge Đã nghỉ việc, không nút Nhắn tin', await until(br, `document.querySelector('[data-testid="employee-detail"]')?.innerText.includes('Đã nghỉ việc') && !document.querySelector('[data-testid="employee-chat"]')`));
   await clickAt(br, '[data-testid="employee-tabs"] [role="tab"]:nth-child(4)');
   await br.sleep(1500);
-  ok('HR: người đã nghỉ — tab Công & phép ẩn thẻ phép (API 404), không vỡ trang', await until(br, `!!document.querySelector('[data-testid="employee-timesheet"]') && !document.querySelector('[data-testid="leave-available"]') && !document.querySelector('[data-testid="tab-error"]')`));
+  ok('HR: người đã nghỉ — tab Công & phép ẩn thẻ phép (API 404), không vỡ trang', await until(br, `!!document.querySelector('[data-testid="employee-timesheet"]') && !document.querySelector('[data-testid="leave-available"]') && !document.querySelector('[data-testid="employee-leaves"]') && !document.querySelector('[data-testid="tab-error"]')`));
+  await open(br, Fresh.e.id, 'payroll');
+  ok('HR: người chưa có phiếu lương → trạng thái rỗng', await until(br, `!!document.querySelector('[data-testid="payroll-empty"]')`));
+  await clickAt(br, '[data-testid="employee-tabs"] [role="tab"]:nth-child(6)');
+  ok('HR: người chưa có dự án → trạng thái rỗng', await until(br, `!!document.querySelector('[data-testid="projects-empty"]')`));
+  await clickAt(br, '[data-testid="employee-tabs"] [role="tab"]:nth-child(4)');
+  ok('HR: người chưa có đơn nghỉ → trạng thái rỗng', await until(br, `!!document.querySelector('[data-testid="leaves-empty"]')`));
   await open(br, NoAcc.e.id);
   ok('HR: người chưa có tài khoản — không nút Nhắn tin, tài khoản "Chưa có"', await until(br, `!document.querySelector('[data-testid="employee-chat"]') && document.querySelector('[data-testid="employee-overview"]')?.innerText.includes('Chưa có')`));
 
@@ -198,10 +290,10 @@ try {
   ok('HR: Nhắn tin → mở /chat?c=…', await until(br, `location.pathname === '/chat' && location.search.includes('c=')`));
   ok('HR: không gọi API bị 403 / 5xx', bad().length === 0, bad());
 
-  const DATA = /^\/api\/(org\/employees\/[0-9a-f-]{36}|org\/profile\/employees|contracts|attendance\/employees|leave\/employees|assets\/employees|audit)/;
+  const DATA = /^\/api\/(org\/employees\/[0-9a-f-]{36}|org\/profile\/employees|contracts|attendance\/employees|leave\/employees|leave\/requests|assets\/employees|audit|payroll\/employees|projects\/employees)/;
   const roles: [string, string, string, string][] = [
-    ['quản lý của người đó', Mgr.cookie, Sub.e.id, ''], ['quản lý khác', Other.cookie, Sub.e.id, '?tab=history'],
-    ['nhân viên thường', Peer.cookie, Sub.e.id, '?tab=personal'], ['chính nhân viên đó', Sub.cookie, Sub.e.id, ''], ['quản lý xem người đã nghỉ', Mgr.cookie, Gone.e.id, ''],
+    ['quản lý của người đó', Mgr.cookie, Sub.e.id, ''], ['quản lý khác', Other.cookie, Sub.e.id, '?tab=payroll'],
+    ['nhân viên thường', Peer.cookie, Sub.e.id, '?tab=personal'], ['chính nhân viên đó', Sub.cookie, Sub.e.id, '?tab=projects'], ['quản lý xem người đã nghỉ', Mgr.cookie, Gone.e.id, ''],
   ];
   for (const [label, cookie, id, q] of roles) {
     await setCookie(br, cookie);
@@ -229,6 +321,9 @@ try {
   await theme(br, 'dark');
   await br.sleep(400);
   if (SHOTS) await br.shot(`${SHOTS}/t339-6-mobile-dark.png`);
+  await open(br, Sub.e.id, 'payroll');
+  ok('375px: tab Lương không tràn ngang', await until(br, `!!document.querySelector('[data-testid="payslip-row"]')`) && (await br.evalJs(`document.documentElement.scrollWidth - innerWidth`)) <= 0);
+  if (SHOTS) await br.shot(`${SHOTS}/t340-5-mobile-payroll-dark.png`);
   const errs = br.errors.filter((e) => !/negotiation|hub|SignalR|WebSocket/i.test(e));
   ok('không lỗi JS trên console', errs.length === 0, errs);
 } finally {

@@ -56,7 +56,7 @@ Ngày quá khứ được phép (nghỉ ốm khai sau). Được xin phép năm 
 | GET | `/balance` | nhân viên | số dư của tôi |
 | GET | `/preview?startDate&endDate&period` | nhân viên | `{ days, workingDays[] }` — FE hiện trước khi gửi |
 | GET | `/requests/my?year=` | nhân viên | 200 đơn mới nhất (có `year` → đơn có ngày bắt đầu hoặc kết thúc trong năm; bỏ trống = mọi năm) · `?page=&pageSize=` → trang ([conventions](../architecture/conventions.md)) |
-| GET | `/requests?from&to` | Manager policy | đơn `Pending` + `Approved` trong khoảng; HR: tất cả, manager: bản thân + cấp dưới · `?page=&pageSize=` → trang ([conventions](../architecture/conventions.md)) |
+| GET | `/requests?from&to&employeeId?` | Manager policy | đơn `Pending` + `Approved` trong khoảng; HR: tất cả, manager: bản thân + cấp dưới · `employeeId` (TEST-340, tab Công & phép của trang chi tiết nhân viên): lọc **sau** phạm vi trên — người ngoài phạm vi → rỗng, không nới / siết quyền · `?page=&pageSize=` → trang ([conventions](../architecture/conventions.md)) |
 | GET | `/balances` | HR | số dư mọi người đang làm; có `page` → chỉ tính cho nhân viên của trang |
 | GET | `/employees/{employeeId}/balance` | HR / quản lý | `{ employee, balance }` của một người đang làm (TEST-79, MCP `get_employee_leave_balance`): HR mọi người; quản lý bản thân + cấp dưới, khác 403; không có / đã nghỉ → 404 |
 | GET / POST | `/adjustments` | HR | GET `?employeeId=` lọc một người, mới nhất trước, tối đa 500 dòng. POST `{ employeeId, days, reason }`: ≠ 0, \|days\| ≤ 365, bội số 0.5, lý do bắt buộc. **Không sửa / xoá** — sai thì thêm điều chỉnh ngược |

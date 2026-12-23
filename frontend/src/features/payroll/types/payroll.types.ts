@@ -54,3 +54,4 @@ export interface IAdjustment { id: string; employeeId: string; label: string; am
 export interface IPayslip { id: string; employeeId: string; data: IPayslipData; adjustments: IAdjustment[] }
 export interface IPeriodDetail { period: IPeriod; payslips: IPayslip[] }
 export interface IMyPayslip { periodId: string; month: string; data: IPayslipData }
+export interface IEmployeePayroll { employeeId: string; profile: IPayProfile; payslips: IMyPayslip[] }

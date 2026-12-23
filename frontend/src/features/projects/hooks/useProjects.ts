@@ -15,6 +15,8 @@ export const prefetchProject = (qc: QueryClient, id: string, tasks = true) => {
   if (tasks) void qc.prefetchQuery(projectTasksQuery(id));
 };
 export const useMyTasks = () => useQuery({ queryKey: projectKeys.myTasks, queryFn: projectApi.myTasks });
+export const useEmployeeProjects = (employeeId: string) =>
+  useQuery({ queryKey: projectKeys.employee(employeeId), queryFn: () => projectApi.employeeProjects(employeeId), enabled: !!employeeId, retry: false });
 export const taskDetailQuery = (taskId: string) => queryOptions({ queryKey: projectKeys.task(taskId), queryFn: () => projectApi.task(taskId) });
 export const useTaskDetail = (taskId: string | null) => useQuery({ ...taskDetailQuery(taskId ?? ''), enabled: !!taskId });
 export const prefetchTask = (qc: QueryClient, taskId: string) => void qc.prefetchQuery({ ...taskDetailQuery(taskId), staleTime: PROJECT_STALE_MS });

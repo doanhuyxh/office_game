@@ -17,8 +17,10 @@ import { EmployeeHistory } from '@/features/audit';
 import { useMe } from '@/features/auth';
 import { useOpenDirect } from '@/features/chat';
 import { EmployeeContracts, isContractExpiring, useEmployeeContracts } from '@/features/contracts';
-import { EmployeeLeaveBalance, useEmployeeBalance } from '@/features/leave';
+import { EmployeeLeaveBalance, EmployeeLeaves, useEmployeeBalance } from '@/features/leave';
+import { EmployeePayroll } from '@/features/payroll';
 import { EmployeePrivateCard, usePendingProfileRequest } from '@/features/profile';
+import { EmployeeProjects, useEmployeeProjects } from '@/features/projects';
 import { useTabParam } from '@/hooks/useTabParam';
 import { currentMonthVn, formatDate, formatDateTime } from '@/utils/date';
 import { errorMessage } from '@/utils/errors';
@@ -79,15 +81,19 @@ function QuickStats({ id, onTab }: { id: string; onTab: (t: string) => void }) {
   const month = useEmployeeMonth(id, currentMonthVn());
   const balance = useEmployeeBalance(id);
   const holdings = useHoldings(id);
+  const projects = useEmployeeProjects(id);
   const s = month.data?.summary;
   const h = holdings.data;
   const held = h ? h.devices.length + h.seats.length + (h.socials?.length ?? 0) : null;
+  const active = projects.data?.filter((p) => p.status === 'Active');
   const dash = (loading: boolean) => (loading ? '…' : '—');
   return (
-    <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3" data-testid="employee-stats">
+    <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-2 lg:grid-cols-4" data-testid="employee-stats">
       <Stat label="Công tháng này" value={s ? `${s.presentDays} / ${s.workDays}` : dash(month.isLoading)} sub="có mặt / phải làm" onClick={() => onTab('attendance')} />
       <Stat label="Phép năm còn lại" value={balance.data ? `${Math.round(balance.data.available * 10) / 10} ngày` : dash(balance.isLoading)} onClick={() => onTab('attendance')} />
       <Stat label="Tài sản đang giữ" value={held ?? dash(holdings.isLoading)} sub={h ? `${h.devices.length} thiết bị · ${h.seats.length} tài khoản` : undefined} onClick={() => onTab('assets')} />
+      <Stat label="Dự án đang tham gia" value={active ? active.length : dash(projects.isLoading)}
+        sub={active ? `${active.reduce((n, p) => n + p.openTasks, 0)} việc chưa xong` : undefined} onClick={() => onTab('projects')} />
     </div>
   );
 }
@@ -217,7 +223,7 @@ function Header({ d, isSelf, actions }: { d: IEmployeeDetail; isSelf: boolean; a
   );
 }
 
-const TABS = ['overview', 'personal', 'contracts', 'attendance', 'assets', 'history'];
+const TABS = ['overview', 'personal', 'contracts', 'attendance', 'payroll', 'projects', 'assets', 'history'];
 
 export function EmployeeDetailPage() {
   const { employeeId } = useParams({ strict: false }) as { employeeId: string };
@@ -244,6 +250,8 @@ export function EmployeeDetailPage() {
             <TabsTrigger value="personal">Thông tin cá nhân</TabsTrigger>
             <TabsTrigger value="contracts">Hợp đồng</TabsTrigger>
             <TabsTrigger value="attendance">Công & phép</TabsTrigger>
+            <TabsTrigger value="payroll">Lương</TabsTrigger>
+            <TabsTrigger value="projects">Dự án</TabsTrigger>
             <TabsTrigger value="assets">Tài sản</TabsTrigger>
             <TabsTrigger value="history">Lịch sử</TabsTrigger>
           </TabsList>
@@ -257,7 +265,12 @@ export function EmployeeDetailPage() {
               <EmployeeTimesheet employeeId={e.id} />
               <div className="xl:pt-11"><EmployeeLeaveBalance employeeId={e.id} /></div>
             </div>
+            {e.status !== 'Resigned' && <div className="mt-6"><EmployeeLeaves employeeId={e.id} /></div>}
           </TabBoundary>
+        </TabsContent>
+        <TabsContent value="payroll" className="mt-4"><TabBoundary><EmployeePayroll employeeId={e.id} /></TabBoundary></TabsContent>
+        <TabsContent value="projects" className="mt-4">
+          <TabBoundary><Card><CardContent><EmployeeProjects employeeId={e.id} /></CardContent></Card></TabBoundary>
         </TabsContent>
         <TabsContent value="assets" className="mt-4">
           <TabBoundary>

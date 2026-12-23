@@ -28,6 +28,7 @@ public sealed record PeriodDetailDto(PeriodDto Period, IReadOnlyList<PayslipDto>
 public sealed record CreatePeriodRequest(string Month);
 public sealed record CreateAdjustmentRequest(Guid EmployeeId, string Label, decimal Amount, bool Taxable);
 public sealed record MyPayslipDto(Guid PeriodId, string Month, PayslipData Data);
+public sealed record EmployeePayrollDto(Guid EmployeeId, ProfileDto Profile, IReadOnlyList<MyPayslipDto> Payslips);
 
 internal static class PayrollEndpoints
 {
@@ -48,6 +49,7 @@ internal static class PayrollEndpoints
         hr.MapGet("/periods/{id:guid}/export.xlsx", ExportAsync);
         hr.MapPost("/periods/{id:guid}/adjustments", AddAdjustmentAsync);
         hr.MapDelete("/adjustments/{id:guid}", DeleteAdjustmentAsync);
+        hr.MapGet("/employees/{employeeId:guid}", EmployeeAsync);
 
         g.MapGet("/my", MyAsync);
     }
@@ -250,12 +252,26 @@ internal static class PayrollEndpoints
     {
         if (user.IsAccessToken()) return TypedResults.NotFound();
         if (user.GetUserId() is not { } uid || await dir.GetByUserIdAsync(uid, ct) is not { } me) return TypedResults.NotFound();
+        return TypedResults.Ok(await LockedPayslipsAsync(me.Id, db, svc, ct));
+    }
+
+    private static async Task<Results<Ok<EmployeePayrollDto>, NotFound>> EmployeeAsync(Guid employeeId, IEmployeeDirectory dir, PayrollDbContext db,
+        PayrollService svc, CancellationToken ct)
+    {
+        if (await dir.GetAsync(employeeId, ct) is not { } e) return TypedResults.NotFound();
+        var p = await db.Profiles.AsNoTracking().FirstOrDefaultAsync(x => x.EmployeeId == employeeId, ct);
+        var profile = new ProfileDto(e.Id, e.Code, e.FullName, e.DepartmentName, p?.Dependents ?? 0, p?.Insured, p?.TaxCode, p?.Note);
+        return TypedResults.Ok(new EmployeePayrollDto(e.Id, profile, await LockedPayslipsAsync(employeeId, db, svc, ct)));
+    }
+
+    private static async Task<List<MyPayslipDto>> LockedPayslipsAsync(Guid employeeId, PayrollDbContext db, PayrollService svc, CancellationToken ct)
+    {
         var rows = await (from s in db.Payslips.AsNoTracking()
                           join p in db.Periods.AsNoTracking() on s.PeriodId equals p.Id
-                          where s.EmployeeId == me.Id && p.Status == PeriodStatus.Locked
+                          where s.EmployeeId == employeeId && p.Status == PeriodStatus.Locked
                           orderby p.Month descending
                           select new { s, p.Month, p.Id }).Take(24).ToListAsync(ct);
-        return TypedResults.Ok(rows.Select(r => new MyPayslipDto(r.Id, r.Month.ToString("yyyy-MM", CultureInfo.InvariantCulture), svc.Read(r.s))).ToList());
+        return rows.Select(r => new MyPayslipDto(r.Id, r.Month.ToString("yyyy-MM", CultureInfo.InvariantCulture), svc.Read(r.s))).ToList();
     }
 
     private static async Task<Results<FileContentHttpResult, NotFound>> ExportAsync(Guid id, PayrollDbContext db, PayrollService svc, IEmployeeDirectory dir, CancellationToken ct)

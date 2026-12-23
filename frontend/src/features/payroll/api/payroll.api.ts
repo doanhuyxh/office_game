@@ -1,6 +1,6 @@
 import { http, httpPost, pageQs } from '@/services/api-client';
 import type { IPaged, IPageQuery } from '@/types/api';
-import type { IAdjustment, IMyPayslip, IPayProfile, IPayrollRules, IPayslip, IPeriod, IPeriodDetail, ISettings } from '../types/payroll.types';
+import type { IAdjustment, IEmployeePayroll, IMyPayslip, IPayProfile, IPayrollRules, IPayslip, IPeriod, IPeriodDetail, ISettings } from '../types/payroll.types';
 
 export const payrollKeys = {
   all: ['payroll'] as const,
@@ -10,6 +10,7 @@ export const payrollKeys = {
   period: (id: string) => ['payroll', 'period', id] as const,
   payslips: (id: string, q: IPageQuery) => ['payroll', 'period', id, 'payslips', q] as const,
   my: ['payroll', 'my'] as const,
+  employee: (id: string) => ['payroll', 'employee', id] as const,
 };
 
 const base = '/api/payroll';
@@ -31,4 +32,5 @@ export const payrollApi = {
     httpPost<IAdjustment>(`${base}/periods/${id}/adjustments`, body),
   deleteAdjustment: (id: string) => http<void>(`${base}/adjustments/${id}`, { method: 'DELETE' }),
   my: () => http<IMyPayslip[]>(`${base}/my`),
+  employee: (id: string) => http<IEmployeePayroll>(`${base}/employees/${id}`),
 };

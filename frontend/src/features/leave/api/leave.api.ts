@@ -9,6 +9,7 @@ export const leaveKeys = {
   employeeBalance: (id: string) => ['leave', 'employee-balance', id] as const,
   myPage: (q: IPageQuery) => ['leave', 'my', 'page', q] as const,
   teamPage: (from: string, to: string, q: IPageQuery) => ['leave', 'team', from, to, q] as const,
+  employeeYear: (employeeId: string, year: number, q: IPageQuery) => ['leave', 'employee-requests', employeeId, year, q] as const,
   balancesPage: (q: IPageQuery) => ['leave', 'balances', 'page', q] as const,
   preview: (start: string, end: string, period: LeavePeriod) => ['leave', 'preview', start, end, period] as const,
   adjustments: (employeeId?: string) => ['leave', 'adjustments', employeeId ?? 'all'] as const,
@@ -24,6 +25,8 @@ export const leaveApi = {
   create: (body: ICreateLeave) => httpPost<ILeaveRequest>('/api/leave/requests', body),
   myPage: (q: IPageQuery) => http<IPaged<ILeaveRequest>>(`/api/leave/requests/my?${pageQs(q)}`),
   teamPage: (from: string, to: string, q: IPageQuery) => http<IPaged<ILeaveRequest>>(`/api/leave/requests?from=${from}&to=${to}&${pageQs(q)}`),
+  employeeYear: (employeeId: string, year: number, q: IPageQuery) =>
+    http<IPaged<ILeaveRequest>>(`/api/leave/requests?employeeId=${employeeId}&from=${year}-01-01&to=${year}-12-31&${pageQs(q)}`),
   adjustments: (employeeId?: string) => http<IAdjustment[]>(`/api/leave/adjustments${employeeId ? `?employeeId=${employeeId}` : ''}`),
   adjust: (employeeId: string, days: number, reason: string) => httpPost<IAdjustment>('/api/leave/adjustments', { employeeId, days, reason }),
 };

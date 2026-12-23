@@ -163,15 +163,15 @@ internal static class LeaveEndpoints
         return TypedResults.Ok((await ordered.Take(200).ToListAsync(ct)).Select(ToRow).ToList());
     }
 
-    private static async Task<Results<Ok<List<LeaveRequestDto>>, Ok<PagedResult<LeaveRequestDto>>>> TeamRequestsAsync(DateOnly from, DateOnly to, int? page,
-        int? pageSize, ClaimsPrincipal user, IEmployeeDirectory dir, LeaveDbContext db, CancellationToken ct)
+    private static async Task<Results<Ok<List<LeaveRequestDto>>, Ok<PagedResult<LeaveRequestDto>>>> TeamRequestsAsync(DateOnly from, DateOnly to, Guid? employeeId,
+        int? page, int? pageSize, ClaimsPrincipal user, IEmployeeDirectory dir, LeaveDbContext db, CancellationToken ct)
     {
         var all = (await dir.ListActiveAsync(ct)).ToDictionary(e => e.Id);
         HashSet<Guid> visible;
         if (user.IsHr()) visible = [.. all.Keys];
         else if (await MeAsync(user, dir, ct) is { } me) visible = [me.Id, .. await dir.GetSubordinateIdsAsync(me.Id, ct)];
         else visible = [];
-        var ids = visible.Where(all.ContainsKey).ToList();
+        var ids = visible.Where(all.ContainsKey).Where(id => employeeId is null || id == employeeId).ToList();
         var types = await db.Types.ToDictionaryAsync(t => t.Id, t => t.Name, ct);
         var ordered = db.Requests.AsNoTracking()
             .Where(r => (r.Status == LeaveStatus.Approved || r.Status == LeaveStatus.Pending) && r.StartDate <= to && r.EndDate >= from

@@ -1,7 +1,7 @@
 import { http, httpPost } from '@/services/api-client';
 import type {
   IBulkTasksRequest, IBulkTasksResult, IComment, ICommentUploadTicket, IUploadLink, IUploadLinkCreated, IEffort, ITaskDetail, IInstallmentRef, IMilestoneAttachment, IMilestoneRequest, IProject, IProjectDetail, IProjectFinancials, IProjectRequest, ISalesContractRef, ITask, ITaskRequest, MemberRole,
-  ProjectStatus, ITaskColumnRequest, ChangeRequestStatus, IChangeRequest, IChangeRequestRequest, IProjectActivityFeed, IAgentSettings, IAgentSettingsRequest, IProjectAppendix,
+  ProjectStatus, ITaskColumnRequest, ChangeRequestStatus, IChangeRequest, IChangeRequestRequest, IEmployeeProject, IProjectActivityFeed, IAgentSettings, IAgentSettingsRequest, IProjectAppendix,
 } from '../types/project.types';
 
 const base = '/api/projects';
@@ -25,11 +25,13 @@ export const projectKeys = {
   allFinancials: (status: ProjectStatus | undefined) => ['projects', 'financials', 'all', status] as const,
   agentSettings: ['projects', 'agent-settings'] as const,
   appendix: (id: string) => ['projects', 'appendix', id] as const,
+  employee: (employeeId: string) => ['projects', 'employee', employeeId] as const,
 };
 
 export const projectApi = {
   list: (mine: boolean) => http<IProject[]>(`${base}${mine ? '?mine=true' : ''}`),
   get: (id: string) => http<IProjectDetail>(`${base}/${id}`),
+  employeeProjects: (employeeId: string) => http<IEmployeeProject[]>(`${base}/employees/${employeeId}`),
   save: (id: string | undefined, b: IProjectRequest): Promise<unknown> => (id ? send('PUT', `${base}/${id}`, b) : httpPost<string>(base, b)),
   addMembers: (id: string, employeeIds: string[], role: MemberRole) => httpPost<void>(`${base}/${id}/members`, { employeeIds, role }),
   changeRole: (id: string, employeeId: string, role: MemberRole) => send<void>('PUT', `${base}/${id}/members/${employeeId}`, { role }),

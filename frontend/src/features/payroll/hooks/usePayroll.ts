@@ -11,6 +11,8 @@ export const usePeriod = (id: string | null) => useQuery({ queryKey: payrollKeys
 export const usePayslips = (id: string | null, q: IPageQuery) =>
   useQuery({ queryKey: payrollKeys.payslips(id ?? '', q), queryFn: () => payrollApi.payslips(id!, q), enabled: !!id, placeholderData: (prev) => prev });
 export const useMyPayslips = () => useQuery({ queryKey: payrollKeys.my, queryFn: payrollApi.my, retry: false });
+export const useEmployeePayroll = (id: string) =>
+  useQuery({ queryKey: payrollKeys.employee(id), queryFn: () => payrollApi.employee(id), enabled: !!id, retry: false });
 
 function useInvalidate() {
   const qc = useQueryClient();

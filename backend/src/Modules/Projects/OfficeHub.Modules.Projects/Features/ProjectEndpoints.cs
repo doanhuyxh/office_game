@@ -39,6 +39,7 @@ public sealed record ChangeRole(ProjectMemberRole Role);
 public sealed record AllocationItem(Guid EmployeeId, decimal? Percent);
 public sealed record SetAllocations(DateOnly Month, List<AllocationItem> Items);
 public sealed record EffortCell(Guid EmployeeId, DateOnly Month, decimal PresentDays, decimal Percent, bool Explicit, decimal ManDays);
+public sealed record EmployeeProjectDto(Guid Id, string Code, string Name, ProjectStatus Status, ProjectMemberRole Role, int OpenTasks, bool CanOpen);
 public sealed record EffortDto(List<DateOnly> Months, List<MemberDto> Members, List<EffortCell> Cells, decimal TotalManDays, decimal? BudgetManDays,
     List<DateOnly> FrozenMonths, bool CanEditFrozen);
 
@@ -65,6 +66,7 @@ internal static class ProjectEndpoints
         g.MapGet("/{id:guid}/financials", FinancialsAsync);
         g.MapGet("/financials", AllFinancialsAsync);
         g.MapGet("/financials/alerts", FinancialAlertsAsync);
+        g.MapGet("/employees/{employeeId:guid}", EmployeeProjectsAsync).RequireAuthorization(AuthPolicies.Hr);
     }
 
     internal static async Task<List<Guid>> ContractIdsAsync(ProjectsDbContext db, Guid projectId, CancellationToken ct) =>
@@ -119,6 +121,20 @@ internal static class ProjectEndpoints
             return new ProjectAlertDto(r.ProjectId, r.Code, r.Name, r.Kind, r.Revenue, r.Profit, r.MarginPercent, r.ManDays, r.BudgetManDays,
                 ProjectCostRules.BudgetUsedPercent(r.ManDays, r.BudgetManDays), r.HasEstimate, loss, over, near);
         }).Where(a => a.Loss || a.OverBudget || a.NearBudget).OrderBy(a => a.Profit).ToList());
+    }
+
+    private static async Task<Results<Ok<List<EmployeeProjectDto>>, NotFound>> EmployeeProjectsAsync(Guid employeeId, ClaimsPrincipal user, ProjectsDbContext db,
+        ProjectAccess access, IEmployeeDirectory dir, CancellationToken ct)
+    {
+        if (await dir.GetAsync(employeeId, ct) is null) return TypedResults.NotFound();
+        var v = await access.ViewerAsync(user, ct);
+        var rows = await db.Projects.AsNoTracking().SelectMany(p => p.Members.Where(m => m.EmployeeId == employeeId)
+                .Select(m => new { p.Id, p.Code, p.Name, p.Status, m.Role }))
+            .OrderBy(p => p.Status).ThenBy(p => p.Name).ToListAsync(ct);
+        var ids = rows.Select(r => r.Id).ToList();
+        var open = await db.Tasks.AsNoTracking().Where(t => ids.Contains(t.ProjectId) && t.AssigneeEmployeeId == employeeId && t.CompletedAt == null)
+            .GroupBy(t => t.ProjectId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+        return TypedResults.Ok(rows.Select(r => new EmployeeProjectDto(r.Id, r.Code, r.Name, r.Status, r.Role, open.GetValueOrDefault(r.Id), v.CanSee(r.Id))).ToList());
     }
 
     private static async Task<IReadOnlySet<Guid>> DepartmentIdsAsync(IEmployeeDirectory dir, CancellationToken ct) =>

@@ -18,6 +18,8 @@ export const useMyLeavesPage = (q: IPageQuery) =>
   useQuery({ queryKey: leaveKeys.myPage(q), queryFn: () => leaveApi.myPage(q), retry: false, placeholderData: (prev) => prev });
 export const useTeamLeavesPage = (from: string, to: string, q: IPageQuery) =>
   useQuery({ queryKey: leaveKeys.teamPage(from, to, q), queryFn: () => leaveApi.teamPage(from, to, q), placeholderData: (prev) => prev });
+export const useEmployeeLeavesPage = (employeeId: string, year: number, q: IPageQuery) =>
+  useQuery({ queryKey: leaveKeys.employeeYear(employeeId, year, q), queryFn: () => leaveApi.employeeYear(employeeId, year, q), placeholderData: (prev) => prev });
 export const useAllBalancesPage = (q: IPageQuery, enabled = true) =>
   useQuery({ queryKey: leaveKeys.balancesPage(q), queryFn: () => leaveApi.balancesPage(q), enabled, placeholderData: (prev) => prev });
 export const useLeavePreview = (start: string, end: string, period: LeavePeriod) =>
