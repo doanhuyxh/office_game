@@ -17,6 +17,9 @@ export function useMyContracts() {
   return { ...q, noProfile };
 }
 
+export const useEmployeeContracts = (employeeId: string | null) =>
+  useQuery({ queryKey: contractKeys.employee(employeeId ?? ''), queryFn: () => contractApi.byEmployee(employeeId!), enabled: !!employeeId });
+
 function useInvalidate() {
   const qc = useQueryClient();
   return () => qc.invalidateQueries({ queryKey: contractKeys.all });

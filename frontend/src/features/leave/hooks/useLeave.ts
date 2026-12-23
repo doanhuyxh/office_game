@@ -10,6 +10,10 @@ export function useMyBalance() {
   const q = useQuery({ queryKey: leaveKeys.balance, queryFn: leaveApi.balance, retry: false });
   return { ...q, noProfile: q.error instanceof ApiError && q.error.problem.title === 'no_employee_profile' };
 }
+export const useEmployeeBalance = (id: string | null) => useQuery({
+  queryKey: leaveKeys.employeeBalance(id ?? ''), enabled: !!id, retry: false,
+  queryFn: () => leaveApi.employeeBalance(id!).then((r) => r.balance).catch((e) => { if (e instanceof ApiError && e.status === 404) return null; throw e; }),
+});
 export const useMyLeavesPage = (q: IPageQuery) =>
   useQuery({ queryKey: leaveKeys.myPage(q), queryFn: () => leaveApi.myPage(q), retry: false, placeholderData: (prev) => prev });
 export const useTeamLeavesPage = (from: string, to: string, q: IPageQuery) =>

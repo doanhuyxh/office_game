@@ -6,6 +6,7 @@ import { Button } from '@/components/common/button';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Label } from '@/components/common/label';
+import { MaskedValue } from '@/components/common/masked-value';
 import { MoneyField } from '@/components/common/money-input';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Textarea } from '@/components/common/textarea';
@@ -109,7 +110,8 @@ function AmendmentDialog({ contract, open, onClose }: { contract: IContract; ope
   );
 }
 
-export function ContractDetails({ contract: c, canEdit }: { contract: IContract; canEdit: boolean }) {
+export function ContractDetails({ contract: c, canEdit, masked = false }: { contract: IContract; canEdit: boolean; masked?: boolean }) {
+  const money = (node: React.ReactNode) => (masked ? <MaskedValue>{node}</MaskedValue> : node);
   const upload = useUploadContractFile();
   const removeAmendment = useDeleteAmendment();
   const [adding, setAdding] = useState(false);
@@ -126,8 +128,10 @@ export function ContractDetails({ contract: c, canEdit }: { contract: IContract;
         {c.terminatedOn && <Row label="Chấm dứt">{formatDate(c.terminatedOn)} — {c.terminationReason}</Row>}
         {c.jobTitle && <Row label="Chức danh">{c.jobTitle}</Row>}
         <Row label="Lương hiện tại">
-          <b>{formatMoney(c.currentSalary)}</b>{c.currentAllowance != null && <span className="text-muted-foreground"> + phụ cấp {formatMoney(c.currentAllowance)}</span>}
-          {c.currentSalary !== c.salary && <div className="text-xs text-muted-foreground">Trên hợp đồng: {formatMoney(c.salary)} (đã đổi theo phụ lục)</div>}
+          {money(<>
+            <b>{formatMoney(c.currentSalary)}</b>{c.currentAllowance != null && <span className="text-muted-foreground"> + phụ cấp {formatMoney(c.currentAllowance)}</span>}
+            {c.currentSalary !== c.salary && <div className="text-xs text-muted-foreground">Trên hợp đồng: {formatMoney(c.salary)} (đã đổi theo phụ lục)</div>}
+          </>)}
         </Row>
         {c.note && <Row label="Ghi chú"><span className="whitespace-pre-line">{c.note}</span></Row>}
         <Row label="File hợp đồng">
@@ -154,7 +158,7 @@ export function ContractDetails({ contract: c, canEdit }: { contract: IContract;
             </div>
             <p className="whitespace-pre-line text-muted-foreground">{a.content}</p>
             {(a.salary != null || a.allowance != null) && (
-              <p>Lương: {formatMoney(a.salary ?? c.salary)}{a.allowance != null && ` · phụ cấp ${formatMoney(a.allowance)}`}</p>
+              <p>Lương: {money(<>{formatMoney(a.salary ?? c.salary)}{a.allowance != null && ` · phụ cấp ${formatMoney(a.allowance)}`}</>)}</p>
             )}
             <FileButton file={a.file} canUpload={canEdit} busy={upload.isPending} loading={upload.isPending && upload.variables?.amendmentId === a.id} onOpen={() => openFile(c.id, a.id)} onUpload={(f) => doUpload(f, a.id)} />
           </div>

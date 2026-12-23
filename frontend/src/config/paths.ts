@@ -5,6 +5,7 @@ export const PATHS = {
   leave: '/leave',
   approvals: '/approvals',
   employees: '/employees',
+  employeeDetail: '/employees/$employeeId',
   contracts: '/contracts',
   reports: '/reports',
   meetings: '/meetings',

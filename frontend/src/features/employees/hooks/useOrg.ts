@@ -8,6 +8,10 @@ export const useEmployees = (f: IEmployeeFilter = {}) =>
   useQuery({ queryKey: orgKeys.employees(f), queryFn: () => employeesApi.list(f), placeholderData: (prev) => prev });
 export const useEmployeesPage = (f: IEmployeeFilter, q: IPageQuery) =>
   useQuery({ queryKey: orgKeys.employeesPage(f, q), queryFn: () => employeesApi.listPage(f, q), placeholderData: (prev) => prev });
+export const useEmployee = (id: string) => useQuery({
+  queryKey: orgKeys.employee(id), retry: false, enabled: !!id,
+  queryFn: () => employeesApi.get(id).catch((e) => { if (e instanceof ApiError && (e.status === 404 || e.status === 400)) return null; throw e; }),
+});
 export const useDepartments = () => useQuery({ queryKey: orgKeys.departments, queryFn: departmentsApi.list });
 export const usePositions = () => useQuery({ queryKey: orgKeys.positions, queryFn: positionsApi.list });
 export const useMyFinanceAccess = () => useQuery({ queryKey: [...orgKeys.all, 'my-finance'], queryFn: positionsApi.myFinance, staleTime: 60_000 });

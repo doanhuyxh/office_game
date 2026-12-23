@@ -3,7 +3,6 @@ import { FileSpreadsheet } from 'lucide-react';
 import { Button } from '@/components/common/button';
 import { downloadUrl } from '@/utils/money';
 import { useState } from 'react';
-import { Input } from '@/components/common/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/common/tabs';
 import { hasRole, useMe } from '@/features/auth';
 import { useMyCorrections, useMyMonth, useToday } from '../../hooks/useAttendance';
@@ -11,6 +10,7 @@ import type { IDay } from '../../types/attendance.types';
 import { CorrectionDialog } from '../correction-dialog';
 import { currentMonth } from '../../utils/labels';
 import { CheckInCard } from '../check-in-card';
+import { MonthPicker } from '../month-picker';
 import { HolidaysPanel } from '../holidays-panel';
 import { MonthTimesheet } from '../month-timesheet';
 import { OvertimeTab } from '../overtime-tab';
@@ -18,10 +18,6 @@ import { SchedulesPanel } from '../schedules-panel';
 import { ShiftsPanel } from '../shifts-panel';
 import { BoardTable, ReportTable } from '../team-tables';
 import { useTabParam } from '@/hooks/useTabParam';
-
-function MonthPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  return <Input type="month" value={value} onChange={(e) => e.target.value && onChange(e.target.value)} className="w-44" aria-label="Chọn tháng" />;
-}
 
 function MyTab() {
   const [month, setMonth] = useState(currentMonth());

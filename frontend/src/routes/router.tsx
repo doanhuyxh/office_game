@@ -136,6 +136,13 @@ const projectDetail = createRoute({
   component: lazyRouteComponent(() => import('@/features/projects/page'), 'ProjectDetailPage'),
 });
 
+const employeeDetail = createRoute({
+  getParentRoute: () => main,
+  path: PATHS.employeeDetail,
+  validateSearch: (s: Record<string, unknown>): { tab?: string } => ({ tab: str(s.tab) }),
+  component: lazyRouteComponent(() => import('@/features/employees/page'), 'EmployeeDetailPage'),
+});
+
 const socialLegacy = createRoute({
   getParentRoute: () => main,
   path: PATHS.social,
@@ -192,6 +199,7 @@ const routeTree = root.addChildren([
       page(PATHS.salesReceivables, () => import('@/features/sales/page'), 'SalesReceivablesPage'),
       page(PATHS.projects, () => import('@/features/projects/page'), 'ProjectsPage'),
       page(PATHS.employees, () => import('@/features/employees/page'), 'EmployeesPage'),
+      employeeDetail,
       page(PATHS.contracts, () => import('@/features/contracts/page'), 'ContractsPage'),
       page(PATHS.reports, () => import('@/features/reports/page'), 'ReportsPage'),
       page(PATHS.audit, () => import('@/features/audit/page'), 'AuditPage'),

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { Link } from '@tanstack/react-router';
 import { AlertTriangle, ChevronDown, ChevronRight, ChevronUp, Expand, Maximize2, Minimize, Minus, Network, Plus, Users } from 'lucide-react';
 import { Button } from '@/components/common/button';
 import { Checkbox } from '@/components/common/checkbox';
 import { Spinner } from '@/components/feedback/Spinner';
+import { PATHS } from '@/config/paths';
 import { cn } from '@/utils/cn';
 import { useDepartments, useEmployees } from '../../hooks/useOrg';
 import type { IDepartment, IEmployee } from '../../types/employee.types';
@@ -16,13 +18,20 @@ const NO_DEPT = '__none__';
 const byRank = (a: IEmployee, b: IEmployee) => (a.positionLevel ?? 99) - (b.positionLevel ?? 99) || a.fullName.localeCompare(b.fullName, 'vi');
 const roleLine = (e: IEmployee) => [e.jobTitle, e.positionName].filter(Boolean).join(' · ') || 'Chưa có chức vụ';
 
+function NameLink({ e, className }: { e: IEmployee; className?: string }) {
+  return (
+    <Link to={PATHS.employeeDetail} params={{ employeeId: e.id }} className={cn('hover:underline', className)} data-testid="org-person-link"
+      onPointerDown={(ev) => ev.stopPropagation()}>{e.fullName}</Link>
+  );
+}
+
 function Person({ e, compact, highlight }: { e: IEmployee; compact?: boolean; highlight?: boolean }) {
   return (
     <div className={cn('flex items-center gap-2 text-left', compact ? 'py-0.5' : '')}>
       <PersonAvatar name={e.fullName} url={e.avatarUrl} className={cn('shrink-0', compact ? 'size-6' : 'size-8')}
         fallbackClassName={cn('font-semibold', compact ? 'text-[10px]' : 'text-xs', highlight ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')} />
       <span className="min-w-0">
-        <span className={cn('block truncate font-medium', compact ? 'text-xs' : 'text-sm')}>{e.fullName}</span>
+        <NameLink e={e} className={cn('block truncate font-medium', compact ? 'text-xs' : 'text-sm')} />
         <span className="block truncate text-[11px] text-muted-foreground">{roleLine(e)}{e.status === 'Probation' ? ' · thử việc' : ''}</span>
       </span>
     </div>
@@ -45,7 +54,7 @@ function HeadLine({ e }: { e: IEmployee }) {
     <div className="flex items-center gap-2 text-left">
       <PersonAvatar name={e.fullName} url={e.avatarUrl} className="size-7 shrink-0" fallbackClassName="bg-primary text-[10px] font-semibold text-primary-foreground" />
       <span className="min-w-0">
-        <span className="block truncate text-sm font-medium">{e.fullName}</span>
+        <NameLink e={e} className="block truncate text-sm font-medium" />
         <span className="block text-[11px] text-muted-foreground">Trưởng phòng</span>
       </span>
     </div>
@@ -61,7 +70,7 @@ function MemberList({ members, head, ctx }: { members: IEmployee[]; head?: IEmpl
       {others.map((m) => (
         <div key={m.id} className="flex items-center gap-1.5 text-left" title={roleLine(m)}>
           <PersonAvatar name={m.fullName} url={m.avatarUrl} className="size-5 shrink-0" fallbackClassName="bg-muted-foreground text-[9px] font-semibold text-background" />
-          <span className="truncate text-xs">{m.fullName}{m.status === 'Probation' ? <span className="text-muted-foreground"> · thử việc</span> : null}</span>
+          <span className="truncate text-xs"><NameLink e={m} />{m.status === 'Probation' ? <span className="text-muted-foreground"> · thử việc</span> : null}</span>
         </div>
       ))}
     </div>

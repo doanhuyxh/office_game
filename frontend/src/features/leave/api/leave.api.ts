@@ -6,6 +6,7 @@ export const leaveKeys = {
   all: ['leave'] as const,
   types: ['leave', 'types'] as const,
   balance: ['leave', 'balance'] as const,
+  employeeBalance: (id: string) => ['leave', 'employee-balance', id] as const,
   myPage: (q: IPageQuery) => ['leave', 'my', 'page', q] as const,
   teamPage: (from: string, to: string, q: IPageQuery) => ['leave', 'team', from, to, q] as const,
   balancesPage: (q: IPageQuery) => ['leave', 'balances', 'page', q] as const,
@@ -16,6 +17,7 @@ export const leaveKeys = {
 export const leaveApi = {
   types: () => http<ILeaveType[]>('/api/leave/types'),
   balance: () => http<IBalance>('/api/leave/balance'),
+  employeeBalance: (id: string) => http<IEmployeeBalance>(`/api/leave/employees/${id}/balance`),
   balancesPage: (q: IPageQuery) => http<IPaged<IEmployeeBalance>>(`/api/leave/balances?${pageQs(q)}`),
   preview: (start: string, end: string, period: LeavePeriod) =>
     http<IPreview>(`/api/leave/preview?startDate=${start}&endDate=${end}&period=${period}`),
