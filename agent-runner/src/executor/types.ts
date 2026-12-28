@@ -45,6 +45,17 @@ export interface ExecResult {
   errorKind?: string;
 }
 
+export interface ModelOption {
+  id: string;
+  label?: string;
+}
+
+export interface ModelCatalog {
+  args?: string[];
+  parse?(stdout: string): ModelOption[];
+  fixed?: ModelOption[];
+}
+
 export interface Adapter {
   kind: string;
   caps: {
@@ -62,6 +73,7 @@ export interface Adapter {
   activity?(line: string, cwd: string): string[];
   events?(cwd: string): (line: string) => ActivityEvent[];
   probe?(exec: ExecutorConfig): Command;
+  models?: ModelCatalog;
   hasSession?(home: string, cwd: string, sessionId: string): boolean;
   parseProbe?(stdout: string, stderr?: string): ProbeResult;
   finish?(stdoutTail: string, r: ExecResult, home?: string): void;

@@ -115,6 +115,18 @@ function cwdVariants(cwd: string): string[] {
 
 export const claudeAdapter: Adapter = {
   kind: 'claude',
+  models: {
+    fixed: [
+      { id: 'opus', label: 'Opus mới nhất' },
+      { id: 'sonnet', label: 'Sonnet mới nhất' },
+      { id: 'haiku', label: 'Haiku mới nhất' },
+      { id: 'fable', label: 'Fable mới nhất' },
+      { id: 'claude-opus-5-6' },
+      { id: 'claude-sonnet-5-6' },
+      { id: 'claude-haiku-5-5' },
+      { id: 'claude-fable-5-2' },
+    ],
+  },
   caps: { resume: true, toolRestriction: true, plugins: true },
   homeWarnings(exec, home) {
     const warnings: string[] = [];

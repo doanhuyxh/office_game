@@ -43,3 +43,7 @@ Chỉ nghe `127.0.0.1:<port>` (mặc định 7420). Máy chủ từ xa: `ssh -L 
 ## Mã
 
 `src/ui/server.ts` (`UiServer`: định tuyến, bảo vệ, SSE) · `src/ui/config-file.ts` (xem / sửa / kiểm / ghi YAML) · `src/ui/views.ts` (đổi Store / Runner sang dữ liệu trang, giờ VN) · `src/ui/page.html` (một file, không thư viện; `import … with { type: 'text' }` → nhúng vào bản build) · `src/core/live.ts` (`LiveFeed`) · `log.ts` `addLogSink` · `commands/ui.ts`. Test: `tests/ui.test.ts`.
+
+## Chọn model (form Nhân sự → CLI)
+
+Ô Model là danh sách theo adapter + file chạy, nạp lại khi đổi adapter / đường dẫn / HOME / env_file: `POST /api/models { kind, bin, home?, envFile? }` chạy CLI với đúng env của agent (`executor/models.ts`, hạn 30 giây). Codex `debug models` (chỉ model `visibility = list`), Cursor `models`, Antigravity `models`; Claude Code không có lệnh liệt kê → danh sách cố định trong adapter (thêm model mới phải sửa ở đó); `custom` không liệt kê. Lỗi (chưa đăng nhập, sai đường dẫn) hiện dưới ô; luôn chọn được "mặc định của CLI" hoặc nhập tên khác, model đang lưu không bị mất.

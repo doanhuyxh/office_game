@@ -1,4 +1,4 @@
-import type { Adapter, ExecContext, ExecResult, ProbeResult } from '../../types';
+import type { Adapter, ExecContext, ExecResult, ModelOption, ProbeResult } from '../../types';
 import { execHome, ignoredLimitsWarning, jsonLine, readMcpServers, sharedHomeWarning, str } from '../shared';
 import { assistantText, cursorActivity, cursorEvents, cursorTool, mcpRejected } from './events';
 import { cursorEverRan, cursorHasSession, syncCursorPermissions, writeCursorMcp } from './session';
@@ -30,8 +30,22 @@ export function parseProbe(stdout: string, stderr?: string): ProbeResult {
   };
 }
 
+export function parseCursorModels(stdout: string): ModelOption[] {
+  const lines = Bun.stripANSI(stdout).split('\n');
+  const start = lines.findIndex((l) => l.trim().startsWith('Available models'));
+  if (start < 0) return [];
+  return lines.slice(start + 1).flatMap((line) => {
+    const m = /^\s*(?:\*\s+)?([A-Za-z0-9][\w.:[\]=,-]*)(?:\s+-\s+(.*?))?(?:\s+\((?:current|default)[^)]*\))?\s*$/.exec(
+      line,
+    );
+    if (!m) return [];
+    return [{ id: m[1]!, label: m[2] || undefined }];
+  });
+}
+
 export const cursorAdapter: Adapter = {
   kind: 'cursor',
+  models: { args: ['models'], parse: parseCursorModels },
   caps: { resume: true, toolRestriction: false },
   configProblems(exec) {
     const has = (flag: string) => exec.extraArgs.some((x) => x === flag || x.startsWith(`${flag}=`));

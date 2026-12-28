@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Adapter, ExecContext, ExecResult } from '../../types';
+import type { Adapter, ExecContext, ExecResult, ModelOption } from '../../types';
 import { ignoredLimitsWarning, jsonLine, readMcpServers, sharedHomeWarning, str } from '../shared';
 import { codexActivity, codexEvents } from './events';
 import { codexHasSession, codexSessionModel } from './session';
@@ -23,8 +23,18 @@ export function codexMcpArgs(mcpConfigFile: string): string[] {
 
 const TOOL_ITEMS = new Set(['command_execution', 'mcp_tool_call', 'file_change', 'web_search']);
 
+export function parseCodexModels(stdout: string): ModelOption[] {
+  const list = jsonLine(stdout)?.models;
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((m: any) => str(m?.slug) && m.visibility === 'list')
+    .sort((a: any, b: any) => (a.priority ?? 0) - (b.priority ?? 0))
+    .map((m: any) => ({ id: m.slug, label: str(m.display_name) || undefined }));
+}
+
 export const codexAdapter: Adapter = {
   kind: 'codex',
+  models: { args: ['debug', 'models'], parse: parseCodexModels },
   caps: { resume: true, toolRestriction: false },
   // `--mcp-config` là cờ của Claude Code: Codex thoát ngay với "unexpected argument" → chặn từ lúc đọc cấu hình.
   configProblems: (exec) =>

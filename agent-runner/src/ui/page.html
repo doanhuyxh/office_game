@@ -364,7 +364,7 @@ a.btn{text-decoration:none}
         <div class="field" style="grid-column:1/3"><label class="f">Adapter</label>
           <div class="seg adapters" id="adapters"><button type="button">claude</button><button type="button">codex</button><button type="button">cursor</button><button type="button">antigravity</button><button type="button">custom</button></div></div>
         <div class="field" style="grid-column:1/3"><label class="f" for="fBin">Đường dẫn file chạy</label><input class="in mono" id="fBin" required></div>
-        <div class="field"><label class="f" for="fModel">Model</label><input class="in mono" id="fModel" list="models" placeholder="mặc định của CLI"><datalist id="models"><option>claude-sonnet-5-5</option><option>claude-opus-5-5</option><option>claude-haiku-5-5</option><option>claude-fable-5-2</option></datalist></div>
+        <div class="field"><label class="f" for="fModel">Model</label><select class="in mono" id="fModel"></select><input class="in mono" id="fModelOther" placeholder="tên model" aria-label="Tên model khác" hidden style="margin-top:6px"><div class="small muted" id="fModelHelp"></div></div>
         <div class="field"><label class="f" for="fHome">HOME riêng</label><input class="in mono" id="fHome" placeholder="/srv/agents/NV120/home"></div>
         <div class="field"><label class="f" for="fTimeout">Thời gian tối đa (phút)</label><input class="in mono" type="number" min="1" max="600" id="fTimeout" placeholder="60"></div>
         <div class="field"><label class="f" for="fBudget">Ngân sách mỗi phiên ($, claude)</label><input class="in mono" type="number" step="0.1" min="0" id="fBudget"></div>
@@ -829,6 +829,25 @@ function renderAgents() {
     <td>${a.enabled === false && isLive() ? `<span class="badge err" title="${esc(a.problem || "")}">Tắt</span>` : a.enabled && isLive() ? '<span class="badge ok">Bật</span>' : '<span class="badge skip">—</span>'}</td></tr>`).join("");
   fillAgentForm();
 }
+const OTHER = "__other__";
+let modelReq = 0;
+const modelValue = () => ($("#fModel").value === OTHER ? $("#fModelOther").value : $("#fModel").value).trim();
+function drawModels(list, current) {
+  const known = list.some(m => m.id === current);
+  $("#fModel").innerHTML = `<option value="">mặc định của CLI</option>` + list.map(m => `<option value="${esc(m.id)}">${esc(m.id)}${m.label ? " — " + esc(m.label) : ""}</option>`).join("") +
+    (current && !known ? `<option value="${esc(current)}">${esc(current)} (đang dùng, không có trong danh sách)</option>` : "") + `<option value="${OTHER}">Nhập tên khác…</option>`;
+  $("#fModel").value = current; $("#fModelOther").hidden = true; $("#fModelOther").value = "";
+}
+async function loadModels(current) {
+  const req = ++modelReq;
+  drawModels([], current); $("#fModelHelp").textContent = "Đang lấy danh sách model…";
+  let r;
+  try { r = await api("/api/models", { method: "POST", body: { kind: S.adapter, bin: $("#fBin").value.trim(), home: $("#fHome").value.trim(), envFile: $("#fEnv").value.trim() } }); }
+  catch (e) { r = { models: [], error: e.message }; }
+  if (req !== modelReq) return;
+  if ($("#fModel").value !== OTHER) drawModels(r.models, modelValue());
+  $("#fModelHelp").textContent = r.error ? `Không lấy được danh sách: ${r.error}` : "";
+}
 function setAdapter(k) { S.adapter = k; $$("#adapters button").forEach(b => b.setAttribute("aria-pressed", b.textContent === k)); }
 function fillAgentForm() {
   const a = S.newAgent ? null : agentOf(S.selAgent);
@@ -844,7 +863,8 @@ function fillAgentForm() {
   $("#fTokHelp").textContent = ""; $("#fTgHelp").textContent = ""; $("#fTok").classList.remove("bad"); $("#fTokHelp").classList.remove("bad"); $("#fTg").classList.remove("bad"); $("#fTgHelp").classList.remove("bad");
   $("#fEnv").value = a?.envFile || "";
   setAdapter(a?.executor.kind || "claude");
-  $("#fBin").value = a?.executor.bin || "/usr/local/bin/claude"; $("#fModel").value = a?.executor.model || ""; $("#fHome").value = a?.executor.home || "";
+  $("#fBin").value = a?.executor.bin || "/usr/local/bin/claude"; $("#fHome").value = a?.executor.home || "";
+  loadModels(a?.executor.model || "");
   $("#fTimeout").value = a?.executor.timeoutMin ?? ""; $("#fBudget").value = a?.executor.maxBudgetUsd ?? ""; $("#fTurns").value = a?.executor.maxTurns ?? "";
   $$("input[name=mode]").forEach(r => r.checked = r.value === (a?.workspace.mode || "worktree"));
   $("#fAllowBase").checked = !!a?.workspace.allowBaseBranch; $("#fAllowEnv").checked = !!a?.workspace.allowEnvFiles;
@@ -856,14 +876,16 @@ function fillAgentForm() {
 const modeOf = () => $("input[name=mode]:checked")?.value || "worktree";
 $$("input[name=mode]").forEach(r => r.addEventListener("change", () => { if (S.newAgent) $("#firstProj").hidden = modeOf() === "none"; }));
 $("#agentRows").addEventListener("click", e => { const tr = e.target.closest("tr[data-a]"); if (tr) { S.selAgent = tr.dataset.a; S.newAgent = false; renderAgents(); } });
-$("#adapters").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const old = S.adapter; setAdapter(b.textContent); if ($("#fBin").value.endsWith("/" + old) || !$("#fBin").value) $("#fBin").value = "/usr/local/bin/" + ({ cursor: "agent", antigravity: "agy" }[b.textContent] || b.textContent); });
+$("#adapters").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const old = S.adapter; setAdapter(b.textContent); if ($("#fBin").value.endsWith("/" + old) || !$("#fBin").value) $("#fBin").value = "/usr/local/bin/" + ({ cursor: "agent", antigravity: "agy" }[b.textContent] || b.textContent); loadModels(old === S.adapter ? modelValue() : ""); });
+["#fBin", "#fHome", "#fEnv"].forEach(id => $(id).addEventListener("change", () => loadModels(modelValue())));
+$("#fModel").addEventListener("change", () => { const other = $("#fModel").value === OTHER; $("#fModelOther").hidden = !other; if (other) $("#fModelOther").focus(); });
 $("#fTok").addEventListener("input", () => { const v = $("#fTok").value, bad = v !== "" && !v.startsWith("ohk_"); $("#fTok").classList.toggle("bad", bad); $("#fTokHelp").classList.toggle("bad", bad); $("#fTokHelp").textContent = bad ? "Token AI phải bắt đầu bằng ohk_" : ""; });
 $("#fTg").addEventListener("input", () => { const v = $("#fTg").value, bad = v !== "" && !/^\d{5,15}:[A-Za-z0-9_-]{30,}$/.test(v); $("#fTg").classList.toggle("bad", bad); $("#fTgHelp").classList.toggle("bad", bad); $("#fTgHelp").textContent = bad ? "Dạng 123456789:AA… (lấy từ BotFather)" : ""; });
 function agentDraft() {
   return {
     employeeCode: $("#fCode").value.trim(), telegramBot: $("#fBot").value.trim(), telegramToken: $("#fTg").value.trim(), token: $("#fTok").value.trim(), envFile: $("#fEnv").value.trim(),
     workspace: { mode: modeOf(), allowBaseBranch: $("#fAllowBase").checked, allowEnvFiles: $("#fAllowEnv").checked },
-    executor: { kind: S.adapter, bin: $("#fBin").value.trim(), model: $("#fModel").value.trim(), home: $("#fHome").value.trim(), timeoutMin: $("#fTimeout").value, maxBudgetUsd: $("#fBudget").value, maxTurns: $("#fTurns").value },
+    executor: { kind: S.adapter, bin: $("#fBin").value.trim(), model: modelValue(), home: $("#fHome").value.trim(), timeoutMin: $("#fTimeout").value, maxBudgetUsd: $("#fBudget").value, maxTurns: $("#fTurns").value },
     firstProject: S.newAgent ? { project: $("#fpCode").value.trim(), repo: $("#fpRepo").value.trim(), baseBranch: $("#fpBase").value.trim() } : undefined,
   };
 }

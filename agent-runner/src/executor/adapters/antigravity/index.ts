@@ -1,4 +1,4 @@
-import type { Adapter, ExecContext, ExecResult, ProbeResult } from '../../types';
+import type { Adapter, ExecContext, ExecResult, ModelOption, ProbeResult } from '../../types';
 import { execHome, ignoredLimitsWarning, jsonLine, readMcpServers, sharedHomeWarning, str } from '../shared';
 import { antigravityActivity, antigravityEvents } from './events';
 import { antigravityEverRan, antigravityHasSession, writeAntigravityMcp } from './session';
@@ -34,8 +34,16 @@ export function parseProbe(stdout: string): ProbeResult {
   return { model };
 }
 
+export function parseAgyModels(stdout: string): ModelOption[] {
+  return stdout.split('\n').flatMap((line) => {
+    const [id, label] = line.trim().split('\t');
+    return label && /^[\w.-]+$/.test(id!) ? [{ id: id!, label }] : [];
+  });
+}
+
 export const antigravityAdapter: Adapter = {
   kind: 'antigravity',
+  models: { args: ['models'], parse: parseAgyModels },
   caps: { resume: true, toolRestriction: false },
   // `--mcp-config` là cờ của Claude Code; `agy` không có cờ khai MCP.
   configProblems: (exec) =>

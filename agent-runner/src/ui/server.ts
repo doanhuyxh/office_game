@@ -2,11 +2,15 @@ import { statSync } from 'node:fs';
 import { hostname } from 'node:os';
 import type { RunnerConfig } from '../config';
 import { formatBytes } from '../core/cleanup';
+import { agentEnv } from '../core/env';
 import { type LiveItem, live } from '../core/live';
 import type { DoctorProgress, Finding } from '../doctor/finding';
+import { listModels } from '../executor/models';
+import { isExecutorKind } from '../executor/run';
 import { errText, log } from '../log';
 import { Runner } from '../runner';
 import type { JobStatus, Store } from '../store';
+import { Git } from '../workspace';
 import {
   type AgentInput,
   agentsOf,
@@ -167,6 +171,7 @@ export class UiServer {
     if (is('POST', '/api/pause')) return this.pause(!!body.paused);
     if (is('GET', '/api/live')) return { events: live.events, logs: live.logs };
     if (is('GET', '/api/config')) return this.configView();
+    if (is('POST', '/api/models')) return this.models(body);
     if (is('PUT', '/api/config/runner')) return this.save(patchRunner(this.raw(), body as Partial<RunnerView>));
     if (is('POST', '/api/config/agents')) return this.save(upsertAgent(this.raw(), null, body as AgentInput));
     if (is('POST', '/api/config/check-agent')) return this.checkAgent(body as { original?: string; agent: AgentInput });
@@ -360,6 +365,14 @@ export class UiServer {
     log('info', `giao diện web: áp dụng cấu hình mới (${when === 'now' ? 'ngay' : 'khi rảnh'})`);
     setTimeout(() => this.o.apply!(when), 50);
     return { ok: true, applying: when };
+  }
+
+  private models(b: Record<string, any>) {
+    const kind = String(b.kind ?? '');
+    if (!isExecutorKind(kind)) throw new HttpError(400, `Không có adapter ${kind}`);
+    const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+    const agent = { executor: { home: text(b.home) }, envFile: text(b.envFile) };
+    return listModels(kind, text(b.bin) ?? '', agentEnv(agent, new Git(this.ctx.config.gitBin)));
   }
 
   private async checkAgent(b: { original?: string; agent: AgentInput }) {

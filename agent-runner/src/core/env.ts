@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { type AgentConfig, readEnvFile } from '../config';
+import { readEnvFile } from '../config';
 import { BASE_ENV, type Git } from '../workspace';
 
 const WINDOWS_ENV = [
@@ -31,9 +31,11 @@ const WINDOWS_ENV = [
 
 const INHERITED_ENV = ['PATH', 'LANG', 'LC_ALL', 'TERM', 'TMPDIR', 'USER', 'SHELL', 'DOTNET_ROOT'];
 
-export const agentHome = (a: AgentConfig) => a.executor.home ?? process.env.HOME ?? homedir();
+export type EnvAgent = { executor: { home?: string }; envFile?: string };
 
-export function agentEnv(a: AgentConfig, git: Git, baseBranch?: string): Record<string, string> {
+export const agentHome = (a: EnvAgent) => a.executor.home ?? process.env.HOME ?? homedir();
+
+export function agentEnv(a: EnvAgent, git: Git, baseBranch?: string): Record<string, string> {
   const env: Record<string, string> = {};
   const copy = (target: string, source = target) => {
     const value = process.env[source];
