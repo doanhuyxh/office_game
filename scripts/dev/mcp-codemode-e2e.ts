@@ -118,7 +118,7 @@ const plain = await list(''), chat = await list('?profile=chat'), cmChat = await
 const cmMeeting = await list('?profile=meeting&codemode=1'), cmAll = await list('?codemode=1');
 console.log(`  schema tools/list: chat ${chat.names.length} tool / ${chat.bytes} B → chat+codemode ${cmChat.names.length} tool / ${cmChat.bytes} B`
   + ` · meeting+codemode ${cmMeeting.names.length} / ${cmMeeting.bytes} B · codemode không hồ sơ ${cmAll.names.length} / ${cmAll.bytes} B · đủ ${plain.names.length} / ${plain.bytes} B`);
-ok('không codemode: vẫn 112 tool, không search_tools / execute', plain.names.length === 112 && !plain.names.includes('execute') && !plain.names.includes('search_tools'), plain.names.length);
+ok('không codemode: vẫn 113 tool, không search_tools / execute', plain.names.length === 113 && !plain.names.includes('execute') && !plain.names.includes('search_tools'), plain.names.length);
 ok('chat + codemode = search_tools + execute + view_attachment + 9 tool ghi của chat',
   JSON.stringify(cmChat.names) === JSON.stringify(['execute', 'search_tools', 'view_attachment', ...CHAT_WRITES].sort()), cmChat.names);
 ok('meeting + codemode giữ speak_in_meeting / pass_turn / assign_turn, không get_my_meeting (đọc → execute)',

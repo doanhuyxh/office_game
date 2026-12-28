@@ -96,6 +96,7 @@ public static class AccessTokenAuth
         ("GET", Exact("/api/documents/(spaces|folders|assets|recent)")),
         ("GET", Exact($"/api/documents/assets/{Id}(/file)?")),
         ("POST", Exact($"/api/documents/assets/(text|{Id}/submit)")),
+        ("POST", Exact("/api/documents/(uploads|assets|folders/ensure)")),
         ("GET", Exact("/api/chat/(conversations|unread-count)")),
         ("GET", Exact($"/api/chat/conversations/(office|{Id})/messages")),
         ("POST", Exact($"/api/chat/conversations/(office|{Id})/(messages|read)")),

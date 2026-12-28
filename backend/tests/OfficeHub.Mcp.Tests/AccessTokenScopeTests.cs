@@ -186,6 +186,9 @@ public class ProjectDocumentScopeTests
     [InlineData("GET", "/api/documents/assets/" + G)]
     [InlineData("GET", "/api/documents/assets/" + G + "/file")]
     [InlineData("POST", "/api/documents/assets/text")]
+    [InlineData("POST", "/api/documents/uploads")]
+    [InlineData("POST", "/api/documents/assets")]
+    [InlineData("POST", "/api/documents/folders/ensure")]
     [InlineData("POST", "/api/documents/assets/" + G + "/submit")]
     public void Allows_project_tasks_and_document_reads(string method, string path) => Assert.True(AccessTokenAuth.IsAllowed(method, path));
 
@@ -230,8 +233,10 @@ public class ProjectDocumentScopeTests
     [InlineData("GET", "/api/projects/" + G + "/tasks/extra")]
     [InlineData("GET", "/api/projects/" + G + "/tasks\n")]
     [InlineData("GET", "/api/projects/not-a-guid/tasks")]
-    [InlineData("POST", "/api/documents/uploads")]
-    [InlineData("POST", "/api/documents/assets")]
+    [InlineData("POST", "/api/documents/assets/" + G + "/versions")]
+    [InlineData("PUT", "/api/documents/folders/" + G)]
+    [InlineData("DELETE", "/api/documents/folders/" + G)]
+    [InlineData("POST", "/api/documents/folders/ensure/x")]
     [InlineData("PUT", "/api/documents/assets/" + G)]
     [InlineData("DELETE", "/api/documents/assets/" + G)]
     [InlineData("GET", "/api/documents/assets/" + G + "/protected-file")]

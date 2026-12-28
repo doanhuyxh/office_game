@@ -187,14 +187,15 @@ public static class ChatTools
     }
 
     [McpServerTool(Name = "create_upload", Title = "Xin link tải tệp lên", Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Bước 1 để gửi ảnh / tệp (vd ảnh chụp màn hình báo cáo) kèm tin nhắn, bình luận việc hoặc chiếu lên TV phòng họp: xin vé + link PUT tạm (30 phút) cho MỘT file. " +
-                 "target = chat (chỉ tài khoản bot; cần conversation), task-comment (thành viên dự án; cần task) hoặc screen (chỉ tài khoản bot; ảnh PNG / JPEG / WebP để present_screen). " +
+    [Description("Bước 1 để gửi ảnh / tệp (vd ảnh chụp màn hình báo cáo) kèm tin nhắn, bình luận việc, đưa vào Kho tài liệu hoặc chiếu lên TV phòng họp: xin vé + link PUT tạm (30 phút) cho MỘT file. " +
+                 "target = chat (chỉ tài khoản bot; cần conversation), task-comment (thành viên dự án; cần task), document (Kho tài liệu; mọi người) hoặc screen (chỉ tài khoản bot; ảnh PNG / JPEG / WebP để present_screen). " +
                  "Bước 2: chạy lệnh curl trong kết quả (thay <đường-dẫn-file>; Content-Type phải giữ đúng như trả về). " +
-                 "Bước 3: chat → send_chat_message cùng conversation; task-comment → comment_task cùng task — với uploadIds = [uploadId]; screen → present_screen(uploadId). " +
+                 "Bước 3: chat → send_chat_message cùng conversation; task-comment → comment_task cùng task — với uploadIds = [uploadId]; document → create_document(uploadId); screen → present_screen(uploadId). " +
                  "Ảnh (png / jpg / webp / gif) ≤ 10 MB, tệp khác ≤ 25 MB, chặn file chạy được; loại file theo đuôi tên. Tối đa 30 tệp / giờ (mỗi nơi). " +
+                 "Riêng document: mỗi file ≤ 5 GB, tối đa 20 file tải dở / người / 24 giờ → làm xong từng file (tới create_document) rồi mới xin link file kế. " +
                  "Không đưa link tải lên vào tin nhắn / bình luận; không truyền nội dung file dạng base64 qua tool.")]
     public static async Task<string> CreateUpload(OfficeHubApi api,
-        [Description("Nơi gửi tệp: chat, task-comment (bình luận việc) hoặc screen (chiếu lên TV phòng họp bằng present_screen)")] string target,
+        [Description("Nơi gửi tệp: chat, task-comment (bình luận việc), document (Kho tài liệu) hoặc screen (chiếu lên TV phòng họp bằng present_screen)")] string target,
         [Description("Tên file kèm đuôi, vd ket-qua.png")] string fileName,
         [Description("Dung lượng file (byte), vd từ `wc -c < file`")] long size,
         [Description("target = chat: office hoặc id hội thoại 1-1 / kênh phòng (từ list_chats) — cùng hội thoại sẽ gửi tin")] string? conversation = null,
@@ -202,7 +203,7 @@ public static class ChatTools
         CancellationToken ct = default)
     {
         var kind = (target ?? "").Trim().ToLowerInvariant();
-        if (kind is not ("chat" or TaskCommentTarget or ScreenTarget)) throw new McpException("target phải là chat, task-comment hoặc screen");
+        if (kind is not ("chat" or TaskCommentTarget or DocumentTarget or ScreenTarget)) throw new McpException("target phải là chat, task-comment, document hoặc screen");
         if (string.IsNullOrWhiteSpace(fileName)) throw new McpException("Thiếu tên file (fileName)");
         if (size <= 0) throw new McpException("size phải là dung lượng file (byte) > 0");
         JsonNode ticket;
@@ -216,6 +217,14 @@ public static class ChatTools
                 ["conversationId"] = "office", ["fileName"] = fileName.Trim(), ["size"] = size,
             }, ct) ?? throw new McpException("Api không trả kết quả");
             next = "Chạy lệnh curl (HTTP 200 = xong) rồi present_screen(uploadId) — đang ở trong phòng họp (go_to trước)";
+        }
+        else if (kind == DocumentTarget)
+        {
+            ticket = await api.PostAsync("/api/documents/uploads", new JsonObject
+            {
+                ["fileName"] = fileName.Trim(), ["size"] = size,
+            }, ct) ?? throw new McpException("Api không trả kết quả");
+            next = "Chạy lệnh curl (HTTP 200 = xong) rồi create_document với uploadId (kèm spaceKind, spaceId, folderId nếu có)";
         }
         else if (kind == "chat")
         {
@@ -240,7 +249,7 @@ public static class ChatTools
         }
         var url = ticket["url"]?.GetValue<string>() ?? throw new McpException("Api không trả link tải lên");
         var contentType = ticket["contentType"]?.GetValue<string>() ?? "application/octet-stream";
-        result["uploadId"] = ticket["id"]?.DeepClone();
+        result["uploadId"] = (ticket["id"] ?? ticket["ticketId"])?.DeepClone();
         result["contentType"] = contentType;
         result["expiresAt"] = ticket["expiresAt"]?.DeepClone();
         result["curl"] = CurlPut(url, contentType);
@@ -249,6 +258,7 @@ public static class ChatTools
     }
 
     internal const string ScreenTarget = "screen";
+    internal const string DocumentTarget = "document";
 
     internal static bool ScreenImage(string fileName) =>
         Path.GetExtension(fileName.Trim()).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".webp";

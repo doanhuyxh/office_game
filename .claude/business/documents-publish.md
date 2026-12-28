@@ -16,7 +16,7 @@ Chủ dự án chốt 2026-11-15: tải lên là **Ban hành luôn**; quy trình
 - Mức Hạn chế / Mật cũng ban hành ngay (mức chỉ quyết định ai xem; bảng tin 3D vẫn chỉ hiện Nội bộ).
 - Nháp có sẵn (tạo khi đang bật, bị từ chối, hoặc tạo bằng `POST /assets/text`): `GET /approvers` trả `step: "Self"` + "Công ty không bắt buộc duyệt…" → nút "Ban hành ngay"; `POST /submit` trên web ban hành luôn (`AutoPublished = true`).
 - **Tải nhầm file**: tài liệu `AutoPublished` vẫn được người tạo / phụ trách / quản lý kho (`CanActAsync`) **thay file** (phiên bản mới, giữ số hiệu + trạng thái) và **chuyển thùng rác** (khôi phục / xoá hẳn như nháp). Đổi loại vẫn chỉ khi Nháp (loại quyết định số hiệu). Ban hành qua duyệt / tự ban hành theo chức vụ (`AutoPublished = false`) giữ luật cũ: khoá file, không xoá, chỉ lưu trữ / huỷ theo hạn.
-- Trợ lý AI giữ nguyên: `POST /assets/text` tạo Nháp, `submit` bằng token **luôn tạo đơn** cho người duyệt (kể cả khi tắt). Tool MCP không đổi.
+- Trợ lý AI: `POST /assets` (tải file, TEST-344) và `POST /assets/text` bằng token luôn tạo Nháp, `submit` bằng token **luôn tạo đơn** cho người duyệt (kể cả khi tắt).
 - `SelfPublishDocuments` (tự ban hành theo chức vụ) không còn tác dụng khi tắt; cờ vẫn giữ.
 
 ## Khi BẬT

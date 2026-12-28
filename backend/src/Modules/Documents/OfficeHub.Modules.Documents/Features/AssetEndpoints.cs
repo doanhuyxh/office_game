@@ -186,7 +186,7 @@ internal static class AssetEndpoints
             RetentionUntil = DocumentRules.RetentionUntil(today, type.RetentionYears),
         };
         a.Versions.Add(new AssetVersion { AssetId = a.Id, Number = 1, FileKey = key, FileName = fileName, ContentType = contentType, Size = bytes.Length,
-            Note = user.IsAccessToken() ? "Tạo qua trợ lý AI" : null, UploadedByUserId = v.UserId, UploadedByName = v.Name, UploadedAt = now });
+            Note = user.IsAccessToken() ? AiCreatedNote : null, UploadedByUserId = v.UserId, UploadedByName = v.Name, UploadedAt = now });
         db.Assets.Add(a);
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(await DetailAsync(a, v, access, db, dir, ct));
@@ -195,6 +195,7 @@ internal static class AssetEndpoints
     private static async Task<Results<Ok<AssetDetailDto>, ValidationProblem, ProblemHttpResult>> CreateAsync(CreateAssetRequest req, ClaimsPrincipal user,
         DocumentAccess access, DocumentsDbContext db, IFileStorage files, IEmployeeDirectory dir, AssetPublisher publisher, DocClock clock, CancellationToken ct)
     {
+        var viaAi = user.IsAccessToken();
         var v = await access.ViewerAsync(user, ct);
         if (await access.SpaceAsync(req.SpaceKind, req.SpaceId, ct) is not { } space) return Problems.NotFound("kho tài liệu");
         if (!await access.CanWriteAsync(v, req.SpaceKind, req.SpaceId, ct)) return Http.Forbidden();
@@ -221,17 +222,17 @@ internal static class AssetEndpoints
             Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description.Trim(),
             Tags = DocumentRules.NormalizeTags(req.Tags),
             SpaceKind = req.SpaceKind, SpaceId = req.SpaceId, FolderId = req.FolderId, DocTypeId = type.Id, Kind = kind,
-            Status = AssetStatus.Draft, CurrentVersion = 1, TotalSize = size, Classification = req.Classification ?? Classification.Internal,
+            Status = AssetStatus.Draft, CurrentVersion = 1, TotalSize = size, Classification = viaAi ? Classification.Internal : req.Classification ?? Classification.Internal,
             CustodianEmployeeId = v.Employee?.Id, CustodianName = v.Employee?.FullName,
             CreatedByUserId = v.UserId, CreatedByEmployeeId = v.Employee?.Id, CreatedByName = v.Name, CreatedAt = now, UpdatedAt = now,
             RetentionUntil = DocumentRules.RetentionUntil(today, type.RetentionYears),
         };
         a.Versions.Add(new AssetVersion { AssetId = a.Id, Number = 1, FileKey = t.FileKey, FileName = t.FileName, ContentType = t.ContentType, Size = size,
-            UploadedByUserId = v.UserId, UploadedByName = v.Name, UploadedAt = now });
+            Note = viaAi ? AiCreatedNote : null, UploadedByUserId = v.UserId, UploadedByName = v.Name, UploadedAt = now });
         db.Assets.Add(a);
         db.UploadTickets.Remove(t);
         await db.SaveChangesAsync(ct);
-        if (!await db.RequirePublishApprovalAsync(ct))
+        if (!viaAi && !await db.RequirePublishApprovalAsync(ct))
         {
             a.SubmittedByEmployeeId = v.Employee?.Id;
             a.AutoPublished = true;
@@ -239,6 +240,8 @@ internal static class AssetEndpoints
         }
         return TypedResults.Ok(await DetailAsync(a, v, access, db, dir, ct));
     }
+
+    private const string AiCreatedNote = "Tạo qua trợ lý AI";
 
     private static async Task<DocType?> DefaultTypeAsync(DocumentsDbContext db, AssetKind kind, CancellationToken ct)
     {

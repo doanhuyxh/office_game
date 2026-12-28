@@ -90,29 +90,58 @@ public sealed class DocumentTools
         return Out(await api.GetAsync($"/api/documents/assets/{id}/file?{qs}", ct));
     }
 
-    [McpServerTool(Name = "create_document", Title = "Tạo tài liệu (nháp) từ nội dung chữ", Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Tạo một tài liệu NHÁP trong kho tôi có quyền ghi, từ nội dung chữ: Markdown (md), văn bản (txt) hoặc bảng CSV (csv), ≤ 1.000.000 ký tự. " +
-                 "Api tự lưu file (không cần tải lên). Mức bảo mật luôn Nội bộ. Trả chi tiết tài liệu (id, mã TL-…). Muốn ban hành → submit_document " +
-                 "(người duyệt quyết định). Không tải được ảnh / PDF / file nhị phân — làm trên web. Cho người dùng xem lại tiêu đề, kho, nội dung trước khi tạo.")]
+    [McpServerTool(Name = "create_document", Title = "Tạo tài liệu (nháp) từ file hoặc nội dung chữ", Destructive = false, Idempotent = false, OpenWorld = false)]
+    [Description("Tạo một tài liệu NHÁP trong kho tôi có quyền ghi, từ ĐÚNG MỘT trong hai nguồn: uploadId = file đã tải lên (PDF, ảnh, Office, video…: create_upload target = document → chạy curl), " +
+                 "hoặc content = nội dung chữ Markdown (md) / văn bản (txt) / bảng CSV (csv), ≤ 1.000.000 ký tự. Mức bảo mật luôn Nội bộ, không tự ban hành. " +
+                 "Trả chi tiết tài liệu (id, mã TL-…). Muốn ban hành → submit_document (người duyệt quyết định). " +
+                 "Tải cả thư mục: create_document_folder cho từng thư mục con, rồi làm xong TỪNG file (create_upload → curl → create_document với folderId) mới sang file kế. " +
+                 "Cho người dùng xem lại kho, thư mục, danh sách file / nội dung trước khi tạo.")]
     public static async Task<string> CreateDocument(OfficeHubApi api,
         [Description("Loại kho: Company / Department / Project (từ list_document_spaces, cần canWrite)")] string spaceKind,
-        [Description("Tiêu đề tài liệu (≤ 300 ký tự) — cũng là tên file")] string title,
-        [Description("Nội dung tài liệu")] string content,
+        [Description("Tiêu đề (≤ 300 ký tự). Bắt buộc với content (cũng là tên file); với uploadId bỏ trống = tên file")] string? title = null,
+        [Description("Nội dung chữ (không dùng cùng uploadId)")] string? content = null,
+        [Description("uploadId từ create_upload(target = document) đã PUT file xong (không dùng cùng content)")] string? uploadId = null,
         [Description("Id kho phòng ban / dự án; bỏ trống với kho Công ty")] Guid? spaceId = null,
-        [Description("Định dạng: md (mặc định) / txt / csv")] string format = "md",
-        [Description("Id thư mục (từ list_document_folders); bỏ trống = gốc kho")] Guid? folderId = null,
+        [Description("Định dạng của content: md (mặc định) / txt / csv")] string format = "md",
+        [Description("Id thư mục (từ list_document_folders / create_document_folder); bỏ trống = gốc kho")] Guid? folderId = null,
         [Description("Mô tả ngắn (tuỳ chọn)")] string? description = null,
         [Description("Thẻ, cách nhau bởi dấu phẩy (tuỳ chọn)")] string? tags = null,
         CancellationToken ct = default)
     {
-        var kind = ParseSpaceKind(spaceKind);
-        if (kind != "Company" && spaceId is null) throw new McpException("Kho phòng ban / dự án cần spaceId (từ list_document_spaces)");
+        var (kind, space) = ParseSpace(spaceKind, spaceId);
+        var ticketId = ParseDocumentSource(uploadId, content, title);
         var tagList = (tags ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        if (ticketId is { } ticket)
+            return Out(await api.PostAsync("/api/documents/assets", new
+            {
+                ticketId = ticket, spaceKind = kind, spaceId = space, folderId, docTypeId = (Guid?)null, title, description, tags = tagList,
+            }, ct));
         return Out(await api.PostAsync("/api/documents/assets/text", new
         {
-            spaceKind = kind, spaceId = kind == "Company" ? null : spaceId, folderId, docTypeId = (Guid?)null, title, format = Pick(format, "Định dạng", "md", "txt", "csv"),
+            spaceKind = kind, spaceId = space, folderId, docTypeId = (Guid?)null, title, format = Pick(format, "Định dạng", "md", "txt", "csv"),
             content, description, tags = tagList,
         }, ct));
+    }
+
+    [McpServerTool(Name = "create_document_folder", Title = "Tạo thư mục tài liệu", Destructive = false, Idempotent = true, OpenWorld = false)]
+    [Description("Tạo thư mục (kể cả nhiều cấp thư mục con) trong kho tôi có quyền ghi theo đường dẫn, vd \"Hợp đồng/2026/Quý 1\": cấp nào có rồi thì dùng lại, thiếu thì tạo; gọi lại không tạo trùng. " +
+                 "Trả thư mục cuối { id, parentId, name } — dùng id làm folderId của create_document. Đổi tên / xoá thư mục làm trên web. " +
+                 "Đang trò chuyện → cho người dùng xác nhận kho và đường dẫn trước khi tạo.")]
+    public static async Task<string> CreateDocumentFolder(OfficeHubApi api,
+        [Description("Loại kho: Company / Department / Project (từ list_document_spaces, cần canWrite)")] string spaceKind,
+        [Description("Đường dẫn thư mục, các cấp cách nhau bởi dấu / (≤ 20 cấp)")] string path,
+        [Description("Id kho phòng ban / dự án; bỏ trống với kho Công ty")] Guid? spaceId = null,
+        [Description("Id thư mục cha để tạo bên trong (từ list_document_folders); bỏ trống = gốc kho")] Guid? parentId = null,
+        CancellationToken ct = default)
+    {
+        var (kind, space) = ParseSpace(spaceKind, spaceId);
+        if (string.IsNullOrWhiteSpace(path)) throw new McpException("Thiếu đường dẫn thư mục (path)");
+        var folder = await api.PostAsync("/api/documents/folders/ensure", new { spaceKind = kind, spaceId = space, parentId, path = path.Trim() }, ct)
+                     ?? throw new McpException("Api không trả kết quả");
+        return Out(new JsonObject
+        {
+            ["id"] = folder["id"]?.DeepClone(), ["parentId"] = folder["parentId"]?.DeepClone(), ["name"] = folder["name"]?.DeepClone(),
+        });
     }
 
     [McpServerTool(Name = "submit_document", Title = "Gửi duyệt ban hành tài liệu", Destructive = false, Idempotent = false, OpenWorld = false)]
@@ -124,6 +153,25 @@ public sealed class DocumentTools
     {
         var id = await ResolveDocumentAsync(api, document, ct);
         return Out(await api.PostAsync($"/api/documents/assets/{id}/submit", null, ct));
+    }
+
+    internal static (string Kind, Guid? SpaceId) ParseSpace(string? spaceKind, Guid? spaceId)
+    {
+        var kind = ParseSpaceKind(spaceKind);
+        if (kind == "Company") return (kind, null);
+        return (kind, spaceId ?? throw new McpException("Kho phòng ban / dự án cần spaceId (từ list_document_spaces)"));
+    }
+
+    internal static Guid? ParseDocumentSource(string? uploadId, string? content, string? title)
+    {
+        var hasUpload = !string.IsNullOrWhiteSpace(uploadId);
+        if (hasUpload == !string.IsNullOrWhiteSpace(content))
+            throw new McpException("Truyền đúng một trong hai: uploadId (file đã tải lên) hoặc content (nội dung chữ)");
+        if (hasUpload)
+            return Guid.TryParse(uploadId!.Trim(), out var id) && id != Guid.Empty ? id
+                : throw new McpException("uploadId không hợp lệ — lấy từ create_upload(target = document)");
+        if (string.IsNullOrWhiteSpace(title)) throw new McpException("Tạo từ content cần title");
+        return null;
     }
 
     internal static string ParseSpaceKind(string? value) => Pick(value, "Loại kho", "Company", "Department", "Project");

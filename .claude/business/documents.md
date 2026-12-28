@@ -15,7 +15,7 @@ Video, ảnh, văn bản công việc là **tài sản của công ty**: mỗi f
 - HR / admin: toàn quyền mọi kho. "Quản lý kho" = xoá / sửa thư mục và tài liệu của người khác, đổi người phụ trách, lưu trữ, xem nhật ký truy cập. Người tạo / người phụ trách (`IsOwner`) có các quyền này trên tài liệu của mình.
 - `Classification`: `Internal` (mặc định) · `Restricted` / `Confidential` → chỉ admin / HR + người tạo; PDF trả bản đóng dấu — [documents-security.md](documents-security.md).
 - Người duyệt ban hành (quản lý trực tiếp của người gửi) xem được tài liệu khi đang `PendingApproval` dù không thuộc kho. Tài liệu trong thùng rác: chỉ chủ / người quản lý kho.
-- Token AI: ĐỌC (`spaces`, `folders`, `assets`, `assets/{id}`, `assets/{id}/file` — trừ Hạn chế / Mật, `recent`) + tạo tài liệu chữ (`POST /assets/text`) + gửi duyệt (luôn qua người duyệt) — [documents-security.md](documents-security.md#trợ-lý-ai-ghi-tài-liệu-mcp); ghi khác / quản trị bị chặn.
+- Token AI: ĐỌC (`spaces`, `folders`, `assets`, `assets/{id}`, `assets/{id}/file` — trừ Hạn chế / Mật, `recent`) + tải file / tạo tài liệu chữ (luôn Nháp), tạo thư mục + gửi duyệt (luôn qua người duyệt) — [documents-security.md](documents-security.md#trợ-lý-ai-ghi-tài-liệu-mcp); ghi khác / quản trị bị chặn.
 
 ## Tải lên (thẳng S3, không qua Api)
 

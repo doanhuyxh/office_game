@@ -4,7 +4,7 @@
 // → CHỈ chạy trên DB tạm (Api như chat-e2e.ts):
 //   E2E_LOCAL_DB=1 API_URL=http://localhost:5180 ADMIN_LOGIN=e2e.admin@officehub.test ADMIN_PASSWORD='E2e-Admin-2026!' bun scripts/dev/documents-extra-e2e.ts
 // MCP thật (tuỳ chọn): host Mcp `Mcp__ApiBaseUrl=http://localhost:5180 ASPNETCORE_URLS=http://localhost:5200` → thêm MCP_URL=http://localhost:5200/mcp
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { totp } from './totp';
 if (process.env.E2E_LOCAL_DB !== '1') throw new Error('Chỉ chạy với DB tạm: đặt E2E_LOCAL_DB=1');
@@ -16,6 +16,7 @@ const ok = (name: string, cond: boolean, extra?: unknown) => {
   cond ? pass++ : fail++;
   console.log(`${cond ? '✔' : '✘'} ${name}${!cond && extra !== undefined ? ' → ' + JSON.stringify(extra).slice(0, 600) : ''}`);
 };
+const s3url = (u: string) => u.replace(/^https:\/\/(127\.0\.0\.1|localhost)([:/])/, 'http://$1$2');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const KEYS_FILE = `${tmpdir()}/officehub-e2e-2fa-keys-${new URL(API).port}.json`;
 const keys: Record<string, string> = existsSync(KEYS_FILE) ? JSON.parse(readFileSync(KEYS_FILE, 'utf8')) : {};
@@ -88,7 +89,7 @@ const pdfBytes = (() => {
 const upload = async (cookie: string, name: string, bytes: Uint8Array) => {
   const t = await json(cookie, 'POST', '/api/documents/uploads', { fileName: name, contentType: null, size: bytes.length });
   if (t.status !== 200) throw new Error('Không xin được vé: ' + JSON.stringify(t.body));
-  const put = await fetch(t.body.url, { method: 'PUT', headers: { 'Content-Type': t.body.contentType }, body: bytes });
+  const put = await fetch(s3url(t.body.url), { method: 'PUT', headers: { 'Content-Type': t.body.contentType }, body: bytes });
   if (!put.ok) throw new Error('PUT S3 lỗi ' + put.status);
   return t.body.ticketId as string;
 };
@@ -153,13 +154,47 @@ ok('token tạo tài liệu chữ → Nháp, Nội bộ, ghi chú "Tạo qua tr�
   && ct.body.versions?.[0]?.fileName === `Biên bản AI ${stamp}.md` && ct.body.versions?.[0]?.note === 'Tạo qua trợ lý AI', ct.body);
 const T = ct.body.asset.id as string;
 const link = await json(A.cookie, 'GET', `/api/documents/assets/${T}/file?download=true`);
-const got = await (await fetch(link.body.url)).text();
+const got = await (await fetch(s3url(link.body.url))).text();
 ok('nội dung file trên S3 đúng như gửi', got === md, got.slice(0, 80));
 ok('định dạng lạ → 400', (await tk('POST', '/api/documents/assets/text', { spaceKind: 'Company', title: 'x', format: 'exe', content: 'x' })).status === 400);
 ok('thiếu nội dung → 400', (await tk('POST', '/api/documents/assets/text', { spaceKind: 'Company', title: 'x', format: 'md', content: ' ' })).status === 400);
 ok('kho không có quyền ghi → 403 / 404', [403, 404].includes((await tk('POST', '/api/documents/assets/text', { spaceKind: 'Department', spaceId: crypto.randomUUID(), title: 'x', content: 'x' })).status));
-ok('token vẫn không tải file / sửa / xoá', (await tk('POST', '/api/documents/uploads', { fileName: 'a.pdf', size: 10 })).status === 403
-  && (await tk('DELETE', `/api/documents/assets/${T}`)).status === 403);
+ok('token vẫn không xoá / thay phiên bản / tạo thư mục kiểu cũ', (await tk('DELETE', `/api/documents/assets/${T}`)).status === 403
+  && (await tk('POST', `/api/documents/assets/${T}/versions`, { ticketId: crypto.randomUUID() })).status === 403
+  && (await tk('POST', '/api/documents/folders', { spaceKind: 'Company', name: 'x' })).status === 403);
+
+const tokenUpload = async (name: string, bytes: Uint8Array) => {
+  const t = await tk('POST', '/api/documents/uploads', { fileName: name, size: bytes.length });
+  if (t.status !== 200) throw new Error('Token không xin được vé: ' + JSON.stringify(t.body));
+  const put = await fetch(s3url(t.body.url), { method: 'PUT', headers: { 'Content-Type': t.body.contentType }, body: bytes });
+  if (!put.ok) throw new Error('PUT S3 lỗi ' + put.status);
+  return t.body.ticketId as string;
+};
+const setting = await json(A.cookie, 'GET', '/api/documents/settings');
+ok('công ty đang tắt duyệt (web ban hành luôn)', setting.body?.requirePublishApproval === false, setting.body);
+const dir = `E2E ${stamp}/Hợp đồng/Quý 1`;
+const f1 = await tk('POST', '/api/documents/folders/ensure', { spaceKind: 'Company', path: dir });
+const f2 = await tk('POST', '/api/documents/folders/ensure', { spaceKind: 'Company', path: dir });
+const tree = ((await tk('GET', '/api/documents/folders?spaceKind=Company')).body ?? []) as any[];
+const top = tree.filter((f) => f.name === `E2E ${stamp}`);
+const mid = tree.filter((f) => f.parentId === top[0]?.id);
+ok('token tạo thư mục 3 cấp, gọi lại không trùng', f1.status === 200 && f2.body?.id === f1.body?.id && top.length === 1 && top[0].parentId === null
+  && mid.length === 1 && tree.filter((f) => f.parentId === mid[0].id).length === 1 && f1.body.parentId === mid[0].id, { f1, top, mid });
+ok('token tạo thư mục ở kho không có quyền → 403 / 404', [403, 404].includes((await tk('POST', '/api/documents/folders/ensure', { spaceKind: 'Department', spaceId: crypto.randomUUID(), path: 'x' })).status));
+const tf = await tk('POST', '/api/documents/assets', { ticketId: await tokenUpload('bao-cao.pdf', pdfBytes), spaceKind: 'Company', folderId: f1.body?.id, classification: 'Confidential' });
+ok('token tải PDF vào thư mục con → Nháp, Nội bộ, đúng thư mục, tiêu đề = tên file, ghi chú AI', tf.status === 200 && tf.body.asset.status === 'Draft'
+  && tf.body.asset.classification === 'Internal' && tf.body.asset.title === 'bao-cao' && tf.body.versions?.[0]?.note === 'Tạo qua trợ lý AI'
+  && ((await tk('GET', `/api/documents/assets?spaceKind=Company&folderId=${f1.body?.id}`)).body?.items ?? []).some((x: any) => x.id === tf.body.asset.id), tf.body);
+created.push(tf.body?.asset?.id);
+const tl = await json(A.cookie, 'GET', `/api/documents/assets/${tf.body.asset.id}/file?download=true`);
+const back = new Uint8Array(await (await fetch(s3url(tl.body.url))).arrayBuffer());
+ok('file tải bằng token trên S3 đúng từng byte', back.length === pdfBytes.length && back.every((x, i) => x === pdfBytes[i]), back.length);
+const wf = await json(A.cookie, 'POST', '/api/documents/assets', { ticketId: await upload(A.cookie, 'web.pdf', pdfBytes), spaceKind: 'Company' });
+ok('đối chứng: tải trên web → Published', wf.status === 200 && wf.body.asset.status === 'Published' && !wf.body.versions?.[0]?.note, wf.body?.asset?.status);
+created.push(wf.body?.asset?.id);
+ok('token không dùng được vé của người khác → 404', (await tk('POST', '/api/documents/assets', { ticketId: await upload(B.cookie, 'b.pdf', pdfBytes), spaceKind: 'Company' })).status === 404);
+ok('token: file giả đuôi (.png chứa MZ) → 400', (await tk('POST', '/api/documents/assets', { ticketId: await tokenUpload('gia.png', new TextEncoder().encode('MZ' + 'x'.repeat(200))), spaceKind: 'Company' })).status === 400);
+ok('token: đuôi .exe → 400', (await tk('POST', '/api/documents/uploads', { fileName: 'a.exe', size: 10 })).status === 400);
 const sub = await tk('POST', `/api/documents/assets/${T}/submit`);
 ok('token gửi duyệt (chức vụ được tự ban hành) → vẫn PendingApproval, có đơn duyệt', sub.status === 200 && sub.body.asset.status === 'PendingApproval', sub.body?.asset?.status ?? sub);
 const web = await json(A.cookie, 'POST', '/api/documents/assets/text', { spaceKind: 'Company', title: `Web tự ban hành ${stamp}`, format: 'txt', content: 'abc' });
@@ -179,8 +214,8 @@ if (MCP) {
   };
   await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'e2e', version: '1' } });
   const tools = ((await rpc('tools/list'))?.result?.tools ?? []) as any[];
-  ok('tools/list có create_document + submit_document (78 tool), không read-only', tools.length === 78
-    && ['create_document', 'submit_document'].every((n) => tools.some((t) => t.name === n && t.annotations?.readOnlyHint !== true)), tools.length);
+  ok('tools/list có create_document + create_document_folder + submit_document (113 tool), không read-only', tools.length === 113
+    && ['create_document', 'create_document_folder', 'submit_document'].every((n) => tools.some((t) => t.name === n && t.annotations?.readOnlyHint !== true)), tools.length);
   const call = async (name: string, args: Record<string, unknown>) => {
     const x = await rpc('tools/call', { name, arguments: args });
     const text = x?.result?.content?.[0]?.text ?? '';
@@ -191,6 +226,17 @@ if (MCP) {
   ok('MCP create_document → nháp .csv', !mc.err && mc.body?.asset?.status === 'Draft' && mc.body?.versions?.[0]?.fileName === `MCP ghi chú ${stamp}.csv`, mc.text.slice(0, 300));
   const ms = await call('submit_document', { document: mc.body?.asset?.code ?? '' });
   ok('MCP submit_document (theo mã TL-…) → PendingApproval', !ms.err && ms.body?.asset?.status === 'PendingApproval', ms.text.slice(0, 300));
+  const mf = await call('create_document_folder', { spaceKind: 'Company', path: `E2E ${stamp}/Hợp đồng/Quý 2` });
+  const mu = await call('create_upload', { target: 'document', fileName: 'mcp-file.pdf', size: pdfBytes.length });
+  const local = `${tmpdir()}/mcp-file-${stamp}.pdf`;
+  writeFileSync(local, pdfBytes);
+  const curl = Bun.spawnSync(['sh', '-c', String(mu.body?.curl ?? 'false').replace('<đường-dẫn-file>', local).replace(/'https:\/\/(127\.0\.0\.1|localhost)([:/])/, "'http://$1$2")]);
+  unlinkSync(local);
+  const md2 = await call('create_document', { spaceKind: 'Company', uploadId: mu.body?.uploadId, folderId: mf.body?.id });
+  ok('MCP: tạo thư mục con → create_upload → chạy đúng lệnh curl trả về → create_document = Nháp trong thư mục', !mf.err && mf.body?.name === 'Quý 2' && curl.exitCode === 0
+    && !md2.err && md2.body?.asset?.status === 'Draft' && md2.body?.versions?.[0]?.fileName === 'mcp-file.pdf', [mf.text, mu.text, curl.stderr.toString(), md2.text].join(' | '));
+  created.push(md2.body?.asset?.id);
+  ok('MCP create_document vừa uploadId vừa content → lỗi', (await call('create_document', { spaceKind: 'Company', title: 'x', content: 'x', uploadId: crypto.randomUUID() })).err);
   const ml = await call('get_document_link', { document: P });
   ok('MCP get_document_link tài liệu Mật → lỗi', ml.err, ml.text.slice(0, 200));
 } else console.log('(bỏ qua phần MCP — đặt MCP_URL)');

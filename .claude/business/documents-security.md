@@ -25,8 +25,10 @@ Chủ dự án chốt 2026-11-12: Hạn chế / Mật **chỉ quản trị, HR v
 
 - `POST /assets/text` `{spaceKind, spaceId, folderId?, docTypeId?, title, format: md|txt|csv, content ≤ 1.000.000 ký tự, description?, tags?}` → Api tự ghi file lên S3 (`documents/{yyyy}/{MM}/{guid}/…`), tạo tài liệu **Nháp, Nội bộ**, phiên bản 1 ghi chú "Tạo qua trợ lý AI" (khi gọi bằng token). Cùng quyền kho như tải lên thường. Web cũng gọi được.
 - `POST /assets/{id}/submit` bằng token: **luôn tạo đơn duyệt** (quản lý trực tiếp, không có thì HR) — bỏ qua "tự ban hành" của chức vụ (`SelfPublishDocuments`) và cả cấu hình tắt duyệt ([documents-publish.md](documents-publish.md)); trên web vẫn tự ban hành như cũ. Token không bao giờ duyệt đơn (quy tắc chung [agent-team.md](agent-team.md)).
-- Token route mở thêm: chỉ `POST /api/documents/assets/text` và `/assets/{id}/submit` (`AccessTokenAuth`, test `AccessTokenScopeTests`). Tải file nhị phân, sửa, xoá, lưu trữ, `protected-file`, nhật ký, quản trị vẫn 403.
-- Tool: `create_document`, `submit_document` ([mcp-tools.md](mcp-tools.md)).
+- Tải file (TEST-344, chủ dự án chốt 2026-12-28): token gọi `POST /uploads` → PUT S3 → `POST /assets`. Bằng token, `POST /assets` **luôn Nháp, luôn Nội bộ** (bỏ qua `classification` gửi lên và cấu hình ban hành luôn), ghi chú phiên bản "Tạo qua trợ lý AI"; trên web giữ nguyên. Kiểm loại file, chữ ký, hạn mức 20 vé dở như web.
+- Thư mục: token gọi `POST /folders/ensure` (nhiều cấp, có rồi thì dùng lại). Tải cả thư mục = tạo từng thư mục con rồi làm xong từng file; mỗi file một bản nháp, gửi duyệt riêng.
+- Token route ghi: `POST` `/uploads`, `/assets`, `/assets/text`, `/assets/{id}/submit`, `/folders/ensure` (`AccessTokenAuth`, test `AccessTokenScopeTests`). Sửa, xoá, thay phiên bản, đổi tên / xoá thư mục, lưu trữ, `protected-file`, nhật ký, quản trị vẫn 403.
+- Tool: `create_upload` (`target = document`), `create_document`, `create_document_folder`, `submit_document` ([mcp-tools.md](mcp-tools.md)).
 
 ## Test
 

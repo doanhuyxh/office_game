@@ -44,8 +44,8 @@ public class CodeModeTests
     [Fact]
     public void Without_codemode_code_mode_tools_are_hidden()
     {
-        Assert.Equal(114, Real.Length);
-        Assert.Equal(112, Listed(null, codeMode: false).Length);
+        Assert.Equal(115, Real.Length);
+        Assert.Equal(113, Listed(null, codeMode: false).Length);
         foreach (var p in new[] { null, ToolProfiles.Chat, ToolProfiles.Meeting, ToolProfiles.Task })
         {
             Assert.DoesNotContain(ToolProfiles.SearchTools, Listed(p, false));
