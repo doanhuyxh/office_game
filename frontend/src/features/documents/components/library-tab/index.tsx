@@ -12,11 +12,13 @@ import { Spinner } from '@/components/feedback/Spinner';
 import { useDebounce } from '@/hooks/useDebounce';
 import { cn } from '@/utils/cn';
 import { documentApi } from '../../api/document.api';
+import { useBulkDownload } from '../../hooks/useBulkDownload';
 import { useAssets, useDocMutation, useFolders, useSpaces } from '../../hooks/useDocuments';
 import type { AssetKind, AssetStatus, IAssetRow, IFolder, ISpace, ISpaceRef } from '../../types/document.types';
 import { findSpace, KIND, parseSpaceKey, SPACE_KIND, spaceKey, STATUS } from '../../utils/labels';
 import { filesFromDrop } from '../../utils/upload';
 import { AssetTable } from '../asset-table';
+import { BulkDownloadBar } from '../bulk-download-bar';
 import { FolderTree } from '../folder-tree';
 import { PromptDialog, type PromptSpec } from '../prompt-dialog';
 import { UploadPanel, useUploadQueue } from '../upload-queue';
@@ -55,6 +57,12 @@ export function LibraryTab({ initialSpace, onOpen }: { initialSpace: ISpaceRef |
   }), [space, folderId, debounced, searching, allSpaces, kind, status]);
   const pg = usePageState('doc-assets', JSON.stringify(filter));
   const assets = useAssets(filter, pg.query, !!space);
+  const rows = assets.data?.items ?? [];
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const listKey = JSON.stringify([filter, pg.query.page, pg.query.pageSize]);
+  useEffect(() => setSelected(new Set()), [listKey]);
+  const selectedRows = rows.filter((r) => selected.has(r.id));
+  const download = useBulkDownload();
   const subfolders = (folders.data ?? []).filter((f) => f.parentId === folderId).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
   const crumbs = useMemo(() => {
     const byId = new Map((folders.data ?? []).map((f) => [f.id, f]));
@@ -98,7 +106,7 @@ export function LibraryTab({ initialSpace, onOpen }: { initialSpace: ISpaceRef |
         </div>
       </aside>
 
-      <section className={cn('grid min-w-0 content-start gap-3 rounded-xl', dragOver && 'outline-2 outline-dashed outline-primary')}
+      <section className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 rounded-xl', dragOver && 'outline-2 outline-dashed outline-primary')}
         onDragOver={(e) => { if (current?.canWrite && e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragOver(true); } }}
         onDragLeave={(e) => { if (e.currentTarget === e.target) setDragOver(false); }}
         onDrop={onDrop}>
@@ -166,8 +174,11 @@ export function LibraryTab({ initialSpace, onOpen }: { initialSpace: ISpaceRef |
           </div>
         )}
 
+        <BulkDownloadBar selected={selectedRows.length} state={download.state} onDownload={() => void download.start(selectedRows)}
+          onDeselect={() => setSelected(new Set())} onDismiss={download.clear} />
+
         <div className="rounded-xl border bg-card">
-          <AssetTable rows={assets.data?.items ?? []} loading={assets.isLoading} onOpen={(r) => onOpen(r.id)} showLocation={allSpaces && searching ? locationOf : undefined}
+          <AssetTable rows={rows} selection={{ ids: selected, onChange: setSelected }} loading={assets.isLoading} onOpen={(r) => onOpen(r.id)} showLocation={allSpaces && searching ? locationOf : undefined}
             empty={searching ? 'Không tìm thấy tài liệu nào.' : current?.canWrite ? 'Thư mục trống — bấm "Tải file" hoặc kéo thả file / thư mục vào đây.' : 'Thư mục trống.'} />
           <TablePagination state={pg} total={assets.data?.total} unit="tài liệu" />
         </div>

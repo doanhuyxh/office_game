@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Checkbox } from '@/components/common/checkbox';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/common/table';
 import { Spinner } from '@/components/feedback/Spinner';
@@ -6,7 +7,7 @@ import { formatDate } from '@/utils/date';
 import type { IAssetRow } from '../../types/document.types';
 import { formatSize, KIND, STATUS } from '../../utils/labels';
 
-export function AssetTable({ rows, loading, onOpen, empty = 'Chưa có tài liệu.', extra, extraHead, showLocation }: {
+export function AssetTable({ rows, loading, onOpen, empty = 'Chưa có tài liệu.', extra, extraHead, showLocation, selection }: {
   rows: IAssetRow[];
   loading?: boolean;
   onOpen: (r: IAssetRow) => void;
@@ -14,11 +15,27 @@ export function AssetTable({ rows, loading, onOpen, empty = 'Chưa có tài li�
   extra?: (r: IAssetRow) => ReactNode;
   extraHead?: string;
   showLocation?: (r: IAssetRow) => string;
+  selection?: { ids: ReadonlySet<string>; onChange: (ids: Set<string>) => void };
 }) {
+  const selectable = rows.filter((r) => r.status !== 'Destroyed');
+  const picked = selectable.filter((r) => selection?.ids.has(r.id)).length;
+  const toggle = (id: string, on: boolean) => {
+    const next = new Set(selection!.ids);
+    if (on) next.add(id); else next.delete(id);
+    selection!.onChange(next);
+  };
+  const columns = selection ? 8 : 7;
   return (
     <Table>
       <TableHeader>
         <TableRow>
+          {selection && (
+            <TableHead className="w-8">
+              <Checkbox aria-label="Chọn tất cả file trên trang" disabled={selectable.length === 0}
+                checked={picked === 0 ? false : picked === selectable.length ? true : 'indeterminate'}
+                onCheckedChange={() => selection.onChange(new Set(picked === selectable.length ? [] : selectable.map((r) => r.id)))} />
+            </TableHead>
+          )}
           <TableHead>Tài liệu</TableHead>
           <TableHead className="hidden md:table-cell">Loại</TableHead>
           <TableHead>Trạng thái</TableHead>
@@ -29,13 +46,19 @@ export function AssetTable({ rows, loading, onOpen, empty = 'Chưa có tài li�
         </TableRow>
       </TableHeader>
       <TableBody>
-        {loading && <TableRow><TableCell colSpan={7}><Spinner /></TableCell></TableRow>}
-        {!loading && rows.length === 0 && <TableRow><TableCell colSpan={7} className="py-8 text-center text-muted-foreground">{empty}</TableCell></TableRow>}
+        {loading && <TableRow><TableCell colSpan={columns}><Spinner /></TableCell></TableRow>}
+        {!loading && rows.length === 0 && <TableRow><TableCell colSpan={columns} className="py-8 text-center text-muted-foreground">{empty}</TableCell></TableRow>}
         {rows.map((r) => {
           const k = KIND[r.kind];
           return (
-            <TableRow key={r.id} className="cursor-pointer" onClick={() => onOpen(r)} data-testid="asset-row">
-              <TableCell className="max-w-88">
+            <TableRow key={r.id} className="cursor-pointer" onClick={() => onOpen(r)} data-testid="asset-row" data-state={selection?.ids.has(r.id) ? 'selected' : undefined}>
+              {selection && (
+                <TableCell className="w-8" onClick={(e) => e.stopPropagation()}>
+                  <Checkbox aria-label={`Chọn ${r.title}`} disabled={r.status === 'Destroyed'} checked={selection.ids.has(r.id)}
+                    onCheckedChange={(c) => toggle(r.id, c === true)} />
+                </TableCell>
+              )}
+              <TableCell className="max-w-44 sm:max-w-88">
                 <div className="flex items-start gap-2">
                   <k.icon className={`mt-0.5 size-4 shrink-0 ${k.className}`} />
                   <div className="min-w-0">

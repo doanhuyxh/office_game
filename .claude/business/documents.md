@@ -43,6 +43,7 @@ Nhắc hạn lưu trữ · xoá hẳn thùng rác > 30 ngày · dọn vé tải 
 ## UI (`/documents`, menu Công việc → "Tài liệu", mọi vai trò)
 
 - Tab **Kho tài liệu**: chọn kho, cây thư mục, đường dẫn, thư mục con (đổi tên / xoá thư mục trống), bảng tài liệu phân trang, tìm (tiêu đề, mã, số hiệu, thẻ, tên file) trong kho hoặc **mọi kho**, lọc nhóm file / trạng thái, nút "Tải file" / "Tải thư mục", kéo thả file hoặc thư mục.
+- Tải hàng loạt (TEST-345): ô tích từng file + chọn cả trang (chưa chọn thư mục, bỏ qua tài liệu đã huỷ) → "Tải xuống" tải **lần lượt từng file, bản hiện tại, không nén ZIP** qua `GET /assets/{id}/file` sẵn có (quyền, đóng dấu PDF, nhật ký như tải lẻ); ai xem được thì tải được, kể cả kho chỉ đọc. Đổi kho / thư mục / bộ lọc / từ khoá / trang → bỏ chọn. File lỗi ghi tên + lý do, file còn lại vẫn tải; file tải thẳng từ S3 thì lỗi phía S3 không báo được.
 - Sheet chi tiết (`?asset=<id>`, link từ thông báo / thẻ phê duyệt "Xem tài liệu"): xem trước, tải về, sao chép link (`/documents?asset=<id>`, người nhận vẫn cần quyền xem), gửi duyệt, lưu trữ, xoá / khôi phục / xoá hẳn, sửa thông tin, đổi người phụ trách, phiên bản (+ tải bản mới), nhật ký xem / tải; HR: đổi hạn lưu trữ, huỷ.
 - Nút **Dự án** (sang `/projects`) trên hàng tab, **Thùng rác**, **Quản trị** (tab đầu tiên, chỉ HR; mặc định vẫn mở Kho tài liệu — HR: thống kê, đến hạn lưu trữ, bàn giao, loại tài liệu).
 
