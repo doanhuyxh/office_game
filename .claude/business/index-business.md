@@ -4,7 +4,7 @@
 
 | Khi sửa | Đọc |
 | --- | --- |
-| Kho tài liệu / tài sản số: kho + quyền, tải thẳng S3, phiên bản, ban hành, hạn lưu trữ, thùng rác, dự án, bàn giao | [documents.md](documents.md) · [documents-security.md](documents-security.md) · tải lên là ban hành luôn / cấu hình duyệt (admin): [documents-publish.md](documents-publish.md) |
+| Kho tài liệu / tài sản số: kho + quyền, tải thẳng S3, phiên bản, ban hành, hạn lưu trữ, thùng rác, dự án, bàn giao | [documents.md](documents.md) · [documents-security.md](documents-security.md) · xem trước chữ / HTML, làm mờ tài liệu Mật: [documents-preview.md](documents-preview.md) · tải lên là ban hành luôn / cấu hình duyệt (admin): [documents-publish.md](documents-publish.md) |
 | Kho tài liệu: tài sản + vòng đời (trạng thái, phiên bản, ban hành, hạn lưu trữ, thùng rác) | [documents-lifecycle.md](documents-lifecycle.md) |
 | Tài liệu trong văn phòng 3D: tủ hồ sơ / thư viện / bảng tin (E), kéo thả tải lên, chiếu lên màn hình phòng (`PinScreen`) | [office-documents.md](office-documents.md) |
 | Tài sản công ty: thiết bị + dịch vụ / ghế, cấp phát / thu hồi, nhắc hạn, nghỉ việc còn giữ, quyền xem | [assets.md](assets.md) |

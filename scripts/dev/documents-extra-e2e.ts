@@ -145,7 +145,7 @@ const img = await json(A.cookie, 'POST', '/api/documents/assets', { ticketId: aw
   title: `Ghi chú mật ${stamp}`, classification: 'Confidential' });
 created.push(img.body?.asset?.id);
 const fi = await json(A.cookie, 'GET', `/api/documents/assets/${img.body.asset.id}/file`);
-ok('file Mật không phải PDF → link gốc, watermarked = false (ghi nhật ký)', fi.status === 200 && fi.body.watermarked !== true && !fi.body.url.startsWith('/api/'), fi.body);
+ok('file chữ Mật → bản xem chữ qua Api, watermarked = false', fi.status === 200 && fi.body.watermarked !== true && fi.body.url.startsWith(`/api/documents/assets/${img.body.asset.id}/text?`), fi.body);
 
 // ---------- Tạo tài liệu chữ + gửi duyệt qua token ----------
 const md = `# Biên bản họp ${stamp}\n\n- Nội dung 1\n- Nội dung 2\n`;

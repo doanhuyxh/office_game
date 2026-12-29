@@ -157,7 +157,7 @@ export interface IFileUrl {
 export const CLASSIFICATION: Record<Classification, { label: string; hint: string }> = {
   Internal: { label: 'Nội bộ', hint: 'Ai đọc được kho đều xem / tải được' },
   Restricted: { label: 'Hạn chế', hint: 'Chỉ quản trị, HR và người tạo xem / tải; PDF đóng dấu mã nhân viên + giờ' },
-  Confidential: { label: 'Mật', hint: 'Chỉ quản trị, HR và người tạo xem / tải; PDF đóng dấu mã nhân viên + giờ' },
+  Confidential: { label: 'Mật', hint: 'Chỉ quản trị, HR và người tạo xem / tải; PDF đóng dấu mã nhân viên + giờ; khung xem trước làm mờ nội dung' },
 };
 
 export interface IAccessLog {

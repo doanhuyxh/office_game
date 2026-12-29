@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, Download, History, Link2, UserCheck, MonitorPlay, RotateCcw, Send, Trash2, Upload } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Archive, Download, Eye, History, Link2, UserCheck, MonitorPlay, RotateCcw, Send, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
+import { TextPre } from '@/components/common/file-viewer';
 import { FormField } from '@/components/common/FormField';
 import { Input } from '@/components/common/input';
 import { Label } from '@/components/common/label';
@@ -15,6 +17,7 @@ import { TablePagination, usePageState } from '@/components/common/pagination';
 import { Spinner } from '@/components/feedback/Spinner';
 import { PATHS } from '@/config/paths';
 import { useEmployees } from '@/features/employees';
+import { httpStream } from '@/services/api-client';
 import { formatDate, formatDateTime } from '@/utils/date';
 import { errorMessage, fieldErrors } from '@/utils/errors';
 import { documentApi } from '../../api/document.api';
@@ -92,7 +95,7 @@ function Detail({ d, onClose, onPresent }: { d: IAssetDetail; onClose: () => voi
 
         {approvers.data && <Approvers data={approvers.data} />}
 
-        {a.status !== 'Destroyed' && !a.deletedAt && <Preview assetId={a.id} version={a.currentVersion} protectedDoc={a.classification !== 'Internal'} />}
+        {a.status !== 'Destroyed' && !a.deletedAt && <Preview key={a.currentVersion} assetId={a.id} version={a.currentVersion} classification={a.classification} />}
 
         <div className="flex flex-wrap gap-2">
           {onPresent && a.status !== 'Destroyed' && !a.deletedAt && a.classification === 'Internal' && (
@@ -189,7 +192,7 @@ function Approvers({ data }: { data: IApprovers }) {
   );
 }
 
-function Preview({ assetId, version, protectedDoc }: { assetId: string; version: number; protectedDoc: boolean }) {
+function Preview({ assetId, version, classification }: { assetId: string; version: number; classification: Classification }) {
   const [file, setFile] = useState<IFileUrl | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -200,26 +203,60 @@ function Preview({ assetId, version, protectedDoc }: { assetId: string; version:
   }, [assetId, version]);
   if (err) return <p className="text-sm text-destructive">{err}</p>;
   if (!file) return <div className="flex h-40 items-center justify-center rounded-lg border"><Spinner /></div>;
-  const note = protectedDoc && (
+  const note = classification !== 'Internal' && (
     <p className="text-xs text-muted-foreground" data-testid="watermark-note">
       {file.watermarked ? '🔒 Bản xem / tải đã đóng dấu mã nhân viên của bạn và thời gian.' : '🔒 Loại file này chưa đóng dấu được (chỉ PDF) — lượt xem / tải vẫn được ghi nhật ký.'}
     </p>
   );
   if (!file.inline) return <div className="grid gap-1">{note}<p className="rounded-lg border p-4 text-sm text-muted-foreground">Loại file này không xem trước được — bấm "Tải về" để mở.</p></div>;
+  const body = <PreviewBody file={file} />;
+  return (
+    <div className="grid gap-1">
+      {note}
+      {classification === 'Confidential' ? <Veil>{body}</Veil> : body}
+    </div>
+  );
+}
+
+function Veil({ children }: { children: ReactNode }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="relative overflow-hidden rounded-lg" data-testid="doc-veil">
+      <div inert={!shown} className={shown ? undefined : 'blur-xl select-none'} data-testid="doc-veil-content">{children}</div>
+      {!shown && (
+        <div className="absolute inset-0 flex items-center justify-center">
+          <Button size="sm" onClick={() => setShown(true)} data-testid="doc-veil-show"><Eye /> Hiện nội dung</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PreviewBody({ file }: { file: IFileUrl }) {
   const box = 'w-full rounded-lg border bg-muted/30';
   if (file.kind === 'Image') return <img src={file.url} alt={file.fileName} className={`${box} max-h-[60vh] object-contain`} />;
   if (file.kind === 'Video') return <video src={file.url} controls preload="metadata" className={`${box} max-h-[60vh]`} />;
   if (file.kind === 'Audio') return <audio src={file.url} controls className="w-full" />;
-  if (isHtmlPreview(file)) return <HtmlPreview file={file} note={note} box={box} />;
-  return <div className="grid gap-1">{note}<iframe src={file.url} title={file.fileName} className={`${box} h-[60vh]`} /></div>;
+  if (isApiPreview(file, 'html')) return <HtmlPreview file={file} box={box} />;
+  if (isApiPreview(file, 'text')) return <TextPreview url={file.url} box={box} />;
+  return <iframe src={file.url} title={file.fileName} className={`${box} h-[60vh]`} />;
 }
 
-const isHtmlPreview = (f: IFileUrl) => /^\/api\/documents\/assets\/[^/]+\/html\?/.test(f.url);
+const isApiPreview = (f: IFileUrl, type: 'html' | 'text') => new RegExp(`^/api/documents/assets/[^/]+/${type}\\?`).test(f.url);
 
-function HtmlPreview({ file, note, box }: { file: IFileUrl; note: React.ReactNode; box: string }) {
+function TextPreview({ url, box }: { url: string; box: string }) {
+  const q = useQuery({ queryKey: ['documents', 'text-preview', url], queryFn: async ({ signal }) => (await httpStream(url, signal)).text(), retry: false, gcTime: 0 });
+  if (q.isError) return <p className="text-sm text-destructive">{errorMessage(q.error)}</p>;
+  return (
+    <div className={`${box} relative h-[60vh]`}>
+      {q.isPending ? <div className="flex h-full items-center justify-center"><Spinner /></div> : <TextPre text={q.data} testId="doc-text-preview" />}
+    </div>
+  );
+}
+
+function HtmlPreview({ file, box }: { file: IFileUrl; box: string }) {
   return (
     <div className="grid gap-1">
-      {note}
       <iframe src={file.url} title={file.fileName} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals" referrerPolicy="no-referrer"
         className={`${box} h-[60vh] bg-white`} data-testid="doc-html-preview" />
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">

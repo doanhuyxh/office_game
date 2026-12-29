@@ -30,6 +30,7 @@ internal static class AssetEndpoints
         g.MapGet("/assets/{id:guid}/file", FileAsync);
         g.MapGet("/assets/{id:guid}/protected-file", ProtectedFileAsync);
         g.MapGet("/assets/{id:guid}/html", HtmlAsync);
+        g.MapGet("/assets/{id:guid}/text", TextAsync);
         g.MapGet("/assets/{id:guid}/approvers", ApproversAsync);
         g.MapGet("/assets/{id:guid}/access-log", AccessLogAsync);
         g.MapDelete("/assets/{id:guid}", TrashAsync);
@@ -48,7 +49,8 @@ internal static class AssetEndpoints
         var v = await access.ViewerAsync(user, ct);
         var name = DocumentRules.CleanFileName(req.FileName ?? "");
         var val = new Validation().Required(name, "fileName", "Tên file");
-        if (name.Length > 0 && !FileTypes.IsAllowed(name)) val.Add("fileName", $"Không nhận loại file {Path.GetExtension(name)} — chỉ tài liệu văn phòng, ảnh, video, âm thanh, file nén, thiết kế");
+        if (name.Length > 0 && !DocumentRules.IsAllowedFile(name)) val.Add("fileName", $"Không nhận loại file {Path.GetExtension(name)} — chỉ tài liệu văn phòng, ảnh, video, âm thanh, file nén, thiết kế, khoá ký ứng dụng");
+        else if (user.IsAccessToken() && DocumentRules.IsSigningFile(name)) val.Add("fileName", SigningViaAiMessage);
         if (req.Size <= 0) val.Add("size", "File rỗng");
         else if (req.Size > DocumentRules.MaxFileSize) val.Add("size", "File tối đa 5 GB");
         if (val.Failed) return val.Problem();
@@ -69,11 +71,14 @@ internal static class AssetEndpoints
         return TypedResults.Ok(new UploadTicketDto(t.Id, url, contentType, now + DocumentRules.UploadUrlTtl));
     }
 
-    private static async Task<(UploadTicket? Ticket, long Size, ProblemHttpResult? Error)> ClaimTicketAsync(Guid ticketId, Viewer v,
+    private const string SigningViaAiMessage = "File khoá ký ứng dụng (.jks / .keystore / .properties) không tải lên qua trợ lý AI";
+
+    private static async Task<(UploadTicket? Ticket, long Size, ProblemHttpResult? Error)> ClaimTicketAsync(Guid ticketId, Viewer v, bool viaAi,
         DocumentsDbContext db, IFileStorage files, CancellationToken ct)
     {
         var t = await db.UploadTickets.FirstOrDefaultAsync(x => x.Id == ticketId && x.UserId == v.UserId, ct);
         if (t is null) return (null, 0, Problems.NotFound("phiên tải lên (đã hết hạn hoặc đã dùng)"));
+        if (viaAi && DocumentRules.IsSigningFile(t.FileName)) return (null, 0, Http.Forbidden(SigningViaAiMessage));
         var check = await files.PromoteUploadAsync(t.FileKey, t.FileName, ct);
         if (check.Error is { } bad)
         {
@@ -204,7 +209,7 @@ internal static class AssetEndpoints
         var val = new Validation().MaxLength(req.Title?.Trim(), 300, "title", "Tiêu đề").MaxLength(req.Description, 4000, "description", "Mô tả");
         if (req.Classification is { } c0 && !Enum.IsDefined(c0)) val.Add("classification", "Mức bảo mật không hợp lệ");
         if (val.Failed) return val.Problem();
-        var (t, size, err) = await ClaimTicketAsync(req.TicketId, v, db, files, ct);
+        var (t, size, err) = await ClaimTicketAsync(req.TicketId, v, viaAi, db, files, ct);
         if (err is not null) return err;
 
         var kind = DocumentRules.KindOf(t!.ContentType, t.FileName);
@@ -222,7 +227,7 @@ internal static class AssetEndpoints
             Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description.Trim(),
             Tags = DocumentRules.NormalizeTags(req.Tags),
             SpaceKind = req.SpaceKind, SpaceId = req.SpaceId, FolderId = req.FolderId, DocTypeId = type.Id, Kind = kind,
-            Status = AssetStatus.Draft, CurrentVersion = 1, TotalSize = size, Classification = viaAi ? Classification.Internal : req.Classification ?? Classification.Internal,
+            Status = AssetStatus.Draft, CurrentVersion = 1, TotalSize = size, Classification = DocumentRules.ClassificationFor(t.FileName, viaAi ? Classification.Internal : req.Classification ?? Classification.Internal),
             CustodianEmployeeId = v.Employee?.Id, CustodianName = v.Employee?.FullName,
             CreatedByUserId = v.UserId, CreatedByEmployeeId = v.Employee?.Id, CreatedByName = v.Name, CreatedAt = now, UpdatedAt = now,
             RetentionUntil = DocumentRules.RetentionUntil(today, type.RetentionYears),
@@ -290,7 +295,7 @@ internal static class AssetEndpoints
         if (a is null || !DocumentAccess.CanView(v, a)) return Problems.NotFound("tài liệu");
         if (!DocumentRules.CanChangeFile(a.Status, a.AutoPublished)) return Problems.Conflict("Tài liệu đã gửi duyệt / ban hành qua duyệt — không thay file được");
         if (!await access.CanActAsync(v, a, ct)) return Http.Forbidden("Chỉ người tạo / phụ trách tài liệu hoặc quản lý kho được thay file");
-        var (t, size, err) = await ClaimTicketAsync(req.TicketId, v, db, files, ct);
+        var (t, size, err) = await ClaimTicketAsync(req.TicketId, v, user.IsAccessToken(), db, files, ct);
         if (err is not null) return err;
         var now = clock.Now;
         var n = a.Versions.Max(x => x.Number) + 1;
@@ -298,6 +303,7 @@ internal static class AssetEndpoints
         db.Versions.Add(new AssetVersion { AssetId = a.Id, Number = n, FileKey = t!.FileKey, FileName = t.FileName, ContentType = t.ContentType, Size = size,
             Note = string.IsNullOrEmpty(note) ? null : note.Length > 500 ? note[..500] : note, UploadedByUserId = v.UserId, UploadedByName = v.Name, UploadedAt = now });
         a.CurrentVersion = n;
+        a.Classification = DocumentRules.ClassificationFor(t.FileName, a.Classification);
         a.TotalSize += size;
         a.Kind = DocumentRules.KindOf(t.ContentType, t.FileName);
         a.UpdatedAt = now;
@@ -380,7 +386,11 @@ internal static class AssetEndpoints
         }
         if (download != true && present != true && !user.IsAccessToken() && DocumentRules.IsHtml(ver.FileName) && ver.Size <= DocumentRules.MaxHtmlPreviewBytes)
             return TypedResults.Ok(new FileUrlDto($"/api/documents/assets/{a.Id}/html?version={ver.Number}", ver.FileName, ver.ContentType, kind, ver.Number, Inline: true));
-        var previewable = FileTypes.IsInlineSafe(FileTypes.ContentTypeFor(ver.FileName));
+        var asText = DocumentRules.IsTextPreview(ver.FileName);
+        if (asText && download != true && present != true && !user.IsAccessToken() && ver.Size <= DocumentRules.MaxTextPreviewBytes)
+            return TypedResults.Ok(new FileUrlDto($"/api/documents/assets/{a.Id}/text?version={ver.Number}", ver.FileName, ver.ContentType, kind, ver.Number, Inline: true));
+        var previewable = FileTypes.IsInlineSafe(FileTypes.ContentTypeFor(ver.FileName))
+                          && !(asText && present != true && !user.IsAccessToken());
         var inline = download != true && previewable;
         var ttl = present == true ? TimeSpan.FromMinutes(30) : kind is AssetKind.Video or AssetKind.Audio ? TimeSpan.FromHours(3) : TimeSpan.FromMinutes(15);
         var url = await files.GetDownloadUrlAsync(ver.FileKey, ver.FileName, inline, ttl);
@@ -440,6 +450,31 @@ internal static class AssetEndpoints
             Action = AccessAction.View, At = clock.Now, Ip = http.Connection.RemoteIpAddress?.ToString() });
         await db.SaveChangesAsync(ct);
         return TypedResults.File(html, "text/html; charset=utf-8");
+    }
+
+    private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> TextAsync(Guid id, int? version, ClaimsPrincipal user,
+        HttpContext http, DocumentAccess access, DocumentsDbContext db, IFileStorage files, IEmployeeDirectory dir, DocClock clock, CancellationToken ct)
+    {
+        if (user.IsAccessToken()) return Http.Forbidden("Bản xem chữ chỉ mở trong trình duyệt đã đăng nhập");
+        var v = await access.ViewerAsync(user, ct);
+        var a = await db.Assets.AsNoTracking().Include(x => x.Versions).FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (a is null || !await CanSeeAsync(v, a, access, dir, ct)) return Problems.NotFound("tài liệu");
+        var ver = a.Versions.FirstOrDefault(x => x.Number == (version ?? a.CurrentVersion));
+        if (ver is null || !DocumentRules.IsTextPreview(ver.FileName)) return Problems.NotFound("phiên bản");
+        if (ver.FileKey is null) return TypedResults.Problem("File đã bị huỷ theo hạn lưu trữ", statusCode: StatusCodes.Status410Gone);
+        if (ver.Size > DocumentRules.MaxTextPreviewBytes)
+            return TypedResults.Problem("File chữ quá 2 MB, không xem trước được — bấm Tải về", statusCode: StatusCodes.Status413PayloadTooLarge);
+
+        await using var src = await files.OpenReadAsync(ver.FileKey, ct);
+        using var reader = new StreamReader(src, System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        var text = System.Text.Encoding.UTF8.GetBytes(await reader.ReadToEndAsync(ct));
+        var h = http.Response.Headers;
+        h.XContentTypeOptions = "nosniff";
+        h.CacheControl = "private, no-store";
+        db.AccessLogs.Add(new AccessLog { AssetId = a.Id, VersionNumber = ver.Number, UserId = v.UserId, UserName = v.Name,
+            Action = AccessAction.View, At = clock.Now, Ip = http.Connection.RemoteIpAddress?.ToString() });
+        await db.SaveChangesAsync(ct);
+        return TypedResults.File(text, "text/plain; charset=utf-8");
     }
 
     private static async Task<Results<Ok<PagedResult<AccessLogDto>>, ProblemHttpResult>> AccessLogAsync(Guid id, int? page, int? pageSize, ClaimsPrincipal user,

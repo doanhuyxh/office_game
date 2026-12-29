@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using OfficeHub.BuildingBlocks.Storage;
 
 namespace OfficeHub.Modules.Documents.Domain;
 
@@ -30,6 +31,20 @@ public static class DocumentRules
     public static string WatermarkText(string who, DateTimeOffset nowUtc, TimeZoneInfo tz) =>
         $"{who} {TimeZoneInfo.ConvertTime(nowUtc, tz):yyyy'/'MM'/'dd'-'HH':'mm}";
 
+    private static readonly HashSet<string> SigningExt = new(StringComparer.OrdinalIgnoreCase) { ".jks", ".keystore", ".properties" };
+
+    public static bool IsSigningFile(string fileName) => SigningExt.Contains(Path.GetExtension(fileName));
+
+    public static bool IsAllowedFile(string fileName) => FileTypes.IsAllowed(fileName) || IsSigningFile(fileName);
+
+    public static Classification ClassificationFor(string fileName, Classification wanted) =>
+        IsSigningFile(fileName) ? Classification.Confidential : wanted;
+
+    public static bool IsTextPreview(string fileName) =>
+        Path.GetExtension(fileName).ToLowerInvariant() is ".properties" or ".txt" or ".md" or ".json" or ".csv" or ".xml" or ".log";
+
+    public const long MaxTextPreviewBytes = 2L * 1024 * 1024;
+
     /// <summary>Giới hạn một lần PUT presigned của S3.</summary>
     public const long MaxFileSize = 5L * 1024 * 1024 * 1024;
     public const int TrashDays = 30;
@@ -45,7 +60,7 @@ public static class DocumentRules
     private static readonly HashSet<string> ArchiveExt = new(StringComparer.OrdinalIgnoreCase) { ".zip", ".rar", ".7z", ".tar", ".gz", ".tgz" };
     private static readonly HashSet<string> DocExt = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp", ".txt", ".csv", ".md", ".rtf", ".json", ".xml", ".html",
+        ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp", ".txt", ".csv", ".md", ".rtf", ".json", ".xml", ".html", ".log", ".properties",
     };
 
 

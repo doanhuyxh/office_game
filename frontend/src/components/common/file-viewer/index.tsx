@@ -263,7 +263,7 @@ function HtmlBody({ file, source }: { file: FileViewerItem; source: boolean }) {
   );
 }
 
-function TextPre({ text, testId }: { text: string; testId: string }) {
+export function TextPre({ text, testId }: { text: string; testId: string }) {
   return (
     <div className="absolute inset-0 overflow-auto" tabIndex={0}>
       <pre className="min-h-full p-4 font-mono text-xs/relaxed whitespace-pre-wrap text-foreground" data-testid={testId}>{text}</pre>

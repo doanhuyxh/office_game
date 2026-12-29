@@ -11,7 +11,7 @@ Chủ dự án chốt 2026-11-12: Hạn chế / Mật **chỉ quản trị, HR v
 | `Internal` (Nội bộ, mặc định) | như cũ: ai đọc được kho |
 | `Restricted` (Hạn chế) · `Confidential` (Mật) | **chỉ admin / HR + người tạo** (`CreatedByUserId`); người duyệt ban hành thêm khi đang chờ duyệt (`CanSeeAsync`). Người khác — kể cả cùng kho, người phụ trách được bàn giao, quản lý kho — nhận **404** (không lộ là có tài liệu) |
 
-- Đặt / đổi mức: `POST /assets` và `PUT /assets/{id}` thêm `classification` (`null` = giữ nguyên; giá trị lạ → 400, kiểm tra **trước** khi nhận vé tải lên). Ai sửa được tài liệu (`CanActAsync`) đổi được mức. FE: ô "Mức bảo mật" trong sheet chi tiết, 🔒 ở bảng + đầu sheet. Hai mức hiện **xử lý giống nhau** (chưa chốt khác biệt Hạn chế ↔ Mật).
+- Đặt / đổi mức: `POST /assets` và `PUT /assets/{id}` thêm `classification` (`null` = giữ nguyên; giá trị lạ → 400, kiểm tra **trước** khi nhận vé tải lên). Ai sửa được tài liệu (`CanActAsync`) đổi được mức. FE: ô "Mức bảo mật" trong sheet chi tiết, 🔒 ở bảng + đầu sheet. Server xử lý hai mức giống nhau; khác ở FE: khung xem trước tài liệu **Mật** làm mờ nội dung ([documents-preview.md](documents-preview.md)).
 - Bảng tin 3D / `GET /recent` chỉ hiện tài liệu Nội bộ (như cũ).
 
 ## Mở file tài liệu Hạn chế / Mật
@@ -20,6 +20,12 @@ Chủ dự án chốt 2026-11-12: Hạn chế / Mật **chỉ quản trị, HR v
 - `GET /assets/{id}/protected-file` (cookie; token AI 403; ngoài quyền 404): đọc bản gốc từ S3 vào bộ nhớ, `PdfWatermark.Stamp` mỗi trang một dòng chéo mờ đỏ + chân trang "Tài liệu bảo mật — {mã NV} {giờ}" (mã NV = `Employee.Code`, không có hồ sơ → tên tài khoản), trả `application/pdf` (inline, hoặc attachment kèm tên file khi `download=true`); **mỗi lần gọi ghi `access_logs`** (Xem / Tải về). PDF hỏng / có mật khẩu → 422. Bản gốc trên S3 không đổi.
 - File **không phải PDF** (ảnh, Office, video…) chưa đóng dấu được → vẫn presigned bản gốc (`watermarked: false`, ghi nhật ký), FE ghi chú "chưa đóng dấu được (chỉ PDF)". Đóng dấu ảnh / Office cần thêm thư viện — việc riêng trên bảng TEST.
 - PDFsharp dùng `GlobalFontSettings.FontResolver` **toàn tiến trình** → font Noto Sans + resolver chuyển từ LaborContracts sang `BuildingBlocks/Pdf/PdfFonts` (ký hợp đồng và đóng dấu tài liệu dùng chung; module mới vẽ PDF gọi `PdfFonts.Ensure()`, không đặt resolver riêng).
+
+## File khoá ký ứng dụng (TEST-346)
+
+- Kho tài liệu nhận thêm `.jks`, `.keystore`, `.properties` (`DocumentRules.IsAllowedFile`); chat, bảng tin, bình luận việc… vẫn từ chối vì không thêm vào `FileTypes`. Không kiểm chữ ký đầu file (keytool mới tạo PKCS12 dù đuôi `.jks`).
+- Ba đuôi này **luôn Mật** khi tạo (bỏ qua mức gửi lên) và khi thay phiên bản (tài liệu đang Nội bộ / Hạn chế được nâng lên Mật). Sau đó người sửa được tài liệu vẫn đổi mức được.
+- Token AI: xin vé ba đuôi này → 400; `POST /assets` bằng vé xin trên web → 403.
 
 ## Trợ lý AI ghi tài liệu (MCP)
 
@@ -32,10 +38,4 @@ Chủ dự án chốt 2026-11-12: Hạn chế / Mật **chỉ quản trị, HR v
 
 ## Test
 
-`OfficeHub.Modules.Documents.Tests/DocumentProtectionTests.cs` (dấu, PDF nhiều trang, PDF hỏng), `OfficeHub.Mcp.Tests/AccessTokenScopeTests.cs`; e2e `scripts/dev/documents-extra-e2e.ts` (31 kiểm tra kèm MCP thật khi đặt `MCP_URL`) — [e2e.md](../architecture/e2e.md).
-
-## Xem trước HTML (trang dựng thật)
-
-- `GET /assets/{id}/file` với file `.html` / `.htm` ≤ 20 MB, không `download` / `present`, phiên cookie → `url = /api/documents/assets/{id}/html?version=` (xin link không ghi nhật ký). Token AI, chiếu TV, tải về, file > 20 MB → link S3 như cũ (`text/plain; charset=utf-8` = mã nguồn).
-- `GET /assets/{id}/html` (cookie; token AI 403; ngoài quyền / không phải HTML 404; > 20 MB 413; đã huỷ 410): trả `text/html; charset=utf-8` + CSP `DocumentRules.HtmlPreviewCsp` — `sandbox allow-scripts allow-popups allow-modals` (origin rỗng kể cả mở tab mới: không đọc cookie / dữ liệu app, request ghi bị `CsrfGuard` chặn), `connect-src` + `frame-src` chỉ `data:` / `blob:` (prototype đóng gói tự giải nén ra `blob:` rồi nhúng frame con — kế thừa sandbox), `form-action 'none'`, `frame-ancestors 'self'`; **mỗi lần gọi ghi `access_logs`** (Xem). Áp dụng cả mức Hạn chế / Mật (HTML không đóng dấu).
-- FE nhúng `<iframe sandbox>` (lớp hai) + nút Mở tab mới. nginx có location riêng `…/html` chỉ gắn HSTS + `X-Frame-Options: SAMEORIGIN` (không kèm CSP của app — `script-src 'self'` sẽ chặn script trang xem).
+`OfficeHub.Modules.Documents.Tests/DocumentProtectionTests.cs` (dấu, PDF nhiều trang, PDF hỏng), `SigningFileTests.cs`, e2e `scripts/dev/documents-signing-ui-e2e.ts` (32), `OfficeHub.Mcp.Tests/AccessTokenScopeTests.cs`; e2e `scripts/dev/documents-extra-e2e.ts` (31 kiểm tra kèm MCP thật khi đặt `MCP_URL`) — [e2e.md](../architecture/e2e.md).

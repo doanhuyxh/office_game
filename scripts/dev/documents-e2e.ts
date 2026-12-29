@@ -161,13 +161,14 @@ ok('người phòng khác mở chi tiết → 404', (await json(outsider.cookie,
 
 // ---------- Xem / tải ----------
 const view = await json(staff.cookie, 'GET', `/api/documents/assets/${A.id}/file`);
-const got = await fetch(view.body.url);
-ok('xem trực tiếp (inline) văn bản thuần, nội dung đúng', view.body.inline === true && got.status === 200 && (await got.text()).startsWith('Nội dung báo cáo'), view.body);
-ok('Content-Disposition inline + tên UTF-8', (got.headers.get('content-disposition') ?? '').startsWith('inline') && (got.headers.get('content-disposition') ?? '').includes("filename*=UTF-8''B%C3%A1o"),
-  got.headers.get('content-disposition'));
+const got = await fetch(API + view.body.url, { headers: { cookie: staff.cookie } });
+ok('xem trực tiếp (inline) văn bản thuần qua /text, nội dung đúng', view.body.inline === true && view.body.url.startsWith(`/api/documents/assets/${A.id}/text?`) && got.status === 200 && (await got.text()).startsWith('Nội dung báo cáo'), view.body);
+const raw = await fetch((await json(staff.cookie, 'GET', `/api/documents/assets/${A.id}/file?present=true`)).body.url);
+ok('Content-Disposition inline + tên UTF-8', (raw.headers.get('content-disposition') ?? '').startsWith('inline') && (raw.headers.get('content-disposition') ?? '').includes("filename*=UTF-8''B%C3%A1o"),
+  raw.headers.get('content-disposition'));
 const dl = await json(staff.cookie, 'GET', `/api/documents/assets/${A.id}/file?download=true`);
 ok('tải về = attachment', dl.body.inline === false && ((await fetch(dl.body.url)).headers.get('content-disposition') ?? '').startsWith('attachment'));
-const v1Url = view.body.url;
+const v1Url = dl.body.url;
 
 // ---------- Phiên bản + sửa ----------
 const u2 = await upload(staff.cookie, 'Báo cáo tháng 10 (sửa).txt', 'Bản sửa lần 2');
@@ -244,7 +245,7 @@ ok('xoá nháp → thùng rác', (await json(staff.cookie, 'DELETE', `/api/docum
   && (await json(staff.cookie, 'GET', '/api/documents/trash?page=1')).body.items.some((x: any) => x.id === d3id));
 ok('tài liệu trong thùng rác không hiện ở kho', !(await json(staff.cookie, 'GET', `/api/documents/assets?spaceKind=Department&spaceId=${tech}&search=nhap-xoa&page=1`)).body.items.length);
 ok('khôi phục', (await json(staff.cookie, 'POST', `/api/documents/assets/${d3id}/restore`)).status === 204);
-const d3url = (await json(staff.cookie, 'GET', `/api/documents/assets/${d3id}/file`)).body.url;
+const d3url = (await json(staff.cookie, 'GET', `/api/documents/assets/${d3id}/file?download=true`)).body.url;
 await json(staff.cookie, 'DELETE', `/api/documents/assets/${d3id}`);
 ok('xoá hẳn → hồ sơ + file S3 biến mất', (await json(staff.cookie, 'DELETE', `/api/documents/assets/${d3id}/purge`)).status === 204
   && (await json(staff.cookie, 'GET', `/api/documents/assets/${d3id}`)).status === 404 && [403, 404].includes((await fetch(d3url)).status));
