@@ -83,7 +83,7 @@ const cols = detail.body.columns as { id: string; name: string; isDone: boolean 
 const [todo, doing] = cols;
 const B = `/api/projects/${P}/tasks/bulk`;
 const mkTask = async (cookie: string, title: string, extra: object = {}) =>
-  (await json(cookie, 'POST', `/api/projects/${P}/tasks`, { title, columnId: todo.id, ...extra })).body as { id: string };
+  ({ id: (await json(cookie, 'POST', `/api/projects/${P}/tasks`, { title, columnId: todo.id, ...extra })).body as string });
 const getTask = async (id: string) => (await json(PM.cookie, 'GET', `/api/projects/tasks/${id}`)).body;
 const list = async () => (await json(PM.cookie, 'GET', `/api/projects/${P}/tasks`)).body as any[];
 
@@ -151,8 +151,8 @@ ok('Không còn việc nào', (await list()).length === 0);
 const other = await json(PM.cookie, 'POST', '/api/projects', { code: `BULO${stamp}`.toUpperCase(), name: `Dự án khác ${stamp}`, kind: 'Internal', sequential: false });
 const P2 = other.body?.id ?? other.body;
 const od = await json(PM.cookie, 'GET', `/api/projects/${P2}`);
-const ot = (await json(PM.cookie, 'POST', `/api/projects/${P2}/tasks`, { title: 'Việc dự án khác', columnId: od.body.columns[0].id })).body;
-const cross = await json(PM.cookie, 'POST', B, { taskIds: [ot.id], action: 'delete', confirm: 'delete' });
+const otId = (await json(PM.cookie, 'POST', `/api/projects/${P2}/tasks`, { title: 'Việc dự án khác', columnId: od.body.columns[0].id })).body;
+const cross = await json(PM.cookie, 'POST', B, { taskIds: [otId], action: 'delete', confirm: 'delete' });
 ok('Id việc của dự án khác → bỏ qua, không xoá', cross.status === 200 && cross.body.applied.length === 0 && cross.body.skipped.length === 1
   && (await json(PM.cookie, 'GET', `/api/projects/${P2}/tasks`)).body.length === 1, cross);
 
