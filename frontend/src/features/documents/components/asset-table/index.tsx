@@ -15,7 +15,7 @@ export function AssetTable({ rows, loading, onOpen, empty = 'Chưa có tài li�
   extra?: (r: IAssetRow) => ReactNode;
   extraHead?: string;
   showLocation?: (r: IAssetRow) => string;
-  selection?: { ids: ReadonlySet<string>; onChange: (ids: Set<string>) => void };
+  selection?: { ids: ReadonlySet<string>; onChange: (ids: Set<string>) => void; disabled?: boolean };
 }) {
   const selectable = rows.filter((r) => r.status !== 'Destroyed');
   const picked = selectable.filter((r) => selection?.ids.has(r.id)).length;
@@ -31,7 +31,7 @@ export function AssetTable({ rows, loading, onOpen, empty = 'Chưa có tài li�
         <TableRow>
           {selection && (
             <TableHead className="w-8">
-              <Checkbox aria-label="Chọn tất cả file trên trang" disabled={selectable.length === 0}
+              <Checkbox aria-label="Chọn tất cả file trên trang" disabled={selection.disabled || selectable.length === 0}
                 checked={picked === 0 ? false : picked === selectable.length ? true : 'indeterminate'}
                 onCheckedChange={() => selection.onChange(new Set(picked === selectable.length ? [] : selectable.map((r) => r.id)))} />
             </TableHead>
@@ -54,7 +54,7 @@ export function AssetTable({ rows, loading, onOpen, empty = 'Chưa có tài li�
             <TableRow key={r.id} className="cursor-pointer" onClick={() => onOpen(r)} data-testid="asset-row" data-state={selection?.ids.has(r.id) ? 'selected' : undefined}>
               {selection && (
                 <TableCell className="w-8" onClick={(e) => e.stopPropagation()}>
-                  <Checkbox aria-label={`Chọn ${r.title}`} disabled={r.status === 'Destroyed'} checked={selection.ids.has(r.id)}
+                  <Checkbox aria-label={`Chọn ${r.title}`} disabled={selection.disabled || r.status === 'Destroyed'} checked={selection.ids.has(r.id)}
                     onCheckedChange={(c) => toggle(r.id, c === true)} />
                 </TableCell>
               )}

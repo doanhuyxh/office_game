@@ -61,7 +61,7 @@ export function LibraryTab({ initialSpace, onOpen }: { initialSpace: ISpaceRef |
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const listKey = JSON.stringify([filter, pg.query.page, pg.query.pageSize]);
   useEffect(() => setSelected(new Set()), [listKey]);
-  const selectedRows = rows.filter((r) => selected.has(r.id));
+  const selectedRows = assets.isPlaceholderData ? [] : rows.filter((r) => selected.has(r.id));
   const download = useBulkDownload();
   const subfolders = (folders.data ?? []).filter((f) => f.parentId === folderId).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
   const crumbs = useMemo(() => {
@@ -178,7 +178,7 @@ export function LibraryTab({ initialSpace, onOpen }: { initialSpace: ISpaceRef |
           onDeselect={() => setSelected(new Set())} onDismiss={download.clear} />
 
         <div className="rounded-xl border bg-card">
-          <AssetTable rows={rows} selection={{ ids: selected, onChange: setSelected }} loading={assets.isLoading} onOpen={(r) => onOpen(r.id)} showLocation={allSpaces && searching ? locationOf : undefined}
+          <AssetTable rows={rows} selection={{ ids: selected, onChange: setSelected, disabled: assets.isPlaceholderData }} loading={assets.isLoading} onOpen={(r) => onOpen(r.id)} showLocation={allSpaces && searching ? locationOf : undefined}
             empty={searching ? 'Không tìm thấy tài liệu nào.' : current?.canWrite ? 'Thư mục trống — bấm "Tải file" hoặc kéo thả file / thư mục vào đây.' : 'Thư mục trống.'} />
           <TablePagination state={pg} total={assets.data?.total} unit="tài liệu" />
         </div>
