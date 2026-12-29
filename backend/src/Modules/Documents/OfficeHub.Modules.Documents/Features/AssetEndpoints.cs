@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using OfficeHub.BuildingBlocks.Http;
 using OfficeHub.BuildingBlocks.Security;
 using OfficeHub.BuildingBlocks.Storage;
@@ -401,7 +402,7 @@ internal static class AssetEndpoints
     }
 
     private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> ProtectedFileAsync(Guid id, int? version, bool? download, ClaimsPrincipal user,
-        HttpContext http, DocumentAccess access, DocumentsDbContext db, IFileStorage files, IEmployeeDirectory dir, DocClock clock, CancellationToken ct)
+        HttpContext http, DocumentAccess access, DocumentsDbContext db, IFileStorage files, IEmployeeDirectory dir, DocClock clock, ILogger<Asset> log, CancellationToken ct)
     {
         if (user.IsAccessToken()) return Http.Forbidden("Tài liệu Hạn chế / Mật không mở qua trợ lý AI");
         var v = await access.ViewerAsync(user, ct);
@@ -417,7 +418,11 @@ internal static class AssetEndpoints
         var text = DocumentRules.WatermarkText(v.Employee?.Code ?? v.Name, clock.Now, clock.Zone);
         byte[] stamped;
         try { stamped = PdfWatermark.Stamp(original.ToArray(), text); }
-        catch (InvalidDataException e) { return TypedResults.Problem(e.Message, statusCode: StatusCodes.Status422UnprocessableEntity); }
+        catch (InvalidDataException e)
+        {
+            log.LogWarning("Không đóng dấu được PDF của tài liệu {Asset} phiên bản {Version}: {Error}", a.Id, ver.Number, e.InnerException?.GetType().Name);
+            return TypedResults.Problem(e.Message, statusCode: StatusCodes.Status422UnprocessableEntity);
+        }
 
         var inline = download != true;
         db.AccessLogs.Add(new AccessLog { AssetId = a.Id, VersionNumber = ver.Number, UserId = v.UserId, UserName = v.Name,

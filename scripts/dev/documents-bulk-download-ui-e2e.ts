@@ -51,6 +51,7 @@ const json = async (cookie: string, method: string, path: string, body?: unknown
 };
 const s3url = (u: string) => u.replace(/^https:\/\/(127\.0\.0\.1|localhost)([:/])/, 'http://$1$2');
 const PW = 'E2e-Local-2026';
+const BROKEN = 'Không mở được PDF để đóng dấu (file hỏng hoặc có mật khẩu)';
 const stamp = Date.now().toString(36).slice(-5);
 const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
 
@@ -203,7 +204,7 @@ try {
   ok('tải xong', await finished(), await bar());
   const got = await waitDownload(2);
   ok('file lỗi ghi tên + lý do, 2 file còn lại vẫn tải về đĩa', got.includes('mat-hop-le.pdf') && got.includes('cuoi-cung.txt') && got.length === 2
-    && /hong-giua-chung\.pdf: .{8,}/.test(await bar() ?? ''), [got, await bar()]);
+    && (await bar() ?? '').includes(`hong-giua-chung.pdf: ${BROKEN}`), [got, await bar()]);
   ok('PDF Mật đi qua protected-file (đóng dấu)', requested.slice(mark).some((u) => u.includes('/protected-file')));
   ok('không điều hướng khỏi trang', (await b.evalJs('location.pathname')) === '/documents');
   await b.shot(join(SHOTS, '2-mot-file-loi-sang.png'));
@@ -227,6 +228,40 @@ try {
   ok('nội dung file tải đúng', readFileSync(join(dl, `${names[0]}.txt`), 'utf8') === `nội dung ${Number(names[0].slice(-2))}`);
   const log = await json(admin, 'GET', `/api/documents/assets/${(await json(admin, 'GET', `/api/documents/assets?spaceKind=Department&spaceId=${depId}&search=${names[0]}&page=1&pageSize=5`)).items[0].id}/access-log?page=1&pageSize=20`);
   ok('nhật ký tải ghi từng file', log.items?.filter((l: any) => l.action === 'Download').length === 1, log);
+
+  const idOf = async (title: string) => (await json(admin, 'GET', `/api/documents/assets?spaceKind=Department&spaceId=${depId}&search=${title}&page=1&pageSize=5`)).items[0].id as string;
+  const broken = await idOf('hong-giua-chung');
+  const good = await idOf('mat-hop-le');
+  const logOf = async (id: string) => (await json(admin, 'GET', `/api/documents/assets/${id}/access-log?page=1&pageSize=50`)).items as { action: string }[];
+  const direct = await fetch(`${API}/api/documents/assets/${broken}/protected-file?download=true`, { headers: { cookie: admin } });
+  const problem = await direct.json() as { detail?: string };
+  ok('API: PDF Mật hỏng → 422 kèm câu tiếng Việt', direct.status === 422 && problem.detail === BROKEN, [direct.status, problem]);
+  ok('PDF hỏng không có nhật ký xem / tải', (await logOf(broken)).length === 0, await logOf(broken));
+
+  const open = async (id: string) => { await b.go(`${BASE}/documents?asset=${id}`, 2000); await wait(`!!document.querySelector('[data-testid=asset-download]')`); };
+  for (const dark of [false, true]) {
+    await open(broken);
+    await theme(dark);
+    ok(`xem trước PDF hỏng (${dark ? 'tối' : 'sáng'}): câu tiếng Việt, không iframe, không phải bấm hiện nội dung`, (await wait(`document.querySelector('[data-testid=doc-preview-error]')?.textContent === ${JSON.stringify(BROKEN)}`))
+      && !(await b.evalJs(`!!document.querySelector('[data-testid=asset-sheet] iframe, [data-testid=doc-veil]')`)));
+    await b.evalJs(`document.querySelector('[data-testid=asset-download]').click()`);
+    ok(`tải một file hỏng (${dark ? 'tối' : 'sáng'}): hiện thông báo, không rời trang`, (await wait(`[...document.querySelectorAll('[data-sonner-toast]')].some(t => t.textContent.includes(${JSON.stringify(BROKEN)}))`))
+      && (await b.evalJs('location.pathname')) === '/documents');
+    await b.sleep(600);
+    await b.shot(join(SHOTS, `8-pdf-hong-${dark ? 'toi' : 'sang'}.png`));
+  }
+  await theme(false);
+  reset();
+  const before = (await logOf(good)).length;
+  await open(good);
+  ok('xem trước PDF hợp lệ: iframe blob, nằm sau lớp làm mờ', await wait(`document.querySelector('[data-testid=doc-veil-content] iframe')?.src.startsWith('blob:')`));
+  await b.evalJs(`document.querySelector('[data-testid=doc-veil-show]').click()`);
+  await b.sleep(1500);
+  await b.shot(join(SHOTS, '9-pdf-hop-le.png'));
+  ok('một lần mở = một lượt xem', (await logOf(good)).length === before + 1, [before, await logOf(good)]);
+  await b.evalJs(`document.querySelector('[data-testid=asset-download]').click()`);
+  ok('tải một file Mật hợp lệ về đĩa', (await waitDownload(1)).join() === 'mat-hop-le.pdf', files());
+  ok('PDF hỏng vẫn không có nhật ký sau khi xem / tải trên web', (await logOf(broken)).length === 0);
 
   for (const dark of [false, true]) {
     await b.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 780, deviceScaleFactor: 2, mobile: true });

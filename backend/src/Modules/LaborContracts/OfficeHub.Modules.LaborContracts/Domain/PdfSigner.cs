@@ -18,13 +18,33 @@ public static class PdfSigner
     public static byte[] Stamp(byte[] originalPdf, byte[] signaturePng, SignStamp s)
     {
         EnsureFonts();
-        PdfDocument doc;
-        try { doc = PdfReader.Open(new MemoryStream(originalPdf), PdfDocumentOpenMode.Modify); }
-        catch (Exception e) when (e is PdfReaderException or InvalidOperationException or NotSupportedException or IOException)
+        VerifySignatureAndFonts(signaturePng);
+        try
+        {
+            return Compose(originalPdf, signaturePng, s);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
         {
             throw new InvalidDataException("Không mở được PDF (file hỏng hoặc có mật khẩu)", e);
         }
+    }
 
+    private static void VerifySignatureAndFonts(byte[] signaturePng)
+    {
+        using var probe = new PdfDocument();
+        using (var g = XGraphics.FromPdfPage(probe.AddPage()))
+        {
+            g.DrawString("Ký", new XFont(Font, 7), XBrushes.Black, 10, 10);
+            g.DrawString("Ký", new XFont(Font, 10, XFontStyleEx.Bold), XBrushes.Black, 10, 30);
+            using var img = XImage.FromStream(new MemoryStream(signaturePng));
+            g.DrawImage(img, 10, 40, 100, 40);
+        }
+        probe.Save(new MemoryStream());
+    }
+
+    private static byte[] Compose(byte[] originalPdf, byte[] signaturePng, SignStamp s)
+    {
+        using var doc = PdfReader.Open(new MemoryStream(originalPdf), PdfDocumentOpenMode.Modify);
         var local = TimeZoneInfo.ConvertTime(s.SignedAtUtc, s.Tz);
         var when = local.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
         var small = new XFont(Font, 7);

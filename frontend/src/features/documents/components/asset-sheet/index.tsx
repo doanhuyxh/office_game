@@ -17,7 +17,7 @@ import { TablePagination, usePageState } from '@/components/common/pagination';
 import { Spinner } from '@/components/feedback/Spinner';
 import { PATHS } from '@/config/paths';
 import { useEmployees } from '@/features/employees';
-import { httpStream } from '@/services/api-client';
+import { httpDownload, httpStream } from '@/services/api-client';
 import { formatDate, formatDateTime } from '@/utils/date';
 import { errorMessage, fieldErrors } from '@/utils/errors';
 import { documentApi } from '../../api/document.api';
@@ -63,11 +63,15 @@ function Detail({ d, onClose, onPresent }: { d: IAssetDetail; onClose: () => voi
   const run = useDocMutation((f: () => Promise<unknown>) => f());
   const act = (f: () => Promise<unknown>, ok: string, close = false) =>
     run.mutate(f, { onSuccess: () => { toast.success(ok); if (close) onClose(); }, onError: (e) => toast.error(errorMessage(e)) });
+  const [downloading, setDownloading] = useState(false);
   const download = async (version?: number) => {
+    setDownloading(true);
     try {
       const f = await documentApi.fileUrl(a.id, version, true);
-      window.location.assign(f.url);
+      if (f.watermarked) await httpDownload(f.url, f.fileName);
+      else window.location.assign(f.url);
     } catch (e) { toast.error(errorMessage(e)); }
+    finally { setDownloading(false); }
   };
 
   return (
@@ -101,7 +105,7 @@ function Detail({ d, onClose, onPresent }: { d: IAssetDetail; onClose: () => voi
           {onPresent && a.status !== 'Destroyed' && !a.deletedAt && a.classification === 'Internal' && (
             <Button size="sm" onClick={() => { onPresent(a.id); onClose(); }} data-testid="asset-present"><MonitorPlay /> Chiếu lên màn hình phòng</Button>
           )}
-          {a.status !== 'Destroyed' && <Button size="sm" variant="outline" onClick={() => download()}><Download /> Tải về</Button>}
+          {a.status !== 'Destroyed' && <Button size="sm" variant="outline" loading={downloading} onClick={() => download()} data-testid="asset-download"><Download /> Tải về</Button>}
           <Button size="sm" variant="outline" onClick={() => copyLink(a.id)} data-testid="asset-copy-link"><Link2 /> Sao chép link</Button>
           {d.can.submit && selfPublish && (
             <Button size="sm" onClick={() => setPrompt({ title: 'Ban hành ngay?', confirm: 'Ban hành',
@@ -158,7 +162,7 @@ function Detail({ d, onClose, onPresent }: { d: IAssetDetail; onClose: () => voi
         </dl>
 
         {d.can.edit ? <EditForm d={d} /> : (d.description && <p className="whitespace-pre-line text-sm">{d.description}</p>)}
-        <Versions d={d} onDownload={download} />
+        <Versions d={d} downloading={downloading} onDownload={download} />
         {d.can.manage && <AccessLog assetId={a.id} />}
         <PromptDialog spec={prompt} onClose={() => setPrompt(null)} />
       </SheetBody>
@@ -209,11 +213,12 @@ function Preview({ assetId, version, classification }: { assetId: string; versio
     </p>
   );
   if (!file.inline) return <div className="grid gap-1">{note}<p className="rounded-lg border p-4 text-sm text-muted-foreground">Loại file này không xem trước được — bấm "Tải về" để mở.</p></div>;
+  const veiled = classification === 'Confidential';
   const body = <PreviewBody file={file} />;
   return (
     <div className="grid gap-1">
       {note}
-      {classification === 'Confidential' ? <Veil>{body}</Veil> : body}
+      {file.watermarked ? <ProtectedPreview file={file} veiled={veiled} /> : veiled ? <Veil>{body}</Veil> : body}
     </div>
   );
 }
@@ -240,6 +245,27 @@ function PreviewBody({ file }: { file: IFileUrl }) {
   if (isApiPreview(file, 'html')) return <HtmlPreview file={file} box={box} />;
   if (isApiPreview(file, 'text')) return <TextPreview url={file.url} box={box} />;
   return <iframe src={file.url} title={file.fileName} className={`${box} h-[60vh]`} />;
+}
+
+function ProtectedPreview({ file, veiled }: { file: IFileUrl; veiled: boolean }) {
+  const box = 'w-full rounded-lg border bg-muted/30';
+  const q = useQuery({ queryKey: ['documents', 'protected-preview', file.url], queryFn: async ({ signal }) => (await httpStream(file.url, signal)).blob(),
+    retry: false, gcTime: 0, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false });
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    if (!q.data) return;
+    const url = URL.createObjectURL(q.data);
+    setSrc(url);
+    return () => URL.revokeObjectURL(url);
+  }, [q.data]);
+  if (q.isError) {
+    return (
+      <div className={`${box} flex h-40 items-center justify-center p-4 text-center text-sm text-destructive`} data-testid="doc-preview-error">{errorMessage(q.error)}</div>
+    );
+  }
+  if (!src) return <div className={`${box} flex h-[60vh] items-center justify-center`}><Spinner /></div>;
+  const frame = <iframe src={src} title={file.fileName} className={`${box} h-[60vh]`} data-testid="doc-protected-preview" />;
+  return veiled ? <Veil>{frame}</Veil> : frame;
 }
 
 const isApiPreview = (f: IFileUrl, type: 'html' | 'text') => new RegExp(`^/api/documents/assets/[^/]+/${type}\\?`).test(f.url);
@@ -329,7 +355,7 @@ function EditForm({ d }: { d: IAssetDetail }) {
   );
 }
 
-function Versions({ d, onDownload }: { d: IAssetDetail; onDownload: (v: number) => void }) {
+function Versions({ d, downloading, onDownload }: { d: IAssetDetail; downloading: boolean; onDownload: (v: number) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [note, setNote] = useState('');
   const [progress, setProgress] = useState<number | null>(null);
@@ -363,7 +389,7 @@ function Versions({ d, onDownload }: { d: IAssetDetail; onDownload: (v: number) 
               <div className="truncate">{v.fileName}</div>
               <div className="text-xs text-muted-foreground">{formatSize(v.size)} · {v.uploadedByName} · {formatDateTime(v.uploadedAt)}{v.note ? ` · ${v.note}` : ''}</div>
             </div>
-            {v.available ? <Button size="icon-sm" variant="ghost" aria-label={`Tải phiên bản ${v.number}`} onClick={() => onDownload(v.number)}><Download /></Button>
+            {v.available ? <Button size="icon-sm" variant="ghost" aria-label={`Tải phiên bản ${v.number}`} disabled={downloading} onClick={() => onDownload(v.number)}><Download /></Button>
               : <span className="text-xs text-muted-foreground">đã huỷ</span>}
           </li>
         ))}

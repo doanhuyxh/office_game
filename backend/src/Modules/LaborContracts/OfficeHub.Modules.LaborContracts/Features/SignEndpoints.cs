@@ -154,7 +154,7 @@ internal static class SignEndpoints
 
     private static async Task<Results<Ok<SignRequestDto>, NotFound, ValidationProblem, ProblemHttpResult>> SignAsync(Guid rid, SignRequestBody body,
         HttpContext http, ClaimsPrincipal user, ContractsDbContext db, IEmployeeDirectory dir, IAccountService accounts, IFileStorage storage,
-        INotifier notifier, IOptions<OfficeSettings> office, TimeProvider clock, CancellationToken ct)
+        INotifier notifier, IOptions<OfficeSettings> office, TimeProvider clock, ILogger<SignRequest> log, CancellationToken ct)
     {
         var r = await db.SignRequests.FirstOrDefaultAsync(x => x.Id == rid, ct);
         if (r is null || r.SignerUserId != user.GetUserId()) return TypedResults.NotFound();
@@ -189,7 +189,11 @@ internal static class SignEndpoints
             signed = PdfSigner.Stamp(original, png!, new SignStamp(c.Number, emp?.FullName ?? "", emp?.Code ?? "", signerEmail, now,
                 TimeZoneInfo.FindSystemTimeZoneById(office.Value.TimeZone), ip, ua, r.OriginalSha256, r.Id, "email"));
         }
-        catch (InvalidDataException e) { return Problems.Conflict(e.Message); }
+        catch (InvalidDataException e)
+        {
+            log.LogWarning("Không ký được PDF của yêu cầu ký {Request}: {Error}", r.Id, e.InnerException?.GetType().Name);
+            return Problems.Conflict(e.Message);
+        }
 
         var folder = $"contracts/{c.EmployeeId}/{c.Id}/signed/{r.Id}";
         await storage.UploadAsync($"{folder}/signature.png", new MemoryStream(png!), "image/png", ct);

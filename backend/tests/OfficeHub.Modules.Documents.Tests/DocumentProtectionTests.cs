@@ -51,7 +51,20 @@ public class DocumentProtectionTests
         Assert.Equal(3, reopened.PageCount);
     }
 
+    public static TheoryData<string> BrokenPdfs => new()
+    {
+        "garbage", "truncated", "header-only", "no-root", "no-kids", "not-pdf", "empty", "bad-startxref",
+    };
+
+    [Theory]
+    [MemberData(nameof(BrokenPdfs))]
+    public void Stamp_rejects_broken_pdf(string kind)
+    {
+        var e = Assert.Throws<InvalidDataException>(() => PdfWatermark.Stamp(BrokenPdf.Make(kind), "x"));
+        Assert.NotNull(e.InnerException);
+    }
+
     [Fact]
-    public void Stamp_rejects_broken_pdf() =>
-        Assert.Throws<InvalidDataException>(() => PdfWatermark.Stamp("không phải pdf"u8.ToArray(), "x"));
+    public void Stamp_accepts_the_minimal_pdf_the_broken_ones_derive_from() =>
+        Assert.NotEmpty(PdfWatermark.Stamp(BrokenPdf.Make("valid"), "x"));
 }

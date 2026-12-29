@@ -133,7 +133,11 @@ ok('thay phiên bản bằng key.properties → nâng lên Mật', v2.status ===
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
 const im = await create('anh-mat.png', png, { classification: 'Confidential' });
 const rs = await create('han-che.txt', enc('nội dung hạn chế'), { classification: 'Restricted' });
-const pdf = await create('hop-dong-mat.pdf', enc('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n'), { classification: 'Confidential' });
+const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]>>'];
+let doc = '%PDF-1.4\n';
+const at = objs.map((o, i) => { const p = doc.length; doc += `${i + 1} 0 obj\n${o}\nendobj\n`; return p; });
+doc += `xref\n0 4\n0000000000 65535 f \n${at.map((p) => String(p).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<</Size 4/Root 1 0 R>>\nstartxref\n${doc.length}\n%%EOF\n`;
+const pdf = await create('hop-dong-mat.pdf', enc(doc), { classification: 'Confidential' });
 
 const b = await launch(9366, mkdtempSync(join(tmpdir(), 'oh-ui346-')));
 const CORS = [{ name: 'Access-Control-Allow-Origin', value: '*' }];

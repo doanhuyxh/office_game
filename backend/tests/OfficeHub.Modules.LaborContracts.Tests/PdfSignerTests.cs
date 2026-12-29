@@ -31,10 +31,34 @@ public class PdfSignerTests
         if (Environment.GetEnvironmentVariable("DUMP_SIGNED_PDF") is { Length: > 0 } path) File.WriteAllBytes(path, signed);
     }
 
+    private static readonly SignStamp Blank = new("x", "x", "x", null, DateTimeOffset.UnixEpoch, TimeZoneInfo.Utc, null, null, "", Guid.Empty, "email");
+
+    [Theory]
+    [InlineData("garbage")]
+    [InlineData("truncated")]
+    [InlineData("header-only")]
+    [InlineData("no-root")]
+    [InlineData("no-kids")]
+    [InlineData("not-pdf")]
+    [InlineData("empty")]
+    [InlineData("bad-startxref")]
+    public void Broken_pdf_is_rejected_cleanly(string kind)
+    {
+        var e = Assert.Throws<InvalidDataException>(() => PdfSigner.Stamp(BrokenPdf.Make(kind), Png, Blank));
+        Assert.NotNull(e.InnerException);
+    }
+
     [Fact]
-    public void Broken_pdf_is_rejected_cleanly() =>
-        Assert.Throws<InvalidDataException>(() => PdfSigner.Stamp("not a pdf"u8.ToArray(), Png,
-            new SignStamp("x", "x", "x", null, DateTimeOffset.UtcNow, TimeZoneInfo.Utc, null, null, "", Guid.NewGuid(), "email")));
+    public void Minimal_pdf_can_be_signed() => Assert.NotEmpty(PdfSigner.Stamp(BrokenPdf.Make("valid"), Png, Blank));
+
+    [Fact]
+    public void Broken_signature_image_is_not_reported_as_a_broken_pdf()
+    {
+        byte[] corrupt = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, .. new byte[200]];
+        var e = Record.Exception(() => PdfSigner.Stamp(OnePagePdf(), corrupt, Blank));
+        Assert.NotNull(e);
+        Assert.DoesNotContain("PDF (file hỏng", e.Message);
+    }
 
     [Theory]
     [InlineData("an.nguyen@congty.vn", "a••••••@congty.vn")]
