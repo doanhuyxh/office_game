@@ -8,7 +8,7 @@
 
 | Nhóm | File | Số script |
 | --- | --- | --- |
-| Dự án, công việc, sổ tay | [e2e/projects.md](e2e/projects.md) | 8 |
+| Dự án, công việc, sổ tay | [e2e/projects.md](e2e/projects.md) | 9 |
 | Dự án, công việc, sổ tay (phần 2) | [e2e/projects-2.md](e2e/projects-2.md) | 8 |
 | Dự án, công việc, sổ tay (phần 3) | [e2e/projects-3.md](e2e/projects-3.md) | 10 |
 | Dự án, công việc, sổ tay (phần 4) | [e2e/projects-4.md](e2e/projects-4.md) | 9 |
