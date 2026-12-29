@@ -4,7 +4,8 @@
 // Vite (trong frontend/): VITE_API_TARGET=<API_URL> VITE_RT_TARGET=http://localhost:5293 bunx vite --port 5183
 //   E2E_LOCAL_DB=1 API_URL=http://localhost:5193 BASE_URL=http://localhost:5183 ADMIN_LOGIN=… ADMIN_PASSWORD=… bun scripts/dev/documents-bulk-download-ui-e2e.ts
 // Tuỳ chọn: SHOTS_DIR=<thư mục ảnh chụp>.
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+// Mỗi lượt cần DB tạm mới: khoá 2FA của admin seed chỉ giữ trong bộ nhớ, script không đọc / ghi file khoá.
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BASE, launch } from './cdp';
@@ -21,14 +22,14 @@ const ok = (name: string, cond: boolean, extra?: unknown) => {
   cond ? pass++ : fail++;
   console.log(`${cond ? '✔' : '✘'} ${name}${!cond && extra !== undefined ? ' → ' + JSON.stringify(extra)?.slice(0, 500) : ''}`);
 };
-const KEYS = join(tmpdir(), `officehub-e2e-2fa-keys-${new URL(API).port}.json`);
-const keys: Record<string, string> = existsSync(KEYS) ? JSON.parse(readFileSync(KEYS, 'utf8')) : {};
+const keys: Record<string, string> = {};
 const cookieOf = (r: Response, n: string) => (r.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]).filter((c) => c.startsWith(n + '=')).at(-1) ?? '';
 const login = async (user: string, password: string): Promise<string> => {
   const post = (path: string, cookie: string, body: unknown) => fetch(API + path, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(body) });
   const r = await post('/api/auth/login', '', { login: user, password });
   const body = await r.json().catch(() => null) as any;
   if (r.status === 403 && body?.title === '2fa_required') {
+    if (!keys[user]) throw new Error('Tài khoản đã bật 2FA từ lượt trước: script không lưu khoá ra đĩa, chạy lại trên DB tạm mới');
     return cookieOf(await post('/api/auth/login/2fa', cookieOf(r, 'officehub.2fa'), { code: totp(keys[user]), isRecoveryCode: false, rememberMe: true }), 'officehub.auth');
   }
   let cookie = cookieOf(r, 'officehub.auth');
@@ -39,7 +40,6 @@ const login = async (user: string, password: string): Promise<string> => {
     const y = await post('/api/auth/2fa/enable', cookie, { code: totp(s.sharedKey) });
     cookie = cookieOf(y, 'officehub.auth') || cookie;
     keys[user] = s.sharedKey;
-    writeFileSync(KEYS, JSON.stringify(keys));
   }
   return cookie;
 };
@@ -175,6 +175,7 @@ try {
   await b.evalJs(`${head}.click(); ${boxes}[0].click()`);
   await b.sleep(200);
   ok('đang chờ trang mới: hàng của trang cũ không chọn / tải được', stale.first === page1[0] && stale.rows && stale.head && (await bar()) === null, [stale, await bar()]);
+  await b.shot(join(SHOTS, '7-cho-trang-moi.png'));
   release();
   listGate = null;
   ok('sang trang 2 → bỏ chọn', (await wait(`!document.querySelector('[data-testid=bulk-download]') && ${rowNames}[0] !== ${JSON.stringify(page1[0])} && ${boxes}.every(x => !x.disabled)`)));
