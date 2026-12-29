@@ -1,5 +1,5 @@
 import { formatPhone } from '@/utils/phone';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Building2, Plus, Search } from 'lucide-react';
@@ -46,7 +46,7 @@ export function EmployeeTable({ canEdit, resigned = false }: { canEdit: boolean;
   const filter = { search: debounced, departmentId: departmentId ?? undefined, onlyResigned: canEdit && resigned, inOffice };
   const filterKey = `${debounced}|${departmentId ?? ''}|${filter.onlyResigned}|${inOffice}`;
   const pg = usePageState(resigned ? 'employees-resigned' : 'employees', filterKey);
-  const { data, isLoading } = useEmployeesPage(filter, pg.query);
+  const { data, isLoading, error } = useEmployeesPage(filter, pg.query);
   const employees = data?.items ?? [];
   const showStatus = canEdit || employees.some((e) => e.status);
   const columnDefs = useMemo<ColumnDef[]>(() => [
@@ -84,12 +84,18 @@ export function EmployeeTable({ canEdit, resigned = false }: { canEdit: boolean;
     setSelected(next);
   };
   const clearSelection = () => setSelected(new Map());
+  useEffect(() => {
+    if (inOffice && error) void qc.invalidateQueries({ queryKey: orgKeys.officePresence });
+  }, [inOffice, error, qc]);
   const selectAllMatching = async () => {
     setLoadingAll(true);
     try {
       const all = await qc.fetchQuery({ queryKey: orgKeys.employees(filter), queryFn: () => employeesApi.list(filter) });
       setSelected(new Map(all.map((e) => [e.id, e])), true);
-    } catch (err) { onError(err); } finally { setLoadingAll(false); }
+    } catch (err) {
+      onError(err);
+      if (inOffice) void qc.invalidateQueries({ queryKey: orgKeys.officePresence });
+    } finally { setLoadingAll(false); }
   };
   const exportSelected = () => downloadUrl(employeesApi.exportUrl(allMatching && !inOffice ? { filter } : { ids: [...selected.keys()] }));
 
@@ -155,7 +161,7 @@ export function EmployeeTable({ canEdit, resigned = false }: { canEdit: boolean;
             )}
             {!isLoading && employees.length === 0 && (
               <TableRow><TableCell colSpan={cols.span(canEdit ? 2 : 1)} className="py-8 text-center text-muted-foreground">
-                {search || departmentId || inOffice ? 'Không tìm thấy nhân viên phù hợp' : resigned ? 'Chưa có ai nghỉ việc' : 'Chưa có nhân viên nào'}
+                {error ? errorMessage(error) : search || departmentId || inOffice ? 'Không tìm thấy nhân viên phù hợp' : resigned ? 'Chưa có ai nghỉ việc' : 'Chưa có nhân viên nào'}
               </TableCell></TableRow>
             )}
             {employees.map((e) => (

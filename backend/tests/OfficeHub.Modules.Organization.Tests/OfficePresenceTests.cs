@@ -99,13 +99,16 @@ public sealed class OfficePresenceTests : IAsyncLifetime
             sp.GetRequiredService<IEmployeeDirectory>(), office, default)).Value!;
     }
 
-    private async Task<PagedResult<EmployeeListItem>> List(ClaimsPrincipal user, IOfficePresenceClient office, int page, int pageSize, bool? inOffice = true)
+    private async Task<PagedResult<EmployeeListItem>> List(ClaimsPrincipal user, IOfficePresenceClient office, int page, int pageSize, bool? inOffice = true) =>
+        ((Microsoft.AspNetCore.Http.HttpResults.Ok<PagedResult<EmployeeListItem>>)await ListRaw(user, office, page, pageSize, inOffice)).Value!;
+
+    private async Task<Microsoft.AspNetCore.Http.IResult> ListRaw(ClaimsPrincipal user, IOfficePresenceClient office, int? page, int pageSize, bool? inOffice)
     {
         await using var scope = _sp.CreateAsyncScope();
         var sp = scope.ServiceProvider;
         var res = await EmployeeEndpoints.ListAsync(null, null, null, null, inOffice, page, pageSize, user, sp.GetRequiredService<OrgDbContext>(),
             new NoAccounts(), sp.GetRequiredService<IEmployeeDirectory>(), office, default);
-        return ((Microsoft.AspNetCore.Http.HttpResults.Ok<PagedResult<EmployeeListItem>>)res.Result).Value!;
+        return res.Result;
     }
 
     private IEnumerable<Guid> Ids(params int[] indexes) => indexes.Select(i => _ids[i]).Order();
@@ -145,7 +148,17 @@ public sealed class OfficePresenceTests : IAsyncLifetime
         var r = await Status(User(0, Roles.Hr), office);
         Assert.False(r.Available);
         Assert.Empty(r.Items);
-        Assert.Equal(5, (await List(User(0, Roles.Hr), office, 1, 20)).Total);
+        Assert.Equal(5, (await List(User(0, Roles.Hr), office, 1, 20, inOffice: null)).Total);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(null)]
+    public async Task Unreachable_realtime_rejects_the_in_office_filter_instead_of_returning_everyone(int? page)
+    {
+        var res = await ListRaw(User(0, Roles.Hr), new FakeOffice(null), page, 20, true);
+        var problem = Assert.IsType<Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult>(res);
+        Assert.Equal(409, problem.StatusCode);
     }
 
     private sealed class Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler

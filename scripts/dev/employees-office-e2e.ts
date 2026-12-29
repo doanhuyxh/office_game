@@ -2,8 +2,8 @@
 // CHỈ DB tạm. Script tự chạy Realtime (để tắt được giữa chừng): RT_DLL = OfficeHub.Realtime.dll đã build, môi trường Realtime lấy từ shell
 // (ConnectionStrings, DataProtection__KeysPath, Chat__*). Api :5347 (Realtime__BaseUrl=RT_URL), Vite BASE_URL (VITE_RT_TARGET=RT_URL).
 //   E2E_LOCAL_DB=1 API_URL=… RT_URL=… BASE_URL=… RT_DLL=… ADMIN_LOGIN=… ADMIN_PASSWORD=… [SHOTS_DIR=…] bun scripts/dev/employees-office-e2e.ts
+// Mỗi lượt cần DB tạm mới: khoá 2FA của admin seed chỉ giữ trong bộ nhớ, script không đọc / ghi file khoá.
 import { BASE, launch } from './cdp';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { totp } from './totp';
@@ -19,13 +19,13 @@ const ok = (name: string, cond: boolean, extra?: unknown) => {
   cond ? pass++ : fail++;
   console.log(`${cond ? '✔' : '✘'} ${name}${!cond && extra !== undefined ? ' → ' + JSON.stringify(extra).slice(0, 600) : ''}`);
 };
-const KEYS_FILE = `${tmpdir()}/officehub-e2e-2fa-keys-${new URL(API).port}.json`;
-const keys: Record<string, string> = existsSync(KEYS_FILE) ? JSON.parse(readFileSync(KEYS_FILE, 'utf8')) : {};
+const keys: Record<string, string> = {};
 const cookieOf = (r: Response, name: string) => (r.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]).filter((c) => c.startsWith(name + '=')).at(-1) ?? '';
 const login = async (user: string, password: string): Promise<string> => {
   const r = await fetch(`${API}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: user, password }) });
   const body = await r.json().catch(() => null) as any;
   if (r.status === 403 && body?.title === '2fa_required') {
+    if (!keys[user]) throw new Error('Tài khoản đã bật 2FA từ lượt trước: script không lưu khoá ra đĩa, chạy lại trên DB tạm mới');
     const r2 = await fetch(`${API}/api/auth/login/2fa`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: cookieOf(r, 'officehub.2fa') },
       body: JSON.stringify({ code: totp(keys[user]), isRecoveryCode: false, rememberMe: true }) });
     return cookieOf(r2, 'officehub.auth');
@@ -40,7 +40,6 @@ const login = async (user: string, password: string): Promise<string> => {
     const s = await post('/api/auth/2fa/setup', {});
     await post('/api/auth/2fa/enable', { code: totp(s.body?.sharedKey ?? '') });
     keys[user] = s.body.sharedKey;
-    writeFileSync(KEYS_FILE, JSON.stringify(keys));
   }
   return cookie;
 };
@@ -195,17 +194,44 @@ try {
   await b.go(`${BASE}/employees?tab=resigned`, 3000);
   ok('tab Đã nghỉ việc: không cột, chấm, nút lọc', await b.evalJs(`!document.querySelector('[data-testid="filter-in-office"]') && !document.querySelector('[data-testid="office-dot"]') && ![...document.querySelectorAll("thead th")].some(h => h.textContent.includes("Văn phòng ảo"))`));
 
+  const extras: { userId: string; name: string }[] = [];
+  for (let i = 0; i < 7; i++) {
+    const code = `VPX${i}${stamp}`, user = `e2e.vp.${code.toLowerCase()}`, fullName = `Bot Thêm ${i + 1}`;
+    const e = (await json(admin, 'POST', '/api/org/employees', { code, fullName, email: `${user}@e2e.test`, phone: null, dateOfBirth: null,
+      departmentId: dept, positionId: pos, managerId: null, status: 'Active', joinedAt: '2026-01-05', note: null, jobTitle: null })).body.employee;
+    const acc = (await json(admin, 'POST', `/api/org/employees/${e.id}/account`, { mode: 'password', roles: ['employee'], userName: user })).body;
+    extras.push({ userId: acc.userId, name: fullName });
+  }
+  for (const x of extras) await report(x, { busy: false });
+  await b.evalJs(`localStorage.setItem('officehub.pageSize.employees', '10')`);
   await b.go(`${BASE}/employees`, 3000);
+  await beat();
+  await click('[data-testid="filter-in-office"]');
+  ok('đang lọc, trang 10 dòng', await until(`${rows} === 10 && !!document.querySelector('[aria-label="Chọn cả trang"]')`, 6000) >= 0, await b.evalJs(rows));
+  await click('[aria-label="Chọn cả trang"]');
+  const selectAll = `[...document.querySelectorAll('button')].find(x => x.textContent.includes('nhân viên khớp bộ lọc'))`;
+  ok('có nút "Chọn tất cả" khi đang lọc', await until(`!!${selectAll}`, 3000) >= 0, await b.evalJs(filterText));
   await staffHub.stop();
   await peerHub.stop();
   await stopRealtime();
+  await b.evalJs(`${selectAll}?.click()`);
+  ok('mất Realtime rồi bấm "Chọn tất cả": báo không rõ ai đang ở văn phòng', await until(`document.body.textContent.includes('Không rõ ai đang ở văn phòng nên chưa lọc được')`, 6000) >= 0);
+  await shot('06-chon-tat-ca-mat-ket-noi');
+  ok('mất Realtime rồi bấm "Chọn tất cả": không chọn thêm ai ngoài bộ lọc',
+    await until(`document.querySelector('[data-testid="filter-in-office"]').disabled`, 8000) >= 0
+    && await b.evalJs(`!document.body.textContent.includes('toàn bộ khớp bộ lọc') && !/Đã chọn (?!10 )\\d+ nhân viên/.test(document.body.textContent)`),
+    await b.evalJs(`document.body.textContent.match(/Đã chọn[^)]{0,60}/)?.[0] ?? ''`));
+  await b.evalJs(`localStorage.removeItem('officehub.pageSize.employees')`);
+  await b.go(`${BASE}/employees`, 3000);
+  const refused = await json(Hr.cookie, 'GET', '/api/org/employees?inOffice=true');
+  ok('tắt Realtime: lọc "đang ở văn phòng" → 409, không trả cả danh sách', refused.status === 409 && !Array.isArray(refused.body), refused.status);
   ok('tắt Realtime → cột "Không rõ", nút lọc khoá trong ≤ 20 giây',
     await until(`${rowText(Work.code)}.includes('Không rõ') && document.querySelector('[data-testid="filter-in-office"]').disabled`, 20000) >= 0, await b.evalJs(filterText));
   ok('tắt Realtime → danh sách vẫn đủ, không còn chấm', await b.evalJs(`${rows} >= 8 && !document.querySelector('[data-testid="office-dot"]')`), await b.evalJs(rows));
   await shot('05-tat-realtime');
   const t0 = Date.now();
   const down = await statusOf(Hr.cookie);
-  const downList = await list(Hr.cookie, 'page=1&pageSize=20');
+  const downList = (await json(Hr.cookie, 'GET', '/api/org/employees?page=1&pageSize=20')).body;
   ok('tắt Realtime: API trả available=false, danh sách vẫn tải, chờ ngắn', down.available === false && down.items.length === 0 && downList.total >= 8 && Date.now() - t0 < 6000,
     { down, total: downList.total, ms: Date.now() - t0 });
 } finally {

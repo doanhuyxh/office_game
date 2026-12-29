@@ -30,7 +30,7 @@ internal static class EmployeeEndpoints
         g.MapPost("/{id:guid}/reactivate", ReactivateAsync).RequireAuthorization(AuthPolicies.Hr);
     }
 
-    internal static async Task<Results<Ok<List<EmployeeListItem>>, Ok<PagedResult<EmployeeListItem>>>> ListAsync(
+    internal static async Task<Results<Ok<List<EmployeeListItem>>, Ok<PagedResult<EmployeeListItem>>, ProblemHttpResult>> ListAsync(
         string? search, Guid? departmentId, string? status, bool? includeResigned, bool? inOffice, int? page, int? pageSize,
         ClaimsPrincipal user, OrgDbContext db, IAccountService accounts, IEmployeeDirectory dir, IOfficePresenceClient office, CancellationToken ct)
     {
@@ -45,8 +45,10 @@ internal static class EmployeeEndpoints
             var s = Like.Contains(search);
             q = q.Where(e => EF.Functions.ILike(e.FullName, s) || EF.Functions.ILike(e.Code, s) || (e.Email != null && EF.Functions.ILike(e.Email, s)));
         }
-        if (inOffice == true && await PresentEmployeesAsync(user, db, dir, office, ct) is { } present)
+        if (inOffice == true)
         {
+            if (await PresentEmployeesAsync(user, db, dir, office, ct) is not { } present)
+                return Problems.Conflict("Không rõ ai đang ở văn phòng nên chưa lọc được. Thử lại sau.");
             var ids = present.Select(p => p.EmployeeId).ToList();
             q = q.Where(e => ids.Contains(e.Id));
         }

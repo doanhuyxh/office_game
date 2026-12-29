@@ -9,7 +9,7 @@ Mọi route dưới `/api/org` yêu cầu đăng nhập. Ghi = policy `AuthPolic
 | Method | Path | Quyền | Ghi chú |
 | --- | --- | --- | --- |
 | GET | `/employees?search=&departmentId=&status=&includeResigned=&inOffice=&page=&pageSize=` | đăng nhập | Danh bạ liên lạc cho mọi người (có `page` → trang, theo mã NV; không → cả danh sách cho MCP / form). `search` ILIKE `FullName`/`Code`/`Email`. **Chỉ HR**: `includeResigned`, lọc `status`, `account`. `status` / `joinedAt` / `leftAt` = null trừ khi người xem là HR, chính chủ hoặc quản lý (trực tiếp / gián tiếp) — `HrFieldsVisibilityAsync` (chủ dự án chốt 2026-11-06) |
-| GET | `/employees/office-presence` | đăng nhập | TEST-347: `{ available, items: [{ employeeId, status, detail }] }` người đang có mặt ở văn phòng ảo. HR thấy tất cả; người khác chỉ mình + cấp dưới; không gồm người đã nghỉ. Ngoài allowlist token AI ([office-bots.md](office-bots.md#trạng-thái-ở-trang-nhân-viên-test-347)) |
+| GET | `/employees/office-presence` | đăng nhập | TEST-347: `{ available, items: [{ employeeId, status, detail }] }` người đang có mặt ở văn phòng ảo. HR thấy tất cả; người khác chỉ mình + cấp dưới; không gồm người đã nghỉ. Không hỏi được Realtime → `available: false`; `GET /employees?inOffice=true` lúc đó trả 409. Ngoài allowlist token AI ([office-bots.md](office-bots.md#trạng-thái-ở-trang-nhân-viên-test-347)) |
 | GET | `/employees/me` | đăng nhập | 404 nếu tài khoản chưa gắn hồ sơ |
 | GET | `/employees/next-code` | HR | `NV` + số lớn nhất + 1, 3 chữ số (`NV001`) |
 | GET | `/employees/{id}` | đăng nhập | `account`, `dateOfBirth`, `note` chỉ HR / chính chủ; `status` / `joinedAt` như danh sách; người đã nghỉ → 404 với người không phải HR |
