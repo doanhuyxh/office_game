@@ -12,6 +12,11 @@ const DONE: Record<BulkEditKind | 'delete', string> = {
   move: 'Chuyển trạng thái', assign: 'Giao việc', due: 'Đổi hạn', follow: 'Thêm người theo dõi', unfollow: 'Bỏ người theo dõi', delete: 'Xoá việc',
 };
 
+const FOCUS_ON_BAR = 'focus-visible:border-primary-foreground focus-visible:ring-primary-foreground/60';
+const BAR_GHOST = `text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground dark:hover:bg-primary-foreground/15 ${FOCUS_ON_BAR}`;
+const BAR_OUTLINE = `border border-primary-foreground/40 ${BAR_GHOST}`;
+const BAR_PRIMARY = `bg-primary-foreground text-primary hover:bg-primary-foreground/90 hover:text-primary dark:hover:bg-primary-foreground/90 ${FOCUS_ON_BAR}`;
+
 export function TaskBulkBar({ d, selected, onRemove, onClear }: {
   d: IProjectDetail; selected: ITask[]; onRemove: (ids: string[]) => void; onClear: () => void;
 }) {
@@ -29,16 +34,18 @@ export function TaskBulkBar({ d, selected, onRemove, onClear }: {
   return (
     <>
       {selected.length > 0 && (
-        <div className="sticky bottom-3 z-10 mx-3 mb-3 flex flex-wrap items-center gap-2 rounded-xl border bg-card px-3 py-2 text-sm shadow-lg" data-testid="bulk-bar" role="toolbar" aria-label="Thao tác hàng loạt">
-          <span className="font-medium" data-testid="bulk-count">Đã chọn {selected.length} việc</span>
-          <Button size="sm" variant="ghost" className="h-7 px-2" onClick={onClear} data-testid="bulk-clear"><X /> Bỏ chọn</Button>
+        <div className="sticky bottom-3 z-10 mx-3 mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-primary px-3 py-2 text-sm text-primary-foreground shadow-xl motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-3 motion-safe:duration-300" data-testid="bulk-bar" role="toolbar" aria-label="Thao tác hàng loạt">
+          <span className="font-medium" data-testid="bulk-count">
+            Đã chọn <span key={selected.length} className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-primary-foreground px-1.5 font-semibold text-primary tabular-nums motion-safe:animate-in motion-safe:zoom-in-75 motion-safe:duration-200">{selected.length}</span> việc
+          </span>
+          <Button size="sm" variant="ghost" className={`h-7 px-2 ${BAR_GHOST}`} onClick={onClear} data-testid="bulk-clear"><X /> Bỏ chọn</Button>
           <div className="ms-auto flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="outline" onClick={() => setKind('move')} data-testid="bulk-move"><MoveRight /> Chuyển trạng thái</Button>
-            <Button size="sm" variant="outline" onClick={() => setKind('assign')} data-testid="bulk-assign"><UserRoundCog /> Giao cho</Button>
-            <Button size="sm" variant="outline" onClick={() => setKind('due')} data-testid="bulk-due-btn"><CalendarClock /> Đổi hạn</Button>
+            <Button size="sm" variant="ghost" className={BAR_PRIMARY} onClick={() => setKind('move')} data-testid="bulk-move"><MoveRight /> Chuyển trạng thái</Button>
+            <Button size="sm" variant="ghost" className={BAR_OUTLINE} onClick={() => setKind('assign')} data-testid="bulk-assign"><UserRoundCog /> Giao cho</Button>
+            <Button size="sm" variant="ghost" className={BAR_OUTLINE} onClick={() => setKind('due')} data-testid="bulk-due-btn"><CalendarClock /> Đổi hạn</Button>
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline" data-testid="bulk-follow-menu"><Eye /> Theo dõi <ChevronDown /></Button>
+                <Button size="sm" variant="ghost" className={BAR_OUTLINE} data-testid="bulk-follow-menu"><Eye /> Theo dõi <ChevronDown /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={() => setKind('follow')} data-testid="bulk-follow"><Eye /> Thêm người theo dõi</DropdownMenuItem>
@@ -47,7 +54,7 @@ export function TaskBulkBar({ d, selected, onRemove, onClear }: {
             </DropdownMenu>
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
-                <Button size="icon-sm" variant="outline" aria-label="Thao tác khác" data-testid="bulk-more"><MoreHorizontal /></Button>
+                <Button size="icon-sm" variant="ghost" className={BAR_OUTLINE} aria-label="Thao tác khác" data-testid="bulk-more"><MoreHorizontal /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)} data-testid="bulk-delete"><Trash2 /> Xoá {selected.length} việc…</DropdownMenuItem>
