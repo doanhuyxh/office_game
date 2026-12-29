@@ -68,10 +68,13 @@ public sealed class ChatSettings : IValidatableObject
     public string? McpToRealtimeKey { get; set; }
     public string? RealtimeToApiKey { get; set; }
     public string? McpToApiKey { get; set; }
+    public string? ApiToRealtimeKey { get; set; }
 
     public string McpApiKey => string.IsNullOrWhiteSpace(McpToApiKey) ? InternalKey : McpToApiKey.Trim();
     public string McpRealtimeKey => string.IsNullOrWhiteSpace(McpToRealtimeKey) ? InternalKey : McpToRealtimeKey.Trim();
     public string RealtimeApiKey => string.IsNullOrWhiteSpace(RealtimeToApiKey) ? InternalKey : RealtimeToApiKey.Trim();
+
+    public string ApiRealtimeKey => string.IsNullOrWhiteSpace(ApiToRealtimeKey) ? InternalKey : ApiToRealtimeKey.Trim();
 
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
     {
@@ -81,6 +84,8 @@ public sealed class ChatSettings : IValidatableObject
             yield return new("Chat__RealtimeToApiKey phải dài tối thiểu 32 ký tự (hoặc để trống = dùng Chat__InternalKey)", [nameof(RealtimeToApiKey)]);
         if (!string.IsNullOrWhiteSpace(McpToApiKey) && McpToApiKey.Trim().Length < 32)
             yield return new("Chat__McpToApiKey phải dài tối thiểu 32 ký tự (hoặc để trống = dùng Chat__InternalKey)", [nameof(McpToApiKey)]);
+        if (!string.IsNullOrWhiteSpace(ApiToRealtimeKey) && ApiToRealtimeKey.Trim().Length < 32)
+            yield return new("Chat__ApiToRealtimeKey phải dài tối thiểu 32 ký tự (hoặc để trống = dùng Chat__InternalKey)", [nameof(ApiToRealtimeKey)]);
     }
 }
 

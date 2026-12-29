@@ -61,6 +61,20 @@ export interface IEmployeeFilter {
   departmentId?: string;
   includeResigned?: boolean;
   onlyResigned?: boolean;
+  inOffice?: boolean;
+}
+
+export type OfficeStatusKind = 'attention' | 'meeting' | 'working' | 'idle' | 'present' | 'person';
+
+export interface IOfficeStatus {
+  employeeId: string;
+  status: OfficeStatusKind;
+  detail: string | null;
+}
+
+export interface IOfficePresence {
+  available: boolean;
+  items: IOfficeStatus[];
 }
 
 export interface IBulkUpdateEmployees {

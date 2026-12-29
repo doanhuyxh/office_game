@@ -5,11 +5,17 @@ import { departmentsApi, employeesApi, guidesApi, orgKeys, positionsApi } from '
 import type { AccountMode, IBulkUpdateEmployees, IEmployeeFilter, IUpsertDepartment, IUpsertEmployee, IUpsertPosition } from '../types/employee.types';
 
 const ORG_STALE_MS = 60_000;
+const OFFICE_REFRESH_MS = 15_000;
 
 export const useEmployees = (f: IEmployeeFilter = {}, enabled = true) =>
   useQuery({ queryKey: orgKeys.employees(f), queryFn: () => employeesApi.list(f), enabled, staleTime: ORG_STALE_MS, placeholderData: (prev) => prev });
 export const useEmployeesPage = (f: IEmployeeFilter, q: IPageQuery) =>
-  useQuery({ queryKey: orgKeys.employeesPage(f, q), queryFn: () => employeesApi.listPage(f, q), placeholderData: (prev) => prev });
+  useQuery({
+    queryKey: orgKeys.employeesPage(f, q), queryFn: () => employeesApi.listPage(f, q), placeholderData: (prev) => prev,
+    refetchInterval: f.inOffice ? OFFICE_REFRESH_MS : false,
+  });
+export const useOfficePresence = (enabled: boolean) =>
+  useQuery({ queryKey: orgKeys.officePresence, queryFn: employeesApi.officePresence, enabled, refetchInterval: OFFICE_REFRESH_MS, retry: false });
 export const useEmployee = (id: string) => useQuery({
   queryKey: orgKeys.employee(id), retry: false, enabled: !!id,
   queryFn: () => employeesApi.get(id).catch((e) => { if (e instanceof ApiError && (e.status === 404 || e.status === 400)) return null; throw e; }),

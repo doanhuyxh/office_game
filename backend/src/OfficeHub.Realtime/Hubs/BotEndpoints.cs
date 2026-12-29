@@ -14,7 +14,13 @@ public static class BotEndpoints
         app.MapPost(ChatRelayRoute.Path, RelayChatAsync);
         app.MapPost(BotMoveRoute.Path, MoveAsync);
         app.MapGet(BotMoveRoute.PlacesPath, PlacesAsync);
+        app.MapGet(OfficePresenceRoute.Path, OfficePresence);
     }
+
+    private static IResult OfficePresence(HttpRequest http, IOptions<ChatSettings> settings, Presence presence, BotPresence bots, OfficeMap map, TimeProvider clock) =>
+        BotActivityRoute.KeyMatches(http.Headers[BotActivityRoute.KeyHeader].ToString(), settings.Value.ApiRealtimeKey)
+            ? Results.Ok(OfficeRoster.Build(presence, bots, map, clock.GetUtcNow()))
+            : Results.Problem("Khoá nội bộ không đúng", statusCode: StatusCodes.Status401Unauthorized);
 
     private static List<OfficePlace> PlacesFor(string? userId, OfficeMap map, Presence presence) =>
         OfficePlaces.List(map, presence.All.Select(p => (p.UserId, p.Name)), userId);

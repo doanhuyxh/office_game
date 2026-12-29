@@ -33,6 +33,7 @@ public sealed class OrganizationModule : IModule
         services.AddScoped<OrgCatalog>();
         services.AddScoped<IEmployeeDirectory, EmployeeDirectory>();
         services.AddScoped<IFinanceAccess, FinanceAccess>();
+        services.AddOfficePresenceClient(config);
         services.AddHostedService<OrgMigrator>();
     }
 

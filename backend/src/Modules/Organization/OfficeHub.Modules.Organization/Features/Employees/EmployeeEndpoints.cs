@@ -19,6 +19,7 @@ internal static class EmployeeEndpoints
     {
         var g = org.MapGroup("/employees").WithTags("Organization");
         g.MapGet("/", ListAsync);
+        g.MapGet("/office-presence", OfficePresenceAsync);
         g.MapGet("/me", MeAsync);
         g.MapGet("/next-code", GetNextCodeAsync).RequireAuthorization(AuthPolicies.Hr);
         g.MapGet("/{id:guid}", GetAsync);
@@ -29,9 +30,9 @@ internal static class EmployeeEndpoints
         g.MapPost("/{id:guid}/reactivate", ReactivateAsync).RequireAuthorization(AuthPolicies.Hr);
     }
 
-    private static async Task<Results<Ok<List<EmployeeListItem>>, Ok<PagedResult<EmployeeListItem>>>> ListAsync(
-        string? search, Guid? departmentId, string? status, bool? includeResigned, int? page, int? pageSize,
-        ClaimsPrincipal user, OrgDbContext db, IAccountService accounts, IEmployeeDirectory dir, CancellationToken ct)
+    internal static async Task<Results<Ok<List<EmployeeListItem>>, Ok<PagedResult<EmployeeListItem>>>> ListAsync(
+        string? search, Guid? departmentId, string? status, bool? includeResigned, bool? inOffice, int? page, int? pageSize,
+        ClaimsPrincipal user, OrgDbContext db, IAccountService accounts, IEmployeeDirectory dir, IOfficePresenceClient office, CancellationToken ct)
     {
         var hr = user.IsHr();
         if (!hr) { includeResigned = false; status = null; }
@@ -44,6 +45,11 @@ internal static class EmployeeEndpoints
             var s = Like.Contains(search);
             q = q.Where(e => EF.Functions.ILike(e.FullName, s) || EF.Functions.ILike(e.Code, s) || (e.Email != null && EF.Functions.ILike(e.Email, s)));
         }
+        if (inOffice == true && await PresentEmployeesAsync(user, db, dir, office, ct) is { } present)
+        {
+            var ids = present.Select(p => p.EmployeeId).ToList();
+            q = q.Where(e => ids.Contains(e.Id));
+        }
         var ordered = q.OrderBy(e => e.Code);
         var hrFields = await HrFieldsVisibilityAsync(user, db, dir, ct);
         if (page is { } pg)
@@ -52,6 +58,27 @@ internal static class EmployeeEndpoints
             return TypedResults.Ok(paged.With(await ToItemsAsync([.. paged.Items], hr, db, accounts, ct, hrFields)));
         }
         return TypedResults.Ok(await ToItemsAsync(await ordered.ToListAsync(ct), hr, db, accounts, ct, hrFields));
+    }
+
+    internal static async Task<Ok<OfficePresenceResponse>> OfficePresenceAsync(
+        ClaimsPrincipal user, OrgDbContext db, IEmployeeDirectory dir, IOfficePresenceClient office, CancellationToken ct)
+    {
+        var present = await PresentEmployeesAsync(user, db, dir, office, ct);
+        return TypedResults.Ok(new OfficePresenceResponse(present is not null, present ?? []));
+    }
+
+    private static async Task<List<EmployeeOfficeStatus>?> PresentEmployeesAsync(
+        ClaimsPrincipal user, OrgDbContext db, IEmployeeDirectory dir, IOfficePresenceClient office, CancellationToken ct)
+    {
+        if (await office.GetAsync(ct) is not { } live) return null;
+        var byUser = live.GroupBy(x => x.UserId).ToDictionary(g => g.Key, g => g.First());
+        var userIds = byUser.Keys.ToList();
+        if (userIds.Count == 0) return [];
+        var rows = await db.Employees.AsNoTracking()
+            .Where(e => e.Status != EmployeeStatus.Resigned && e.UserId != null && userIds.Contains(e.UserId.Value))
+            .ToListAsync(ct);
+        var visible = await HrFieldsVisibilityAsync(user, db, dir, ct);
+        return [.. rows.Where(visible).Select(e => new EmployeeOfficeStatus(e.Id, byUser[e.UserId!.Value].Status, byUser[e.UserId!.Value].Detail))];
     }
 
     private static async Task<Results<Ok<EmployeeDetail>, NotFound, ForbidHttpResult>> GetAsync(

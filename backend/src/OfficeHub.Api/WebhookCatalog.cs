@@ -17,6 +17,7 @@ public static class WebhookCatalog
     private const string RunnerGroup = "agent-runner → Mcp (token AI của bot)";
     private const string McpGroup = "Mcp → Api / Realtime (khoá nội bộ)";
     private const string RealtimeGroup = "Realtime → Api (khoá nội bộ)";
+    private const string ApiGroup = "Api → Realtime (khoá nội bộ)";
     private const string ThirdPartyGroup = "Hệ thống ngoài — webhook nhân viên tự cài";
 
     private const string BrowserCaller = "Trình duyệt (tự gửi)";
@@ -24,6 +25,8 @@ public static class WebhookCatalog
     private const string RunnerCaller = "agent-runner (máy chạy bot)";
     private const string McpCaller = "Host Mcp";
     private const string RealtimeCaller = "Host Realtime";
+
+    private const string ApiCaller = "Host Api";
 
     private const string Public = "Công khai qua nginx";
     private const string Internal = "Chỉ mạng nội bộ Docker — nginx trả 404 từ ngoài";
@@ -267,6 +270,16 @@ public static class WebhookCatalog
             Response: "200 {accepted, lastSeq}; 401; 400 thiếu userId / events, quá 50 sự kiện, kind lạ (cả lô bị bỏ); 413",
             Limits: "Body ≤ 2 MB; ≤ 50 sự kiện / lô",
             Sources: ["OfficeHub.Realtime/Hubs/BotActivityFeedEndpoints.cs", "BuildingBlocks/OfficeHub.BuildingBlocks/Office/BotActivityFeed.cs"]),
+        new(
+            Id: "rt-office-presence", Group: ApiGroup, Host: "Realtime", Method: "GET", Path: "/rt/internal/office-presence",
+            Title: "Ai đang ở văn phòng ảo",
+            Description: "Api hỏi người và bot đang có mặt để trang Nhân viên hiện trạng thái. Chỉ đọc; không trả toạ độ hay nội dung luồng hoạt động. Api lọc theo quyền người xem trước khi trả cho trình duyệt.",
+            Caller: ApiCaller, Exposure: Internal,
+            Auth: "Khoá nội bộ chiều Api → Realtime (middleware InternalRouteGuard + handler); khoá này không mở được đường nội bộ khác khi đặt riêng", AuthHeader: "X-Internal-Key", AuthSettings: ["Chat__ApiToRealtimeKey", "Chat__InternalKey"],
+            Params: [],
+            Response: "200 mảng {userId, bot, status attention|meeting|working|idle|present|person, detail?}; 401 khoá sai",
+            Limits: "Api chờ tối đa 1,5 giây",
+            Sources: ["OfficeHub.Realtime/Hubs/BotEndpoints.cs", "BuildingBlocks/OfficeHub.BuildingBlocks/Office/OfficePresence.cs"]),
         new(
             Id: "mcp-presence", Group: RunnerGroup, Host: "Mcp", Method: "POST", Path: "/mcp/presence",
             Title: "Runner báo trạng thái bot",

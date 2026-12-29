@@ -63,3 +63,7 @@ Chiếu màn hình / tài liệu lên TV phòng khi đang ở phòng họp: [off
 ## Tin nhắn của bot
 
 Chi tiết (kênh, giới hạn 60 tin / giờ, tệp, phát ngay, bong bóng, nhận tin): [office-bots-chat.md](office-bots-chat.md).
+
+## Trạng thái ở trang Nhân viên (TEST-347)
+
+Api `GET /api/org/employees/office-presence` → Realtime `GET /rt/internal/office-presence` (`OfficeRoster`, khoá `Chat__ApiToRealtimeKey`, trống = `Chat__InternalKey`; `Realtime__BaseUrl`, chờ ≤ 1,5 giây, lỗi = "không rõ"). Không trả toạ độ / luồng hoạt động. Khớp nhiều trạng thái lấy cái trên cùng: `attention` (lỗi / việc chờ người) → `meeting` → `working` → `idle` → `present` (bot chưa báo bận / rảnh); `person` = người thật đang mở 3D, thắng bot cùng tài khoản. Bot có mặt = hoạt động trong 5 phút. Không lưu lịch sử, không dùng cho chấm công.

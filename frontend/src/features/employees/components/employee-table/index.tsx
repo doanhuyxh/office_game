@@ -2,7 +2,7 @@ import { formatPhone } from '@/utils/phone';
 import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Plus, Search } from 'lucide-react';
+import { Building2, Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/common/badge';
 import { Button } from '@/components/common/button';
@@ -16,11 +16,12 @@ import { errorMessage } from '@/utils/errors';
 import { formatDate } from '@/utils/date';
 import { downloadUrl } from '@/utils/money';
 import { employeesApi, orgKeys } from '../../api/org.api';
-import { useDepartments, useEmployeesPage } from '../../hooks/useOrg';
+import { useDepartments, useEmployeesPage, useOfficePresence } from '../../hooks/useOrg';
 import { PATHS } from '@/config/paths';
 import type { IEmployee } from '../../types/employee.types';
 import { ROLE_LABEL, STATUS_LABEL, STATUS_VARIANT } from '../../utils/labels';
 import { AccountBadge } from '../account-badge';
+import { OfficeCell, OfficeDot } from '../office-status';
 import { useEmployeeActions } from '../employee-actions';
 import { BulkActionBar } from '../bulk-action-bar';
 import { BulkResignDialog } from '../bulk-resign-dialog';
@@ -37,19 +38,26 @@ export function EmployeeTable({ canEdit, resigned = false }: { canEdit: boolean;
   const [search, setSearch] = useState('');
   const [departmentId, setDepartmentId] = useState<string | null>(null);
   const debounced = useDebounce(search, 300);
-  const filter = { search: debounced, departmentId: departmentId ?? undefined, onlyResigned: canEdit && resigned };
-  const filterKey = `${debounced}|${departmentId ?? ''}|${filter.onlyResigned}`;
+  const [inOfficeOn, setInOffice] = useState(false);
+  const presence = useOfficePresence(!resigned);
+  const officeUnknown = presence.isError || presence.data?.available === false;
+  const office = useMemo(() => new Map(officeUnknown ? [] : presence.data?.items.map((x) => [x.employeeId, x])), [presence.data, officeUnknown]);
+  const inOffice = inOfficeOn && !resigned && !officeUnknown;
+  const filter = { search: debounced, departmentId: departmentId ?? undefined, onlyResigned: canEdit && resigned, inOffice };
+  const filterKey = `${debounced}|${departmentId ?? ''}|${filter.onlyResigned}|${inOffice}`;
   const pg = usePageState(resigned ? 'employees-resigned' : 'employees', filterKey);
   const { data, isLoading } = useEmployeesPage(filter, pg.query);
   const employees = data?.items ?? [];
   const showStatus = canEdit || employees.some((e) => e.status);
   const columnDefs = useMemo<ColumnDef[]>(() => [
-    { id: 'code', label: 'Mã' }, { id: 'name', label: 'Họ tên', required: true }, { id: 'department', label: 'Phòng ban' },
+    { id: 'code', label: 'Mã' }, { id: 'name', label: 'Họ tên', required: true },
+    ...(resigned ? [] : [{ id: 'office', label: 'Văn phòng ảo' }]), { id: 'department', label: 'Phòng ban' },
     { id: 'position', label: 'Chức vụ · chức danh' }, { id: 'manager', label: 'Quản lý' },
     ...(showStatus ? [{ id: 'status', label: 'Trạng thái' }] : []), ...(canEdit ? [{ id: 'account', label: 'Tài khoản' }] : []),
-  ], [showStatus, canEdit]);
+  ], [showStatus, canEdit, resigned]);
   const cols = useColumns('employees', columnDefs);
   const v = cols.show;
+  const showOffice = !resigned && v('office');
   const { data: departments = [] } = useDepartments();
   const [dialog, setDialog] = useState<DialogState>(null);
   const close = () => setDialog(null);
@@ -83,7 +91,7 @@ export function EmployeeTable({ canEdit, resigned = false }: { canEdit: boolean;
       setSelected(new Map(all.map((e) => [e.id, e])), true);
     } catch (err) { onError(err); } finally { setLoadingAll(false); }
   };
-  const exportSelected = () => downloadUrl(employeesApi.exportUrl(allMatching ? { filter } : { ids: [...selected.keys()] }));
+  const exportSelected = () => downloadUrl(employeesApi.exportUrl(allMatching && !inOffice ? { filter } : { ids: [...selected.keys()] }));
 
   return (
     <div className="space-y-4">
@@ -96,6 +104,13 @@ export function EmployeeTable({ canEdit, resigned = false }: { canEdit: boolean;
           <SelectField id="filter-dept" label="Phòng ban" allowEmpty emptyLabel="Tất cả phòng ban" value={departmentId} onChange={setDepartmentId}
             options={departmentOptions(departments)} />
         </div>
+        {!resigned && (
+          <Button variant={inOffice ? 'default' : 'outline'} aria-pressed={inOffice} disabled={officeUnknown} data-testid="filter-in-office"
+            title={officeUnknown ? 'Không rõ ai đang ở văn phòng' : undefined}
+            onClick={() => { setInOffice(!inOffice); clearSelection(); }}>
+            <Building2 /> Đang ở văn phòng · {officeUnknown || !presence.data ? '?' : office.size}
+          </Button>
+        )}
         <div className="ms-auto flex items-center gap-2">
           <ColumnsMenu state={cols} />
           {canEdit && !resigned && (
@@ -125,6 +140,7 @@ export function EmployeeTable({ canEdit, resigned = false }: { canEdit: boolean;
               )}
               {v('code') && <TableHead>Mã</TableHead>}
               <TableHead>Họ tên</TableHead>
+              {showOffice && <TableHead>Văn phòng ảo</TableHead>}
               {v('department') && <TableHead>Phòng ban</TableHead>}
               {v('position') && <TableHead>Chức vụ · chức danh</TableHead>}
               {v('manager') && <TableHead>Quản lý</TableHead>}
@@ -139,7 +155,7 @@ export function EmployeeTable({ canEdit, resigned = false }: { canEdit: boolean;
             )}
             {!isLoading && employees.length === 0 && (
               <TableRow><TableCell colSpan={cols.span(canEdit ? 2 : 1)} className="py-8 text-center text-muted-foreground">
-                {search || departmentId ? 'Không tìm thấy nhân viên phù hợp' : resigned ? 'Chưa có ai nghỉ việc' : 'Chưa có nhân viên nào'}
+                {search || departmentId || inOffice ? 'Không tìm thấy nhân viên phù hợp' : resigned ? 'Chưa có ai nghỉ việc' : 'Chưa có nhân viên nào'}
               </TableCell></TableRow>
             )}
             {employees.map((e) => (
@@ -152,7 +168,10 @@ export function EmployeeTable({ canEdit, resigned = false }: { canEdit: boolean;
                 {v('code') && <TableCell className="font-mono text-xs">{e.code}</TableCell>}
                 <TableCell>
                   <div className="flex items-center gap-2">
-                    <PersonAvatar name={e.fullName} url={e.avatarUrl} className="size-8" fallbackClassName="text-xs" />
+                    <div className="relative shrink-0">
+                      <PersonAvatar name={e.fullName} url={e.avatarUrl} className="size-8" fallbackClassName="text-xs" />
+                      {office.has(e.id) && <OfficeDot status={office.get(e.id)!} />}
+                    </div>
                     <div className="min-w-0">
                       {canEdit
                         ? <Link to={PATHS.employeeDetail} params={{ employeeId: e.id }} className="font-medium text-primary hover:underline" data-testid="employee-link">{e.fullName}</Link>
@@ -161,6 +180,7 @@ export function EmployeeTable({ canEdit, resigned = false }: { canEdit: boolean;
                     </div>
                   </div>
                 </TableCell>
+                {showOffice && <TableCell><OfficeCell status={office.get(e.id)} unknown={officeUnknown} /></TableCell>}
                 {v('department') && <TableCell>{e.departmentName ?? '—'}</TableCell>}
                 {v('position') && (
                   <TableCell>

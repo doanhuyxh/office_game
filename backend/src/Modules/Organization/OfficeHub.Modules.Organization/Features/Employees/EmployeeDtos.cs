@@ -38,3 +38,6 @@ public sealed record AccountCreatedResponse(Guid UserId, string UserName, string
 public sealed record TempPasswordResponse(string TempPassword);
 
 public sealed record NextCodeResponse(string Code);
+
+public sealed record EmployeeOfficeStatus(Guid EmployeeId, string Status, string? Detail);
+public sealed record OfficePresenceResponse(bool Available, List<EmployeeOfficeStatus> Items);

@@ -15,18 +15,19 @@ Không tính (mục "Không tính là webhook" trên màn hình, `WebhookCatalog
 branding, trang sổ tay chia sẻ (chỉ đọc + mở khoá), giao thức `/mcp` + metadata OAuth, hub SignalR / voice / màn hình phòng (cookie),
 health check, và `/api/notifications/webhook` (cấu hình webhook **gửi ra** tới agent — [agent-team-webhook.md](agent-team-webhook.md)).
 
-## Số endpoint: 22
+## Số endpoint: 23
 
 | Nhóm | Endpoint |
 | --- | --- |
 | Công khai — trình duyệt / người có link (4) | `POST /api/csp-report` · `GET /api/projects/public/upload-links/{token}` + `POST …/uploads` + `POST …/comments` |
 | agent-runner → Mcp (5) | `POST /mcp/presence` · `POST /mcp/activity` · `POST /mcp/usage` · `POST` + `GET /mcp/transcripts` |
 | Mcp → Api / Realtime (9) | `POST /api/audit/internal/ai-usage` · `POST` + `GET /api/audit/internal/agent-transcripts` · `POST /rt/internal/bot-activity` · `chat-message` · `bot-move` · `GET office-places` · `POST bot-screen` · `bot-activity-feed` |
+| Api → Realtime (1) | `GET /rt/internal/office-presence` (trạng thái văn phòng ảo cho trang Nhân viên — TEST-347) |
 | Hệ thống ngoài — webhook nhân viên tự cài (1) | `POST /api/sales/public/webhooks/{id}` (khoá `X-Webhook-Key` riêng từng kết nối, không phải biến `.env`) |
 | Realtime → Api (3) | `POST /api/chat/internal/rooms/{roomId}/members` · `POST /api/projects/internal/bot-waiting` · `GET /api/meetings/internal/live` |
 
 Mỗi mục ghi: host, method, đường dẫn, bên gọi, phạm vi (công khai / nội bộ), cách xác thực + header + **tên** biến `.env` chứa khoá
-(`Chat__RealtimeToApiKey`, `Chat__McpToApiKey`, `Chat__McpToRealtimeKey`, dự phòng `Chat__InternalKey` — **không bao giờ** giá trị),
+(`Chat__RealtimeToApiKey`, `Chat__McpToApiKey`, `Chat__McpToRealtimeKey`, `Chat__ApiToRealtimeKey`, dự phòng `Chat__InternalKey` — **không bao giờ** giá trị),
 tham số (path / query / body), phản hồi, giới hạn (body, rate limit), file mã nguồn.
 
 ## Nguồn sự thật + kiểm tra

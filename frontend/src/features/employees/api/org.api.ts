@@ -5,7 +5,7 @@ import type {
   IMyFinanceAccess,
   AccountMode, IAccountCreated, IDepartment, IEmployee, IEmployeeDetail, IEmployeeFilter, IPosition,
   IImportPreview, IImportResult, IUpsertDepartment, IUpsertEmployee, IUpsertPosition,
-  IDepartmentDetail, IGuide, IMyRole, IPositionDetail,
+  IDepartmentDetail, IGuide, IMyRole, IPositionDetail, IOfficePresence,
 } from '../types/employee.types';
 
 const put = <T>(url: string, body: unknown) => http<T>(url, { method: 'PUT', body: JSON.stringify(body) });
@@ -17,6 +17,7 @@ export const orgKeys = {
   employeesPage: (f: IEmployeeFilter, q: IPageQuery) => ['org', 'employees', 'page', f, q] as const,
   employee: (id: string) => ['org', 'employee', id] as const,
   myProfile: ['org', 'employee', 'me'] as const,
+  officePresence: ['org', 'office-presence'] as const,
   departments: ['org', 'departments'] as const,
   positions: ['org', 'positions'] as const,
   department: (id: string) => ['org', 'departments', id] as const,
@@ -31,6 +32,7 @@ const employeeParams = (f: IEmployeeFilter) => {
   if (f.departmentId) q.set('departmentId', f.departmentId);
   if (f.includeResigned) q.set('includeResigned', 'true');
   if (f.onlyResigned) q.set('status', 'Resigned');
+  if (f.inOffice) q.set('inOffice', 'true');
   return q;
 };
 
@@ -45,6 +47,7 @@ export const employeesApi = {
     http<IPaged<IEmployee>>(withQuery('/api/org/employees', employeeParams(f).toString(), pageQs(q))),
   get: (id: string) => http<IEmployeeDetail>(`/api/org/employees/${id}`),
   me: () => http<IEmployeeDetail>('/api/org/employees/me'),
+  officePresence: () => http<IOfficePresence>('/api/org/employees/office-presence'),
   nextCode: () => http<{ code: string }>('/api/org/employees/next-code'),
   create: (body: IUpsertEmployee) => httpPost<IEmployeeDetail>('/api/org/employees', body),
   update: (id: string, body: IUpsertEmployee) => put<IEmployeeDetail>(`/api/org/employees/${id}`, body),

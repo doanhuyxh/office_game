@@ -18,11 +18,14 @@ public static class InternalRouteGuard
         : string.Equals(path, BotActivityFeedRoute.Path, StringComparison.OrdinalIgnoreCase) ? ActivityFeedMaxBody
         : DefaultMaxBody;
 
+    public static string KeyFor(PathString path, ChatSettings settings) =>
+        string.Equals(path.Value?.TrimEnd('/'), OfficePresenceRoute.Path, StringComparison.OrdinalIgnoreCase) ? settings.ApiRealtimeKey : settings.McpRealtimeKey;
+
     public static IApplicationBuilder UseInternalRouteGuard(this IApplicationBuilder app) => app.Use(async (ctx, next) =>
     {
         if (ctx.Request.Path.StartsWithSegments(Prefix))
         {
-            var key = ctx.RequestServices.GetRequiredService<IOptions<ChatSettings>>().Value.McpRealtimeKey;
+            var key = KeyFor(ctx.Request.Path, ctx.RequestServices.GetRequiredService<IOptions<ChatSettings>>().Value);
             if (!BotActivityRoute.KeyMatches(ctx.Request.Headers[BotActivityRoute.KeyHeader].ToString(), key))
             {
                 await Results.Problem("Khoá nội bộ không đúng", statusCode: StatusCodes.Status401Unauthorized).ExecuteAsync(ctx);
