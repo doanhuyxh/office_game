@@ -2,7 +2,8 @@
 // xem trước file chữ qua /assets/{id}/text, khung xem trước tài liệu Mật bị làm mờ tới khi bấm "Hiện nội dung". Dữ liệu file đều là giả.
 // CHỈ DB tạm + S3 tạm (RustFS): dựng Api như đầu agent-image-exchange-e2e.ts, rồi Vite (trong frontend/): VITE_API_TARGET=<API_URL> bunx vite --port 5182
 //   E2E_LOCAL_DB=1 API_URL=http://localhost:5192 BASE_URL=http://localhost:5182 ADMIN_LOGIN=… ADMIN_PASSWORD=… bun scripts/dev/documents-signing-ui-e2e.ts
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+// Mỗi lượt cần DB tạm mới: khoá 2FA của admin seed chỉ giữ trong bộ nhớ, script không đọc / ghi file khoá.
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BASE, launch } from './cdp';
@@ -17,13 +18,13 @@ const ok = (name: string, cond: boolean, extra?: unknown) => {
   cond ? pass++ : fail++;
   console.log(`${cond ? '✔' : '✘'} ${name}${!cond && extra !== undefined ? ' → ' + JSON.stringify(extra).slice(0, 500) : ''}`);
 };
-const KEYS_FILE = `${tmpdir()}/officehub-e2e-2fa-keys-${new URL(API).port}.json`;
-const keys: Record<string, string> = existsSync(KEYS_FILE) ? JSON.parse(readFileSync(KEYS_FILE, 'utf8')) : {};
+const keys: Record<string, string> = {};
 const cookieOf = (r: Response, name: string) => (r.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]).filter((c) => c.startsWith(name + '=')).at(-1) ?? '';
 const login = async (user: string, password: string): Promise<string> => {
   const r = await fetch(`${API}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: user, password }) });
   const body = await r.json().catch(() => null) as any;
   if (r.status === 403 && body?.title === '2fa_required') {
+    if (!keys[user]) throw new Error('Tài khoản đã bật 2FA từ lượt trước: script không lưu khoá ra đĩa, chạy lại trên DB tạm mới');
     const r2 = await fetch(`${API}/api/auth/login/2fa`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: cookieOf(r, 'officehub.2fa') },
       body: JSON.stringify({ code: totp(keys[user]), isRecoveryCode: false, rememberMe: true }) });
     return cookieOf(r2, 'officehub.auth');
@@ -38,7 +39,6 @@ const login = async (user: string, password: string): Promise<string> => {
     const s = await post('/api/auth/2fa/setup', {});
     await post('/api/auth/2fa/enable', { code: totp(s.sharedKey) });
     keys[user] = s.sharedKey;
-    writeFileSync(KEYS_FILE, JSON.stringify(keys));
   }
   return cookie;
 };
