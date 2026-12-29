@@ -88,6 +88,26 @@ describe('prompt theo dõi (TEST-180 / 187)', () => {
     for (const tools of ['shell', 'mcp'] as const)
       expect(followPrompt(w, { tools, baseBranch: 'main', resumed: false })).not.toContain('gh run list --commit');
   });
+  test('e2e: chỉ bản có repo được dùng khoá thử (DataProtection, 2FA) trong thư mục tạm; .env, token, khoá thật vẫn cấm', () => {
+    const repo = followPrompt(w, { tools: 'repo', baseBranch: 'main', resumed: false });
+    for (const t of [
+      'Không đọc / tạo / sửa / in file .env, khoá, token',
+      'NGOẠI LỆ duy nhất của quy tắc về khoá',
+      'DataProtection__KeysPath',
+      'officehub-e2e-2fa-keys-<cổng>.json',
+      'TMPDIR = thư mục đó',
+      'khoá 2FA của tài khoản thật',
+      'thư mục tạm ngoài repo',
+      'xoá thư mục đó trước khi kết thúc',
+      'Không dùng .keys/ có sẵn',
+      'File .env, token, ~/.ssh vẫn cấm',
+    ])
+      expect(repo).toContain(t);
+    for (const tools of ['shell', 'mcp'] as const) {
+      const p = followPrompt(w, { tools, baseBranch: 'main', resumed: false });
+      for (const t of ['NGOẠI LỆ', 'DataProtection', '2fa-keys']) expect(p).not.toContain(t);
+    }
+  });
   test('phiên nối tiếp: bỏ đọc lại vai trò, xem lại trạng thái hiện tại', () => {
     const p = followPrompt(w, { tools: 'mcp', baseBranch: 'main', resumed: true });
     expect(p).toContain('NỐI TIẾP');
