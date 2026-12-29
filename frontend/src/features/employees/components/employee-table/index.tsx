@@ -70,6 +70,11 @@ export function EmployeeTable({ canEdit, resigned = false }: { canEdit: boolean;
   const selected = sel.key === filterKey ? sel.items : NO_SELECTION;
   const allMatching = sel.key === filterKey && sel.allMatching;
   const [loadingAll, setLoadingAll] = useState(false);
+  if (inOfficeOn && officeUnknown) {
+    setInOffice(false);
+    setSel({ key: filterKey, items: NO_SELECTION, allMatching: false });
+    setDialog(null);
+  }
   const pageSelected = employees.filter((e) => selected.has(e.id)).length;
   const pageAllSelected = employees.length > 0 && pageSelected === employees.length;
   const setSelected = (items: Map<string, IEmployee>, all = false) => setSel({ key: filterKey, items, allMatching: all });

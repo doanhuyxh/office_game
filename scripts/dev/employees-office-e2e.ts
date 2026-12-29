@@ -50,12 +50,14 @@ const json = async (cookie: string, method: string, path: string, body?: unknown
 
 const rtDll = resolve(process.env.RT_DLL!);
 const rtDir = resolve(dirname(rtDll), '../../..');
-const realtime = Bun.spawn(['dotnet', rtDll], { cwd: rtDir, env: { ...process.env, ASPNETCORE_URLS: RT, Realtime__ApiBaseUrl: API }, stdout: 'ignore', stderr: 'ignore' });
+const startRealtime = () => Bun.spawn(['dotnet', rtDll], { cwd: rtDir, env: { ...process.env, ASPNETCORE_URLS: RT, Realtime__ApiBaseUrl: API }, stdout: 'ignore', stderr: 'ignore' });
+const rtReady = async () => { for (let i = 0; i < 100; i++) { try { if ((await fetch(`${RT}/health`)).ok) return; } catch {} await Bun.sleep(300); } };
+let realtime = startRealtime();
 const stopRealtime = async () => { realtime.kill(); await realtime.exited; };
 let br: Awaited<ReturnType<typeof launch>> | null = null;
 
 try {
-  for (let i = 0; i < 100; i++) { try { if ((await fetch(`${RT}/health`)).ok) break; } catch {} await Bun.sleep(300); }
+  await rtReady();
 
   const PW = 'E2e-Local-2026';
   const stamp = Date.now().toString(36).slice(-5);
@@ -221,6 +223,16 @@ try {
     await until(`document.querySelector('[data-testid="filter-in-office"]').disabled`, 8000) >= 0
     && await b.evalJs(`!document.body.textContent.includes('toàn bộ khớp bộ lọc') && !/Đã chọn (?!10 )\\d+ nhân viên/.test(document.body.textContent)`),
     await b.evalJs(`document.body.textContent.match(/Đã chọn[^)]{0,60}/)?.[0] ?? ''`));
+  realtime = startRealtime();
+  await rtReady();
+  await beat();
+  ok('Realtime phục hồi (không tải lại trang): nút lọc mở lại', await until(`!document.querySelector('[data-testid="filter-in-office"]').disabled && !!document.querySelector('[data-testid="office-dot"]')`, 25000) >= 0, await b.evalJs(filterText));
+  await b.sleep(1500);
+  ok('Realtime phục hồi: bộ lọc vẫn tắt, không còn lượt chọn cũ',
+    await b.evalJs(`document.querySelector('[data-testid="filter-in-office"]').getAttribute('aria-pressed') === 'false' && !/Đã chọn \\d+ nhân viên/.test(document.body.textContent) && !document.querySelector('tbody tr[data-state="selected"]')`),
+    await b.evalJs(`[document.querySelector('[data-testid="filter-in-office"]').getAttribute('aria-pressed'), document.querySelectorAll('tbody tr[data-state="selected"]').length]`));
+  await shot('07-phuc-hoi');
+  await stopRealtime();
   await b.evalJs(`localStorage.removeItem('officehub.pageSize.employees')`);
   await b.go(`${BASE}/employees`, 3000);
   const refused = await json(Hr.cookie, 'GET', '/api/org/employees?inOffice=true');
