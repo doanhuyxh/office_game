@@ -84,11 +84,12 @@ export function AiUsageSessions({ filter, showUser }: { filter: Partial<IAiUsage
                 {v('kind') && <TableCell>{KIND_LABEL[s.kind] ?? s.kind}</TableCell>}
                 {v('task') && (
                   <TableCell className="whitespace-nowrap">
-                    {!s.taskCode || !s.projectId || !s.taskId ? <span className="font-mono text-xs">{s.taskCode ?? '—'}</span>
-                      : s.canOpenTask ? (
+                    {!s.taskCode ? <span className="font-mono text-xs">—</span>
+                      : !s.canOpenTask ? <LockedTaskCode code={s.taskCode} />
+                      : s.projectId && s.taskId ? (
                         <Link to="/projects/$projectId" params={{ projectId: s.projectId }} search={{ task: s.taskId }}
                           className="font-mono text-xs text-primary hover:underline">{s.taskCode}</Link>
-                      ) : <LockedTaskCode code={s.taskCode} />}
+                      ) : <span className="font-mono text-xs">{s.taskCode}</span>}
                   </TableCell>
                 )}
                 {v('model') && <TableCell className="text-xs">{s.models.map((m) => m.model).join(', ')}</TableCell>}

@@ -71,7 +71,9 @@ const openP = await mkProject('MO', 'Dự án của người ngoài', [outsider.
 const gone = { id: crypto.randomUUID(), task: crypto.randomUUID(), code: `XOA${stamp}-1` };
 ok('dựng 2 dự án + việc', [secretP.id, secretP.task, openP.id, openP.task].every((x) => typeof x === 'string'), [secretP, openP]);
 
-const sessions = [secretP, openP, gone].map((p, i) => ({
+// Phiên có mã việc nhưng thiếu id dự án / việc: canOpenTask = false → vẫn khoá, kể cả với admin.
+const noId = { id: null, task: null, code: `KHONGID${stamp}-1` };
+const sessions = [secretP, openP, gone, noId].map((p, i) => ({
   sourceId: `s${i}-${stamp}`, kind: 'task', executor: 'claude', status: 'done', taskId: p.task, projectId: p.id, taskCode: p.code,
   startedAt: new Date(Date.now() - (i + 2) * 60_000).toISOString(), finishedAt: new Date(Date.now() - (i + 1) * 60_000).toISOString(),
   turns: 1, costUsd: 0.5, models: [{ model: 'claude-opus-5-5', inputTokens: 100, outputTokens: 200, cacheReadTokens: 0, cacheWriteTokens: 0, costUsd: 0.5 }],
@@ -109,7 +111,7 @@ const open = async (port: number, width = 1440, height = 900) => {
   return { br, unauthorized };
 };
 const CLICK_TAB = `(() => { const t = document.querySelector('[data-testid="ai-usage-tab-trigger"]'); t.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })); t.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); t.click(); return true; })()`;
-const ROWS = `document.querySelectorAll('[data-testid="ai-usage-session-row"]').length === 3`;
+const ROWS = `document.querySelectorAll('[data-testid="ai-usage-session-row"]').length === 4`;
 const link = (code: string) => `[...document.querySelectorAll('[data-testid="ai-usage-session-row"] a')].find(a => a.innerText === '${code}')`;
 const locked = (code: string) => `[...document.querySelectorAll('[data-testid="ai-usage-task-locked"]')].find(a => a.innerText.trim() === '${code}')`;
 const usage = async (br: Awaited<ReturnType<typeof launch>>, asUser = '') => {
@@ -126,7 +128,7 @@ const run = async (port: number, name: string, user: string, password: string, c
     if (code !== null) await br.evalJs(`fetch('/api/auth/login/2fa',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:'${totp(code)}',isRecoveryCode:false,rememberMe:true})}).then(r=>r.status)`);
     ok(`${name}: đăng nhập`, status === (code === null ? 200 : 403), status);
     unauthorized.length = 0;
-    ok(`${name}: danh sách 3 phiên`, await usage(br, own));
+    ok(`${name}: danh sách 4 phiên`, await usage(br, own));
     for (const p of cannot) {
       ok(`${name}: ${p.code} có ổ khoá, không phải link`, await br.evalJs(`!!${locked(p.code)} && !!${locked(p.code)}.querySelector('svg') && !${link(p.code)}`));
       const before = await br.evalJs('location.href');
@@ -134,6 +136,7 @@ const run = async (port: number, name: string, user: string, password: string, c
       await br.sleep(800);
       ok(`${name}: bấm ${p.code} không đi đâu`, (await br.evalJs('location.href')) === before);
     }
+    ok(`${name}: phiên thiếu id (${noId.code}) có ổ khoá, không phải link`, await br.evalJs(`!!${locked(noId.code)} && !!${locked(noId.code)}.querySelector('svg') && !${link(noId.code)}`));
     for (const p of canOpen) {
       await usage(br, own);
       await br.evalJs(`(${link(p.code)}.click(), true)`);
