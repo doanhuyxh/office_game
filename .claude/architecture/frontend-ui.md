@@ -16,6 +16,8 @@
 - Phân trang: [frontend.md](frontend.md) (BE phân trang, `TablePagination`; khung hẹp `variant="compact"` / tự gọn < 420 px).
 - **Ô chọn trong hộp thoại** (chọn việc, người… từ danh sách dài): "tìm + gợi ý + Xem thêm", KHÔNG dùng phân trang bảng. Mẫu `task-dependencies` (TEST-133): ẩn mục vô nghĩa (việc đã xong — có công tắc hiện), 15 dòng + "Xem thêm", cả dòng là nút (`role=option`, ≥ 40 px / 44 px điện thoại), chỉ dòng được bấm xoay, ↑ ↓ Enter, Esc xoá ô tìm.
 
+- **Thanh chọn nhiều** (thao tác hàng loạt trên danh sách): dùng `components/common/selection-bar` (`SelectionBar` + `SelectionAction` tone `primary` / `outline` / `danger`, `SelectionLink`), đặt **sau** bảng trong một khối `div` thường (không phải ô grid, nếu không `sticky` không dính). Chữ / nút thêm trên thanh dùng token `primary-foreground`, không `text-destructive` / `text-muted-foreground`.
+
 ### Bảng nhiều cột: nút "Cột"
 
 `components/common/columns` → `useColumns(tableId, COLUMNS)` + `<ColumnsMenu state={cols} />` (đặt ở hàng công cụ của bảng, căn phải). `COLUMNS: ColumnDef[]` khai báo hằng ngoài component (`id` ổn định, `required` = không cho ẩn, `defaultHidden`). Trong bảng: `{v('id') && <TableHead>…}` và ô tương ứng; dòng trống / đang tải dùng `colSpan={cols.span(sốCộtCốĐịnh)}`; footer có colSpan thì tính theo cột đang hiện. Lựa chọn lưu localStorage `officehub.columns.<tableId>` (mỗi trình duyệt). Đang dùng: danh bạ nhân viên, hợp đồng, kỳ lương, chấm công hôm nay / tổng hợp tháng / bảng công tháng, báo cáo tăng ca + phép năm, quỹ phép. Bảng mới ≥ 6 cột dữ liệu → thêm nút này.

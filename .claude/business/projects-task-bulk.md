@@ -27,7 +27,7 @@ Body `{ taskIds[], action, … }` — `action` + trường đi kèm:
 | File | Việc |
 | --- | --- |
 | `components/kanban-task-card` | Thẻ việc kanban + ô tích chọn trong thẻ |
-| `components/task-bulk-bar` | Thanh dính đáy khung tab, **nền màu chủ đạo của theme** (chỉ token `primary` / `primary-foreground`; "Chuyển trạng thái" đảo màu là nút chính; trượt lên, số phóng nhẹ, tắt khi giảm chuyển động): "Đã chọn N việc · Bỏ chọn", Chuyển trạng thái, Giao cho, Đổi hạn, Theo dõi ▾ (thêm / bỏ), ⋯ Xoá; giữ ca "một phần": việc đã làm bỏ chọn, việc bỏ qua giữ chọn |
+| `components/task-bulk-bar` | Thanh dính đáy khung tab (khung chung `components/common/selection-bar`, dùng cả ở Nhân viên và Kho tài liệu), **nền màu chủ đạo của theme** (chỉ token `primary` / `primary-foreground`; "Chuyển trạng thái" đảo màu là nút chính; trượt lên, số phóng nhẹ, tắt khi giảm chuyển động): "Đã chọn N việc · Bỏ chọn", Chuyển trạng thái, Giao cho, Đổi hạn, Theo dõi ▾ (thêm / bỏ), ⋯ Xoá; giữ ca "một phần": việc đã làm bỏ chọn, việc bỏ qua giữ chọn |
 | `components/task-bulk-dialog` | Hộp thoại 5 thao tác; **xem trước** chuyển trạng thái ở FE (`movePlan` = `moveBlockReason` của kanban: "N chuyển được · M bỏ qua" + lý do), ô lý do khi có việc lùi, đổi hạn 3 cách (đặt / dời N ngày / xoá, báo số việc chưa có hạn) |
 | `components/task-bulk-delete-dialog` | Xoá: cảnh báo không hoàn tác, liệt kê việc, **phải gõ tay `delete`** mới bật nút (back-end kiểm lại) |
 | `components/task-bulk-result-dialog` | Có việc bị bỏ qua → liệt kê mã + lý do |

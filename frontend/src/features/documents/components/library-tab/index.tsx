@@ -174,13 +174,14 @@ export function LibraryTab({ initialSpace, onOpen }: { initialSpace: ISpaceRef |
           </div>
         )}
 
-        <BulkDownloadBar selected={selectedRows.length} state={download.state} onDownload={() => void download.start(selectedRows)}
-          onDeselect={() => setSelected(new Set())} onDismiss={download.clear} />
-
-        <div className="rounded-xl border bg-card">
-          <AssetTable rows={rows} selection={{ ids: selected, onChange: setSelected, disabled: assets.isPlaceholderData }} loading={assets.isLoading} onOpen={(r) => onOpen(r.id)} showLocation={allSpaces && searching ? locationOf : undefined}
-            empty={searching ? 'Không tìm thấy tài liệu nào.' : current?.canWrite ? 'Thư mục trống — bấm "Tải file" hoặc kéo thả file / thư mục vào đây.' : 'Thư mục trống.'} />
-          <TablePagination state={pg} total={assets.data?.total} unit="tài liệu" />
+        <div className="min-w-0 space-y-3">
+          <div className="rounded-xl border bg-card">
+            <AssetTable rows={rows} selection={{ ids: selected, onChange: setSelected, disabled: assets.isPlaceholderData }} loading={assets.isLoading} onOpen={(r) => onOpen(r.id)} showLocation={allSpaces && searching ? locationOf : undefined}
+              empty={searching ? 'Không tìm thấy tài liệu nào.' : current?.canWrite ? 'Thư mục trống — bấm "Tải file" hoặc kéo thả file / thư mục vào đây.' : 'Thư mục trống.'} />
+            <TablePagination state={pg} total={assets.data?.total} unit="tài liệu" />
+          </div>
+          <BulkDownloadBar selected={selectedRows.length} state={download.state} onDownload={() => void download.start(selectedRows)}
+            onDeselect={() => setSelected(new Set())} onDismiss={download.clear} />
         </div>
       </section>
       <PromptDialog spec={prompt} onClose={() => setPrompt(null)} />

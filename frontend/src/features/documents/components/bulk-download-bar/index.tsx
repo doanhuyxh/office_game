@@ -1,5 +1,6 @@
 import { Download, X } from 'lucide-react';
 import { Button } from '@/components/common/button';
+import { SelectionAction, SelectionBar } from '@/components/common/selection-bar';
 import type { IBulkDownload } from '../../hooks/useBulkDownload';
 
 export function BulkDownloadBar({ selected, state, onDownload, onDeselect, onDismiss }: {
@@ -11,16 +12,9 @@ export function BulkDownloadBar({ selected, state, onDownload, onDeselect, onDis
 }) {
   if (!selected && !state) return null;
   return (
-    <div className="grid min-w-0 gap-2 rounded-lg border bg-card p-2 text-sm" data-testid="bulk-download">
-      {selected > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="me-auto font-medium">Đã chọn {selected}</span>
-          <Button size="sm" loading={state?.running} onClick={onDownload} data-testid="bulk-download-start"><Download /> Tải xuống</Button>
-          <Button size="sm" variant="outline" onClick={onDeselect}>Bỏ chọn</Button>
-        </div>
-      )}
+    <div className="sticky bottom-3 z-10 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 text-sm" data-testid="bulk-download">
       {state && (
-        <div className="flex min-w-0 items-start gap-2" role="status" data-testid="bulk-download-status">
+        <div className="flex min-w-0 items-start gap-2 rounded-xl border bg-card p-2 shadow-xl" role="status" data-testid="bulk-download-status">
           <div className="min-w-0 flex-1">
             <p className="truncate text-muted-foreground">
               {state.running ? `Đang tải ${state.done + 1}/${state.total}: ${state.current}`
@@ -34,6 +28,11 @@ export function BulkDownloadBar({ selected, state, onDownload, onDeselect, onDis
           </div>
           {!state.running && <Button size="icon-sm" variant="ghost" aria-label="Đóng kết quả tải" onClick={onDismiss}><X /></Button>}
         </div>
+      )}
+      {selected > 0 && (
+        <SelectionBar count={selected} onClear={onDeselect} className="static">
+          <SelectionAction tone="primary" loading={state?.running} onClick={onDownload} data-testid="bulk-download-start"><Download /> Tải xuống</SelectionAction>
+        </SelectionBar>
       )}
     </div>
   );

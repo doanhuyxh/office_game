@@ -132,106 +132,107 @@ export function EmployeeTable({ canEdit, resigned = false }: { canEdit: boolean;
         </div>
       </div>
 
-      {canEdit && (
-        <BulkActionBar count={selected.size} pageAllSelected={pageAllSelected} total={data?.total ?? 0} allMatching={allMatching}
-          loadingAll={loadingAll} onSelectAll={selectAllMatching} onClear={clearSelection} onExport={exportSelected}
-          onEdit={() => setDialog({ kind: 'bulk-update' })} onResign={resigned ? undefined : () => setDialog({ kind: 'bulk-resign' })} />
-      )}
-
-      <div className="rounded-xl border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              {canEdit && (
-                <TableHead className="w-10">
-                  <Checkbox aria-label="Chọn cả trang" disabled={employees.length === 0}
-                    checked={pageAllSelected ? true : pageSelected > 0 ? 'indeterminate' : false}
-                    onCheckedChange={() => togglePage(!pageAllSelected)} />
-                </TableHead>
-              )}
-              {v('code') && <TableHead>Mã</TableHead>}
-              <TableHead>Họ tên</TableHead>
-              {showOffice && <TableHead>Văn phòng ảo</TableHead>}
-              {v('department') && <TableHead>Phòng ban</TableHead>}
-              {v('position') && <TableHead>Chức vụ · chức danh</TableHead>}
-              {v('manager') && <TableHead>Quản lý</TableHead>}
-              {showStatus && v('status') && <TableHead>Trạng thái</TableHead>}
-              {canEdit && v('account') && <TableHead>Tài khoản</TableHead>}
-              {canEdit && <TableHead className="w-10" />}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading && (
-              <TableRow><TableCell colSpan={cols.span(canEdit ? 2 : 1)} className="text-center text-muted-foreground">Đang tải…</TableCell></TableRow>
-            )}
-            {!isLoading && employees.length === 0 && (
-              <TableRow><TableCell colSpan={cols.span(canEdit ? 2 : 1)} className="py-8 text-center text-muted-foreground">
-                {error ? errorMessage(error) : search || departmentId || inOffice ? 'Không tìm thấy nhân viên phù hợp' : resigned ? 'Chưa có ai nghỉ việc' : 'Chưa có nhân viên nào'}
-              </TableCell></TableRow>
-            )}
-            {employees.map((e) => (
-              <TableRow key={e.id} className={e.status === 'Resigned' && !resigned ? 'opacity-60' : undefined} data-state={selected.has(e.id) ? 'selected' : undefined}>
+      <div className="space-y-3">
+        <div className="rounded-xl border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
                 {canEdit && (
-                  <TableCell>
-                    <Checkbox aria-label={`Chọn ${e.code}`} checked={selected.has(e.id)} onCheckedChange={(c) => toggle(e, c === true)} />
-                  </TableCell>
+                  <TableHead className="w-10">
+                    <Checkbox aria-label="Chọn cả trang" disabled={employees.length === 0}
+                      checked={pageAllSelected ? true : pageSelected > 0 ? 'indeterminate' : false}
+                      onCheckedChange={() => togglePage(!pageAllSelected)} />
+                  </TableHead>
                 )}
-                {v('code') && <TableCell className="font-mono text-xs">{e.code}</TableCell>}
-                <TableCell>
-                  <div className="flex items-center gap-2">
-                    <div className="relative shrink-0">
-                      <PersonAvatar name={e.fullName} url={e.avatarUrl} className="size-8" fallbackClassName="text-xs" />
-                      {office.has(e.id) && <OfficeDot status={office.get(e.id)!} />}
-                    </div>
-                    <div className="min-w-0">
-                      {canEdit
-                        ? <Link to={PATHS.employeeDetail} params={{ employeeId: e.id }} className="font-medium text-primary hover:underline" data-testid="employee-link">{e.fullName}</Link>
-                        : <div className="font-medium">{e.fullName}</div>}
-                      <div className="text-xs text-muted-foreground">{[e.email, e.phone && formatPhone(e.phone)].filter(Boolean).join(' · ')}</div>
-                    </div>
-                  </div>
-                </TableCell>
-                {showOffice && <TableCell><OfficeCell status={office.get(e.id)} unknown={officeUnknown} /></TableCell>}
-                {v('department') && <TableCell>{e.departmentName ?? '—'}</TableCell>}
-                {v('position') && (
-                  <TableCell>
-                    <div>{e.positionName ?? '—'}</div>
-                    {e.jobTitle && <div className="text-xs text-muted-foreground">{e.jobTitle}</div>}
-                  </TableCell>
-                )}
-                {v('manager') && <TableCell>{e.managerName ?? '—'}</TableCell>}
-                {showStatus && v('status') && (
-                  <TableCell>
-                    {e.status && <>
-                      <Badge variant={STATUS_VARIANT[e.status]}>{STATUS_LABEL[e.status]}</Badge>
-                      <div className="mt-1 text-xs text-muted-foreground">
-                        {e.status === 'Resigned' && e.leftAt ? `Nghỉ ${formatDate(e.leftAt)}` : e.joinedAt ? `Vào ${formatDate(e.joinedAt)}` : ''}
-                      </div>
-                    </>}
-                  </TableCell>
-                )}
-                {canEdit && v('account') && (
-                  <TableCell>
-                    <AccountBadge e={e} />
-                    {e.account && (
-                      <div className="mt-1 text-xs text-muted-foreground">
-                        {e.account.userName} · {e.account.roles.filter((r) => r !== 'employee').map((r) => ROLE_LABEL[r] ?? r).join(', ') || 'Nhân viên'}
-                        {e.account.twoFactorEnabled && ' · 2FA'}
-                        {e.account.isBot && ' · Bot'}
-                      </div>
-                    )}
-                  </TableCell>
-                )}
-                {canEdit && (
-                  <TableCell>
-                    {actions.menu(e)}
-                  </TableCell>
-                )}
+                {v('code') && <TableHead>Mã</TableHead>}
+                <TableHead>Họ tên</TableHead>
+                {showOffice && <TableHead>Văn phòng ảo</TableHead>}
+                {v('department') && <TableHead>Phòng ban</TableHead>}
+                {v('position') && <TableHead>Chức vụ · chức danh</TableHead>}
+                {v('manager') && <TableHead>Quản lý</TableHead>}
+                {showStatus && v('status') && <TableHead>Trạng thái</TableHead>}
+                {canEdit && v('account') && <TableHead>Tài khoản</TableHead>}
+                {canEdit && <TableHead className="w-10" />}
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-        <TablePagination state={pg} total={data?.total} unit="nhân viên" />
+            </TableHeader>
+            <TableBody>
+              {isLoading && (
+                <TableRow><TableCell colSpan={cols.span(canEdit ? 2 : 1)} className="text-center text-muted-foreground">Đang tải…</TableCell></TableRow>
+              )}
+              {!isLoading && employees.length === 0 && (
+                <TableRow><TableCell colSpan={cols.span(canEdit ? 2 : 1)} className="py-8 text-center text-muted-foreground">
+                  {error ? errorMessage(error) : search || departmentId || inOffice ? 'Không tìm thấy nhân viên phù hợp' : resigned ? 'Chưa có ai nghỉ việc' : 'Chưa có nhân viên nào'}
+                </TableCell></TableRow>
+              )}
+              {employees.map((e) => (
+                <TableRow key={e.id} className={e.status === 'Resigned' && !resigned ? 'opacity-60' : undefined} data-state={selected.has(e.id) ? 'selected' : undefined}>
+                  {canEdit && (
+                    <TableCell>
+                      <Checkbox aria-label={`Chọn ${e.code}`} checked={selected.has(e.id)} onCheckedChange={(c) => toggle(e, c === true)} />
+                    </TableCell>
+                  )}
+                  {v('code') && <TableCell className="font-mono text-xs">{e.code}</TableCell>}
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <div className="relative shrink-0">
+                        <PersonAvatar name={e.fullName} url={e.avatarUrl} className="size-8" fallbackClassName="text-xs" />
+                        {office.has(e.id) && <OfficeDot status={office.get(e.id)!} />}
+                      </div>
+                      <div className="min-w-0">
+                        {canEdit
+                          ? <Link to={PATHS.employeeDetail} params={{ employeeId: e.id }} className="font-medium text-primary hover:underline" data-testid="employee-link">{e.fullName}</Link>
+                          : <div className="font-medium">{e.fullName}</div>}
+                        <div className="text-xs text-muted-foreground">{[e.email, e.phone && formatPhone(e.phone)].filter(Boolean).join(' · ')}</div>
+                      </div>
+                    </div>
+                  </TableCell>
+                  {showOffice && <TableCell><OfficeCell status={office.get(e.id)} unknown={officeUnknown} /></TableCell>}
+                  {v('department') && <TableCell>{e.departmentName ?? '—'}</TableCell>}
+                  {v('position') && (
+                    <TableCell>
+                      <div>{e.positionName ?? '—'}</div>
+                      {e.jobTitle && <div className="text-xs text-muted-foreground">{e.jobTitle}</div>}
+                    </TableCell>
+                  )}
+                  {v('manager') && <TableCell>{e.managerName ?? '—'}</TableCell>}
+                  {showStatus && v('status') && (
+                    <TableCell>
+                      {e.status && <>
+                        <Badge variant={STATUS_VARIANT[e.status]}>{STATUS_LABEL[e.status]}</Badge>
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          {e.status === 'Resigned' && e.leftAt ? `Nghỉ ${formatDate(e.leftAt)}` : e.joinedAt ? `Vào ${formatDate(e.joinedAt)}` : ''}
+                        </div>
+                      </>}
+                    </TableCell>
+                  )}
+                  {canEdit && v('account') && (
+                    <TableCell>
+                      <AccountBadge e={e} />
+                      {e.account && (
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          {e.account.userName} · {e.account.roles.filter((r) => r !== 'employee').map((r) => ROLE_LABEL[r] ?? r).join(', ') || 'Nhân viên'}
+                          {e.account.twoFactorEnabled && ' · 2FA'}
+                          {e.account.isBot && ' · Bot'}
+                        </div>
+                      )}
+                    </TableCell>
+                  )}
+                  {canEdit && (
+                    <TableCell>
+                      {actions.menu(e)}
+                    </TableCell>
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <TablePagination state={pg} total={data?.total} unit="nhân viên" />
+        </div>
+        {canEdit && (
+          <BulkActionBar count={selected.size} pageAllSelected={pageAllSelected} total={data?.total ?? 0} allMatching={allMatching}
+            loadingAll={loadingAll} onSelectAll={selectAllMatching} onClear={clearSelection} onExport={exportSelected}
+            onEdit={() => setDialog({ kind: 'bulk-update' })} onResign={resigned ? undefined : () => setDialog({ kind: 'bulk-resign' })} />
+        )}
       </div>
 
       {actions.dialogs}
