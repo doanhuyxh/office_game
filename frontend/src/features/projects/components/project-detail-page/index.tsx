@@ -13,6 +13,7 @@ import { PATHS } from '@/config/paths';
 import { fmtDate, useFinancePerms } from '@/features/finance';
 import { useMyProfile } from '@/features/profile';
 import { useTabParam } from '@/hooks/useTabParam';
+import { ApiError } from '@/services/api-client';
 import { errorMessage } from '@/utils/errors';
 import { useProject, useTasks } from '../../hooks/useProjects';
 import { PROJECT_KIND, PROJECT_STATUS } from '../../utils/labels';
@@ -72,7 +73,12 @@ export function ProjectDetailPage() {
   const reloading = useIsFetching(projectQueryFilter(projectId)) > 0;
   useEffect(() => { if (openTask && tab !== 'tasks') setTab('tasks'); }, [openTask, tab, setTab]);
   if (isLoading) return <Spinner />;
-  if (error || !d) return <div className="grid gap-2"><p className="text-sm text-destructive">{errorMessage(error, 'Không tìm thấy dự án')}</p><Link to={PATHS.projects} className="text-sm underline">← Danh sách dự án</Link></div>;
+  if (error || !d) return (
+    <div className="grid justify-items-start gap-3" data-testid="project-unavailable">
+      <p className="text-sm text-destructive">{!error || (error instanceof ApiError && error.status === 404) ? 'Dự án không tồn tại hoặc bạn không có quyền xem' : errorMessage(error)}</p>
+      <Button size="sm" variant="outline" asChild><Link to={PATHS.projects}><ArrowLeft /> Danh sách dự án</Link></Button>
+    </div>
+  );
   const p = d.project;
   const summary = markdownSummary(p.description);
   const guideHeadings = markdownHeadings(d.workGuide);

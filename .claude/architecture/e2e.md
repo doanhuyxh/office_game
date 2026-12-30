@@ -16,7 +16,7 @@
 | Bot / agent trong 3D, họp agent, đội agent | [e2e/bots.md](e2e/bots.md) | 7 |
 | Bot / agent trong 3D, họp agent, đội agent (phần 2) | [e2e/bots-2.md](e2e/bots-2.md) | 6 |
 | Bot / agent trong 3D, họp agent, đội agent (phần 3) | [e2e/bots-3.md](e2e/bots-3.md) | 3 |
-| Kết nối AI (MCP, OAuth), mức dùng AI, transcript, giám sát, Telegram | [e2e/ai.md](e2e/ai.md) | 9 |
+| Kết nối AI (MCP, OAuth), mức dùng AI, transcript, giám sát, Telegram | [e2e/ai.md](e2e/ai.md) | 10 |
 | Kết nối AI (MCP, OAuth), mức dùng AI, transcript, giám sát, Telegram (phần 2) | [e2e/ai-2.md](e2e/ai-2.md) | 7 |
 | Văn phòng 3D, voice, chat, bảng tin, @nhắc | [e2e/office-chat.md](e2e/office-chat.md) | 11 |
 | Văn phòng 3D, voice, chat, bảng tin, @nhắc (phần 2) | [e2e/office-chat-2.md](e2e/office-chat-2.md) | 6 |

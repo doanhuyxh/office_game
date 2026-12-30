@@ -96,7 +96,8 @@ const at = (daysAgo: number, hh = '10:00') => {
 };
 const daysTo = (iso: string) => Math.round((new Date(`${today}T00:00:00Z`).getTime() - new Date(`${iso}T00:00:00Z`).getTime()) / 86_400_000);
 const OPUS = 'claude-opus-5-5', SONNET = 'claude-sonnet-5-5';
-const PID = crypto.randomUUID(), TID = crypto.randomUUID();
+const PID = (await json(admin, 'POST', '/api/projects', { code: `UI${stamp}`, name: `Mức dùng AI ${stamp}`, kind: 'Internal', startOn: today, memberIds: [B.e.id], sequential: false })).body as string;
+const TID = (await json(admin, 'POST', `/api/projects/${PID}/tasks`, { title: 'Việc có phiên AI' })).body as string;
 const sess = (id: string, fin: Date, kind: string, status: string, cost: number | null, models: any[], extra: object = {}) => ({
   sourceId: `${id}-${stamp}`, kind, executor: 'claude', status, startedAt: new Date(fin.getTime() - 754_000).toISOString(), finishedAt: fin.toISOString(),
   turns: 5, costUsd: cost, models, ...extra,

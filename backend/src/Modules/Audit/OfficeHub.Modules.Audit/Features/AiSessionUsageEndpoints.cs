@@ -13,6 +13,7 @@ using OfficeHub.BuildingBlocks.Office;
 using OfficeHub.Modules.Audit.Domain;
 using OfficeHub.Modules.Audit.Infrastructure;
 using OfficeHub.Modules.Identity.Contracts;
+using OfficeHub.Modules.Projects.Contracts;
 
 namespace OfficeHub.Modules.Audit.Features;
 
@@ -24,7 +25,7 @@ public sealed record AiSessionUsageModelDto(string Model, long? InputTokens, lon
 public sealed record AiSessionUsageDto(Guid Id, Guid UserId, string? UserName, string? FullName, string SourceId, string Kind, Guid? TaskId,
     Guid? ProjectId, string? TaskCode, string Executor, string Status, DateTimeOffset StartedAt, DateTimeOffset FinishedAt, int DurationSeconds,
     int? Turns, decimal? CostUsd, long InputTokens, long OutputTokens, long CacheReadTokens, long CacheWriteTokens,
-    IReadOnlyList<AiSessionUsageModelDto> Models);
+    IReadOnlyList<AiSessionUsageModelDto> Models, bool CanOpenTask);
 
 internal static class AiSessionUsageEndpoints
 {
@@ -97,7 +98,7 @@ internal static class AiSessionUsageEndpoints
     }
 
     private static async Task<Results<Ok<List<AiSessionUsageDto>>, Ok<PagedResult<AiSessionUsageDto>>, ValidationProblem, ProblemHttpResult>> SessionsAsync(string? from, string? to, string? userId, string? kind, string? status, int? page, int? pageSize, ClaimsPrincipal user,
-        AuditDbContext db, IAccountService accounts, IOptions<OfficeSettings> office, TimeProvider clock, CancellationToken ct)
+        AuditDbContext db, IAccountService accounts, IProjectDirectory projects, IOptions<OfficeSettings> office, TimeProvider clock, CancellationToken ct)
     {
         var (q, error) = Build(user, from, to, null, userId, kind, status, db, office, clock);
         if (q is null) return error!.Invalid is { } v ? v : error.Denied!;
@@ -106,14 +107,19 @@ internal static class AiSessionUsageEndpoints
         {
             var paged = await ordered.ToPagedAsync(p, pageSize, ct);
             var names = await accounts.GetManyAsync(paged.Items.Select(s => s.UserId).Distinct().ToList(), ct);
-            return TypedResults.Ok(paged.Map(s => ToDto(s, names)));
+            var seen = await VisibleAsync(paged.Items, user, projects, ct);
+            return TypedResults.Ok(paged.Map(s => ToDto(s, names, seen)));
         }
         var list = await ordered.Take(200).ToListAsync(ct);
         var all = await accounts.GetManyAsync(list.Select(s => s.UserId).Distinct().ToList(), ct);
-        return TypedResults.Ok(list.Select(s => ToDto(s, all)).ToList());
+        var visible = await VisibleAsync(list, user, projects, ct);
+        return TypedResults.Ok(list.Select(s => ToDto(s, all, visible)).ToList());
     }
 
-    internal static AiSessionUsageDto ToDto(AiSessionUsage s, IReadOnlyDictionary<Guid, AccountInfo> names)
+    private static Task<IReadOnlySet<Guid>> VisibleAsync(IEnumerable<AiSessionUsage> sessions, ClaimsPrincipal user, IProjectDirectory projects, CancellationToken ct) =>
+        projects.VisibleToAsync(user, sessions.Select(s => s.ProjectId).OfType<Guid>().Distinct().ToList(), ct);
+
+    internal static AiSessionUsageDto ToDto(AiSessionUsage s, IReadOnlyDictionary<Guid, AccountInfo> names, IReadOnlySet<Guid>? visible = null)
     {
         names.TryGetValue(s.UserId, out var a);
         var models = s.Models.OrderBy(m => m.Model, StringComparer.Ordinal)
@@ -121,6 +127,7 @@ internal static class AiSessionUsageEndpoints
         return new AiSessionUsageDto(s.Id, s.UserId, a?.UserName, a?.FullName, s.SourceId, s.Kind, s.TaskId, s.ProjectId, s.TaskCode, s.Executor,
             s.Status, s.StartedAt, s.FinishedAt, (int)Math.Max(0, (s.FinishedAt - s.StartedAt).TotalSeconds), s.Turns, s.CostUsd,
             models.Sum(m => m.InputTokens ?? 0), models.Sum(m => m.OutputTokens ?? 0), models.Sum(m => m.CacheReadTokens ?? 0),
-            models.Sum(m => m.CacheWriteTokens ?? 0), models);
+            models.Sum(m => m.CacheWriteTokens ?? 0), models,
+            s.ProjectId is { } pid && visible?.Contains(pid) == true);
     }
 }

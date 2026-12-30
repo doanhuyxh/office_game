@@ -130,13 +130,21 @@ internal sealed class ProjectAccess(ProjectsDbContext db, IEmployeeDirectory dir
         _employees ?? (ids.Count == 0 ? new Dictionary<Guid, EmployeeRef>() : await dir.GetManyAsync(ids, ct));
 }
 
-internal sealed class ProjectDirectory(ProjectsDbContext db, ProjectClock clock) : IProjectDirectory
+internal sealed class ProjectDirectory(ProjectsDbContext db, ProjectClock clock, ProjectAccess access) : IProjectDirectory
 {
     private static ProjectRef Ref(Project p) => new(p.Id, p.Code, p.Name, p.Status == ProjectStatus.Active,
         p.Departments.Select(d => d.DepartmentId).ToList(), p.Departments.FirstOrDefault(d => d.IsLead)?.DepartmentId);
 
     public async Task<IReadOnlyDictionary<Guid, ProjectMemberRole>> RolesOfAsync(Guid employeeId, CancellationToken ct = default) =>
         await db.Members.AsNoTracking().Where(m => m.EmployeeId == employeeId).ToDictionaryAsync(m => m.ProjectId, m => m.Role, ct);
+
+    public async Task<IReadOnlySet<Guid>> VisibleToAsync(ClaimsPrincipal user, IReadOnlyCollection<Guid> projectIds, CancellationToken ct = default)
+    {
+        if (projectIds.Count == 0) return new HashSet<Guid>();
+        var viewer = await access.ViewerAsync(user, ct);
+        var existing = await db.Projects.AsNoTracking().Where(p => projectIds.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct);
+        return existing.Where(viewer.CanSee).ToHashSet();
+    }
 
     public async Task<IReadOnlyList<ProjectRef>> ListAsync(CancellationToken ct = default) =>
         (await db.Projects.AsNoTracking().Include(p => p.Departments).OrderBy(p => p.Status).ThenBy(p => p.Name).ToListAsync(ct)).Select(Ref).ToList();

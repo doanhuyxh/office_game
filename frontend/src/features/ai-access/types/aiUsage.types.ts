@@ -76,4 +76,5 @@ export interface IAiSession {
   cacheReadTokens: number;
   cacheWriteTokens: number;
   models: IAiSessionModel[];
+  canOpenTask: boolean;
 }

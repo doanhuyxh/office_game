@@ -117,7 +117,8 @@ const push = async (token: string | null, body: unknown, raw?: string) => {
   return { status: r.status, body: await r.json().catch(() => null) as any };
 };
 const OPUS = 'claude-opus-5-5', HAIKU = 'claude-haiku-5-5', SONNET = 'claude-sonnet-5-5';
-const PID = crypto.randomUUID(), TID = crypto.randomUUID();
+const PID = (await json(admin, 'POST', '/api/projects', { code: `FL${stamp}`, name: `Mức dùng AI ${stamp}`, kind: 'Internal', startOn: today, memberIds: [B.e.id], sequential: false })).body as string;
+const TID = (await json(admin, 'POST', `/api/projects/${PID}/tasks`, { title: 'Việc có phiên AI' })).body as string;
 const [y, mo, d] = today.split('-').map(Number);
 const iso = (t: Date) => t.toISOString();
 const before = (t: Date, sec: number) => new Date(t.getTime() - sec * 1000);

@@ -1,8 +1,10 @@
 import { Link } from '@tanstack/react-router';
+import { Lock } from 'lucide-react';
 import { ColumnsMenu, useColumns, type ColumnDef } from '@/components/common/columns';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/common/table';
 import { TablePagination, usePageState } from '@/components/common/pagination';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/common/tooltip';
 import { Spinner } from '@/components/feedback/Spinner';
 import { formatDateTime } from '@/utils/date';
 import { formatNumber } from '@/utils/number';
@@ -22,6 +24,22 @@ const COLUMNS: ColumnDef[] = [
   { id: 'duration', label: 'Thời lượng' },
   { id: 'status', label: 'Trạng thái' },
 ];
+
+const LOCKED_HINT = 'Bạn không có quyền xem dự án này';
+
+function LockedTaskCode({ code }: { code: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button type="button" className="inline-flex cursor-default items-center gap-1 font-mono text-xs text-muted-foreground"
+          aria-label={`${code} — ${LOCKED_HINT}`} data-testid="ai-usage-task-locked">
+          {code}<Lock className="size-3" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{LOCKED_HINT}</TooltipContent>
+    </Tooltip>
+  );
+}
 
 export function AiUsageSessions({ filter, showUser }: { filter: Partial<IAiUsageFilter>; showUser: boolean }) {
   const pg = usePageState('ai-usage-sessions', JSON.stringify(filter));
@@ -66,10 +84,11 @@ export function AiUsageSessions({ filter, showUser }: { filter: Partial<IAiUsage
                 {v('kind') && <TableCell>{KIND_LABEL[s.kind] ?? s.kind}</TableCell>}
                 {v('task') && (
                   <TableCell className="whitespace-nowrap">
-                    {s.taskCode && s.projectId && s.taskId ? (
-                      <Link to="/projects/$projectId" params={{ projectId: s.projectId }} search={{ task: s.taskId }}
-                        className="font-mono text-xs text-primary hover:underline">{s.taskCode}</Link>
-                    ) : <span className="font-mono text-xs">{s.taskCode ?? '—'}</span>}
+                    {!s.taskCode || !s.projectId || !s.taskId ? <span className="font-mono text-xs">{s.taskCode ?? '—'}</span>
+                      : s.canOpenTask ? (
+                        <Link to="/projects/$projectId" params={{ projectId: s.projectId }} search={{ task: s.taskId }}
+                          className="font-mono text-xs text-primary hover:underline">{s.taskCode}</Link>
+                      ) : <LockedTaskCode code={s.taskCode} />}
                   </TableCell>
                 )}
                 {v('model') && <TableCell className="text-xs">{s.models.map((m) => m.model).join(', ')}</TableCell>}
