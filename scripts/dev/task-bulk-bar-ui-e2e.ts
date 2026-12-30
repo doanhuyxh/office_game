@@ -82,7 +82,7 @@ const cols = (await json(c, 'GET', `/api/projects/${P}`)).columns;
 for (const [i, t] of ['Soạn hợp đồng', 'Kiểm thử đăng nhập', 'Cập nhật tài liệu', 'Thiết kế màn hình', 'Sửa lỗi báo cáo', 'Họp khách hàng'].entries())
   await json(c, 'POST', `/api/projects/${P}/tasks`, { title: t, columnId: cols[i % 3].id });
 
-const br = await launch(Number(process.env.CDP_PORT ?? 9349), join(WORK, 'chrome'), 1280, 800);
+const br = await launch(Number(process.env.CDP_PORT ?? 0), join(WORK, 'chrome'), 1280, 800);
 const { evalJs, send, sleep } = br;
 const q = (id: string) => `document.querySelector('[data-testid="${id}"]')`;
 const click = async (id: string, i = 0) => { await evalJs(`document.querySelectorAll('[data-testid="${id}"]')[${i}].click()`); await sleep(400); };

@@ -104,7 +104,7 @@ await json(admin, 'PUT', `/api/projects/${pid}`, { ...pr, status: 'Closed' });
 const dl = join(HERE, 'dl');
 const files = () => existsSync(dl) ? readdirSync(dl).filter((f) => !f.endsWith('.crdownload') && f !== 'downloads.htm').sort() : [];
 const reset = () => { mkdirSync(dl, { recursive: true }); for (const f of readdirSync(dl)) if (f !== 'downloads.htm') rmSync(join(dl, f), { force: true }); };
-const b = await launch(9345, mkdtempSync(join(tmpdir(), 'oh-ui345-')), 1440, 900, ['--disable-features=IsolateOrigins,site-per-process', '--disable-site-isolation-trials', '--disable-component-update', '--disable-background-networking']);
+const b = await launch(Number(process.env.CDP_PORT ?? 0), mkdtempSync(join(tmpdir(), 'oh-ui345-')), 1440, 900, ['--disable-features=IsolateOrigins,site-per-process', '--disable-site-isolation-trials', '--disable-component-update', '--disable-background-networking']);
 const CORS = [{ name: 'Access-Control-Allow-Origin', value: '*' }];
 const requested: string[] = [];
 let listGate: Promise<void> | null = null;

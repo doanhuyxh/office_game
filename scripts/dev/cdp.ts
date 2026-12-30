@@ -1,18 +1,36 @@
 // Chrome headless qua DevTools Protocol (không cần Playwright, chỉ cần Google Chrome trên macOS). Mỗi phiên một profile riêng → cookie riêng.
+import { readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+
 /** Gốc FE (đổi khi chạy Vite ở cổng khác): BASE_URL=http://localhost:5174 */
 export const BASE = process.env.BASE_URL ?? 'http://localhost:5173';
 /** Đường dẫn Chrome: `CHROME_PATH` (Windows / Linux), mặc định Chrome trên macOS; Windows có Chrome ở chỗ cài chuẩn thì tự dùng. */
 const CHROME = process.env.CHROME_PATH
   ?? (process.platform === 'win32' ? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' : '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
 
+/** `port` = 0: Chrome tự chọn cổng trống (không đụng Chrome còn sót / lượt chạy song song). */
 export async function launch(port: number, profile: string, width = 1440, height = 900, extraArgs: string[] = []) {
+  const portFile = join(profile, 'DevToolsActivePort');
+  if (port === 0) rmSync(portFile, { force: true });
   const chrome = Bun.spawn([CHROME, '--headless=new', `--remote-debugging-port=${port}`,
     `--user-data-dir=${profile}`, `--window-size=${width},${height}`, '--hide-scrollbars', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', ...extraArgs, 'about:blank'],
     { stdout: 'ignore', stderr: 'ignore' });
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  let targets: any[] = [];
-  for (let i = 0; i < 50; i++) { try { targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (targets.length) break; } catch {} await sleep(200); }
-  const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
+  let page: any, seen = 'không kết nối được';
+  for (let i = 0; i < 100 && !page; i++) {
+    try {
+      const at = port || Number(readFileSync(portFile, 'utf8').split('\n')[0]);
+      const targets: any[] = await (await fetch(`http://127.0.0.1:${at}/json`)).json();
+      seen = targets.map((t) => t.type).join(', ') || 'không có target';
+      page = targets.find((t) => t.type === 'page');
+    } catch {}
+    if (!page) await sleep(200);
+  }
+  if (!page) {
+    chrome.kill();
+    throw new Error(`Chrome không mở được trang để điều khiển (cổng ${port || 'tự chọn'}, target: ${seen})`);
+  }
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((r) => (ws.onopen = r));
   let id = 0; const pending = new Map<number, (v: any) => void>(); const errors: string[] = [];
   /** Nghe sự kiện CDP (vd `Fetch.requestPaused`) — thêm cho TEST-148 (ảnh trả chậm). */

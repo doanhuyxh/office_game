@@ -71,7 +71,7 @@ for (let i = 1; i <= 24; i++) {
   await json(c, 'POST', '/api/documents/assets', { ticketId: t.ticketId, spaceKind: 'Department', spaceId: depId });
 }
 
-const br = await launch(Number(process.env.CDP_PORT ?? 9350), join(WORK, 'chrome'), 1280, 800);
+const br = await launch(Number(process.env.CDP_PORT ?? 0), join(WORK, 'chrome'), 1280, 800);
 const { evalJs, send, sleep } = br;
 await send('Network.enable');
 await send('Network.setCookie', { name: 'officehub.auth', value: c.slice(c.indexOf('=') + 1), url: BASE, httpOnly: true });
