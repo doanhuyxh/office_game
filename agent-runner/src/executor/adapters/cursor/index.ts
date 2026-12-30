@@ -85,6 +85,7 @@ export const cursorAdapter: Adapter = {
   },
   activity: cursorActivity,
   events: cursorEvents,
+  isFinal: (line) => jsonLine(line)?.type === 'result',
   parseLine(line, r: ExecResult) {
     const m = jsonLine(line);
     if (!m) return;

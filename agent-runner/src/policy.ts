@@ -22,6 +22,9 @@ export const FOLLOW_COMMIT_WAIT_SEC = 180;
 export const FOLLOW_COMMIT_COMMENTS = 5;
 export const FOLLOW_COMMIT_MAX_REFS = 10;
 
+export const EXIT_DRAIN_SEC = 10;
+export const RESULT_LINGER_SEC = 120;
+
 export const CLEANUP_INTERVAL_MIN = 360;
 
 export const CLEANUP_MAX_TASK_CHECKS = 50;

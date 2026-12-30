@@ -70,6 +70,7 @@ export interface Adapter {
   cwdPaths?(home: string, cwd: string): string[];
   command(ctx: ExecContext): Command;
   parseLine(line: string, r: ExecResult): void;
+  isFinal?(line: string): boolean;
   activity?(line: string, cwd: string): string[];
   events?(cwd: string): (line: string) => ActivityEvent[];
   probe?(exec: ExecutorConfig): Command;

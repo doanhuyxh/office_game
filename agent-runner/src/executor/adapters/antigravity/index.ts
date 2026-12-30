@@ -79,6 +79,7 @@ export const antigravityAdapter: Adapter = {
   },
   activity: antigravityActivity,
   events: antigravityEvents,
+  isFinal: (line) => jsonLine(line)?.event === 'result',
   parseLine(line, r: ExecResult) {
     const m = jsonLine(line);
     if (!m) return;

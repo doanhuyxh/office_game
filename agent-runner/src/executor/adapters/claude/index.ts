@@ -2,7 +2,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { mainModel, readModelUsage } from '../../model';
 import type { Adapter, ExecContext, ProbeResult } from '../../types';
-import { sharedHomeWarning } from '../shared';
+import { jsonLine, sharedHomeWarning } from '../shared';
 import { claudeEvents } from './events';
 import { userClaudeExtras } from './home';
 
@@ -184,6 +184,7 @@ export const claudeAdapter: Adapter = {
     return m.message.content.map((b: any) => describeBlock(b, cwd)).filter((x: string | undefined): x is string => !!x);
   },
   events: claudeEvents,
+  isFinal: (line) => jsonLine(line)?.type === 'result',
   parseLine(line, r) {
     let m: any;
     try {
