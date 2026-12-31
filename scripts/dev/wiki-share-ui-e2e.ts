@@ -121,6 +121,15 @@ const theme = async (br: Br, t: 'light' | 'dark', url: string) => {
   await br.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: t }] });
   await br.go(url, 3000);
 };
+const READY = ['wiki-page', 'wiki-share-title', 'wiki-share-password', 'wiki-share-gone', 'overview-facts'].map((id) => `[data-testid="${id}"]`).join();
+for (const br of [brA, brB, brC]) {
+  const go = br.go;
+  br.go = async (url: string, wait?: number) => {
+    await go(url, wait);
+    if (!url.startsWith(BASE) || !/tab=(wiki|overview)|\/s\//.test(url)) return;
+    for (let t = 0; t < 30000 && !(await br.evalJs(`!!document.querySelector('${READY}')`)); t += 250) await br.sleep(250);
+  };
+}
 const errorsOf = (br: Br) => br.errors.filter((e) => !/negotiation|hub\/|SignalR|WebSocket|status of 4/i.test(e ?? ''));
 const waitFor = async (br: Br, expr: string, ms = 8000) => { for (let t = 0; t < ms; t += 250) { if (await br.evalJs(`!!(${expr})`)) return true; await br.sleep(250); } return false; };
 const mobile = (br: Br) => br.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
