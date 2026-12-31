@@ -287,6 +287,12 @@ public class WikiShareRulesTests
     [InlineData("- mục\n\n    ```html\n\n    {0}\n    ```")]
     [InlineData("1. ```html\n   {0}\n   ```")]
     [InlineData("- a\n  - > ```\n    > {0}\n    > ```")]
+    [InlineData("-\t```html\n\t{0}\n\t```")]
+    [InlineData("1.\t```html\n\t{0}\n\t```")]
+    [InlineData("- a\n\n\t-\t~~~html\n\t\t{0}\n\t\t~~~")]
+    [InlineData(">\t```\n>\t{0}\n>\t```")]
+    [InlineData("- \t```html\n    {0}\n    ```")]
+    [InlineData("  -\t```html\n\t{0}\n\t```")]
     public void RewriteLinks_keeps_fenced_code_in_quote_and_list(string block)
     {
         var link = $"[A](/projects/p?tab=wiki&page={A})";

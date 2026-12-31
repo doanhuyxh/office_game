@@ -145,7 +145,7 @@ public static class WikiShareRules
         {
             var newline = content.IndexOf('\n', start);
             var end = newline < 0 ? content.Length : newline + 1;
-            var rest = content[start..end].TrimEnd('\r', '\n').Replace("\t", "    ");
+            var rest = ExpandTabs(content[start..end].TrimEnd('\r', '\n'));
             var matched = MatchContainers(containers, ref rest);
             if (open is not null && matched < containers.Count)
             {
@@ -176,6 +176,18 @@ public static class WikiShareRules
         }
         var tail = content[copied..];
         return result.Append(open is null ? RewriteText(tail, shared, publicHref) : tail).ToString();
+    }
+
+    private static string ExpandTabs(string line)
+    {
+        if (!line.Contains('\t')) return line;
+        var expanded = new StringBuilder(line.Length + 8);
+        foreach (var c in line)
+        {
+            if (c == '\t') expanded.Append(' ', 4 - expanded.Length % 4);
+            else expanded.Append(c);
+        }
+        return expanded.ToString();
     }
 
     private static int MatchContainers(List<int> containers, ref string rest)
