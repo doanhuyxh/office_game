@@ -131,6 +131,14 @@ const d7 = await A.c.put(P, { display: null });
 ok('display null khi theme đã null → xoá hết', d7.status === 200 && d7.body?.display === null && d7.body?.theme === null, d7);
 await A.c.put(P, { theme: { mode: 'dark', palette: 'rose', custom: null } });
 
+// ---------- Bảng màu "Thạch anh tím" (TEST-353) ----------
+const am = await A.c.put(P, { theme: { mode: 'light', palette: 'amethyst', custom: null } });
+ok('lưu "amethyst" → 200', am.status === 200 && am.body?.theme?.palette === 'amethyst', am);
+A.c = new Client();
+await A.c.login(A.user, PW);
+const am2 = await A.c.get(P);
+ok('đăng nhập lại vẫn giữ "amethyst"', am2.body?.theme?.palette === 'amethyst', am2);
+
 // ---------- Xoá + quyền ----------
 const del = await A.c.put(P, { theme: null });
 ok('theme null → xoá (200, theme null)', del.status === 200 && del.body?.theme === null && (await A.c.get(P)).body?.theme === null, del);
