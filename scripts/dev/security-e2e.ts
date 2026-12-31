@@ -335,7 +335,12 @@ const html = await up(S.cookie, `trang-${stamp}.html`, '<script>alert(1)</script
 ok('HTML: server bỏ Content-Type trình duyệt gửi (image/png) → text/plain; PUT vào key tạm uploads/', html.t.body?.contentType === 'text/plain'
   && String(html.t.body?.url).includes('/uploads/documents/') && html.put?.ok === true, html.t.body);
 const hReg = await reg(S.cookie, html.t.body.ticketId);
-const hFile = await json(S.cookie, 'GET', `/api/documents/assets/${hReg.body?.asset?.id ?? hReg.body?.id}/file`);
+const hPath = `/api/documents/assets/${hReg.body?.asset?.id ?? hReg.body?.id}`;
+const hView = await json(S.cookie, 'GET', `${hPath}/file`);
+const hPage = await fetch(API + hView.body?.url, { headers: { cookie: S.cookie } });
+ok('xem HTML: qua Api kèm CSP sandbox (origin rỗng)', hPage.status === 200 && (hPage.headers.get('content-security-policy') ?? '').startsWith('sandbox')
+  && !(hPage.headers.get('content-security-policy') ?? '').includes('allow-same-origin'), [hView.body, hPage.headers.get('content-security-policy')]);
+const hFile = await json(S.cookie, 'GET', `${hPath}/file?download=true`);
 const hGet = await fetch(hFile.body?.url);
 ok('tải HTML: Content-Type text/plain (không dựng trang)', hGet.status === 200 && (hGet.headers.get('content-type') ?? '').startsWith('text/plain'), [hReg.status, hFile.body, hGet.headers.get('content-type')]);
 const svg = await up(S.cookie, `logo-${stamp}.svg`, '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');

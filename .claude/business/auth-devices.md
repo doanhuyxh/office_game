@@ -13,6 +13,7 @@
 ## Giới hạn và thời hạn
 
 - `session.maxDevices` 1–20, mặc định 5 (Cấu hình → Bảo mật → Phiên đăng nhập). Đăng nhập vượt → thu hồi phiên **lâu không hoạt động nhất** (`DeviceLimit`), không chặn đăng nhập. Hạ giới hạn chỉ áp ở lần đăng nhập kế tiếp.
+- Ghi phiên mới + cắt phiên vượt giới hạn chạy trong một transaction, khoá `pg_advisory_xact_lock` theo user: hai đăng nhập cùng lúc xếp hàng, không thu hồi chéo phiên của nhau. Commit xong mới xoá cache phiên lần nữa.
 - "Hoạt động gần nhất" ghi tối đa 1 lần / 5 phút / phiên. Request không có `User-Agent` (Realtime hỏi Api) không ghi đè IP / thiết bị.
 - Hết hạn theo `idleHours` (cộng 5 phút trễ ghi) / `maxDays` → `Expired`. Cookie quá hạn (có thể là bản sao cũ) không tự kết thúc phiên còn đang dùng.
 - `SessionCleaner` chạy mỗi giờ: đánh dấu phiên quá hạn, **xoá dòng đã kết thúc quá 90 ngày** (dài hơn `idleHours` tối đa 30 ngày).

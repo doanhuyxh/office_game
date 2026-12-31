@@ -231,6 +231,17 @@ ok('maxDevices 21 → 400', bad.status === 400, bad);
 const set = await call(admin, 'PUT', '/api/system/settings/session', { values: { idleHours: 168, maxDays: 0, maxDevices: 1 } });
 const [m1, m2] = await two(PW);
 ok('maxDevices = 1 → đăng nhập mới đá phiên cũ', set.status < 300 && !(await alive(m1)) && (await alive(m2)), set);
+const rounds: string[] = [];
+for (let i = 0; i < 3; i++) {
+  const hold = sql('BEGIN; LOCK TABLE identity.user_sessions IN SHARE MODE; SELECT pg_sleep(5); COMMIT;');
+  await sleep(1000);
+  const pair = await Promise.all([login(B.user, PW), login(B.user, PW, UA.phone)]);
+  await hold;
+  const living = (await Promise.all(pair.map(alive))).filter(Boolean).length;
+  const open = await sql(`SELECT count(*) FROM identity.user_sessions WHERE "RevokedAt" IS NULL AND "UserId" = (SELECT "Id" FROM identity.users WHERE "UserName" = '${B.user}')`);
+  rounds.push(`${living}/${open}`);
+}
+ok('maxDevices = 1, hai đăng nhập ghi phiên cùng lúc → còn đúng 1 phiên (3 lượt)', rounds.every((r) => r === '1/1'), rounds);
 await call(admin, 'PUT', '/api/system/settings/session', { values: { idleHours: 168, maxDays: 0, maxDevices: 5 } });
 
 await allDead('khoá tài khoản', async () => (await call(admin, 'POST', `/api/org/employees/${A.id}/resign`,

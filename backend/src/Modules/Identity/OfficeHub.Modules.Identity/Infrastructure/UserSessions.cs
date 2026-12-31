@@ -23,24 +23,26 @@ public static class SessionPrincipal
     public static Guid? GetSessionId(this ClaimsPrincipal user) => Guid.TryParse(user.FindFirstValue(ClaimNames.SessionId), out var id) ? id : null;
 }
 
-public sealed class UserSessions(OfficeIdentityDbContext db, RuntimeConfig runtime, TimeProvider clock, IChangeAuditSink audit)
+public sealed class UserSessions(OfficeIdentityDbContext db, RuntimeConfig runtime, TimeProvider clock, IChangeAuditSink audit,
+    AuthCacheInvalidator cache)
 {
     public async Task StartAsync(Guid id, Guid userId, string? userName, DateTimeOffset signedInAt, SessionClient client, CancellationToken ct = default)
     {
-        var row = new UserSession { Id = id, UserId = userId, SignedInAt = signedInAt, LastSeenAt = clock.GetUtcNow() };
-        Describe(row, client);
-        db.UserSessions.Add(row);
-        try
+        List<UserSession> expired, over;
+        await using (var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null)
         {
+            if (tx is not null)
+                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({"identity:sessions:" + userId}))", ct);
+            if (await db.UserSessions.AnyAsync(x => x.Id == id, ct)) return;
+            var row = new UserSession { Id = id, UserId = userId, SignedInAt = signedInAt, LastSeenAt = clock.GetUtcNow() };
+            Describe(row, client);
+            db.UserSessions.Add(row);
             await db.SaveChangesAsync(ct);
+            (expired, over) = await TrimAsync(userId, id, ct);
+            if (tx is not null) await tx.CommitAsync(ct);
         }
-        catch (Exception ex) when (ex is DbUpdateException or ArgumentException)
-        {
-            db.Entry(row).State = EntityState.Detached;
-            if (!await db.UserSessions.AnyAsync(x => x.Id == id, ct)) throw;
-            return;
-        }
-        await TrimAsync(userId, userName, id, ct);
+        await cache.InvalidateAsync([.. expired.Concat(over).Select(x => AuthCacheTags.Session(x.Id))], ct);
+        foreach (var ended in over) Audit(ended, ("web", userId, userName), id);
     }
 
     public async Task<List<UserSession>> ActiveAsync(Guid userId, CancellationToken ct = default)
@@ -103,7 +105,7 @@ public sealed class UserSessions(OfficeIdentityDbContext db, RuntimeConfig runti
         await db.SaveChangesAsync(ct);
     }
 
-    private async Task TrimAsync(Guid userId, string? userName, Guid keep, CancellationToken ct)
+    private async Task<(List<UserSession> Expired, List<UserSession> Over)> TrimAsync(Guid userId, Guid keep, CancellationToken ct)
     {
         var rows = await db.UserSessions.Where(x => x.UserId == userId && x.RevokedAt == null).ToListAsync(ct);
         var now = clock.GetUtcNow();
@@ -111,9 +113,8 @@ public sealed class UserSessions(OfficeIdentityDbContext db, RuntimeConfig runti
         foreach (var row in expired) End(row, SessionEndReason.Expired);
         var over = SessionRules.OverLimit(rows.Except(expired), keep, runtime.Session.MaxDevices);
         foreach (var row in over) End(row, SessionEndReason.DeviceLimit);
-        if (expired.Count + over.Count == 0) return;
         await db.SaveChangesAsync(ct);
-        foreach (var row in over) Audit(row, ("web", userId, userName), keep);
+        return (expired, over);
     }
 
     private void End(UserSession row, SessionEndReason reason)
