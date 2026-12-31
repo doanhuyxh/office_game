@@ -25,7 +25,7 @@ Code: `src/executor/limit.ts` (nhận diện), `src/core/limit.ts` (tạm nghỉ
 5. Commit đã có trước khi hết hạn mức vẫn được push / tạo PR như phiên lỗi thường; lần chạy lại làm tiếp trên nhánh đó.
 6. Văn phòng 3D: `error` = `Hết hạn mức AI` (giữ tới job kế).
 
-Mọi phiên lỗi (không riêng hết hạn mức) giờ có dòng `- Lỗi CLI: …` trong bình luận (dòng đầu `summary`, ≤ 300 ký tự, đã che bí mật).
+Phiên mà CLI báo lỗi (`isError`, không riêng hết hạn mức) giờ có dòng `- Lỗi CLI: …` trong bình luận (dòng đầu `summary`, ≤ 300 ký tự, đã che bí mật); phiên chỉ thoát mã khác 0 hoặc hết giờ thì không có dòng này.
 
 ## Trong lúc tạm nghỉ
 
