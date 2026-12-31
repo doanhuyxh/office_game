@@ -27,6 +27,10 @@ public static partial class UserAgents
         return Clean(s);
     }
 
+    public static string? Browser(string? ua) => Original(ua) is { } s ? App(s) ?? s.Split(' ', 2)[0] : null;
+
+    public static string? Platform(string? ua) => Original(ua) is { } s ? Os(s) : null;
+
     public static string? Label(string? ua)
     {
         var s = Original(ua);

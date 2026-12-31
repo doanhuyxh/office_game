@@ -53,7 +53,7 @@ internal static class PasswordEndpoints
 
     private static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> ResetAsync(
         ResetPasswordRequest req, UserManager<AppUser> users, OfficeIdentityDbContext db, AuthCacheInvalidator cache, TimeProvider clock,
-        CancellationToken ct)
+        UserSessions sessions, CancellationToken ct)
     {
         var user = await users.FindByIdAsync(req.UserId.ToString());
         if (user is not { IsActive: true })
@@ -79,6 +79,7 @@ internal static class PasswordEndpoints
         await users.UpdateAsync(user);
         await users.SetLockoutEndDateAsync(user, null);
         await users.ResetAccessFailedCountAsync(user);
+        await sessions.RevokeAllAsync(user.Id, SessionEndReason.PasswordReset, ct: ct);
         await AiAccessRevoker.RevokeAllAsync(db, cache, user.Id, clock.GetUtcNow(), ct);
         return TypedResults.NoContent();
     }

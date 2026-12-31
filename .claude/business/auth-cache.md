@@ -12,7 +12,8 @@ Trước đây MỌI request đã đăng nhập đọc lại DB để xác thự
 - `Identity/Infrastructure/AuthCache.cs`:
   - `UserAuthSnapshot` theo userId (khoá `identity:user:{id}`, tag `user:{id}`): security stamp, `IsActive`, `MustChangePassword`, lockout, `TwoFactorEnabled`, vai trò, đúng các claim `AppClaimsFactory` dựng.
   - `TokenAuthSnapshot` theo SHA-256 token (khoá `identity:token:{hash}`; tag `user:{userId}`, `token:{id}`, `grant:{id}`, `identity:tokens`): hạn, `RevokedAt`, grant còn hiệu lực, `LastUsedAt`. Không lưu token rõ; hash không tồn tại không được cache (chuỗi ngẫu nhiên không làm phình RAM).
-  - TTL **60 giây** (`AuthCache.Ttl`) chỉ là lưới an toàn — hiệu lực ngay dựa vào xoá cache.
+    - `SessionAuthSnapshot` theo mã phiên (khoá `identity:session:{id}`, tag `session:{id}`): chủ phiên, đã thu hồi, hoạt động gần nhất — [auth-devices.md](auth-devices.md).
+- TTL **60 giây** (`AuthCache.Ttl`) chỉ là lưới an toàn — hiệu lực ngay dựa vào xoá cache.
 - Cookie: `CachedSecurityStampValidator` thay `ISecurityStampValidator` — vẫn so stamp ở mọi request, sai → từ chối + đăng xuất; đúng → thay principal bằng claim trong ảnh chụp + gia hạn cookie (như bản gốc).
 - Token AI: `AccessTokenHandler` đọc 2 ảnh chụp. `AccessTokens__Enabled` (IOptionsMonitor) kiểm mỗi request, không cache. `LastUsedAt` vẫn ghi tối đa 5 phút / lần (`ExecuteUpdate`) rồi bỏ khoá token khỏi cache để lần sau đọc lại.
 
@@ -20,7 +21,8 @@ Trước đây MỌI request đã đăng nhập đọc lại DB để xác thự
 
 | Thay đổi | Đi qua | Xoá |
 | --- | --- | --- |
-| Mọi `SaveChanges` của `OfficeIdentityDbContext` thêm / sửa / xoá `users` (stamp: đăng xuất, đăng nhập mới, đổi / đặt / cấp mật khẩu tạm, 2FA bật / tắt / đặt lại; khoá / mở; lockout do sai mật khẩu / xác nhận; họ tên…), `user_roles`, `user_claims` | `AuthCacheSaveChangesInterceptor` (sau khi ghi xong; lỗi giữa chừng cũng xoá) | `user:{id}` |
+| Mọi `SaveChanges` của `OfficeIdentityDbContext` thêm / sửa / xoá `users` (stamp: đổi / đặt / cấp mật khẩu tạm, 2FA bật / tắt / đặt lại; khoá / mở; lockout do sai mật khẩu / xác nhận; họ tên…), `user_roles`, `user_claims` | `AuthCacheSaveChangesInterceptor` (sau khi ghi xong; lỗi giữa chừng cũng xoá) | `user:{id}` |
+| Thu hồi / đăng xuất / ghi hoạt động một phiên (`user_sessions`, entity tracked) | như trên | `session:{id}` |
 | `roles` / `role_claims` | như trên | toàn bộ (`identity`) |
 | Thu hồi 1 token (`DELETE /auth/access-tokens/{id}`), grant OAuth (HR / người dùng thu hồi, refresh token bị dùng lại) | như trên (entity tracked) | `token:{id}` / `grant:{id}` |
 | `AiAccessRevoker.RevokeAllAsync` (`ExecuteUpdate`) | gọi `AuthCacheInvalidator.InvalidateUserAsync` | `user:{id}` (mọi token của user) |
@@ -45,4 +47,4 @@ Xoá cache chỉ trong tiến trình. Chạy **≥ 2 bản Api** thì bắt bu�
 | `/notifications/unread-count` | 6 | 1 |
 | MCP `get_task` (3 request) | 58 | 37 |
 
-Kiểm tra: `tests/OfficeHub.Modules.Identity.Tests/AuthCacheTests.cs`; e2e `scripts/dev/auth-cache-e2e.ts` (làm nóng cache → đổi trạng thái → request kế tiếp bị chặn: đăng nhập thiết bị B, thu hồi token, đổi vai trò, vai trò hr chưa bật 2FA, HR cấp mật khẩu tạm, lockout, khoá tài khoản).
+Kiểm tra: `tests/OfficeHub.Modules.Identity.Tests/AuthCacheTests.cs`; e2e `scripts/dev/auth-cache-e2e.ts` (làm nóng cache → đổi trạng thái → request kế tiếp bị chặn: đá thiết bị khác, thu hồi token, đổi vai trò, vai trò hr chưa bật 2FA, HR cấp mật khẩu tạm, lockout, khoá tài khoản).

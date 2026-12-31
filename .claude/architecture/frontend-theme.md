@@ -62,5 +62,5 @@
 - Vị trí toast (TEST-332): `utils/toast-preference.ts` (localStorage `officehub.toast-position`, đồng bộ tab) → `AppToaster` (`App.tsx`)
   truyền `position` cho `<Toaster>`. Ở `/office` vị trí `bottom-*` đổi thành `top-*` (nút chat / chấm công / giọng nói / joystick ở cạnh
   dưới). Hộp thoại "Màu giao diện": lưới 3×2 + nút "Thử".
-- Mỗi lúc 1 thiết bị ([auth-sessions.md](../business/auth-sessions.md)) → "đồng bộ" là đăng nhập máy khác thì nhận theme đã lưu; e2e
+- "Đồng bộ" là đăng nhập máy khác thì nhận theme đã lưu (máy đang mở không tự đổi cho tới khi tải lại); e2e
   `scripts/dev/preferences-e2e.ts` ([e2e/hr-system-2.md](e2e/hr-system-2.md)).

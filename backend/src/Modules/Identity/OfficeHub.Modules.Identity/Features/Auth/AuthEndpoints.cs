@@ -38,8 +38,9 @@ internal static class AuthEndpoints
 
     private static async Task<Results<Ok<MeResponse>, ProblemHttpResult>> LoginAsync(
         LoginRequest req, HttpContext ctx, UserManager<AppUser> users, SignInManager<AppUser> signIn, OfficeIdentityDbContext db,
-        TimeProvider clock, LoginThrottle throttle, RuntimeConfig runtime, CancellationToken ct)
+        TimeProvider clock, LoginThrottle throttle, RuntimeConfig runtime, UserSessions sessions, CancellationToken ct)
     {
+        var previous = ctx.User.GetSessionId();
         var login = (req.Login ?? "").Trim();
         var user = login.Length == 0 ? null : await users.FindByNameAsync(login) ?? await users.FindByEmailAsync(login);
         var account = user?.Id.ToString() ?? "?" + login.ToLowerInvariant();
@@ -67,17 +68,17 @@ internal static class AuthEndpoints
         }
         await throttle.SucceedAsync(account, ip, ct);
 
-        await users.UpdateSecurityStampAsync(user);
-        await signIn.SignInAsync(user, req.RememberMe);
+        var now = clock.GetUtcNow();
+        await SessionSignIn.SignInAsync(ctx, signIn, sessions, user, req.RememberMe, now, previous);
 
-        user.LastLoginAt = clock.GetUtcNow();
+        user.LastLoginAt = now;
         await users.UpdateAsync(user);
         return TypedResults.Ok(await ToMe(user, users, db, runtime));
     }
 
-    private static async Task<NoContent> LogoutAsync(HttpContext ctx, UserManager<AppUser> users, SignInManager<AppUser> signIn)
+    private static async Task<NoContent> LogoutAsync(HttpContext ctx, SignInManager<AppUser> signIn, UserSessions sessions, CancellationToken ct)
     {
-        if (!ctx.User.IsAccessToken() && await users.GetUserAsync(ctx.User) is { } user) await users.UpdateSecurityStampAsync(user);
+        if (!ctx.User.IsAccessToken() && ctx.User.GetSessionId() is { } current) await sessions.EndAsync(current, SessionEndReason.Logout, ct);
         await signIn.SignOutAsync();
         return TypedResults.NoContent();
     }
@@ -91,7 +92,7 @@ internal static class AuthEndpoints
 
     private static async Task<Results<NoContent, ValidationProblem, UnauthorizedHttpResult>> ChangePasswordAsync(
         ChangePasswordRequest req, HttpContext ctx, UserManager<AppUser> users, SignInManager<AppUser> signIn, OfficeIdentityDbContext db,
-        AuthCacheInvalidator cache, RuntimeConfig runtime, TimeProvider clock, CancellationToken ct)
+        AuthCacheInvalidator cache, RuntimeConfig runtime, TimeProvider clock, UserSessions sessions, CancellationToken ct)
     {
         var user = await users.GetUserAsync(ctx.User);
         if (user is null) return TypedResults.Unauthorized();
@@ -110,6 +111,7 @@ internal static class AuthEndpoints
         user.MustChangePassword = false;
         await users.UpdateAsync(user);
         await AiAccessRevoker.RevokeAllAsync(db, cache, user.Id, clock.GetUtcNow(), ct);
+        await sessions.RevokeAllAsync(user.Id, SessionEndReason.PasswordChanged, ctx.User.GetSessionId(), ct);
         await signIn.RefreshSignInAsync(user);
         return TypedResults.NoContent();
     }

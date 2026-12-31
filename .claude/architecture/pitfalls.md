@@ -7,7 +7,9 @@
 
 - SMTP dev là Gmail thật → email tới địa chỉ thật sẽ gửi thật; tên miền dành riêng bị bỏ qua (`EmailPolicy`).
 - S3: bucket riêng `officehubdoanhuyxh` + IAM user `OfficeHub` (chỉ quyền trên `officehub/*`), không public. File upload trước khi đổi vẫn ở bucket cũ `finsplit/officehub/` (chưa chuyển).
-- Đăng nhập trả **2 `Set-Cookie: officehub.auth`** (cookie stamp cũ rồi cookie stamp mới — xem "Mỗi lúc chỉ 1 thiết bị" ở [business/auth.md](../business/auth.md)). Script e2e tự đọc cookie phải lấy **cái cuối** (`.filter(...).at(-1)`, mẫu `finance-e2e.ts`) hoặc gộp theo tên giữ cái sau — đã sửa toàn bộ `scripts/dev/*.ts` ngày 2026-11-08; script mới đừng dùng `.find(...)` / `headers.get('set-cookie')`.
+- Đăng nhập trả **2 `Set-Cookie: officehub.auth`** (cookie trung gian của `PasswordSignInAsync`, không có phiên → 401, rồi cookie thật — [business/auth-devices.md](../business/auth-devices.md)). Script e2e tự đọc cookie phải lấy **cái cuối** (`.filter(...).at(-1)`, mẫu `finance-e2e.ts`) hoặc gộp theo tên giữ cái sau; đừng dùng `.find(...)` / `headers.get('set-cookie')`.
+- Client tự viết phải giữ cookie **mới nhất**: sau đổi mật khẩu / bật 2FA, cookie cũ mang stamp cũ → 401 (kể cả khi gọi logout).
+- `SignInManager.PasswordSignInAsync` / `TwoFactor…SignInAsync` thay `HttpContext.User` ngay trong request → đọc claim của phiên cũ **trước** khi gọi.
 - `/api/auth/login` giới hạn **30 lần / phút / IP** (`RateLimits.Auth`) → chạy hai script e2e nối nhau (mỗi script tạo + đăng nhập nhiều tài khoản) dễ bị **429** → cookie rỗng → hàng loạt 401 trông như lỗi đăng nhập. Đợi ≥ 60 s giữa các script.
 - Đăng nhập sai **5 lần / 15 phút** cùng tài khoản + IP → bị chặn (401 như sai mật khẩu, kể cả khi nhập đúng) — `LoginThrottle` lưu bảng `identity.attempt_counters` (TEST-27): khởi động lại Api **không** hết chặn; gỡ trên DB tạm bằng `DELETE FROM identity.attempt_counters`. Script e2e thử mật khẩu sai nhiều lần nên dùng tài khoản riêng.
 - `dotnet run` dùng `launchSettings.json` (cổng 5080) và **bỏ qua `ASPNETCORE_URLS`** → chạy Api e2e ở cổng khác cần `--no-launch-profile`.

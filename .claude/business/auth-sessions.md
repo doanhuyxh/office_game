@@ -4,20 +4,21 @@
 
 ## Khi nào phiên / token bị huỷ
 
-| Sự kiện | Cookie web (đổi security stamp) | Token AI + ứng dụng OAuth (`AiAccessRevoker.RevokeAllAsync`) |
+| Sự kiện | Phiên web (đổi security stamp + đóng dòng phiên) | Token AI + ứng dụng OAuth (`AiAccessRevoker.RevokeAllAsync`) |
 | --- | --- | --- |
-| Đăng xuất (`POST /auth/logout`) | ✔ đổi stamp **trước** `SignOutAsync` → bản sao cookie cũng chết | ✘ (đăng xuất web không ngắt AI) |
-| Đăng nhập (mỗi lúc 1 thiết bị) | ✔ | ✘ |
-| Tự đổi mật khẩu (`/auth/change-password`) | ✔ (`ChangePasswordAsync`) rồi cấp lại cookie cho chính thiết bị | ✔ |
+| Đăng xuất (`POST /auth/logout`) | chỉ phiên hiện tại (không đổi stamp) → bản sao cookie cũng chết | ✘ (đăng xuất web không ngắt AI) |
+| Đăng xuất thiết bị khác ([auth-devices.md](auth-devices.md)) | phiên được chọn | ✘ |
+| Tự đổi mật khẩu (`/auth/change-password`) | ✔ mọi phiên khác, giữ phiên hiện tại | ✔ |
 | Đặt mật khẩu qua link (quên / mời) | ✔ (`ResetPasswordAsync`) | ✔ |
 | HR cấp mật khẩu tạm | ✔ | ✔ + **chuông + email** "Mật khẩu đã được đặt lại" cho chính chủ (không gửi khi tự đặt cho mình) |
 | HR đặt lại 2FA | ✔ | ✔ (chuông + email đã có từ trước) |
+| Tự bật / tắt / tạo khoá 2FA | ✔ mọi phiên khác | ✘ |
 | Khoá tài khoản (`SetActiveAsync(false)`) | ✔ | ✔ — mở lại tài khoản **không** làm sống lại token cũ |
 | Đổi vai trò | ✔ | ✘ (token đọc vai trò hiện tại mỗi request) |
 
 Mọi thay đổi ở bảng trên xoá **cache xác thực** (TEST-244) ngay khi ghi DB → có hiệu lực ở request kế tiếp dù cookie / token đọc qua cache: SaveChanges của Identity qua `AuthCacheSaveChangesInterceptor`, `ExecuteUpdate` (`AiAccessRevoker`, `/oauth/revoke`) tự gọi `AuthCacheInvalidator` — [auth-cache.md](auth-cache.md). Chỉ đúng khi chạy 1 bản Api.
 
-Thu hồi = đặt `RevokedAt` (giữ dòng để còn dấu vết) cho mọi `AccessToken` (PAT + access token OAuth) và `OAuthGrant` (refresh token) của user. Refresh OAuth đã kiểm `grant.IsActive` → không cần so security stamp (stamp đổi cả mỗi lần đăng nhập nên không dùng làm điều kiện cho token AI).
+Thu hồi = đặt `RevokedAt` (giữ dòng để còn dấu vết) cho mọi `AccessToken` (PAT + access token OAuth) và `OAuthGrant` (refresh token) của user. Refresh OAuth đã kiểm `grant.IsActive` → không cần so security stamp.
 
 ⚠ Tài khoản **bot**: HR cấp lại mật khẩu / khoá → token của agent ngừng hoạt động, phải tạo token mới.
 
@@ -27,7 +28,7 @@ Thu hồi = đặt `RevokedAt` (giữ dòng để còn dấu vết) cho mọi `A
 
 ## Tạo token AI cần xác nhận lại
 
-`POST /api/auth/access-tokens` nhận thêm `confirm` = **mật khẩu hiện tại hoặc mã 2FA 6 số** (6 chữ số + đã bật 2FA → kiểm TOTP; còn lại → mật khẩu). Bỏ qua khi **vừa đăng nhập ≤ 10 phút** (`ReauthRules.IsRecentLogin(LastLoginAt)`) — an toàn nhờ "mỗi lúc 1 thiết bị": đăng nhập mới làm chết mọi cookie cũ, nên phiên hiện tại chính là lần đăng nhập đó (script e2e đăng nhập rồi tạo token ngay vẫn chạy). Sai → 400 `errors.confirm` + `AccessFailedAsync` (khoá theo cấu hình `password`, mặc định 5 lần → 15 phút). FE: ô "Xác nhận" bắt buộc trong `create-token-dialog`.
+`POST /api/auth/access-tokens` nhận thêm `confirm` = **mật khẩu hiện tại hoặc mã 2FA 6 số** (6 chữ số + đã bật 2FA → kiểm TOTP; còn lại → mật khẩu). Bỏ qua khi **phiên hiện tại đăng nhập ≤ 10 phút** (`ReauthRules.IsRecentLogin(SignedInAt)` của phiên, không dùng `LastLoginAt` vì có nhiều thiết bị). Sai → 400 `errors.confirm` + `AccessFailedAsync` (khoá theo cấu hình `password`, mặc định 5 lần → 15 phút). FE: ô "Xác nhận" bắt buộc trong `create-token-dialog`.
 
 Test: `tests/OfficeHub.Modules.Identity.Tests/ReauthRulesTests.cs`.
 
@@ -46,7 +47,7 @@ Test: `LoginThrottleTests`; e2e `scripts/dev/security-e2e.ts` (40/40, DB tạm +
 
 ## Thời hạn phiên (TEST-259)
 
-Nhóm cấu hình `session` (Hệ thống → Cấu hình → Bảo mật → Phiên đăng nhập, chỉ admin, không có `.env`): `idleHours` 1–720 (mặc định 168) · `maxDays` 0–365 (0 = không giới hạn; đặt thì `maxDays × 24 ≥ idleHours`). Đọc `RuntimeConfig.Session`.
+Nhóm cấu hình `session` (Hệ thống → Cấu hình → Bảo mật → Phiên đăng nhập, chỉ admin, không có `.env`): `idleHours` 1–720 (mặc định 168) · `maxDays` 0–365 (0 = không giới hạn; đặt thì `maxDays × 24 ≥ idleHours`) · `maxDevices` ([auth-devices.md](auth-devices.md)). Đọc `RuntimeConfig.Session`.
 
 - **Không hoạt động**: cookie trượt, Api gia hạn ở mọi request (`CachedSecurityStampValidator`, `ShouldRenew`) → `IssuedUtc` = lần gọi gần nhất. Validator đặt `ExpiresUtc = IssuedUtc + idle` → handler gia hạn giữ đúng khoảng đó (cấu hình mới áp cho cả phiên đang mở); quá `idle` → `RejectPrincipal` + đăng xuất. Tab đang hiện gọi API định kỳ (≥ 1 phút) nên tính là có hoạt động; tab ẩn thì React Query không gọi.
 - **Tối đa**: mốc đăng nhập ở `AuthenticationProperties.Items[".officehub.login_at"]` (`SessionRules`), ghi ở `OnSigningIn` của cookie `Identity.Application` (`IdentityModule`), giữ qua `RefreshSignInAsync`; cookie cũ chưa có mốc → ghi mốc lúc gặp lần đầu. Quá `maxDays` → đăng xuất dù đang dùng.

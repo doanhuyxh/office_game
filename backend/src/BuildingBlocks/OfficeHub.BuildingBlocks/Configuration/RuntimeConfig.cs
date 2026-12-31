@@ -171,6 +171,8 @@ public sealed class RuntimeConfig(IServiceScopeFactory scopes, IOptions<S3Settin
         {
             IdleHours = Math.Clamp(Int(se.Values, "idleHours") ?? SessionSettings.DefaultIdleHours, SessionSettings.MinIdleHours, SessionSettings.MaxIdleHours),
             MaxDays = Math.Clamp(Int(se.Values, "maxDays") ?? 0, 0, SessionSettings.MaxMaxDays),
+            MaxDevices = Math.Clamp(Int(se.Values, "maxDevices") ?? SessionSettings.DefaultMaxDevices, SessionSettings.MinMaxDevices,
+                SessionSettings.MaxMaxDevices),
         } : new SessionSettings();
         var password = Same(SettingsGroups.Password) ? prev!.Password : groups.TryGetValue(SettingsGroups.Password, out var pw) ? PasswordFrom(pw.Values)
             : new PasswordPolicySettings();
@@ -276,7 +278,7 @@ public sealed class RuntimeConfig(IServiceScopeFactory scopes, IOptions<S3Settin
         ["maxFailures"] = s.MaxFailures, ["blockMinutes"] = s.BlockMinutes,
     };
 
-    public static JsonObject SessionValues(SessionSettings s) => new() { ["idleHours"] = s.IdleHours, ["maxDays"] = s.MaxDays };
+    public static JsonObject SessionValues(SessionSettings s) => new() { ["idleHours"] = s.IdleHours, ["maxDays"] = s.MaxDays, ["maxDevices"] = s.MaxDevices };
 
     private static string? Str(JsonObject o, string k) =>
         o[k] is JsonValue v && v.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s) ? s.Trim() : null;

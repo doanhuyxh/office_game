@@ -26,7 +26,7 @@ Quy tắc server:
 | --- | --- |
 | Cookie có `must_change_password` / `must_setup_2fa` | `Context.Abort()` ngay khi kết nối |
 | Phiên không còn hợp lệ lúc kết nối (`SessionValidator` hỏi Api → 401/403) | `Kicked(SessionWatch.ExpiredReason)` rồi `Abort` |
-| Cùng tài khoản kết nối lần 2 | kết nối cũ nhận `Kicked("Tài khoản vừa đăng nhập ở nơi khác")`, bị `Abort` sau 500ms |
+| Cùng tài khoản kết nối lần 2 (kể cả từ thiết bị khác) | kết nối cũ nhận `Kicked("Tài khoản vừa đăng nhập ở nơi khác")`, bị `Abort` sau 500ms; thiết bị cũ **vẫn đăng nhập** web |
 | `Move` tới ô bị chặn (ngoài sàn, tường, đồ vật — `OfficeMap.CanStand`; cho phép: đúng toạ độ bàn làm việc ±0,05, hoặc trong footprint đồ ngồi được `OfficeMap.Sittable` = chair / beanbag / loungeSofa / loungeSofaCorner — khớp `SITTABLE_PREFABS` ở FE) hoặc quãng đường > `7·min(dt, 1) + 2,5` (đứng yên lâu không tích quãng đường để dịch chuyển xa), hoặc toạ độ NaN / ∞ / anim > 2 (TEST-22). ⚠ Đừng siết thêm (dt 0,2 s, Slack theo nhịp, kiểm đoạn đi cắt tường): đã thử và làm kẹt nhân vật ở cửa phòng — tin vị trí đến dồn theo mạng, đường đi client làm mượt lướt sát góc tường | không cập nhật, gửi `Teleport` về vị trí cũ (NaN / anim lạ: bỏ qua). `SendChat`, `SendRoomChat`, `GetScreen`, `ClearScreen` chỉ nhận từ kết nối hiện tại (như `Move`) |
 | `SendChat` | trim, rỗng → bỏ; cắt 200 ký tự; < 1 giây từ lần trước → `HubException("Gửi chậm lại một chút")`. Tin **được lưu** qua Api (module Chat, `ChatApi` bằng `Player.AuthCookie`) rồi `ChatFanout` phát lại (HUD 3D + web) — [chat.md](chat.md) |
 | `SendRoomChat` | cùng giới hạn như `SendChat`; server tự xác định phòng theo vị trí (`RoomOf`), đứng ở khu mở → `HubException`; chỉ gửi cho người đang ở trong phòng đó lúc gửi; cũng được lưu (kênh phòng, người gửi tự thành thành viên). `Move` vào phòng có tường → báo Api cấp thành viên (không chặn) |
@@ -39,7 +39,7 @@ Realtime không đọc được dữ liệu tài khoản (ranh giới module) n�
 | Khi | Kết quả |
 | --- | --- |
 | Kết nối hub, xin token voice | Api 401/403 → từ chối (voice trả 401) |
-| `SessionWatch` mỗi `Realtime__SessionCheckSeconds` (30s) cho mọi người online | 401/403 → `Kicked("Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.")`, `Abort` sau 500ms; `fullName` khác `Player.Name` → cập nhật + `NameChanged` |
+| `SessionWatch` mỗi `Realtime__SessionCheckSeconds` (30s) cho mọi người online | 401/403 (gồm phiên thiết bị bị thu hồi — [auth-devices.md](auth-devices.md)) → `Kicked("Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.")`, `Abort` sau 500ms; `fullName` khác `Player.Name` → cập nhật + `NameChanged` |
 | Api không trả lời / 5xx | `Unknown` → **cho qua** (ghi log `WRN`), để Api restart không đá cả văn phòng |
 
 **Họ tên hiển thị** (nhãn 3D, tên voice LiveKit) lấy từ `fullName` của `/api/auth/me` (`SessionValidator.CheckWithProfileAsync`), **không** từ claim `FullName` trong cookie (cookie cũ có thể còn tên trước khi HR sửa); Api không trả được → dùng claim. Voice dùng `Player.Name`.

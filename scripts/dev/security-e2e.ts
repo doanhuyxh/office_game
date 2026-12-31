@@ -98,7 +98,7 @@ ok('sau đổi mật khẩu: API dùng được', (await json(a, 'GET', '/api/au
 a = await login(A.user, PW);
 const t1 = await json(a, 'POST', '/api/auth/access-tokens', { name: 'vừa đăng nhập', expiresInDays: 30 });
 ok('vừa đăng nhập ≤ 10 phút: tạo token không cần xác nhận', t1.status === 200 && !!t1.body?.token, t1.body);
-await sql(`UPDATE identity.users SET "LastLoginAt" = now() - interval '1 hour' WHERE "UserName" = '${A.user}'`);
+await sql(`UPDATE identity.user_sessions SET "SignedInAt" = now() - interval '1 hour' WHERE "UserId" = (SELECT "Id" FROM identity.users WHERE "UserName" = '${A.user}')`);
 const t2 = await json(a, 'POST', '/api/auth/access-tokens', { name: 'thiếu xác nhận', expiresInDays: 30 });
 ok('đăng nhập lâu rồi + thiếu confirm → 400 errors.confirm', t2.status === 400 && !!t2.body?.errors?.confirm, t2.body);
 const t3 = await json(a, 'POST', '/api/auth/access-tokens', { name: 'sai', expiresInDays: 30, confirm: 'sai-mat-khau' });
@@ -110,7 +110,7 @@ ok('confirm = mật khẩu đúng → 200', t4.status === 200 && !!t4.body?.toke
 const tokA1 = t1.body.token as string, tokA2 = t4.body.token as string;
 ok('token dùng được', (await bearer(tokA1)) === 200 && (await bearer(tokA2)) === 200);
 
-// ================= TEST-12: đăng xuất đổi security stamp =================
+// ================= TEST-12 / TEST-356: đăng xuất thu hồi phiên hiện tại =================
 const copy = a; // "bản sao cookie" bị chép
 const lo = await json(a, 'POST', '/api/auth/logout');
 ok('đăng xuất → 204', lo.status === 204);

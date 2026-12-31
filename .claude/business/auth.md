@@ -9,7 +9,8 @@ Việc **cấp tài khoản cho nhân viên** do HR làm ở module Organization
 | Method | Path | Auth | Kết quả |
 | --- | --- | --- | --- |
 | POST | `/api/auth/login` | ẩn danh, rate limit | `{ login, password, rememberMe=true }` → 200 `MeResponse` + cookie |
-| POST | `/api/auth/logout` | đăng nhập | 204, đổi security stamp rồi xoá cookie ([auth-sessions.md](auth-sessions.md)) |
+| POST | `/api/auth/logout` | đăng nhập | 204, thu hồi **phiên hiện tại** rồi xoá cookie ([auth-devices.md](auth-devices.md)) |
+| GET / DELETE / POST | `/api/auth/sessions*` | đăng nhập (web) | Xem / đăng xuất các thiết bị — [auth-devices.md](auth-devices.md) |
 | GET | `/api/auth/me` | đăng nhập | `MeResponse { id, userName, email, fullName, roles[], mustChangePassword, avatar, twoFactorEnabled, mustSetupTwoFactor, isBot }`; 401 nếu user không tồn tại hoặc `IsActive=false`. `avatar` = nhân vật 3D (null = mặc định) |
 | PUT / DELETE | `/api/auth/avatar` | đăng nhập | Lưu / bỏ nhân vật 3D của chính mình — [office-avatar.md](office-avatar.md) |
 | GET / PUT | `/api/me/preferences` | đăng nhập (chính mình) | Tuỳ chọn hiển thị theo tài khoản (TEST-317, TEST-332): `{ theme, display }`, `null` = chưa lưu / xoá, khoá vắng = giữ; sai → 400 — [frontend-theme.md](../architecture/frontend-theme.md) |
@@ -26,7 +27,7 @@ Việc **cấp tài khoản cho nhân viên** do HR làm ở module Organization
 - Mọi thất bại (sai mật khẩu, không có tài khoản, tài khoản nghỉ / đang khoá, bị chặn) → **cùng 401** `AuthEndpoints.LoginFailedMessage` (không còn 423 ở bước mật khẩu); tài khoản không tồn tại vẫn băm mật khẩu giả → không dò được bằng thời gian ([auth-sessions.md](auth-sessions.md#đăng-nhập--hạn-mức)).
 - Đã bật 2FA → 403 `title: "2fa_required"` + cookie tạm → bước 2 `POST /auth/login/2fa`. Admin / hr chưa bật → vào được nhưng bị buộc bật ([auth-2fa.md](auth-2fa.md)).
 - Thành công → cập nhật `LastLoginAt`.
-- **Mỗi lúc chỉ 1 thiết bị** (chốt 2026-11-08): đăng nhập thành công (bước mật khẩu nếu không 2FA, hoặc sau khi xác thực 2FA xong) → `UserManager.UpdateSecurityStampAsync` đổi security stamp rồi **đăng nhập lại** (`SignInAsync` / 2FA: `SignInWithClaimsAsync` + `amr=mfa`) để cấp cookie stamp mới cho **chính thiết bị vừa đăng nhập**. ⚠ **Không dùng `RefreshSignInAsync`** ở đây: nó chỉ cấp lại khi request đã có cookie đăng nhập — request `/login` chưa có → cookie vừa cấp mang stamp cũ → 401 ngay (lỗi của bản đầu `b063b06`, sửa 2026-11-08). Phản hồi đăng nhập có **2 `Set-Cookie: officehub.auth`**, trình duyệt giữ cái sau. Thiết bị khác (nếu đang mở) có cookie mang stamp cũ → bị 401 ở request kế tiếp (cùng cơ chế "Kiểm tra security stamp ở mọi request" bên dưới) → FE tự chuyển về `/login` (`App.tsx`, `onUnauthorized`). Áp dụng cho web; **không** ảnh hưởng token AI (`ohk_…`, scheme Bearer riêng, không qua stamp cookie). Mở nhiều tab **cùng** trình duyệt vẫn bình thường (không đăng nhập lại = không đổi stamp).
+- **Nhiều thiết bị** (chốt 2026-12-31, TEST-356): đăng nhập thành công (bước mật khẩu nếu không 2FA, hoặc sau khi xác thực 2FA) tạo một phiên, **không** đổi security stamp; tối đa `session.maxDevices` (mặc định 5) — [auth-devices.md](auth-devices.md). Không ảnh hưởng token AI (`ohk_…`, scheme Bearer riêng).
 
 | Quy tắc | Giá trị (`IdentityModule.cs`) |
 | --- | --- |

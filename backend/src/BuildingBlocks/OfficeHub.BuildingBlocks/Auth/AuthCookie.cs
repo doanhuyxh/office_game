@@ -47,4 +47,5 @@ public static class ClaimNames
     public const string FullName = "full_name";
     public const string MustChangePassword = "must_change_password";
     public const string MustSetupTwoFactor = "must_setup_2fa";
+    public const string SessionId = "sid";
 }

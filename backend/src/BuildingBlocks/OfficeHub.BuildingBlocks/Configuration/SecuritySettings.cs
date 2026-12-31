@@ -16,9 +16,11 @@ public sealed class TwoFactorSettings
 public sealed class SessionSettings
 {
     public const int DefaultIdleHours = 168, MinIdleHours = 1, MaxIdleHours = 720, MaxMaxDays = 365;
+    public const int DefaultMaxDevices = 5, MinMaxDevices = 1, MaxMaxDevices = 20;
 
     public int IdleHours { get; init; } = DefaultIdleHours;
     public int MaxDays { get; init; }
+    public int MaxDevices { get; init; } = DefaultMaxDevices;
 
     public TimeSpan Idle => TimeSpan.FromHours(IdleHours);
     public TimeSpan? MaxAge => MaxDays > 0 ? TimeSpan.FromDays(MaxDays) : null;

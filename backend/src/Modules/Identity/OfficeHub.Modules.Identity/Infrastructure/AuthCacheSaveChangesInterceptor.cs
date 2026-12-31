@@ -61,6 +61,7 @@ public sealed class AuthCacheSaveChangesInterceptor(AuthCacheInvalidator invalid
                 case IdentityRole<Guid> or IdentityRoleClaim<Guid>: tags.Add(AuthCacheTags.All); break;
                 case AccessToken t when e.State != EntityState.Added: tags.Add(AuthCacheTags.Token(t.Id)); break;
                 case OAuthGrant g when e.State != EntityState.Added: tags.Add(AuthCacheTags.Grant(g.Id)); break;
+                case UserSession s when e.State != EntityState.Added: tags.Add(AuthCacheTags.Session(s.Id)); break;
             }
         }
         return tags;

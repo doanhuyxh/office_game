@@ -10,6 +10,7 @@
 | Xác thực 2 lớp (TOTP): bật / tắt, mã dự phòng, đăng nhập 2 bước, bắt buộc admin / HR (cổng 403, token AI), HR đặt lại | [auth-2fa.md](auth-2fa.md) |
 | 2FA: ai bắt buộc (`TwoFactorPolicy`), HR đặt lại, lịch sử sửa, giao diện | [auth-2fa-policy.md](auth-2fa-policy.md) |
 | Huỷ phiên & token AI: đăng xuất, đổi / đặt lại mật khẩu, khoá, mật khẩu tạm bị chặn ở server, xác nhận lại khi tạo token | [auth-sessions.md](auth-sessions.md) |
+| Đăng nhập nhiều thiết bị: phiên theo thiết bị, giới hạn, xem / đá phiên qua API, cookie cũ | [auth-devices.md](auth-devices.md) |
 | Cache xác thực trong RAM (HybridCache): ảnh chụp tài khoản / token, xoá cache ngay khi đổi trạng thái, giới hạn 1 bản Api | [auth-cache.md](auth-cache.md) |
 | Cache danh mục trong RAM (nhân viên / cây quản lý / phòng ban / chức vụ / quyền tài chính, ca / lịch / ngày lễ): `CatalogCache`, xoá theo tag ở mọi lệnh ghi (cả ExecuteUpdate, commit transaction), giới hạn 1 bản Api | [catalog-cache.md](catalog-cache.md) |
 | Hồ sơ nhân viên, phòng ban, chức vụ, nghỉ việc, `IEmployeeDirectory` | [organization.md](organization.md) |

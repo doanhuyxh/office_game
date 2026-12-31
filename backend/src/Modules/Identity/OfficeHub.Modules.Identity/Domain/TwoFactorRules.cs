@@ -46,6 +46,6 @@ public static class ReauthRules
 {
     public static readonly TimeSpan RecentLoginWindow = TimeSpan.FromMinutes(10);
 
-    public static bool IsRecentLogin(DateTimeOffset? lastLoginAt, DateTimeOffset now) =>
-        lastLoginAt is { } t && t <= now && now - t <= RecentLoginWindow;
+    public static bool IsRecentLogin(DateTimeOffset? signedInAt, DateTimeOffset now) =>
+        signedInAt is { } t && t <= now && now - t <= RecentLoginWindow;
 }

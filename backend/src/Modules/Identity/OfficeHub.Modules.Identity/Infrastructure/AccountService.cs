@@ -22,6 +22,7 @@ internal sealed class AccountService(
     TimeProvider clock,
     IChangeAuditSink audit,
     IHttpContextAccessor http,
+    UserSessions sessions,
     ILogger<AccountService> log) : IAccountService
 {
     public async Task<AccountResult> CreateWithPasswordAsync(NewAccount a, string tempPassword, CancellationToken ct = default)
@@ -77,6 +78,7 @@ internal sealed class AccountService(
         await users.SetLockoutEndDateAsync(user, null);
         await users.ResetAccessFailedCountAsync(user);
         await users.UpdateSecurityStampAsync(user);
+        await sessions.RevokeAllAsync(user.Id, SessionEndReason.TempPassword, ct: ct);
         await AiAccessRevoker.RevokeAllAsync(db, authCache, user.Id, clock.GetUtcNow(), ct);
         return AccountResult.Ok(user.Id);
     }
@@ -93,6 +95,7 @@ internal sealed class AccountService(
         var add = await users.AddToRolesAsync(user, roles.Except(current));
         if (!add.Succeeded) return Fail(add);
         await users.UpdateSecurityStampAsync(user); // user_roles là bảng nối của ASP.NET Identity (không gắn [Audited] được) → ghi lịch sử tay
+        await sessions.RevokeAllAsync(user.Id, SessionEndReason.RolesChanged, ct: ct);
         var before = string.Join(", ", current.Order());
         var after = string.Join(", ", roles.Distinct().Order());
         if (before != after)
@@ -114,6 +117,7 @@ internal sealed class AccountService(
         await users.SetLockoutEndDateAsync(user, null);
         await users.ResetAccessFailedCountAsync(user);
         await users.UpdateSecurityStampAsync(user);
+        await sessions.RevokeAllAsync(user.Id, SessionEndReason.TwoFactorReset, ct: ct);
         await AiAccessRevoker.RevokeAllAsync(db, authCache, user.Id, clock.GetUtcNow(), ct);
         return AccountResult.Ok(user.Id);
     }
@@ -126,6 +130,7 @@ internal sealed class AccountService(
         await users.UpdateAsync(user);
         if (active) return;
         await users.UpdateSecurityStampAsync(user);
+        await sessions.RevokeAllAsync(user.Id, SessionEndReason.Deactivated, ct: ct);
         await AiAccessRevoker.RevokeAllAsync(db, authCache, user.Id, clock.GetUtcNow(), ct);
     }
 

@@ -49,6 +49,7 @@ public sealed class IdentityModule : IModule
             {
                 var issued = ctx.Properties.IssuedUtc ?? clock.GetUtcNow();
                 if (SessionRules.ReadLoginAt(ctx.Properties.Items) is null) SessionRules.WriteLoginAt(ctx.Properties.Items, issued);
+                if (SessionRules.ReadSessionId(ctx.Properties.Items) is null) SessionRules.WriteSessionId(ctx.Properties.Items, Guid.CreateVersion7());
                 ctx.Properties.ExpiresUtc = issued + runtime.Session.Idle;
                 await inner(ctx);
             };
@@ -72,6 +73,8 @@ public sealed class IdentityModule : IModule
         services.Replace(ServiceDescriptor.Scoped<ISecurityStampValidator, CachedSecurityStampValidator>());
 
         services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(72));
+        services.AddScoped<UserSessions>();
+        services.AddHostedService<SessionCleaner>();
         services.AddScoped<AccountService>();
         services.AddScoped<IAccountService>(sp => sp.GetRequiredService<AccountService>());
         services.AddValidatedOptions<AccessTokenSettings>(config, AccessTokenSettings.Section);
@@ -92,6 +95,7 @@ public sealed class IdentityModule : IModule
         AvatarEndpoints.Map(api);
         PreferenceEndpoints.Map(api);
         TwoFactorEndpoints.Map(api);
+        SessionEndpoints.Map(api);
         OAuthEndpoints.Map(api);
     }
 }

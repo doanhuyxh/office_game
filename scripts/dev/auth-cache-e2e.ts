@@ -100,10 +100,12 @@ ok('cookie: request rỗng 0 câu (trước cache 5)', cNone === 0, cNone);
 ok('token: request rỗng 0 câu (trước cache 3)', tNone === 0, tNone);
 ok('/auth/me chỉ còn 3 câu của endpoint (users, user_avatars, user_roles; trước cache cookie 7 / token 9)', cMe === 3 && tMe === 3, [cMe, tMe]);
 
-// ---- 1. đăng nhập thiết bị B → cookie A bị 401 ngay ----
+// ---- 1. thiết bị B đăng nhập, rồi đá thiết bị A → cookie A bị 401 ngay ----
 ok('cookie A nóng', await warmCookie(a));
 const b = await login(USER, PW);
-ok('đăng nhập thiết bị B → cookie A 401 ngay', (await json(a, 'GET', '/api/auth/me')).status === 401);
+ok('đăng nhập thiết bị B → cookie A vẫn dùng được', (await json(a, 'GET', '/api/auth/me')).status === 200);
+const kick = await json(b, 'POST', '/api/auth/sessions/revoke-others', {});
+ok('B đăng xuất các thiết bị khác → cookie A 401 ngay', kick.status === 200 && (await json(a, 'GET', '/api/auth/me')).status === 401, kick);
 ok('cookie B dùng được', (await json(b, 'GET', '/api/auth/me')).status === 200);
 
 // ---- 2. thu hồi một token → 401 ngay, token khác vẫn chạy ----

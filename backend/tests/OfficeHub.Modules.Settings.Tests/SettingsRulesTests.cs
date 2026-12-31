@@ -117,6 +117,9 @@ public class SettingsRulesTests
     [InlineData("""{"idleHours":0}""", "idleHours")]
     [InlineData("""{"idleHours":721}""", "idleHours")]
     [InlineData("""{"maxDays":366}""", "maxDays")]
+    [InlineData("""{"maxDevices":20}""", null)]
+    [InlineData("""{"maxDevices":0}""", "maxDevices")]
+    [InlineData("""{"maxDevices":21}""", "maxDevices")]
     [InlineData("""{"idleHours":72,"maxDays":2}""", "maxDays")]
     public void Session_lifetime_limits(string json, string? failField)
     {

@@ -78,8 +78,7 @@ ok('lưu "Hoa đào" + tối → 200, chuẩn hoá (hex thường, tint kẹp 5,
   && p1.body.theme.custom.seeds.tint === 5 && p1.body.theme.custom.seeds.radius === 0.625 && p1.body.theme.custom.name === 'Của tôi'
   && p1.body.theme.extra === undefined, p1);
 
-// "Máy khác": phiên đăng nhập mới, localStorage trống → lấy được bản đã lưu. Mỗi lúc 1 thiết bị: đăng nhập mới làm chết cookie cũ,
-// nên từ đây A dùng phiên mới (A.c).
+// "Máy khác": phiên đăng nhập mới, localStorage trống → lấy được bản đã lưu.
 A.c = new Client();
 await A.c.login(A.user, PW);
 const g1 = await A.c.get(P);

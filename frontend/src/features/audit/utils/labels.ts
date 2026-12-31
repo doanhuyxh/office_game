@@ -2,7 +2,7 @@ import type { StatusTone } from '@/components/common/StatusBadge';
 import { formatDate, formatDateTime } from '@/utils/date';
 
 export const ENTITY_LABEL: Record<string, string> = {
-  Employee: 'Nhân viên', Department: 'Phòng ban', Position: 'Chức vụ', AppUser: 'Tài khoản',
+  Employee: 'Nhân viên', Department: 'Phòng ban', Position: 'Chức vụ', AppUser: 'Tài khoản', UserSession: 'Phiên đăng nhập',
   LaborContract: 'Hợp đồng', ContractAmendment: 'Phụ lục HĐ', ContractTemplate: 'Mẫu hợp đồng',
   Shift: 'Ca làm', ScheduleEntry: 'Lịch tuần', Holiday: 'Ngày lễ', LeaveType: 'Loại phép', LeaveAdjustment: 'Điều chỉnh phép',
   Asset: 'Tài liệu', Project: 'Dự án', DocType: 'Loại tài liệu',
@@ -36,7 +36,7 @@ const FIELD_LABEL: Record<string, string> = {
   WarrantyUntil: 'Bảo hành đến', HolderEmployeeId: 'Người giữ', StatusReason: 'Lý do trạng thái', Vendor: 'Nhà cung cấp', Plan: 'Gói',
   Url: 'Đường dẫn', SeatLimit: 'Số ghế tối đa', BillingCycle: 'Chu kỳ thanh toán', Cost: 'Chi phí mỗi kỳ', RenewalDate: 'Ngày gia hạn',
   OwnerDepartmentId: 'Phòng ban sở hữu', AdminEmployeeId: 'Người quản trị', ServiceId: 'Dịch vụ', AccountLogin: 'Tên đăng nhập',
-  GrantedAt: 'Ngày cấp', RevokedAt: 'Ngày thu hồi',
+  GrantedAt: 'Ngày cấp', RevokedAt: 'Ngày thu hồi', EndReason: 'Lý do kết thúc', SessionUserId: 'Tài khoản của phiên', FromSessionId: 'Thực hiện từ phiên',
   Title: 'Tên', Order: 'Thứ tự', DueOn: 'Ngày dự kiến', InstallmentId: 'Đợt thu', AcceptedOn: 'Ngày nghiệm thu', AcceptedByName: 'Người nghiệm thu',
   InstallmentDueBefore: 'Hạn đợt thu trước nghiệm thu', UnacceptedAt: 'Huỷ nghiệm thu lúc', UnacceptedByName: 'Người huỷ nghiệm thu', UnacceptReason: 'Lý do huỷ nghiệm thu',
   ProjectId: 'Dự án',

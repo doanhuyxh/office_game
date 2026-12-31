@@ -65,7 +65,7 @@ internal static class AccessTokenEndpoints
 
     private static async Task<Results<Ok<AccessTokenCreatedDto>, ValidationProblem, ProblemHttpResult>> CreateAsync(
         CreateAccessTokenRequest req, ClaimsPrincipal user, OfficeIdentityDbContext db, UserManager<AppUser> users, TimeProvider clock,
-        CancellationToken ct)
+        UserSessions sessions, CancellationToken ct)
     {
         if (user.IsAccessToken()) return TokenNotAllowed();
         var uid = user.GetUserId()!.Value;
@@ -78,7 +78,9 @@ internal static class AccessTokenEndpoints
 
         var account = await users.FindByIdAsync(uid.ToString());
         if (account is null) return TypedResults.Problem("Không tìm thấy tài khoản", statusCode: StatusCodes.Status401Unauthorized);
-        if (!ReauthRules.IsRecentLogin(account.LastLoginAt, now) && !await ConfirmAsync(users, account, req.Confirm))
+        var current = user.GetSessionId();
+        var signedInAt = (await sessions.ActiveAsync(uid, ct)).FirstOrDefault(x => x.Id == current)?.SignedInAt;
+        if (!ReauthRules.IsRecentLogin(signedInAt, now) && !await ConfirmAsync(users, account, req.Confirm))
         {
             await users.AccessFailedAsync(account);
             return new Validation().Add("confirm", "Nhập đúng mật khẩu hiện tại hoặc mã xác thực 2 lớp để tạo token").Problem();
@@ -118,7 +120,7 @@ internal static class AccessTokenEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<bool> ConfirmAsync(UserManager<AppUser> users, AppUser account, string? confirm)
+    internal static async Task<bool> ConfirmAsync(UserManager<AppUser> users, AppUser account, string? confirm)
     {
         if (string.IsNullOrWhiteSpace(confirm) || await users.IsLockedOutAsync(account)) return false;
         if (account.TwoFactorEnabled && TwoFactorRules.IsTotpFormat(TwoFactorRules.NormalizeCode(confirm)))

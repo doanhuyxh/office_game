@@ -159,7 +159,10 @@ public static partial class SettingsRules
             $"Thời gian không hoạt động từ {SessionSettings.MinIdleHours} đến {SessionSettings.MaxIdleHours} giờ");
         v.When(max is < 0 or > SessionSettings.MaxMaxDays, "maxDays", $"Thời hạn tối đa từ 0 (không giới hạn) đến {SessionSettings.MaxMaxDays} ngày");
         v.When(max > 0 && max * 24 < idle, "maxDays", "Thời hạn tối đa phải dài hơn thời gian không hoạt động");
-        return new() { ["idleHours"] = idle, ["maxDays"] = max };
+        var devices = Int(i, "maxDevices") ?? SessionSettings.DefaultMaxDevices;
+        v.When(devices is < SessionSettings.MinMaxDevices or > SessionSettings.MaxMaxDevices, "maxDevices",
+            $"Số thiết bị đăng nhập từ {SessionSettings.MinMaxDevices} đến {SessionSettings.MaxMaxDevices}");
+        return new() { ["idleHours"] = idle, ["maxDays"] = max, ["maxDevices"] = devices };
     }
 
     private static JsonObject Password(JsonObject i, Validation v)

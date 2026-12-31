@@ -18,9 +18,11 @@ public static class AuthCacheTags
     public static string User(Guid userId) => $"user:{userId}";
     public static string Token(Guid tokenId) => $"token:{tokenId}";
     public static string Grant(Guid grantId) => $"grant:{grantId}";
+    public static string Session(Guid sessionId) => $"session:{sessionId}";
 
     public static string UserKey(Guid userId) => $"identity:user:{userId}";
     public static string TokenKey(string tokenHash) => $"identity:token:{tokenHash}";
+    public static string SessionKey(Guid sessionId) => $"identity:session:{sessionId}";
 }
 
 public sealed record CachedClaim(string Type, string Value);
@@ -57,6 +59,12 @@ public sealed record TokenAuthSnapshot(
     public IEnumerable<string> Tags => GrantId is { } g
         ? [AuthCacheTags.All, AuthCacheTags.Tokens, AuthCacheTags.User(UserId), AuthCacheTags.Token(TokenId), AuthCacheTags.Grant(g)]
         : [AuthCacheTags.All, AuthCacheTags.Tokens, AuthCacheTags.User(UserId), AuthCacheTags.Token(TokenId)];
+}
+
+[ImmutableObject(true)]
+public sealed record SessionAuthSnapshot(Guid SessionId, Guid UserId, DateTimeOffset LastSeenAt, bool Revoked, bool HasUserAgent, long LoadedAt)
+{
+    public IEnumerable<string> Tags => [AuthCacheTags.All, AuthCacheTags.Session(SessionId)];
 }
 
 public sealed class AuthCacheInvalidator(HybridCache cache)
@@ -135,6 +143,30 @@ public sealed class AuthCache(
             await cache.RemoveAsync(key, CancellationToken.None);
         }
         return await LoadTokenAsync(tokenHash, ct);
+    }
+
+    public async Task<SessionAuthSnapshot?> GetSessionAsync(Guid sessionId, CancellationToken ct = default)
+    {
+        var key = AuthCacheTags.SessionKey(sessionId);
+        string[] tags = [AuthCacheTags.All, AuthCacheTags.Session(sessionId)];
+        for (var i = 0; i < MaxAttempts; i++)
+        {
+            var snap = await cache.GetOrCreateAsync(key, (self: this, sessionId),
+                static async (s, c) => await s.self.LoadSessionAsync(s.sessionId, c), Entry, tags, ct);
+            if (snap is null) { await cache.RemoveAsync(key, CancellationToken.None); return null; }
+            if (!invalidator.IsStale(snap.LoadedAt, snap.Tags)) return snap;
+            await cache.RemoveAsync(key, CancellationToken.None);
+        }
+        return await LoadSessionAsync(sessionId, ct);
+    }
+
+    private async Task<SessionAuthSnapshot?> LoadSessionAsync(Guid sessionId, CancellationToken ct)
+    {
+        var loadedAt = AuthCacheInvalidator.Now();
+        return await db.UserSessions.AsNoTracking()
+            .Where(s => s.Id == sessionId)
+            .Select(s => new SessionAuthSnapshot(s.Id, s.UserId, s.LastSeenAt, s.RevokedAt != null, s.UserAgent != null, loadedAt))
+            .FirstOrDefaultAsync(ct);
     }
 
     private async Task<UserAuthSnapshot?> LoadUserAsync(Guid userId, CancellationToken ct)

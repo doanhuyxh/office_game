@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using OfficeHub.BuildingBlocks.Auditing;
 using OfficeHub.BuildingBlocks.Auth;
 using OfficeHub.BuildingBlocks.Caching;
 using OfficeHub.Modules.Identity.Domain;
@@ -34,6 +35,8 @@ public sealed class AuthCacheTests : IAsyncLifetime
         s.AddSingleton<AuthCacheSaveChangesInterceptor>();
         s.AddScoped<AuthCache>();
         s.AddScoped<CachedSecurityStampValidator>();
+        s.AddScoped<UserSessions>();
+        s.AddSingleton<IChangeAuditSink, NullChangeAuditSink>();
         s.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         s.AddSingleton<IHostEnvironment>(new HostingEnvironment { ContentRootPath = AppContext.BaseDirectory });
         s.AddSingleton<RuntimeConfig>();
@@ -227,6 +230,128 @@ public sealed class AuthCacheTests : IAsyncLifetime
         Assert.NotNull(SessionRules.ReadLoginAt(fresh.Items));
 
         Assert.Null(await Validate(principal, new AuthenticationProperties { IssuedUtc = now.AddDays(-8), ExpiresUtc = now.AddDays(1) }));
+    }
+
+    private Task<Guid> StartSession(Guid userId) => InScope(async sp =>
+    {
+        var id = Guid.CreateVersion7();
+        await sp.GetRequiredService<UserSessions>().StartAsync(id, userId, "A", DateTimeOffset.UtcNow, new SessionClient("10.0.0.1", null));
+        await Task.Delay(2);
+        return id;
+    });
+
+    private Task<List<Guid>> ActiveSessions() =>
+        InScope(async sp => (await sp.GetRequiredService<UserSessions>().ActiveAsync(_user.Id)).Select(x => x.Id).ToList());
+
+    private Task<ClaimsPrincipal> NewPrincipal() => InScope(async sp =>
+    {
+        var users = sp.GetRequiredService<UserManager<AppUser>>();
+        return await sp.GetRequiredService<IUserClaimsPrincipalFactory<AppUser>>().CreateAsync((await users.FindByIdAsync(_user.Id.ToString()))!);
+    });
+
+    private static AuthenticationProperties PropsFor(Guid? sessionId, DateTimeOffset issued)
+    {
+        var props = new AuthenticationProperties { IssuedUtc = issued };
+        SessionRules.WriteLoginAt(props.Items, issued);
+        if (sessionId is { } id) SessionRules.WriteSessionId(props.Items, id);
+        return props;
+    }
+
+    [Fact]
+    public async Task Sixth_device_ends_the_least_recently_used_one()
+    {
+        var ids = new List<Guid>();
+        for (var i = 0; i < 6; i++) ids.Add(await StartSession(_user.Id));
+
+        var active = await ActiveSessions();
+        Assert.Equal(5, active.Count);
+        Assert.DoesNotContain(ids[0], active);
+        var ended = await InScope(sp => sp.GetRequiredService<OfficeIdentityDbContext>().UserSessions.SingleAsync(x => x.Id == ids[0]));
+        Assert.Equal(SessionEndReason.DeviceLimit, ended.EndReason);
+    }
+
+    [Fact]
+    public async Task Revoked_session_is_rejected_on_next_request_others_keep_working()
+    {
+        var principal = await NewPrincipal();
+        var now = DateTimeOffset.UtcNow;
+        var first = await StartSession(_user.Id);
+        var second = await StartSession(_user.Id);
+        var ok = await Validate(principal, PropsFor(first, now));
+        Assert.Equal(first, ok!.GetSessionId());
+        Assert.NotNull(await Validate(principal, PropsFor(second, now)));
+
+        await InScope(sp => sp.GetRequiredService<UserSessions>().EndAsync(second, SessionEndReason.UserRevoked));
+
+        Assert.Null(await Validate(principal, PropsFor(second, now)));
+        Assert.NotNull(await Validate(principal, PropsFor(first, now)));
+        Assert.Equal([first], await ActiveSessions());
+    }
+
+    [Fact]
+    public async Task Cookie_with_unknown_or_foreign_session_is_rejected()
+    {
+        var principal = await NewPrincipal();
+        var now = DateTimeOffset.UtcNow;
+        Assert.Null(await Validate(principal, PropsFor(Guid.CreateVersion7(), now)));
+
+        var other = await InScope(async sp =>
+        {
+            var users = sp.GetRequiredService<UserManager<AppUser>>();
+            var u = new AppUser { Id = Guid.CreateVersion7(), UserName = "NV002", FullName = "B" };
+            Assert.True((await users.CreateAsync(u)).Succeeded);
+            return u.Id;
+        });
+        var foreign = await StartSession(other);
+        Assert.Null(await Validate(principal, PropsFor(foreign, now)));
+        Assert.DoesNotContain(foreign, await ActiveSessions());
+    }
+
+    [Fact]
+    public async Task Legacy_cookie_gets_one_stable_session_and_cannot_come_back_after_revoke()
+    {
+        var principal = await NewPrincipal();
+        var issued = DateTimeOffset.UtcNow.AddHours(-2);
+
+        var a = await Validate(principal, PropsFor(null, issued));
+        var b = await Validate(principal, PropsFor(null, issued));
+        Assert.Equal(a!.GetSessionId(), b!.GetSessionId());
+        Assert.Single(await ActiveSessions());
+
+        await InScope(sp => sp.GetRequiredService<UserSessions>().EndAsync(a!.GetSessionId()!.Value, SessionEndReason.Logout));
+        Assert.Null(await Validate(principal, PropsFor(null, issued)));
+        Assert.Empty(await ActiveSessions());
+    }
+
+    [Fact]
+    public async Task Stale_cookie_copy_does_not_end_a_session_that_is_still_in_use()
+    {
+        var principal = await NewPrincipal();
+        var id = await StartSession(_user.Id);
+        Assert.Null(await Validate(principal, PropsFor(id, DateTimeOffset.UtcNow.AddDays(-8))));
+        Assert.Equal([id], await ActiveSessions());
+    }
+
+    [Fact]
+    public async Task Sweep_ends_idle_sessions_and_purges_old_ones()
+    {
+        var live = await StartSession(_user.Id);
+        var idle = await StartSession(_user.Id);
+        var old = await StartSession(_user.Id);
+        await InScope(async sp =>
+        {
+            var db = sp.GetRequiredService<OfficeIdentityDbContext>();
+            (await db.UserSessions.SingleAsync(x => x.Id == idle)).LastSeenAt = DateTimeOffset.UtcNow.AddDays(-8);
+            (await db.UserSessions.SingleAsync(x => x.Id == old)).RevokedAt = DateTimeOffset.UtcNow - SessionRules.Retention - TimeSpan.FromDays(1);
+            await db.SaveChangesAsync();
+        });
+
+        await InScope(sp => sp.GetRequiredService<UserSessions>().SweepAsync());
+
+        var rows = await InScope(sp => sp.GetRequiredService<OfficeIdentityDbContext>().UserSessions.ToListAsync());
+        Assert.DoesNotContain(rows, x => x.Id == old);
+        Assert.Equal(SessionEndReason.Expired, rows.Single(x => x.Id == idle).EndReason);
+        Assert.Null(rows.Single(x => x.Id == live).RevokedAt);
     }
 
     private Task<ClaimsPrincipal?> Validate(ClaimsPrincipal principal, AuthenticationProperties? props = null) => InScope(async sp =>

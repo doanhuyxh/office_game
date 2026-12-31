@@ -46,7 +46,8 @@ internal static class TwoFactorEndpoints
     }
 
     private static async Task<Results<Ok<TwoFactorSetupDto>, UnauthorizedHttpResult, ProblemHttpResult>> SetupAsync(
-        TwoFactorSetupRequest? req, ClaimsPrincipal principal, UserManager<AppUser> users, SignInManager<AppUser> signIn, IOptions<AppSettings> app)
+        TwoFactorSetupRequest? req, ClaimsPrincipal principal, UserManager<AppUser> users, SignInManager<AppUser> signIn, IOptions<AppSettings> app,
+        UserSessions sessions)
     {
         var user = await users.GetUserAsync(principal);
         if (user is null) return TypedResults.Unauthorized();
@@ -56,6 +57,7 @@ internal static class TwoFactorEndpoints
         if (string.IsNullOrEmpty(key) || req?.Reset == true)
         {
             await users.ResetAuthenticatorKeyAsync(user);
+            await sessions.RevokeAllAsync(user.Id, SessionEndReason.TwoFactorChanged, principal.GetSessionId());
             await signIn.RefreshSignInAsync(user);
             key = await users.GetAuthenticatorKeyAsync(user);
         }
@@ -64,7 +66,7 @@ internal static class TwoFactorEndpoints
     }
 
     private static async Task<Results<Ok<RecoveryCodesDto>, ValidationProblem, UnauthorizedHttpResult, ProblemHttpResult>> EnableAsync(
-        TwoFactorCodeRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, SignInManager<AppUser> signIn)
+        TwoFactorCodeRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, SignInManager<AppUser> signIn, UserSessions sessions)
     {
         var user = await users.GetUserAsync(principal);
         if (user is null) return TypedResults.Unauthorized();
@@ -79,12 +81,14 @@ internal static class TwoFactorEndpoints
 
         await users.SetTwoFactorEnabledAsync(user, true);
         var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, TwoFactorRules.RecoveryCodeCount);
+        await sessions.RevokeAllAsync(user.Id, SessionEndReason.TwoFactorChanged, principal.GetSessionId());
         await signIn.RefreshSignInAsync(user);
         return TypedResults.Ok(new RecoveryCodesDto([.. codes ?? []]));
     }
 
     private static async Task<Results<NoContent, ValidationProblem, UnauthorizedHttpResult, ProblemHttpResult>> DisableAsync(
-        TwoFactorDisableRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, SignInManager<AppUser> signIn, RuntimeConfig runtime)
+        TwoFactorDisableRequest req, ClaimsPrincipal principal, UserManager<AppUser> users, SignInManager<AppUser> signIn, RuntimeConfig runtime,
+        UserSessions sessions)
     {
         var user = await users.GetUserAsync(principal);
         if (user is null) return TypedResults.Unauthorized();
@@ -104,6 +108,7 @@ internal static class TwoFactorEndpoints
         }
 
         await users.ClearTwoFactorAsync(user);
+        await sessions.RevokeAllAsync(user.Id, SessionEndReason.TwoFactorChanged, principal.GetSessionId());
         await signIn.RefreshSignInAsync(user);
         return TypedResults.NoContent();
     }
@@ -125,8 +130,9 @@ internal static class TwoFactorEndpoints
 
     private static async Task<Results<Ok<MeResponse>, ProblemHttpResult>> LoginAsync(
         LoginTwoFactorRequest req, UserManager<AppUser> users, SignInManager<AppUser> signIn, OfficeIdentityDbContext db, TimeProvider clock,
-        RuntimeConfig runtime)
+        RuntimeConfig runtime, HttpContext ctx, UserSessions sessions)
     {
+        var previous = ctx.User.GetSessionId();
         var user = await signIn.GetTwoFactorAuthenticationUserAsync();
         if (user is null)
             return TypedResults.Problem("Phiên đăng nhập đã hết hạn, nhập lại mật khẩu", statusCode: StatusCodes.Status401Unauthorized, title: "2fa_expired");
@@ -138,12 +144,7 @@ internal static class TwoFactorEndpoints
         if (req.IsRecoveryCode)
         {
             result = await signIn.TwoFactorRecoveryCodeSignInAsync(TwoFactorRules.NormalizeRecoveryCode(req.Code));
-            if (result.Succeeded)
-            {
-                // Identity đăng nhập mã dự phòng với cookie phiên (không nhớ) → cấp lại theo "Ghi nhớ đăng nhập".
-                if (req.RememberMe) await signIn.SignInWithClaimsAsync(user, isPersistent: true, [new Claim("amr", "mfa")]);
-            }
-            else
+            if (!result.Succeeded)
             {
                 // Identity không đếm sai cho mã dự phòng → tự đếm để chống dò.
                 await users.AccessFailedAsync(user);
@@ -159,10 +160,10 @@ internal static class TwoFactorEndpoints
         if (result.IsLockedOut) return LockedOut(users);
         if (!result.Succeeded) return TypedResults.Problem(InvalidCode, statusCode: StatusCodes.Status401Unauthorized, title: "2fa_invalid");
 
-        await users.UpdateSecurityStampAsync(user);
-        await signIn.SignInWithClaimsAsync(user, req.RememberMe, [new Claim("amr", "mfa")]);
+        var now = clock.GetUtcNow();
+        await SessionSignIn.SignInAsync(ctx, signIn, sessions, user, req.RememberMe, now, previous, new Claim("amr", "mfa"));
 
-        user.LastLoginAt = clock.GetUtcNow();
+        user.LastLoginAt = now;
         await users.UpdateAsync(user);
         return TypedResults.Ok(await AuthEndpoints.ToMe(user, users, db, runtime));
     }

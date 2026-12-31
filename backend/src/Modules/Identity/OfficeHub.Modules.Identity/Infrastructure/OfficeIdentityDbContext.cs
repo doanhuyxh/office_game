@@ -20,6 +20,7 @@ public sealed class OfficeIdentityDbContext(DbContextOptions<OfficeIdentityDbCon
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
     public DbSet<AttemptCounterRow> AttemptCounters => Set<AttemptCounterRow>();
     public DbSet<PasswordResetRequest> PasswordResetRequests => Set<PasswordResetRequest>();
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -92,6 +93,20 @@ public sealed class OfficeIdentityDbContext(DbContextOptions<OfficeIdentityDbCon
             r.HasIndex(x => x.NextAttemptAt).HasDatabaseName("ix_password_reset_requests_next");
             r.HasIndex(x => x.UserId).HasDatabaseName("ix_password_reset_requests_user");
             r.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<UserSession>(s =>
+        {
+            s.ToTable("user_sessions");
+            s.Property(x => x.Id).ValueGeneratedNever();
+            s.Property(x => x.Ip).HasMaxLength(UserSession.MaxIp);
+            s.Property(x => x.UserAgent).HasMaxLength(UserAgents.MaxLength);
+            s.Property(x => x.Browser).HasMaxLength(UserSession.MaxLabel);
+            s.Property(x => x.Os).HasMaxLength(UserSession.MaxLabel);
+            s.Property(x => x.EndReason).HasConversion<string>().HasMaxLength(30);
+            s.HasIndex(x => new { x.UserId, x.RevokedAt }).HasDatabaseName("ix_user_sessions_user");
+            s.HasIndex(x => x.RevokedAt).HasDatabaseName("ix_user_sessions_revoked");
+            s.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<UserAvatar>(a =>
