@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace OfficeHub.Modules.Projects.Domain;
@@ -120,6 +121,9 @@ public static class WikiShareRules
     private static readonly Regex PageParam = new(@"[?&]page=(?<id>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
+    private static readonly Regex FenceLine = new(@"^ {0,3}(?<mark>`{3,}(?=[^`]*$)|~{3,})(?<info>.*)$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
     public static Guid? WikiPageIdOf(string url)
     {
         if (!url.Contains("/projects/", StringComparison.OrdinalIgnoreCase) && !url.Contains("tab=wiki", StringComparison.OrdinalIgnoreCase)) return null;
@@ -130,13 +134,40 @@ public static class WikiShareRules
     public static string RewriteLinks(string content, IReadOnlySet<Guid> shared, Func<Guid, string> publicHref)
     {
         if (string.IsNullOrEmpty(content) || !content.Contains("](", StringComparison.Ordinal)) return content;
-        return MdLink.Replace(content, m =>
+        var result = new StringBuilder(content.Length);
+        var copied = 0;
+        string? open = null;
+        for (var start = 0; start < content.Length;)
+        {
+            var newline = content.IndexOf('\n', start);
+            var end = newline < 0 ? content.Length : newline + 1;
+            var fence = FenceLine.Match(content[start..end].TrimEnd('\r', '\n'));
+            var mark = fence.Groups["mark"].Value;
+            if (open is null && fence.Success)
+            {
+                result.Append(RewriteText(content[copied..start], shared, publicHref));
+                copied = start;
+                open = mark;
+            }
+            else if (open is not null && fence.Success && mark[0] == open[0] && mark.Length >= open.Length && string.IsNullOrWhiteSpace(fence.Groups["info"].Value))
+            {
+                result.Append(content, copied, end - copied);
+                copied = end;
+                open = null;
+            }
+            start = end;
+        }
+        var tail = content[copied..];
+        return result.Append(open is null ? RewriteText(tail, shared, publicHref) : tail).ToString();
+    }
+
+    private static string RewriteText(string text, IReadOnlySet<Guid> shared, Func<Guid, string> publicHref) =>
+        MdLink.Replace(text, m =>
         {
             if (WikiPageIdOf(m.Groups["url"].Value) is not { } id) return m.Value;
             var href = shared.Contains(id) ? publicHref(id) : NotSharedHref;
             return $"]({href}{m.Groups["rest"].Value})";
         });
-    }
 
     public static string? OneLine(string? s)
     {

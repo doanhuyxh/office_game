@@ -30,7 +30,7 @@ Back-end: `Domain/WikiShareRules.cs` (quy tắc thuần, test `WikiShareRulesTes
   (cặp IP + User-Agent chưa gặp với link này); tối đa **1 lần / giờ / link** (`LastNotifiedAt`). Tiêu đề nêu phạm vi ("toàn bộ sổ tay" / "\"Trang\" và N trang khác").
   Link chuông: phạm vi `all` → `/projects/{id}?tab=wiki`; phạm vi `pages` → trang được chọn đầu tiên (thứ tự sổ tay).
 - **Link Markdown giữa các trang** (`RewriteLinks`): url có `page={guid}` và `/projects/` hoặc `tab=wiki` → trang trong bản chia sẻ đổi thành `/s/{token}?page={id}`;
-  trang ngoài (ngoài cây, dự án khác, đã xoá) đổi thành `wiki-share:not-shared` (FE hiện chữ thường, không lộ id nội bộ). Link khác giữ nguyên.
+  trang ngoài (ngoài cây, dự án khác, đã xoá) đổi thành `wiki-share:not-shared` (FE hiện chữ thường, không lộ id nội bộ). Link khác giữ nguyên. Nội dung trong khối mã có hàng rào (```` ``` ```` / `~~~`) **không** đổi.
 
 - Khối ```` ```html ```` trên trang công khai hiện thành khung xem trước cách ly (TEST-352 — [projects-wiki-ui-layout.md](projects-wiki-ui-layout.md)).
 

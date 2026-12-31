@@ -81,7 +81,7 @@ const F = '```';
 const block = (lang: string, body: string, fence = F) => `${fence}${lang}\n${body}\n${fence}`;
 
 const full = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap"><style>body{margin:0;font-family:Roboto,sans-serif;background:#f1f5f9;color:#0f172a}header{background:#1d4ed8;color:#fff;padding:24px 32px;font-size:28px;font-weight:700}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px;padding:32px}article{background:#fff;border-radius:12px;padding:24px;box-shadow:0 1px 4px #0002;height:200px}footer{padding:600px 32px 32px}</style></head><body><header id="title">Bảng điều khiển bán hàng</header><main><article>Doanh thu tháng</article><article>Đơn mới</article><article>Khách quay lại</article></main><footer id="end">Cuối trang</footer></body></html>`;
-const fragment = '<div style="padding:40px;font:24px sans-serif"><button style="padding:12px 24px">Đăng nhập</button><p>Đoạn HTML không có khung trang: mảng[0](x)</p></div>';
+const fragment = '<div style="padding:40px;font:24px sans-serif"><button style="padding:12px 24px">Đăng nhập</button><p>Đoạn HTML không có khung trang: mảng[0](x)</p><p>[khác](/projects/p?tab=wiki&page=00000000-0000-0000-0000-0000000000aa)</p></div>';
 const tilde = '<p style="font:24px sans-serif;padding:24px">Hàng rào ngã</p>';
 const fenced = `<pre style="font:20px monospace;padding:24px">\n${F}\n## giả bốn dấu\n${F}\n</pre>`;
 const tall = (t: string) => `<a style="display:block;height:60px;background:#ddd" ${t}>bấm</a>`;
@@ -157,6 +157,19 @@ const escape = async (br: Br) => {
   for (const type of ['keyDown', 'keyUp'] as const) await br.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   await br.sleep(700);
 };
+const escInFrame = async (br: Br, label: string) => {
+  await clickAt(br, `${nth(0)}.querySelector('[data-testid="html-preview-zoom"]')`);
+  await br.sleep(1000);
+  await clickAt(br, `${q('html-preview-dialog')}.querySelector('iframe')`);
+  const open = await br.evalJs(`!!${q('html-preview-dialog')}`);
+  const box = await br.evalJs(`(() => { const b = ${q('html-preview-dialog')}.querySelector('iframe').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`) as { x: number; y: number };
+  await br.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: box.x, y: box.y, deltaX: 0, deltaY: 400 });
+  await br.sleep(800);
+  await br.shot(`${SHOTS}/esc-${label === 'đăng nhập' ? 'a' : 'c'}-da-bam-va-cuon.png`);
+  await escape(br);
+  ok(`${label}: bấm chuột vào trong khung phóng to (hộp thoại vẫn mở) rồi Esc vẫn đóng`, open === true && await br.evalJs(`!${q('html-preview-dialog')}`) === true,
+    await br.evalJs('document.activeElement?.outerHTML.slice(0, 200)'));
+};
 const btn = (text: string, scope = 'document') => `[...${scope}.querySelectorAll('button')].find((b) => b.innerText.trim() === ${JSON.stringify(text)})`;
 const setVal = (br: Br, selector: string, v: string) => br.evalJs(`(() => { const i = document.querySelector(${JSON.stringify(selector)});
   const proto = i instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -182,7 +195,7 @@ const theme = async (br: Br, t: 'light' | 'dark', url: string) => {
   await br.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: t }] });
   await br.go(url, 3000);
 };
-const framesSafe = (br: Br) => br.evalJs(`[...document.querySelectorAll('[data-testid="html-preview-frame"]')].every((f) => f.getAttribute('sandbox') === '' && f.contentDocument === null && f.getAttribute('referrerpolicy') === 'no-referrer' && f.getAttribute('loading') === 'lazy' && f.srcdoc.indexOf("default-src 'none'; img-src data:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com") < 200)`);
+const framesSafe = (br: Br) => br.evalJs(`[...document.querySelectorAll('[data-testid="html-preview-frame"]')].length > 0 && [...document.querySelectorAll('[data-testid="html-preview-frame"]')].every((f) => f.getAttribute('sandbox') === '' && f.contentDocument === null && f.getAttribute('referrerpolicy') === 'no-referrer' && f.getAttribute('loading') === 'lazy' && [f.srcdoc.indexOf("default-src 'none'; img-src data:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com")].every((i) => i >= 0 && i < 200))`);
 const attack = async (br: Br, url: string, label: string) => {
   hits.length = 0;
   await br.go(url, 1500);
@@ -242,6 +255,7 @@ try {
   await escape(brA);
   ok('Esc đóng hộp thoại, focus về nút phóng to', await brA.evalJs(`!${q('html-preview-dialog')} && document.activeElement === ${nth(0)}.querySelector('[data-testid="html-preview-zoom"]')`) === true,
     await brA.evalJs(`document.activeElement?.outerHTML.slice(0, 200)`));
+  await escInFrame(brA, 'đăng nhập');
 
   const wide = await scaleOf(brA, `${nth(0)}.querySelector('iframe')`);
   await viewport(brA, 1100, 800); await brA.sleep(1200);
@@ -315,6 +329,9 @@ try {
   ok('trang chia sẻ ẩn danh có 5 khung', await waitFor(brC, q('wiki-share-content')) && await waitFor(brC, `document.querySelectorAll('[data-testid="html-preview"]').length === 5`));
   await brC.evalJs('window.scrollTo(0, 0)'); await brC.sleep(2000);
   await brC.shot(`${SHOTS}/6-chia-se.png`);
+  ok('trang chia sẻ: link Markdown nằm trong khối html không bị đổi', await brC.evalJs(`${nth(1)}.querySelector('iframe').srcdoc.includes('[khác](/projects/p?tab=wiki&amp;page=00000000-0000-0000-0000-0000000000aa)')`) === true);
+  await brC.evalJs('window.scrollTo(0, 0)');
+  await escInFrame(brC, 'chia sẻ ẩn danh');
   await attack(brC, `${BASE}${pathOf(sBad)}`, 'trang chia sẻ (ẩn danh, cách ly mặc định của Chrome)');
 
   requests.length = 0;

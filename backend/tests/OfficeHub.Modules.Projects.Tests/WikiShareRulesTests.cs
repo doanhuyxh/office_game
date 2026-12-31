@@ -268,6 +268,28 @@ public class WikiShareRulesTests
     public void RewriteLinks_no_links_unchanged() => Assert.Equal("Không có link", WikiShareRules.RewriteLinks("Không có link", new HashSet<Guid>(), _ => ""));
 
     [Theory]
+    [InlineData("```html\n{0}\n```")]
+    [InlineData("```HTML\r\n{0}\r\n`````")]
+    [InlineData("  ~~~\n```\n{0}\n~~~")]
+    [InlineData("````html\n```\n{0}\n```\n````")]
+    [InlineData("```\n{0}")]
+    public void RewriteLinks_keeps_fenced_code(string block)
+    {
+        var link = $"[A](/projects/p?tab=wiki&page={A})";
+        var code = string.Format(block, link);
+        var r = WikiShareRules.RewriteLinks($"{link}\n{code}", new HashSet<Guid> { A }, id => $"/w/T?page={id}");
+        Assert.Equal($"[A](/w/T?page={A})\n{code}", r);
+    }
+
+    [Fact]
+    public void RewriteLinks_resumes_after_fence_and_ignores_inline_backticks()
+    {
+        var link = $"[A](/projects/p?tab=wiki&page={A})";
+        var r = WikiShareRules.RewriteLinks($"``` a ``` {link}\n```js\nx\n```\n{link}", new HashSet<Guid> { A }, _ => "/w");
+        Assert.Equal("``` a ``` [A](/w)\n```js\nx\n```\n[A](/w)", r);
+    }
+
+    [Theory]
     [InlineData(null, null)]
     [InlineData("  ", null)]
     [InlineData(" Anh\r\nBình\t ", "Anh Bình")]

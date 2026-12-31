@@ -35,7 +35,7 @@
   tab Xem trước khi soạn, "bản mới nhất" khi xung đột, lịch sử phiên bản, trang chia sẻ `/s/{token}`. **Không** bật ở bình luận việc,
   mô tả dự án, hướng dẫn làm việc / cột, chat, transcript, màn chiếu 3D.
 - Thanh trên khung: Màn hình / Mã HTML · Máy tính (1280×800, thu nhỏ theo bề ngang) / Điện thoại (390×760) · phóng to (hộp thoại gần kín
-  màn hình). Mỗi khối giữ chế độ riêng. Bấm vào trong khung rồi thì Esc không đóng được hộp thoại (khung không chạy script) — dùng nút ✕.
+  màn hình). Mỗi khối giữ chế độ riêng. Trong hộp thoại, bấm chuột / chạm vào khung xong focus được trả về hộp thoại để Esc vẫn đóng (khung không chạy script nên không nhận được phím); vẫn cuộn bằng bánh xe / vuốt. Vào khung bằng Tab thì giữ focus để cuộn bằng phím.
 - **Cách ly (không nới)**: iframe `sandbox=""`, `referrerPolicy="no-referrer"`, `loading="lazy"`; `safe-document.ts` chèn đầu `<head>`
   CSP `default-src 'none'; img-src data:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com`
   và `meta referrer no-referrer`. CSP không chặn điều hướng khi bấm link nên còn bỏ: `meta[http-equiv]`, `meta[name=referrer]`, `base`,

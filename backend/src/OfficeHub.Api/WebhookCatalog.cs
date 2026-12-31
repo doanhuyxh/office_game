@@ -36,7 +36,7 @@ public static class WebhookCatalog
         new(
             Id: "csp-report", Group: PublicGroup, Host: "Api", Method: "POST", Path: "/api/csp-report",
             Title: "Nhận báo cáo vi phạm CSP",
-            Description: "Trình duyệt tự gửi báo cáo khi trang vi phạm Content-Security-Policy-Report-Only (report-uri khai ở frontend/nginx-security-headers.conf). Server chỉ ghi log cảnh báo (cắt còn 2000 ký tự), không lưu DB.",
+            Description: "Trình duyệt tự gửi báo cáo khi trang vi phạm Content-Security-Policy-Report-Only (report-uri khai ở frontend/nginx-security-headers.conf). Server chỉ ghi log cảnh báo (che query / #, chuỗi dài giống token như link /s/{token}; cắt còn 2000 ký tự), không lưu DB.",
             Caller: BrowserCaller, Exposure: Public,
             Auth: "Không xác thực (AllowAnonymous), tắt CORS", AuthHeader: null, AuthSettings: [],
             Params: [

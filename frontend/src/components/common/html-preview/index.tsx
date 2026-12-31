@@ -1,5 +1,5 @@
 import { Maximize2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/common/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/common/dialog';
 import { useElementWidth } from '@/hooks/useElementWidth';
@@ -13,14 +13,36 @@ const SIZES: Record<Device, { width: number; height: number }> = { desktop: { wi
 const VIEWS: [View, string][] = [['screen', 'Màn hình'], ['code', 'Mã HTML']];
 const DEVICES: [Device, string][] = [['desktop', 'Máy tính'], ['mobile', 'Điện thoại']];
 
+// Chrome: iframe sandbox="" không chạy script, phím bấm trong khung không tới trang cha, nên Esc mất tác dụng nếu khung giữ focus sau khi bấm chuột / chạm
+function useKeepFocusInDialog(ref: RefObject<HTMLIFrameElement | null>, enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return;
+    let timer = 0;
+    const reclaim = () => {
+      const frame = ref.current;
+      if (frame && document.activeElement === frame && frame.matches(':hover')) frame.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
+    };
+    const onBlur = () => { timer = window.setTimeout(reclaim); };
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('pointerup', reclaim);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('pointerup', reclaim);
+    };
+  }, [ref, enabled]);
+}
+
 function Stage({ srcDoc, device, fill }: { srcDoc: string; device: Device; fill?: boolean }) {
   const [ref, width] = useElementWidth<HTMLDivElement>();
+  const frame = useRef<HTMLIFrameElement>(null);
+  useKeepFocusInDialog(frame, !!fill);
   const base = SIZES[device];
   const scale = Math.min(1, width / base.width);
   const frameWidth = device === 'mobile' ? base.width : Math.max(base.width, width);
   return (
     <div ref={ref} className={cn('relative w-full overflow-hidden', fill && 'h-full')} style={fill ? undefined : { height: Math.round(base.height * scale) }}>
-      <iframe sandbox="" srcDoc={srcDoc} title="Xem trước HTML" referrerPolicy="no-referrer" loading="lazy" data-testid="html-preview-frame"
+      <iframe ref={frame} sandbox="" srcDoc={srcDoc} title="Xem trước HTML" referrerPolicy="no-referrer" loading="lazy" data-testid="html-preview-frame"
         className="absolute top-0 origin-top-left border-0 bg-white"
         style={{ width: frameWidth, height: `${100 / scale}%`, left: Math.max(0, (width - frameWidth * scale) / 2), transform: `scale(${scale})` }} />
     </div>

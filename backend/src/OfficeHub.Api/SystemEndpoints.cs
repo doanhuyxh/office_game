@@ -99,7 +99,7 @@ internal static class SystemEndpoints
         using var reader = new StreamReader(req.Body);
         var body = await reader.ReadToEndAsync(ct);
         if (body.Length > 0)
-            lf.CreateLogger("Csp").LogWarning("Vi phạm CSP: {Report}", body.Length > 2000 ? body[..2000] : body);
+            lf.CreateLogger("Csp").LogWarning("Vi phạm CSP: {Report}", CspReportLog.Sanitize(body));
         return Results.NoContent();
     }
 }
