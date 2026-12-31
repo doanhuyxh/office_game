@@ -1,8 +1,8 @@
 // E2E TEST-356: đăng nhập nhiều thiết bị — phiên theo thiết bị, xem / đá phiên qua API.
 // TẠO TÀI KHOẢN THẬT → CHỈ chạy trên DB tạm + SMTP = Mailpit (env Api như security-e2e.ts, Development + Database__MigrateOnStartup=true):
 //   E2E_LOCAL_DB=1 API_URL=http://localhost:5256 MAILPIT_URL=http://127.0.0.1:18056 PG_CONTAINER=e2e356-pg bun scripts/dev/session-e2e.ts
-// Kiểm cookie cấp trước khi nâng cấp: chạy `SAVE_LEGACY=<file>` với Api bản cũ, rồi chạy thường với `LEGACY=<file>` sau khi Api bản mới
-// khởi động trên cùng DB + DataProtection__KeysPath.
+// Kiểm cookie cấp trước khi nâng cấp: thêm `UPGRADE=1`, mở Api bản cũ (commit trước 39d8a4df) rồi chạy script; khi script báo chờ thì
+// tắt Api cũ, mở Api bản mới trên cùng cổng + DB + DataProtection__KeysPath. Cookie cũ chỉ nằm trong bộ nhớ, không ghi ra tệp.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { $ } from 'bun';
@@ -63,15 +63,15 @@ const list = async (c: string) => (await call(c, 'GET', '/api/auth/sessions')).b
 const current = async (c: string) => (await list(c)).sessions.find((s) => s.current)!.id;
 const ageSessions = (user: string) => sql(`UPDATE identity.user_sessions SET "SignedInAt" = now() - interval '1 hour' WHERE "UserId" = (SELECT "Id" FROM identity.users WHERE "UserName" = '${user}')`);
 
-if (process.env.SAVE_LEGACY) {
-  const c = await login(ADMIN, ADMIN_PW);
-  writeFileSync(process.env.SAVE_LEGACY, c);
-  console.log('đã lưu cookie bản cũ', (await call(c, 'GET', '/api/auth/me')).status);
-  process.exit(0);
-}
+const hasSessionApi = async () => (await fetch(`${API}/api/auth/sessions`).catch(() => null))?.status === 401;
 
-if (process.env.LEGACY) {
-  const legacy = readFileSync(process.env.LEGACY, 'utf8');
+if (process.env.UPGRADE === '1') {
+  if (await hasSessionApi()) throw new Error('UPGRADE=1 phải bắt đầu với Api bản cũ');
+  const legacy = await login(ADMIN, ADMIN_PW);
+  ok('Api bản cũ cấp cookie', await alive(legacy));
+  console.log('… chờ đổi sang Api bản mới (tối đa 15 phút)');
+  for (const until = Date.now() + 15 * 60_000; !(await hasSessionApi()); await sleep(5000))
+    if (Date.now() > until) throw new Error('Hết giờ chờ Api bản mới');
   const [x, y, z] = await Promise.all([1, 2, 3].map(() => call(legacy, 'GET', '/api/auth/me')));
   ok('cookie cũ không có mã phiên vẫn dùng được sau nâng cấp (3 request song song)', [x, y, z].every((r) => r.status === 200), [x.status, y.status, z.status]);
   const l = await list(legacy);
