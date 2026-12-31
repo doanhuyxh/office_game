@@ -144,7 +144,16 @@ brA.on('Network.requestWillBeSentExtraInfo', (p) => { const r = pending.get(p.re
 await brA.send('Network.enable');
 brA.on('Page.javascriptDialogOpening', () => { void brA.send('Page.handleJavaScriptDialog', { accept: true }); });
 
-const waitFor = async (br: Br, expr: string, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if (await br.evalJs(`!!(${expr})`)) return true; await br.sleep(200); } return false; };
+const waitFor = async (br: Br, expr: string, ms = 30000) => { for (let t = 0; t < ms; t += 200) { if (await br.evalJs(`!!(${expr})`)) return true; await br.sleep(200); } return false; };
+const READY = ['wiki-page', 'wiki-share-title', 'wiki-share-gone', 'overview-description'].map((id) => `[data-testid="${id}"]`).join();
+for (const br of [brA, brC]) {
+  const go = br.go;
+  br.go = async (url: string, wait?: number) => {
+    await go(url, wait);
+    if (!url.startsWith(BASE) || !/tab=(wiki|overview)|\/s\//.test(url)) return;
+    await waitFor(br, `document.querySelector('${READY}')`);
+  };
+}
 const click = async (br: Br, expr: string, wait = 700) => { await br.evalJs(`(() => { const e = ${expr}; if (!e) throw new Error('không thấy ' + ${JSON.stringify(expr)}); e.click(); })()`); await br.sleep(wait); };
 const mouse = async (br: Br, x: number, y: number) => {
   for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased'] as const)
@@ -292,10 +301,7 @@ try {
     await brA.sleep(1000);
     const after = await scaleOf(brA, `${nth(0)}.querySelector('iframe')`);
     ok('kéo rộng cột cây trang → khung co lại, vẫn vừa bề ngang', after < before && await fits(brA) === true, { before, after });
-    const withFrames = await overflow(brA);
-    await brA.go(URL_OF(plain.id), 3000);
-    const without = await overflow(brA);
-    ok('cột cây rộng nhất: khung không làm trang tràn hơn trang chữ thường', withFrames.doc <= without.doc, { withFrames, without });
+    ok('cột cây rộng nhất: không khung nào vượt vùng sổ tay', await brA.evalJs(`(() => { const right = ${q('wiki-layout')}.getBoundingClientRect().right, all = [...document.querySelectorAll('[data-testid="html-preview"]')]; return all.length > 0 && all.every((p) => p.getBoundingClientRect().right <= Math.min(right, innerWidth) + 1 && p.scrollWidth <= p.clientWidth + 1); })()`) === true, await overflow(brA));
     await brA.go(URL_OF(page.id), 3000); await waitFor(brA, q('html-preview'));
     await brA.evalJs(`${handle}.focus()`);
     for (const type of ['keyDown', 'keyUp'] as const) await brA.send('Input.dispatchKeyEvent', { type, key: 'Home', code: 'Home', windowsVirtualKeyCode: 36 });

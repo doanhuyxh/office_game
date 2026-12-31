@@ -94,6 +94,16 @@ const q = (id: string) => `document.querySelector('[data-testid="${id}"]')`;
 const brA = await launch(9417, `${tmpdir()}/wiki-ui-a-${stamp}`);
 const brB = await launch(9418, `${tmpdir()}/wiki-ui-b-${stamp}`);
 type Br = typeof brA;
+const READY = ['wiki-page', 'wiki-empty', 'overview-facts'].map((id) => `[data-testid="${id}"]`).join();
+const waitFor = async (br: Br, expr: string, ms = 30000) => { for (let t = 0; t < ms; t += 250) { if (await br.evalJs(`!!(${expr})`)) return; await br.sleep(250); } };
+for (const br of [brA, brB]) {
+  const go = br.go;
+  br.go = async (url: string, wait?: number) => {
+    await go(url, wait);
+    if (!url.startsWith(BASE) || !/tab=(wiki|overview)|\/s\//.test(url)) return;
+    await waitFor(br, `document.querySelector('${READY}')`);
+  };
+}
 /** Bấm thật (pointer) vào giữa phần tử — Radix DropdownMenu mở theo pointerdown. */
 const clickAt = async (br: Br, expr: string) => {
   const r = await br.evalJs(`(() => { const e = ${expr}; if (!e) return null; e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
@@ -151,7 +161,7 @@ try {
   await click(brA, q('wiki-toc-move'), 1000);
   ok('Menu "Chuyển sang trái": mục lục vào rail trái, dưới cây trang', await brA.evalJs(`(() => { const t = ${q('wiki-toc')}, tr = ${q('wiki-tree')};
     return ${q('wiki-layout')}.dataset.tocSide === 'left' && !!t && t.getBoundingClientRect().top > tr.getBoundingClientRect().top && t.getBoundingClientRect().right < ${q('wiki-page-content')}.getBoundingClientRect().left; })()`));
-  await brA.evalJs(`location.reload()`); await brA.sleep(2500);
+  await brA.go((await brA.evalJs(`location.href`)) as string, 2500);
   ok('Tải lại: mục lục vẫn bên trái (lưu ở server)', await brA.evalJs(`${q('wiki-layout')}?.dataset.tocSide === 'left'`));
   // Kéo thả: mô phỏng DragEvent (tay nắm → vùng thả bên phải)
   await brA.evalJs(`(() => { const dt = new DataTransfer(); ${q('wiki-toc-handle')}.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt })); window.__dt = dt; })()`);
@@ -163,7 +173,7 @@ try {
   ok('Thả vào vùng phải: mục lục về cột phải, vùng thả biến mất', await brA.evalJs(`${q('wiki-layout')}.dataset.tocSide === 'right'`) && !(await has(brA, 'wiki-toc-drop-right')));
   await click(brA, q('wiki-toc-toggle'), 800);
   ok('Thu gọn mục lục: chỉ còn tiêu đề', await brA.evalJs(`${q('wiki-toc')}.querySelectorAll('a').length === 0`));
-  await brA.evalJs(`location.reload()`); await brA.sleep(2500);
+  await brA.go((await brA.evalJs(`location.href`)) as string, 2500);
   ok('Tải lại: vẫn bên phải + đang thu gọn', await brA.evalJs(`${q('wiki-layout')}?.dataset.tocSide === 'right' && ${q('wiki-toc')}.querySelectorAll('a').length === 0`));
   await click(brA, q('wiki-toc-toggle'), 800);
 
@@ -187,14 +197,14 @@ try {
   // ── Tìm theo chữ trong nội dung ──
   await click(brA, treeItem('Quy trình triển khai'), 1200);
   await setVal(brA, '[data-testid="wiki-search"]', 'kubernetes-xyz');
-  await brA.sleep(1200);
+  await waitFor(brA, q('wiki-search-hit'));
   const hits = await brA.evalJs(`[...document.querySelectorAll('[data-testid="wiki-search-hit"]')].map((h) => h.innerText)`) as string[];
   ok('Tìm "kubernetes-xyz" (trong nội dung) → 1 trang + đoạn trích', hits.length === 1 && hits[0].includes('Máy chủ staging') && hits[0].includes('kubernetes-xyz'), hits);
   await brA.shot(`${SHOTS}/3-tim-kiem.png`);
   await click(brA, `document.querySelector('[data-testid="wiki-search-hit"]')`, 1200);
   ok('Bấm kết quả → mở đúng trang', (await urlPage(brA)) === childId && (await text(brA, 'wiki-page-title')) === 'Máy chủ staging');
   await setVal(brA, '[data-testid="wiki-search"]', 'khongcotutrongsotay');
-  await brA.sleep(1200);
+  await waitFor(brA, `${q('project-wiki')}.innerText.includes('Không có trang nào khớp')`);
   ok('Tìm không thấy → "Không có trang nào khớp"', await brA.evalJs(`document.querySelector('[data-testid="project-wiki"]').innerText.includes('Không có trang nào khớp')`));
   await setVal(brA, '[data-testid="wiki-search"]', '');
 
@@ -312,7 +322,7 @@ try {
   ok('Người xem phòng ban: đọc cây + trang', (await treeTitles(brB)).length === 2 && (await text(brB, 'wiki-page-title')) === 'Quy trình triển khai');
   ok('Người xem phòng ban: không có Trang mới / Sửa / Trang con / menu ⋯', !(await has(brB, 'wiki-new')) && !(await has(brB, 'wiki-edit')) && !(await has(brB, 'wiki-new-child')) && !(await has(brB, 'wiki-menu')));
   await setVal(brB, '[data-testid="wiki-search"]', 'kubernetes');
-  await brB.sleep(1200);
+  await waitFor(brB, q('wiki-search-hit'));
   ok('Người xem phòng ban: tìm được', (await brB.evalJs(`document.querySelectorAll('[data-testid="wiki-search-hit"]').length`)) === 1);
 
   // ── Dự án đã đóng ──
