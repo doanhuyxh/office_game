@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowUp, ArrowUpLeft, ArrowUpRight, Bell, Check, Download, Laptop, Moon, RotateCcw, Sun,
-  TriangleAlert, Upload,
+  Pencil, Plus, Save, Trash2, TriangleAlert, Upload,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
+import { confirmDialog, promptDialog } from '@/components/common/confirm-dialog';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/common/dialog';
 import { Input } from '@/components/common/input';
 import { Label } from '@/components/common/label';
@@ -15,8 +16,8 @@ import { useTheme, type Theme } from '@/context/theme-provider';
 import { HEX_RE } from '@/utils/color';
 import { cn } from '@/utils/cn';
 import {
-  CUSTOM_PALETTE, DEFAULT_PALETTE, PALETTE_PRESETS, RADIUS_MAX, RADIUS_STEP, THEME_FILE_MAX_BYTES, TINT_MAX,
-  checkPalette, derivePalette, findPreset, parseThemeFile, toThemeFile, type PaletteSeeds,
+  CUSTOMS_MAX, CUSTOM_PREFIX, DEFAULT_PALETTE, PALETTE_NAME_MAX, PALETTE_PRESETS, RADIUS_MAX, RADIUS_STEP, THEME_FILE_MAX_BYTES,
+  TINT_MAX, checkPalette, cleanPaletteName, derivePalette, findCustom, findPreset, parseThemeFile, toThemeFile, type PaletteSeeds,
 } from '@/utils/theme-palette';
 
 const MODES: { value: Theme; label: string; icon: typeof Sun }[] = [
@@ -144,33 +145,72 @@ function download(name: string, seeds: PaletteSeeds) {
 }
 
 export function AppearanceDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { theme, setTheme, palette, setPalette, custom, setCustom, seeds } = useTheme();
+  const { theme, setTheme, palette, setPalette, customs, addCustom, updateCustom, removeCustom, seeds } = useTheme();
   const dark = useResolvedDark(theme);
+  const selected = findCustom(customs, palette);
+  const full = customs.length >= CUSTOMS_MAX;
+  const nextName = `Bộ màu ${customs.length + 1}`;
   const [draft, setDraft] = useState<PaletteSeeds>(seeds);
-  const [name, setName] = useState(custom?.name ?? 'Giao diện của tôi');
+  const [name, setName] = useState(selected?.name ?? nextName);
   const fileRef = useRef<HTMLInputElement>(null);
   const [sheetOutside, setSheetOutside] = useSheetCloseOnOutside();
   const [toastPosition, setToastPosition] = useToastPosition();
 
-  const [openedWith, setOpenedWith] = useState(open);
-  if (open !== openedWith) {
-    setOpenedWith(open);
-    if (open) setDraft(seeds);
+  const [shown, setShown] = useState({ open, palette });
+  if (open !== shown.open || palette !== shown.palette) {
+    setShown({ open, palette });
+    if (open) {
+      setDraft(seeds);
+      setName(selected?.name ?? nextName);
+    }
   }
 
   const check = useMemo(() => checkPalette(draft), [draft]);
   const dirty = JSON.stringify(draft) !== JSON.stringify(seeds);
+  const changed = !!selected && (dirty || cleanPaletteName(name) !== selected.name);
   const set = <K extends keyof PaletteSeeds>(k: K, v: PaletteSeeds[K]) => setDraft((d) => ({ ...d, [k]: v }));
 
   const choosePreset = (id: string) => {
     setPalette(id);
-    const s = id === CUSTOM_PALETTE ? custom?.seeds : findPreset(id)?.seeds;
+    const custom = findCustom(customs, id);
+    const s = custom?.seeds ?? findPreset(id)?.seeds;
     if (s) setDraft(s);
+    setName(custom?.name ?? nextName);
   };
 
-  const apply = () => {
-    setCustom({ name: name.trim().slice(0, 60) || 'Tự chỉnh', seeds: draft });
-    toast.success('Đã áp dụng màu tự chỉnh');
+  const saveNew = () => {
+    if (!addCustom(name, draft)) {
+      toast.error(`Đã đủ ${CUSTOMS_MAX} bộ màu.`);
+      return;
+    }
+    setName(cleanPaletteName(name));
+    toast.success('Đã lưu thành bộ màu mới');
+  };
+
+  const update = () => {
+    if (!selected) return;
+    updateCustom(selected.id, { name, seeds: draft });
+    setName(cleanPaletteName(name));
+    toast.success('Đã cập nhật bộ màu');
+  };
+
+  const rename = async () => {
+    if (!selected) return;
+    const next = await promptDialog({ title: 'Đổi tên bộ màu', label: 'Tên bộ màu', initial: selected.name, required: true, confirmText: 'Lưu' });
+    if (next == null) return;
+    updateCustom(selected.id, { name: next });
+    setName(cleanPaletteName(next));
+  };
+
+  const remove = async () => {
+    if (!selected) return;
+    const ok = await confirmDialog({
+      title: `Xoá bộ màu «${selected.name}»?`,
+      description: 'Giao diện sẽ quay về bảng Mặc định.',
+      confirmText: 'Xoá',
+      destructive: true,
+    });
+    if (ok) removeCustom(selected.id);
   };
 
   const onImport = async (file: File | undefined) => {
@@ -182,9 +222,12 @@ export function AppearanceDialog({ open, onOpenChange }: { open: boolean; onOpen
     }
     try {
       const imported = parseThemeFile(await file.text());
+      if (!addCustom(imported.name, imported.seeds)) {
+        toast.error(`Đã đủ ${CUSTOMS_MAX} bộ màu — xoá bớt rồi nhập lại.`);
+        return;
+      }
       setName(imported.name);
       setDraft(imported.seeds);
-      setCustom(imported);
       toast.success(`Đã nhập giao diện «${imported.name}»`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Không đọc được file giao diện.');
@@ -192,8 +235,8 @@ export function AppearanceDialog({ open, onOpenChange }: { open: boolean; onOpen
   };
 
   const options = [
-    ...PALETTE_PRESETS.map((p) => ({ id: p.id, label: p.label, seeds: p.seeds })),
-    ...(custom ? [{ id: CUSTOM_PALETTE, label: custom.name, seeds: custom.seeds }] : []),
+    ...PALETTE_PRESETS.map((p) => ({ id: p.id, label: p.label, seeds: p.seeds, own: false })),
+    ...customs.map((c) => ({ id: CUSTOM_PREFIX + c.id, label: c.name, seeds: c.seeds, own: true })),
   ];
 
   return (
@@ -236,19 +279,34 @@ export function AppearanceDialog({ open, onOpenChange }: { open: boolean; onOpen
                     data-testid={`palette-${o.id}`}
                     onClick={() => choosePreset(o.id)}
                     className={cn(
-                      'grid gap-1.5 rounded-lg border p-2 text-start text-sm transition-colors hover:bg-accent',
+                      'grid min-w-0 gap-1.5 rounded-lg border p-2 text-start text-sm transition-colors hover:bg-accent',
                       active && 'border-primary ring-2 ring-ring',
                     )}
                   >
                     <Swatch seeds={o.seeds} dark={dark} />
-                    <span className="flex items-center gap-1 truncate">
+                    <span className="flex min-w-0 items-center gap-1">
                       <span className="truncate">{o.label}</span>
-                      {o.id === CUSTOM_PALETTE && <span className="text-xs text-muted-foreground">(tự chỉnh)</span>}
+                      {o.own && <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">(của tôi)</span>}
                       {active && <Check className="ms-auto size-4 shrink-0 text-primary" />}
                     </span>
                   </button>
                 );
               })}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground" data-testid="appearance-custom-count">
+                Bộ màu của tôi: {customs.length}/{CUSTOMS_MAX}
+              </p>
+              {selected && (
+                <div className="flex gap-2">
+                  <Button type="button" size="sm" variant="outline" onClick={() => void rename()} data-testid="appearance-rename">
+                    <Pencil /> Đổi tên
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => void remove()} data-testid="appearance-delete">
+                    <Trash2 /> Xoá
+                  </Button>
+                </div>
+              )}
             </div>
           </section>
 
@@ -278,9 +336,14 @@ export function AppearanceDialog({ open, onOpenChange }: { open: boolean; onOpen
               </p>
             )}
             <div className="grid gap-1.5">
-              <Label htmlFor="appearance-name">Tên giao diện (dùng khi xuất file)</Label>
-              <Input id="appearance-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+              <Label htmlFor="appearance-name">Tên bộ màu</Label>
+              <Input id="appearance-name" value={name} maxLength={PALETTE_NAME_MAX} onChange={(e) => setName(e.target.value)} />
             </div>
+            {full && (
+              <p className="text-xs text-muted-foreground" role="status" data-testid="appearance-full">
+                Đã đủ {CUSTOMS_MAX} bộ màu — xoá bớt để thêm bộ mới, hoặc cập nhật bộ đang chọn.
+              </p>
+            )}
           </section>
 
           <section className="grid gap-2 rounded-lg border p-3" data-testid="appearance-toast-position">
@@ -341,14 +404,15 @@ export function AppearanceDialog({ open, onOpenChange }: { open: boolean; onOpen
         <DialogFooter className="flex-wrap gap-2 sm:justify-between">
           <div className="flex flex-wrap gap-2">
             <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => void onImport(e.target.files?.[0])} />
-            <Button type="button" variant="outline" onClick={() => fileRef.current?.click()}>
+            <Button type="button" size="sm" variant="outline" onClick={() => fileRef.current?.click()}>
               <Upload /> Nhập file
             </Button>
-            <Button type="button" variant="outline" onClick={() => download(name, draft)}>
+            <Button type="button" size="sm" variant="outline" onClick={() => download(name, draft)}>
               <Download /> Xuất file
             </Button>
             <Button
               type="button"
+              size="sm"
               variant="ghost"
               disabled={palette === DEFAULT_PALETTE && !dirty}
               onClick={() => choosePreset(DEFAULT_PALETTE)}
@@ -356,9 +420,16 @@ export function AppearanceDialog({ open, onOpenChange }: { open: boolean; onOpen
               <RotateCcw /> Mặc định
             </Button>
           </div>
-          <Button type="button" disabled={!dirty && palette === CUSTOM_PALETTE} onClick={apply} data-testid="appearance-apply">
-            Áp dụng tự chỉnh
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {selected && (
+              <Button type="button" size="sm" variant="outline" disabled={!changed} onClick={update} data-testid="appearance-update">
+                <Save /> Cập nhật bộ này
+              </Button>
+            )}
+            <Button type="button" size="sm" disabled={full} onClick={saveNew} data-testid="appearance-apply">
+              <Plus /> Lưu thành bộ mới
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

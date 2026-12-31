@@ -25,6 +25,7 @@ export const STORAGE_KEY = {
   theme: 'officehub:theme',
   palette: 'officehub:palette',
   paletteCustom: 'officehub:palette-custom',
+  paletteCustoms: 'officehub:palette-customs',
   themeVars: 'officehub:theme-vars',
   projectTaskView: 'officehub:projects.taskView',
   checkoutSnooze: 'officehub:checkout-snooze',

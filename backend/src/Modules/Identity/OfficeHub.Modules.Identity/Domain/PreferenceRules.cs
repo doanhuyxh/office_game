@@ -14,15 +14,18 @@ public sealed class UserPreference
 
 public sealed record ThemeSeeds(string Primary, string Surface, int Tint, double Radius);
 
-public sealed record ThemeCustom(string Name, ThemeSeeds Seeds);
+public sealed record ThemeCustom(string Id, string Name, ThemeSeeds Seeds);
 
-public sealed record ThemePreference(string Mode, string Palette, ThemeCustom? Custom);
+public sealed record ThemePreference(string Mode, string Palette, IReadOnlyList<ThemeCustom> Customs);
 
 public sealed record DisplayPreference(string ToastPosition, bool SheetCloseOutside);
 
 public static partial class PreferenceRules
 {
-    public const int MaxBytes = 4 * 1024;
+    public const int MaxBytes = 8 * 1024;
+    public const int CustomsMax = 10;
+    public const string LegacyCustomId = "legacy";
+    public const string CustomPrefix = "custom:";
     public const int NameMax = 60, TintMax = 5;
     public const double RadiusMax = 1.25, RadiusStep = 0.125;
     public const string CustomPalette = "custom";
@@ -37,10 +40,16 @@ public static partial class PreferenceRules
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexRe();
 
+    [GeneratedRegex(@"^[a-z0-9]{6,16}\z")]
+    private static partial Regex CustomIdRe();
+
     [GeneratedRegex(@"\p{Cc}")]
     private static partial Regex ControlRe();
 
-    public static ThemePreference? NormalizeTheme(JsonElement? theme, out Dictionary<string, string> errors)
+    public static ThemePreference? NormalizeTheme(JsonElement? theme, out Dictionary<string, string> errors) =>
+        NormalizeTheme(theme, [], out errors);
+
+    public static ThemePreference? NormalizeTheme(JsonElement? theme, IReadOnlyList<ThemeCustom> stored, out Dictionary<string, string> errors)
     {
         errors = [];
         if (theme is not { } t || t.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) return null;
@@ -48,20 +57,61 @@ public static partial class PreferenceRules
 
         var mode = Str(t, "mode");
         if (mode is null || !Modes.Contains(mode)) errors["theme.mode"] = "Chế độ phải là light / dark / system";
-        var palette = Str(t, "palette");
-        if (palette is null || (palette != CustomPalette && !Palettes.Contains(palette))) errors["theme.palette"] = "Bảng màu không có trong danh sách";
 
-        ThemeCustom? custom = null;
+        List<ThemeCustom>? sent = null;
+        if (t.TryGetProperty("customs", out var list) && list.ValueKind != JsonValueKind.Null)
+        {
+            sent = ParseCustoms(list);
+            if (sent is null)
+                errors["theme.customs"] = $"Danh sách bộ màu tối đa {CustomsMax} mục, mã không trùng (6–16 ký tự a-z, 0-9), màu dạng #rrggbb";
+        }
+
+        ThemeCustom? legacy = null;
         if (t.TryGetProperty("custom", out var c) && c.ValueKind != JsonValueKind.Null)
         {
             var seeds = c.ValueKind == JsonValueKind.Object && c.TryGetProperty("seeds", out var s) ? ParseSeeds(s) : null;
             if (seeds is null) errors["theme.custom"] = "Màu tự chỉnh thiếu hoặc sai giá trị (màu dạng #rrggbb, mức ám / bo góc là số)";
-            else custom = new ThemeCustom(CleanName(Str(c, "name")), seeds);
+            else legacy = new ThemeCustom(LegacyCustomId, CleanName(Str(c, "name")), seeds);
         }
-        if (palette == CustomPalette && custom is null && !errors.ContainsKey("theme.custom"))
-            errors["theme.custom"] = "Chọn bảng màu tự chỉnh thì phải gửi kèm màu tự chỉnh";
 
-        return errors.Count == 0 ? new ThemePreference(mode!, palette!, custom) : null;
+        var palette = Str(t, "palette");
+        var customs = sent ?? [.. stored];
+        if (legacy is not null && (sent is null || palette == CustomPalette))
+        {
+            var at = customs.FindIndex(x => x.Id == LegacyCustomId);
+            if (at >= 0) customs[at] = legacy;
+            else if (customs.Count < CustomsMax) customs.Insert(0, legacy);
+            else errors["theme.customs"] = $"Đã đủ {CustomsMax} bộ màu";
+        }
+
+        if (palette == CustomPalette)
+        {
+            if (legacy is null) errors.TryAdd("theme.custom", "Chọn bảng màu tự chỉnh thì phải gửi kèm màu tự chỉnh");
+            palette = CustomPrefix + LegacyCustomId;
+        }
+        else if (palette is not null && palette.StartsWith(CustomPrefix, StringComparison.Ordinal))
+        {
+            if (!errors.ContainsKey("theme.customs") && !customs.Any(x => CustomPrefix + x.Id == palette))
+                errors["theme.palette"] = "Bộ màu đang chọn không có trong danh sách của bạn";
+        }
+        else if (palette is null || !Palettes.Contains(palette)) errors["theme.palette"] = "Bảng màu không có trong danh sách";
+
+        return errors.Count == 0 ? new ThemePreference(mode!, palette!, customs) : null;
+    }
+
+    private static List<ThemeCustom>? ParseCustoms(JsonElement list)
+    {
+        if (list.ValueKind != JsonValueKind.Array || list.GetArrayLength() > CustomsMax) return null;
+        var result = new List<ThemeCustom>();
+        foreach (var item in list.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object) return null;
+            var id = Str(item, "id");
+            if (id is null || !CustomIdRe().IsMatch(id) || result.Any(x => x.Id == id)) return null;
+            if (!item.TryGetProperty("seeds", out var s) || ParseSeeds(s) is not { } seeds) return null;
+            result.Add(new ThemeCustom(id, CleanName(Str(item, "name")), seeds));
+        }
+        return result;
     }
 
     public static DisplayPreference? NormalizeDisplay(JsonElement? display, out Dictionary<string, string> errors)

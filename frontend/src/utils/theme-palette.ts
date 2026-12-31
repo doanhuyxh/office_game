@@ -13,7 +13,18 @@ export interface PalettePreset {
   seeds: PaletteSeeds;
 }
 
-export const CUSTOM_PALETTE = 'custom';
+export interface CustomPalette {
+  id: string;
+  name: string;
+  seeds: PaletteSeeds;
+}
+
+export const LEGACY_CUSTOM_PALETTE = 'custom';
+export const CUSTOM_PREFIX = 'custom:';
+export const LEGACY_CUSTOM_ID = 'legacy';
+export const CUSTOMS_MAX = 10;
+export const PALETTE_NAME_MAX = 60;
+const CUSTOM_ID_RE = /^[a-z0-9]{6,16}$/;
 export const DEFAULT_PALETTE = 'default';
 export const TINT_MAX = 5;
 export const RADIUS_MAX = 1.25;
@@ -140,6 +151,26 @@ export function parseSeeds(raw: unknown): PaletteSeeds | null {
   };
 }
 
+export const cleanPaletteName = (name: unknown, fallback = 'Tự chỉnh') =>
+  (typeof name === 'string' ? name.replace(/[\p{Cc}]/gu, '').trim().slice(0, PALETTE_NAME_MAX) : '') || fallback;
+
+export const newCustomId = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => (b % 36).toString(36)).join('');
+
+export function parseCustoms(raw: unknown): CustomPalette[] {
+  const out: CustomPalette[] = [];
+  for (const item of Array.isArray(raw) ? raw : []) {
+    const o = (item ?? {}) as Record<string, unknown>;
+    const seeds = parseSeeds(o.seeds);
+    const id = o.id;
+    if (!seeds || typeof id !== 'string' || !CUSTOM_ID_RE.test(id) || out.some((c) => c.id === id)) continue;
+    out.push({ id, name: cleanPaletteName(o.name), seeds });
+    if (out.length === CUSTOMS_MAX) break;
+  }
+  return out;
+}
+
+export const findCustom = (customs: CustomPalette[], palette: string) => customs.find((c) => CUSTOM_PREFIX + c.id === palette);
+
 export const THEME_FILE_VERSION = 1;
 export const THEME_FILE_MAX_BYTES = 16 * 1024;
 
@@ -150,7 +181,7 @@ export interface ThemeFile {
 }
 
 export function toThemeFile(name: string, seeds: PaletteSeeds): string {
-  const file: ThemeFile = { officehubTheme: THEME_FILE_VERSION, name: name.trim().slice(0, 60) || 'Giao diện', seeds };
+  const file: ThemeFile = { officehubTheme: THEME_FILE_VERSION, name: cleanPaletteName(name, 'Giao diện'), seeds };
   return JSON.stringify(file, null, 2);
 }
 
@@ -166,6 +197,5 @@ export function parseThemeFile(text: string): { name: string; seeds: PaletteSeed
   if (o.officehubTheme > THEME_FILE_VERSION) throw new Error('File giao diện từ phiên bản mới hơn, hãy tải lại trang rồi thử lại.');
   const seeds = parseSeeds(o.seeds);
   if (!seeds) throw new Error('File giao diện thiếu hoặc sai giá trị màu.');
-  const name = typeof o.name === 'string' ? o.name.replace(/[\p{Cc}]/gu, '').trim().slice(0, 60) : '';
-  return { name: name || 'Giao diện', seeds };
+  return { name: cleanPaletteName(o.name, 'Giao diện'), seeds };
 }

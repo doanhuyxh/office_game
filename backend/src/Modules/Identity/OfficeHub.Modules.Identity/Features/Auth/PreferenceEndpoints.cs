@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using OfficeHub.BuildingBlocks.Auth;
 using OfficeHub.Modules.Identity.Domain;
 using OfficeHub.Modules.Identity.Infrastructure;
@@ -38,13 +39,13 @@ internal static class PreferenceEndpoints
 
         var hasTheme = body.TryGetProperty("theme", out var t);
         var hasDisplay = body.TryGetProperty("display", out var d);
-        var theme = PreferenceRules.NormalizeTheme(hasTheme ? t : null, out var errors);
+        var uid = user.GetUserId()!.Value;
+        var row = await db.UserPreferences.FirstOrDefaultAsync(p => p.UserId == uid, ct);
+        var theme = PreferenceRules.NormalizeTheme(hasTheme ? t : null, ToDto(row).Theme?.Customs ?? [], out var errors);
         var display = PreferenceRules.NormalizeDisplay(hasDisplay ? d : null, out var displayErrors);
         foreach (var (k, v) in displayErrors) errors[k] = v;
         if (errors.Count > 0) return Invalid(errors);
 
-        var uid = user.GetUserId()!.Value;
-        var row = await db.UserPreferences.FirstOrDefaultAsync(p => p.UserId == uid, ct);
         if (row is null && !hasTheme && !hasDisplay) return TypedResults.Ok(new PreferencesDto(null, null));
         if (row is null) db.UserPreferences.Add(row = new UserPreference { UserId = uid });
         if (hasTheme) row.Theme = theme is null ? null : JsonSerializer.Serialize(theme, PreferenceRules.Json);
@@ -57,7 +58,15 @@ internal static class PreferenceEndpoints
             if (db.Entry(row).State == EntityState.Added) db.Entry(row).State = EntityState.Detached;
             else db.UserPreferences.Remove(row);
         }
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            db.ChangeTracker.Clear();
+            return await SaveAsync(body, user, db, clock, ct);
+        }
         return TypedResults.Ok(dto);
     }
 

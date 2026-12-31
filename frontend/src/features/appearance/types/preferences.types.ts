@@ -1,11 +1,11 @@
 import type { Theme } from '@/context/theme-provider';
-import type { PaletteSeeds } from '@/utils/theme-palette';
+import type { CustomPalette } from '@/utils/theme-palette';
 import type { ToastPosition } from '@/utils/toast-preference';
 
 export interface IThemePreference {
   mode: Theme;
   palette: string;
-  custom: { name: string; seeds: PaletteSeeds } | null;
+  customs: CustomPalette[];
 }
 
 export interface IDisplayPreference {
@@ -18,4 +18,7 @@ export interface IPreferences {
   display: IDisplayPreference | null;
 }
 
-export type IPreferencesUpdate = Partial<IPreferences>;
+export interface IPreferencesUpdate {
+  theme?: (Omit<IThemePreference, 'customs'> & Partial<Pick<IThemePreference, 'customs'>>) | null;
+  display?: IDisplayPreference | null;
+}

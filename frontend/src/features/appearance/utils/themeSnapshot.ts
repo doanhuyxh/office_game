@@ -1,16 +1,22 @@
-import type { CustomPalette, Theme } from '@/context/theme-provider';
+import type { Theme } from '@/context/theme-provider';
+import type { CustomPalette } from '@/utils/theme-palette';
 import type { ToastPosition } from '@/utils/toast-preference';
-import type { IDisplayPreference, IThemePreference } from '../types/preferences.types';
+import type { IDisplayPreference, IPreferencesUpdate, IThemePreference } from '../types/preferences.types';
 
-export const toThemePreference = (mode: Theme, palette: string, custom: CustomPalette | null): IThemePreference => ({
+export const toThemePreference = (mode: Theme, palette: string, customs: CustomPalette[] = []): IThemePreference => ({
   mode,
   palette,
-  custom: custom
-    ? { name: custom.name, seeds: { primary: custom.seeds.primary, surface: custom.seeds.surface, tint: custom.seeds.tint, radius: custom.seeds.radius } }
-    : null,
+  customs: customs.map(({ id, name, seeds: { primary, surface, tint, radius } }) => ({ id, name, seeds: { primary, surface, tint, radius } })),
 });
 
-export const themeKey = (t: IThemePreference) => JSON.stringify(toThemePreference(t.mode, t.palette, t.custom));
+export const themeKey = (t: IThemePreference) => JSON.stringify(toThemePreference(t.mode, t.palette, t.customs));
+
+export function toThemeUpdate(theme: IThemePreference, syncedKey: string): NonNullable<IPreferencesUpdate['theme']> {
+  if (!syncedKey) return theme;
+  const synced = JSON.parse(syncedKey) as IThemePreference;
+  if (JSON.stringify(synced.customs) !== JSON.stringify(theme.customs)) return theme;
+  return { mode: theme.mode, palette: theme.palette };
+}
 
 export const toDisplayPreference = (toastPosition: ToastPosition, sheetCloseOutside: boolean): IDisplayPreference => ({
   toastPosition,

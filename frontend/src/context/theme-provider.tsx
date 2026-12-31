@@ -1,15 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { STORAGE_KEY } from '@/config/env';
 import {
-  CUSTOM_PALETTE, DEFAULT_PALETTE, derivePalette, findPreset, parseSeeds, type DerivedPalette, type PaletteSeeds,
+  CUSTOMS_MAX, CUSTOM_PREFIX, DEFAULT_PALETTE, LEGACY_CUSTOM_ID, LEGACY_CUSTOM_PALETTE, cleanPaletteName, derivePalette,
+  findCustom, findPreset, newCustomId, parseCustoms, parseSeeds, type CustomPalette, type DerivedPalette, type PaletteSeeds,
 } from '@/utils/theme-palette';
 
 export type Theme = 'light' | 'dark' | 'system';
-
-export interface CustomPalette {
-  name: string;
-  seeds: PaletteSeeds;
-}
 
 const read = (key: string) => {
   try {
@@ -32,20 +28,34 @@ const readTheme = (): Theme => {
   return v === 'light' || v === 'dark' || v === 'system' ? v : 'system';
 };
 
-const readCustom = (): CustomPalette | null => {
+const readJson = (key: string): unknown => {
   try {
-    const o = JSON.parse(read(STORAGE_KEY.paletteCustom) ?? 'null') as { name?: unknown; seeds?: unknown } | null;
-    const seeds = parseSeeds(o?.seeds);
-    return seeds ? { name: typeof o?.name === 'string' ? o.name.slice(0, 60) : 'Tự chỉnh', seeds } : null;
+    return JSON.parse(read(key) ?? 'null');
   } catch {
     return null;
   }
 };
 
-const readPalette = (custom: CustomPalette | null): string => {
-  const v = read(STORAGE_KEY.palette) ?? DEFAULT_PALETTE;
-  if (v === CUSTOM_PALETTE) return custom ? v : DEFAULT_PALETTE;
-  return findPreset(v) ? v : DEFAULT_PALETTE;
+const readLegacyCustom = (): CustomPalette[] => {
+  const o = readJson(STORAGE_KEY.paletteCustom) as { name?: unknown; seeds?: unknown } | null;
+  const seeds = parseSeeds(o?.seeds);
+  return seeds ? [{ id: LEGACY_CUSTOM_ID, name: cleanPaletteName(o?.name), seeds }] : [];
+};
+
+const readCustoms = (fallback: CustomPalette[] = []): CustomPalette[] => {
+  if (read(STORAGE_KEY.paletteCustoms) != null) return parseCustoms(readJson(STORAGE_KEY.paletteCustoms));
+  const legacy = readLegacyCustom();
+  return legacy.length ? legacy : fallback;
+};
+
+const writeCustoms = (customs: CustomPalette[]) => {
+  write(STORAGE_KEY.paletteCustoms, JSON.stringify(customs));
+  write(STORAGE_KEY.paletteCustom, null);
+};
+
+const validPalette = (palette: string, customs: CustomPalette[]) => {
+  const id = palette === LEGACY_CUSTOM_PALETTE ? CUSTOM_PREFIX + LEGACY_CUSTOM_ID : palette;
+  return findPreset(id) || findCustom(customs, id) ? id : DEFAULT_PALETTE;
 };
 
 const systemDark = () => window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -66,21 +76,33 @@ interface ThemeContextValue {
   setTheme: (t: Theme) => void;
   palette: string;
   setPalette: (id: string) => void;
-  custom: CustomPalette | null;
-  setCustom: (c: CustomPalette) => void;
+  customs: CustomPalette[];
+  addCustom: (name: string, seeds: PaletteSeeds) => boolean;
+  updateCustom: (id: string, patch: Partial<Omit<CustomPalette, 'id'>>) => void;
+  removeCustom: (id: string) => void;
   seeds: PaletteSeeds;
-  replace: (saved: { theme: Theme; palette: string; custom: CustomPalette | null }) => void;
+  replace: (saved: { theme: Theme; palette: string; customs: CustomPalette[] }) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(readTheme);
-  const [custom, setCustomState] = useState<CustomPalette | null>(readCustom);
-  const [palette, setPaletteState] = useState<string>(() => readPalette(custom));
+  const [customs, setCustomsState] = useState<CustomPalette[]>(readCustoms);
+  const [palette, setPaletteState] = useState<string>(() => validPalette(read(STORAGE_KEY.palette) ?? DEFAULT_PALETTE, customs));
 
-  const seeds = palette === CUSTOM_PALETTE && custom ? custom.seeds : (findPreset(palette) ?? findPreset(DEFAULT_PALETTE)!).seeds;
+  const seeds = (findCustom(customs, palette) ?? findPreset(palette) ?? findPreset(DEFAULT_PALETTE)!).seeds;
   const derived = useMemo(() => (palette === DEFAULT_PALETTE ? null : derivePalette(seeds)), [palette, seeds]);
+
+  const selectPalette = (id: string, list: CustomPalette[]) => {
+    const next = validPalette(id, list);
+    write(STORAGE_KEY.palette, next);
+    setPaletteState(next);
+  };
+  const saveCustoms = (list: CustomPalette[]) => {
+    writeCustoms(list);
+    setCustomsState(list);
+  };
 
   useEffect(() => {
     write(STORAGE_KEY.themeVars, derived ? JSON.stringify(derived) : null);
@@ -102,28 +124,37 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setThemeState(t);
     },
     palette,
-    setPalette: (id) => {
-      const next = id === CUSTOM_PALETTE ? (custom ? id : DEFAULT_PALETTE) : findPreset(id) ? id : DEFAULT_PALETTE;
-      write(STORAGE_KEY.palette, next);
-      setPaletteState(next);
+    setPalette: (id) => selectPalette(id, customs),
+    customs,
+    addCustom: (name, s) => {
+      const list = readCustoms(customs);
+      if (list.length >= CUSTOMS_MAX) {
+        setCustomsState(list);
+        return false;
+      }
+      const added = { id: newCustomId(), name: cleanPaletteName(name), seeds: s };
+      const next = [...list, added];
+      saveCustoms(next);
+      selectPalette(CUSTOM_PREFIX + added.id, next);
+      return true;
     },
-    custom,
-    setCustom: (c) => {
-      write(STORAGE_KEY.paletteCustom, JSON.stringify(c));
-      write(STORAGE_KEY.palette, CUSTOM_PALETTE);
-      setCustomState(c);
-      setPaletteState(CUSTOM_PALETTE);
+    updateCustom: (id, patch) => {
+      saveCustoms(readCustoms(customs).map((c) =>
+        c.id === id ? { id, name: cleanPaletteName(patch.name ?? c.name), seeds: patch.seeds ?? c.seeds } : c));
+    },
+    removeCustom: (id) => {
+      const next = readCustoms(customs).filter((c) => c.id !== id);
+      saveCustoms(next);
+      if (palette === CUSTOM_PREFIX + id) selectPalette(DEFAULT_PALETTE, next);
     },
     seeds,
-    replace: ({ theme: t, palette: p, custom: c }) => {
+    replace: ({ theme: t, palette: p, customs: c }) => {
       const mode: Theme = t === 'light' || t === 'dark' || t === 'system' ? t : 'system';
-      const next = p === CUSTOM_PALETTE ? (c ? p : DEFAULT_PALETTE) : findPreset(p) ? p : DEFAULT_PALETTE;
+      const list = parseCustoms(c);
       write(STORAGE_KEY.theme, mode);
-      write(STORAGE_KEY.paletteCustom, c ? JSON.stringify(c) : null);
-      write(STORAGE_KEY.palette, next);
       setThemeState(mode);
-      setCustomState(c);
-      setPaletteState(next);
+      saveCustoms(list);
+      selectPalette(p, list);
     },
   };
 

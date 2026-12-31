@@ -20,7 +20,8 @@ public class PreferenceRulesTests
     {
         var t = Norm($$"""{ "mode": "dark", "palette": "{{palette}}", "custom": null }""", out var e);
         Assert.Empty(e);
-        Assert.Equal(new ThemePreference("dark", palette, null), t);
+        Assert.Equal(("dark", palette), (t!.Mode, t.Palette));
+        Assert.Empty(t.Customs);
     }
 
     [Fact]
@@ -28,9 +29,8 @@ public class PreferenceRulesTests
     {
         var t = Norm($$"""{ "mode": "system", "palette": "custom", "custom": { "name": "  Của tôi\u0007 ", "seeds": {{Seeds}} }, "extra": 1 }""", out var e);
         Assert.Empty(e);
-        Assert.Equal("custom", t!.Palette);
-        Assert.Equal("Của tôi", t.Custom!.Name);
-        Assert.Equal(new ThemeSeeds("#be185d", "#be185d", 2, 0.625), t.Custom.Seeds);
+        Assert.Equal("custom:legacy", t!.Palette);
+        Assert.Equal(new ThemeCustom("legacy", "Của tôi", new ThemeSeeds("#be185d", "#be185d", 2, 0.625)), Assert.Single(t.Customs));
     }
 
     [Theory]
@@ -84,11 +84,11 @@ public class PreferenceRulesTests
     }
 
     [Fact]
-    public void Body_over_4kb_is_too_large()
+    public void Body_over_8kb_is_too_large()
     {
-        Assert.False(PreferenceRules.TooLarge(new string('a', 4096)));
+        Assert.False(PreferenceRules.TooLarge(new string('a', 8 * 1024)));
         Assert.True(PreferenceRules.TooLarge(new string('a', 10 * 1024)));
-        Assert.True(PreferenceRules.TooLarge(new string('ơ', 2100)));
+        Assert.True(PreferenceRules.TooLarge(new string('ơ', 4200)));
     }
 
     [Fact]
@@ -98,7 +98,90 @@ public class PreferenceRulesTests
         var json = JsonSerializer.Serialize(t, PreferenceRules.Json);
         Assert.Contains("\"primary\":\"#be185d\"", json);
         using var doc = JsonDocument.Parse(json);
-        Assert.Equal(t, PreferenceRules.NormalizeTheme(doc.RootElement.Clone(), out _));
+        var back = PreferenceRules.NormalizeTheme(doc.RootElement.Clone(), out var errors)!;
+        Assert.Empty(errors);
+        Assert.Equal((t.Mode, t.Palette), (back.Mode, back.Palette));
+        Assert.Equal(t.Customs, back.Customs);
+        Assert.DoesNotContain("\"custom\":", json);
+    }
+
+    private static string Item(string id) => $$"""{ "id": "{{id}}", "name": "Bộ {{id}}", "seeds": {{Seeds}} }""";
+
+    private static string Theme(string palette, params string[] ids) =>
+        $$"""{ "mode": "dark", "palette": "{{palette}}", "customs": [{{string.Join(",", ids.Select(Item))}}] }""";
+
+    private static string[] Ids(int count) => Enumerable.Range(0, count).Select(i => $"bomau{i:00}").ToArray();
+
+    private static IReadOnlyList<ThemeCustom> Stored(params string[] ids) => Norm(Theme("default", ids), out _)!.Customs;
+
+    [Fact]
+    public void Ten_customs_are_accepted_and_one_can_be_selected()
+    {
+        var t = Norm(Theme("custom:bomau09", Ids(10)), out var e);
+        Assert.Empty(e);
+        Assert.Equal(Ids(10), t!.Customs.Select(x => x.Id));
+        Assert.Equal("custom:bomau09", t.Palette);
+    }
+
+    [Theory]
+    [InlineData("ab12c")]
+    [InlineData("abcdefgh123456789")]
+    [InlineData("ABCDEF")]
+    [InlineData("abc-def")]
+    [InlineData("abcdef\\n")]
+    public void Bad_custom_id_is_rejected(string id)
+    {
+        Assert.Null(Norm(Theme("default", id), out var e));
+        Assert.Contains("theme.customs", e.Keys);
+    }
+
+    [Fact]
+    public void Eleventh_duplicate_or_css_custom_is_rejected()
+    {
+        foreach (var json in new[]
+        {
+            Theme("default", Ids(11)),
+            Theme("default", "abcdef", "abcdef"),
+            Theme("default", "abcdef").Replace("#BE185D", "url(x)"),
+            """{ "mode": "dark", "palette": "default", "customs": {} }""",
+            """{ "mode": "dark", "palette": "default", "customs": [1] }""",
+        })
+        {
+            Assert.Null(Norm(json, out var e));
+            Assert.Equal(["theme.customs"], e.Keys);
+        }
+    }
+
+    [Fact]
+    public void Selecting_a_missing_custom_is_rejected()
+    {
+        Assert.Null(Norm(Theme("custom:khongco", "abcdef"), out var e));
+        Assert.Equal(["theme.palette"], e.Keys);
+    }
+
+    [Fact]
+    public void Omitted_customs_keep_the_stored_library()
+    {
+        using var doc = JsonDocument.Parse("""{ "mode": "light", "palette": "custom:abcdef" }""");
+        var t = PreferenceRules.NormalizeTheme(doc.RootElement, Stored("abcdef", "ghijkl"), out var e);
+        Assert.Empty(e);
+        Assert.Equal(["abcdef", "ghijkl"], t!.Customs.Select(x => x.Id));
+    }
+
+    [Fact]
+    public void Old_client_custom_is_merged_without_losing_the_library()
+    {
+        using var doc = JsonDocument.Parse($$"""{ "mode": "light", "palette": "custom", "custom": { "name": "Cũ", "seeds": {{Seeds}} } }""");
+        var t = PreferenceRules.NormalizeTheme(doc.RootElement, Stored("abcdef"), out var e)!;
+        Assert.Empty(e);
+        Assert.Equal("custom:legacy", t.Palette);
+        Assert.Equal(["legacy", "abcdef"], t.Customs.Select(x => x.Id));
+
+        var again = PreferenceRules.NormalizeTheme(doc.RootElement, t.Customs, out _)!;
+        Assert.Equal(t.Customs, again.Customs);
+
+        Assert.Null(PreferenceRules.NormalizeTheme(doc.RootElement, Stored(Ids(10)), out var full));
+        Assert.Contains("theme.customs", full.Keys);
     }
 
     private static DisplayPreference? Disp(string json, out Dictionary<string, string> errors)

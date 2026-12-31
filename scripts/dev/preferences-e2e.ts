@@ -74,9 +74,9 @@ ok('chưa lưu → 200 theme null', g0.status === 200 && g0.body?.theme === null
 const peach = { mode: 'dark', palette: 'rose', custom: { name: ' Của tôi ', seeds: { primary: '#BE185D', surface: '#be185d', tint: 99, radius: 0.6 } }, extra: 1 };
 const p1 = await A.c.put(P, { theme: peach, junk: true });
 ok('lưu "Hoa đào" + tối → 200, chuẩn hoá (hex thường, tint kẹp 5, radius bước 0.125, tên trim, bỏ khoá lạ)',
-  p1.status === 200 && p1.body?.theme?.palette === 'rose' && p1.body.theme.mode === 'dark' && p1.body.theme.custom?.seeds?.primary === '#be185d'
-  && p1.body.theme.custom.seeds.tint === 5 && p1.body.theme.custom.seeds.radius === 0.625 && p1.body.theme.custom.name === 'Của tôi'
-  && p1.body.theme.extra === undefined, p1);
+  p1.status === 200 && p1.body?.theme?.palette === 'rose' && p1.body.theme.mode === 'dark' && p1.body.theme.customs?.[0]?.id === 'legacy' && p1.body.theme.customs[0].seeds.primary === '#be185d'
+  && p1.body.theme.customs[0].seeds.tint === 5 && p1.body.theme.customs[0].seeds.radius === 0.625 && p1.body.theme.customs[0].name === 'Của tôi'
+  && p1.body.theme.custom === undefined && p1.body.theme.extra === undefined, p1);
 
 // "Máy khác": phiên đăng nhập mới, localStorage trống → lấy được bản đã lưu.
 A.c = new Client();
@@ -104,7 +104,7 @@ for (const [name, theme, field] of [
 const big = await A.c.req('PUT', P, undefined, JSON.stringify({ theme: { mode: 'dark', palette: 'rose', custom: null }, pad: 'x'.repeat(10 * 1024) }));
 ok('thân 10 KB → 400 body', big.status === 400 && !!big.body?.errors?.body, big);
 const g3 = await A.c.get(P);
-ok('request lỗi không đổi bản đã lưu', g3.body?.theme?.palette === 'rose' && g3.body.theme.custom?.seeds?.tint === 5, g3);
+ok('request lỗi không đổi bản đã lưu', g3.body?.theme?.palette === 'rose' && g3.body.theme.customs?.[0]?.seeds?.tint === 5, g3);
 
 // ---------- Display (TEST-332) ----------
 const d1 = await A.c.put(P, { display: { toastPosition: 'bottom-left', sheetCloseOutside: true, junk: 1 } });
@@ -138,6 +138,46 @@ A.c = new Client();
 await A.c.login(A.user, PW);
 const am2 = await A.c.get(P);
 ok('đăng nhập lại vẫn giữ "amethyst"', am2.body?.theme?.palette === 'amethyst', am2);
+
+// ---------- Thư viện bộ màu (TEST-354) ----------
+const set = (i: number) => ({ id: `bomau${String(i).padStart(2, '0')}`, name: `Bộ màu số ${i} của tôi`, seeds: { primary: '#0f766e', surface: '#0f766e', tint: 2, radius: 0.625 } });
+const sets = (n: number) => Array.from({ length: n }, (_, i) => set(i));
+const ids = (r: any) => (r.body?.theme?.customs ?? []).map((c: any) => c.id).join();
+const lib = await A.c.put(P, { theme: { mode: 'light', palette: 'custom:bomau02', customs: sets(3) } });
+ok('lưu 3 bộ, chọn bộ thứ 3 → 200', lib.status === 200 && lib.body?.theme?.palette === 'custom:bomau02' && ids(lib) === 'bomau00,bomau01,bomau02', lib);
+A.c = new Client();
+await A.c.login(A.user, PW);
+const lib2 = await A.c.get(P);
+ok('đăng nhập lại đọc đúng 3 bộ và bộ đang chọn', ids(lib2) === 'bomau00,bomau01,bomau02' && lib2.body?.theme?.palette === 'custom:bomau02', lib2);
+ok('B không thấy bộ màu của A', ids(await B.c.get(P)) === '');
+const onlyDisplay = await A.c.put(P, { display: { toastPosition: 'top-left' } });
+ok('client cũ chỉ gửi display không mất customs', ids(onlyDisplay) === 'bomau00,bomau01,bomau02', onlyDisplay);
+const oldTheme = await A.c.put(P, { theme: { mode: 'dark', palette: 'ocean', custom: null } });
+ok('theme không có khoá customs → giữ thư viện', ids(oldTheme) === 'bomau00,bomau01,bomau02', oldTheme);
+const oldCustom = await A.c.put(P, { theme: { mode: 'dark', palette: 'custom', custom: { name: 'Bản cũ', seeds: set(0).seeds } } });
+ok('client cũ gửi custom + palette "custom" → thêm vào đầu, chọn custom:legacy',
+  oldCustom.body?.theme?.palette === 'custom:legacy' && ids(oldCustom) === 'legacy,bomau00,bomau01,bomau02', oldCustom);
+const ten = await A.c.put(P, { theme: { mode: 'dark', palette: 'custom:bomau09', customs: sets(10) } });
+ok('10 bộ tên tiếng Việt → 200 (dưới 8 KB)', ten.status === 200 && ten.body?.theme?.customs?.length === 10, ten);
+for (const [name, theme, field] of [
+  ['bộ thứ 11 → 400 theme.customs', { mode: 'dark', palette: 'rose', customs: sets(11) }, 'theme.customs'],
+  ['mã trùng → 400', { mode: 'dark', palette: 'rose', customs: [set(1), set(1)] }, 'theme.customs'],
+  ['mã sai định dạng → 400', { mode: 'dark', palette: 'rose', customs: [{ ...set(1), id: 'A B' }] }, 'theme.customs'],
+  ['CSS trong màu → 400', { mode: 'dark', palette: 'rose', customs: [{ ...set(1), seeds: { ...set(1).seeds, primary: 'url(x)' } }] }, 'theme.customs'],
+  ['custom:<id> không tồn tại → 400 theme.palette', { mode: 'dark', palette: 'custom:khongco', customs: sets(2) }, 'theme.palette'],
+] as const) {
+  const r = await A.c.put(P, { theme });
+  ok(name, r.status === 400 && !!r.body?.errors?.[field], r);
+}
+ok('request lỗi không đổi thư viện', (await A.c.get(P)).body?.theme?.customs?.length === 10);
+const empty = await A.c.put(P, { theme: { mode: 'dark', palette: 'default', customs: [] } });
+ok('customs [] → xoá hết bộ màu', empty.status === 200 && empty.body?.theme?.customs?.length === 0, empty);
+
+const C = await mkEmp(3);
+const both = await Promise.all([C.c.put(P, { theme: { mode: 'dark', palette: 'rose' } }), C.c.put(P, { display: { toastPosition: 'top-left' } })]);
+const gC = await C.c.get(P);
+ok('lần lưu đầu: theme + display gửi song song đều 200, không mất phần nào',
+  both.every((r) => r.status === 200) && gC.body?.theme?.palette === 'rose' && gC.body?.display?.toastPosition === 'top-left', [both, gC]);
 
 // ---------- Xoá + quyền ----------
 const del = await A.c.put(P, { theme: null });
