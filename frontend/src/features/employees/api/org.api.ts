@@ -62,6 +62,7 @@ export const employeesApi = {
   resendInvite: (id: string) => httpPost<void>(`/api/org/employees/${id}/account/resend-invite`),
   resetPassword: (id: string) => httpPost<{ tempPassword: string }>(`/api/org/employees/${id}/account/reset-password`),
   resetTwoFactor: (id: string) => httpPost<void>(`/api/org/employees/${id}/account/reset-2fa`),
+  signOutAll: (id: string) => httpPost<void>(`/api/org/employees/${id}/account/sign-out-all`),
   setBot: (id: string, isBot: boolean) => put<void>(`/api/org/employees/${id}/account/bot`, { isBot }),
   setRoles: (id: string, roles: string[]) => put<void>(`/api/org/employees/${id}/account/roles`, { roles }),
   importTemplateUrl: '/api/org/employees/import-template',

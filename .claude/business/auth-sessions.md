@@ -1,6 +1,6 @@
 # Huỷ phiên & token AI
 
-> Rà soát bảo mật TEST-12 (2026-11-12). Về [auth.md](auth.md) · token AI [mcp.md](mcp.md) · OAuth [mcp-oauth.md](mcp-oauth.md).
+> TEST-12. Về [auth.md](auth.md) · token AI [mcp.md](mcp.md) · OAuth [mcp-oauth.md](mcp-oauth.md).
 
 ## Khi nào phiên / token bị huỷ
 
@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | Đăng xuất (`POST /auth/logout`) | chỉ phiên hiện tại (không đổi stamp) → bản sao cookie cũng chết | ✘ (đăng xuất web không ngắt AI) |
 | Đăng xuất thiết bị khác ([auth-devices.md](auth-devices.md)) | phiên được chọn | ✘ |
+| HR "Đăng xuất mọi thiết bị" ([auth-devices.md](auth-devices.md)) | ✔ mọi phiên | ✘ (khác khoá tài khoản) |
 | Tự đổi mật khẩu (`/auth/change-password`) | ✔ mọi phiên khác, giữ phiên hiện tại | ✔ |
 | Đặt mật khẩu qua link (quên / mời) | ✔ (`ResetPasswordAsync`) | ✔ |
 | HR cấp mật khẩu tạm | ✔ | ✔ + **chuông + email** "Mật khẩu đã được đặt lại" cho chính chủ (không gửi khi tự đặt cho mình) |
@@ -34,14 +35,14 @@ Test: `tests/OfficeHub.Modules.Identity.Tests/ReauthRulesTests.cs`.
 
 ## Đăng nhập & hạn mức
 
-> TEST-20 (2026-11-12). Bảng tóm tắt ở [auth.md](auth.md#đăng-nhập-loginasync).
+> TEST-20. Tóm tắt ở [auth.md](auth.md#đăng-nhập-loginasync).
 
 - **Hạn chế khoá tài khoản của người khác**: đăng nhập gọi `PasswordSignInAsync(lockoutOnFailure: false)`; `LoginThrottle` (scoped — `Infrastructure/AttemptCounter.cs`; bộ đếm ở bảng `identity.attempt_counters`, tăng bằng một câu upsert nguyên tử → giữ qua khởi động lại, dùng chung khi nhiều instance — TEST-27) đếm sai theo **id tài khoản + IP** (mặc định 5 lần / 15 phút, theo cấu hình `password` — TEST-260 → chỉ IP đó bị chặn với tài khoản đó; đúng mật khẩu → xoá đếm của IP) và theo tài khoản (30 lần / giờ từ mọi IP → chặn cả tài khoản, chống dò phân tán). **Đánh đổi đã chốt (TEST-304)**: tầng 30 lần / giờ kiểm *trước* khi so mật khẩu và không xoá khi đăng nhập đúng → ai biết tên đăng nhập có thể làm chủ tài khoản bị chặn tới hết cửa sổ 1 giờ (kể cả nhập đúng); chấp nhận để chống dò mật khẩu phân tán từ nhiều IP. Không tìm thấy tài khoản → đếm theo chuỗi nhập.
 - **Phản hồi đồng nhất**: mọi thất bại trả 401 `LoginFailedMessage`; tài khoản không tồn tại băm mật khẩu giả. Chỉ khi **đúng** mật khẩu mới thấy `2fa_required` (bước 2FA vẫn trả 423 khi khoá — người đó đã biết mật khẩu).
 - **Quên mật khẩu**: 204 ngay, email gửi nền qua **hàng đợi DB** `identity.password_reset_requests` (TEST-28: chỉ lưu ai / lúc nào, token tạo lúc gửi — không lưu DB, không qua chuông; `PasswordResetMailer` lấy dòng bằng `FOR UPDATE SKIP LOCKED`, SMTP lỗi thử lại 1 / 5 / 15 phút, tối đa 4 lần, quá 1 giờ thì bỏ; giữ qua khởi động lại) → thời gian như nhau dù email có tài khoản hay không; 3 email / địa chỉ / giờ (`IAttemptStore` — cùng bảng `attempt_counters`, đếm cả email không tồn tại). Link 1 giờ (provider `PasswordReset1h`); link mời 72 giờ dùng provider `Default` + mục đích `Invite`, `/auth/reset-password` thử token đặt lại trước, sai và tài khoản **chưa có mật khẩu** thì thử token mời (chấp nhận cả token mời cũ mục đích `ResetPassword`).
 - **Đổi mật khẩu / tắt 2FA**: sai mật khẩu hiện tại → `AccessFailedAsync` (khoá theo cấu hình `password`, mặc định 5 lần → 15 phút), đang khoá thì từ chối kể cả nhập đúng; `change-password` thêm rate limit `Auth`.
 - **Trần chung cho cookie**: `GlobalLimiter` 600 request / phút / người dùng (`RateLimits.CookieRequestsPerMinute`) → 429.
-- Chưa làm: CAPTCHA (cân nhắc nếu thấy tấn công thật).
+- Chưa làm: CAPTCHA.
 
 Test: `LoginThrottleTests`; e2e `scripts/dev/security-e2e.ts` (40/40, DB tạm + Mailpit, hướng dẫn đầu file).
 

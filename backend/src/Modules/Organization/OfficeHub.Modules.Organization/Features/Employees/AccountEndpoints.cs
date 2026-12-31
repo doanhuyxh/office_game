@@ -25,6 +25,7 @@ internal static class AccountEndpoints
         g.MapPut("/roles", SetRolesAsync);
         g.MapPost("/reset-2fa", ResetTwoFactorAsync);
         g.MapPut("/bot", SetBotAsync);
+        g.MapPost("/sign-out-all", SignOutAllAsync);
     }
 
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> SetBotAsync(
@@ -143,6 +144,18 @@ internal static class AccountEndpoints
             "Đăng nhập lại và quét mã QR mới trong ứng dụng xác thực. Nếu bạn không yêu cầu, hãy báo ngay cho bộ phận Nhân sự.",
             NotificationTarget.Page("profile")), ct);
         return TypedResults.NoContent();
+    }
+
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> SignOutAllAsync(
+        Guid id, ClaimsPrincipal user, OrgDbContext db, IAccountService accounts, CancellationToken ct)
+    {
+        if (user.IsAccessToken()) return Forbidden("Chỉ đăng xuất thiết bị của nhân viên trên web");
+        var e = await db.Employees.FindAsync([id], ct);
+        if (e?.UserId is not { } uid) return TypedResults.NotFound();
+        if (uid == user.GetUserId()) return Forbidden("Đăng xuất thiết bị của chính mình ở Hồ sơ cá nhân");
+        if (await IsAdminTargetByNonAdminAsync(user, uid, accounts, ct)) return Forbidden("Chỉ admin được đăng xuất thiết bị của admin");
+        var r = await accounts.SignOutAllDevicesAsync(uid, ct);
+        return r.Succeeded ? TypedResults.NoContent() : Problems.Conflict(string.Join(" ", r.Errors));
     }
 
     private static string[] NormalizeRoles(string[]? roles) =>

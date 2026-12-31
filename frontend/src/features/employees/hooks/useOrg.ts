@@ -82,6 +82,8 @@ export function useResetTwoFactor() {
   return useMutation({ mutationFn: (id: string) => employeesApi.resetTwoFactor(id), onSuccess: invalidate });
 }
 
+export const useSignOutAllDevices = () => useMutation({ mutationFn: (id: string) => employeesApi.signOutAll(id) });
+
 export function useSetBot() {
   const invalidate = useInvalidateOrg();
   return useMutation({ mutationFn: ({ id, isBot }: { id: string; isBot: boolean }) => employeesApi.setBot(id, isBot), onSuccess: invalidate });

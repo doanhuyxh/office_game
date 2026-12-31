@@ -19,7 +19,8 @@ public static class EmailPolicy
         return !ReservedTlds.Any(t => domain.EndsWith(t)) && domain.Contains('.');
     }
 
-    private static readonly string[] MandatoryCategories = [Contracts.NotificationCategories.AccountSecurity];
+    private static readonly string[] MandatoryCategories = 
+        [Contracts.NotificationCategories.AccountSecurity, Contracts.NotificationCategories.NewDeviceSignIn];
 
     public static bool IsMandatory(string category) => MandatoryCategories.Contains(category);
 

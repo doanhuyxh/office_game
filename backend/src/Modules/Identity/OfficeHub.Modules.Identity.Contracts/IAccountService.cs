@@ -14,6 +14,8 @@ public interface IAccountService
 
     Task<AccountResult> ResetTwoFactorAsync(Guid userId, CancellationToken ct = default);
 
+    Task<AccountResult> SignOutAllDevicesAsync(Guid userId, CancellationToken ct = default);
+
     Task SetActiveAsync(Guid userId, bool active, CancellationToken ct = default);
 
     Task<bool> SetBotAsync(Guid userId, bool isBot, CancellationToken ct = default);

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearch } from '@tanstack/react-router';
 import { LogOut, Monitor, Smartphone } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/common/button';
@@ -29,6 +30,13 @@ export function SessionsCard() {
   const { data, error, isLoading, refetch } = useSessions();
   const revoke = useRevokeSessions();
   const [reauth, setReauth] = useState<ISessionRevokeTarget | null>(null);
+  const { section } = useSearch({ strict: false }) as { section?: string };
+  const card = useRef<HTMLDivElement>(null);
+  const loaded = !!data;
+
+  useEffect(() => {
+    if (section === 'sessions' && loaded) card.current?.scrollIntoView({ block: 'start' });
+  }, [section, loaded]);
 
   const ask = async (id: string | null, title: string, description: string) => {
     if (data?.confirmRequired) return setReauth({ id, title });
@@ -49,7 +57,7 @@ export function SessionsCard() {
   };
 
   return (
-    <Card data-testid="sessions-card">
+    <Card ref={card} className="scroll-mt-20" data-testid="sessions-card">
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
         <div className="space-y-1.5">
           <CardTitle className="text-base">Thiết bị đăng nhập</CardTitle>

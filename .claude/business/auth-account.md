@@ -26,6 +26,7 @@ Module khác **chỉ** thao tác tài khoản qua interface này.
 | `ResetToTempPasswordAsync(userId, temp)` | đặt mật khẩu mới + `MustChangePassword`, mở khoá + xoá số lần sai, **đổi security stamp**, thu hồi token AI |
 | `SetRolesAsync(userId, roles)` | thay toàn bộ vai trò, **đổi security stamp**, ghi lịch sử thay đổi `Roles` tay vào Audit (`user_roles` không gắn `[Audited]` được); không thu hồi token AI |
 | `ResetTwoFactorAsync(userId)` | tắt 2FA + xoá khoá / mã dự phòng, mở khoá + xoá số lần sai, **đổi security stamp**, thu hồi token AI; `"Tài khoản chưa bật xác thực 2 lớp"` |
+| `SignOutAllDevicesAsync(userId)` | đổi security stamp + đóng mọi phiên web, ghi audit; **không** thu hồi token AI ([auth-devices.md](auth-devices.md)) |
 | `SetActiveAsync(userId, active)` | `false` → đổi security stamp + thu hồi token AI |
 | `SetBotAsync(userId, isBot)` | đánh dấu / bỏ đánh dấu tài khoản bot (hiện trong văn phòng 3D khi gọi MCP); `false` = không tìm thấy |
 | `SetFullNameAsync(userId, fullName)` | đổi họ tên theo hồ sơ nhân viên; **không** đổi security stamp (claim dựng lại mỗi request; ghi `users` tự xoá cache xác thực — [auth-cache.md](auth-cache.md)); `false` = không tìm thấy |

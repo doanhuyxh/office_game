@@ -43,6 +43,9 @@ internal static class NotificationCatalog
         new("people.profile_change_rejected", "people", "Hồ sơ bị từ chối", "Nhân viên khi HR từ chối đề nghị sửa hồ sơ, kèm lý do.", NotificationCategories.ProfileChangeRejected),
         new("people.account_security", "people", "Bảo mật tài khoản", "Chủ tài khoản khi HR / admin đặt lại mật khẩu hoặc xác thực 2 lớp.",
             NotificationCategories.AccountSecurity, EmailMode.Always),
+        new("people.new_device_sign_in", "people", "Đăng nhập trên thiết bị mới",
+            "Chủ tài khoản (trừ bot) khi có đăng nhập mới trong lúc đang đăng nhập ở nơi khác, hoặc từ thiết bị / trình duyệt chưa từng thấy; không gửi lần đăng nhập đầu tiên.",
+            NotificationCategories.NewDeviceSignIn, EmailMode.Always),
 
         new("contracts.expiring", "contracts", "Hợp đồng sắp hết hạn", "HR + quản lý trực tiếp, 30 và 7 ngày trước khi hợp đồng lao động hết hạn.",
             NotificationCategories.ContractExpiring, EmailMode.Optional),
@@ -175,6 +178,7 @@ internal static class NotificationCatalog
         [NotificationCategories.DocumentHandover] = Set(NotificationTargetTypes.Page),
         [NotificationCategories.ProjectMemberAdded] = Set(NotificationTargetTypes.Project),
         [NotificationCategories.AccountSecurity] = Set(NotificationTargetTypes.Page),
+        [NotificationCategories.NewDeviceSignIn] = Set(NotificationTargetTypes.Page),
         [NotificationCategories.NewsPublished] = Set(NotificationTargetTypes.NewsPost),
         [NotificationCategories.NewsComment] = Set(NotificationTargetTypes.NewsPost),
         [NotificationCategories.NewsMention] = Set(NotificationTargetTypes.NewsPost),

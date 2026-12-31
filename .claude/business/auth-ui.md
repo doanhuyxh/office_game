@@ -17,4 +17,6 @@
 - Đăng xuất phiên khác: `confirmDialog`; `confirmRequired` (hoặc BE trả `errors.confirm`) → hộp có ô "Mật khẩu hoặc mã 2FA". 404 → báo phiên đã kết thúc, tải lại danh sách.
 - Thông báo "Phiên đăng nhập đã kết thúc" ở `/login`: cờ `signedInMarker` (localStorage) đặt khi `me` / đăng nhập thành công, xoá khi tự đăng xuất; còn cờ mà tới màn đăng nhập = phiên bị đóng. BE không trả lý do 401 nên một thông báo chung cho bị đá, hết hạn, đổi mật khẩu nơi khác…
 
+- TEST-358: `?section=sessions` (từ thông báo đăng nhập thiết bị mới) cuộn tới `SessionsCard`. HR đăng xuất mọi thiết bị ở menu ⋯ của nhân viên (`features/employees`).
+
 Hook: `useMe`, `meQuery`, `useLogin`, `useChangePassword`, `useForgotPassword`, `useResetPassword`, `useLogout`; tiện ích `hasRole(me, ...roles)` (`features/auth/index.ts`). Guard: `routes/guards.ts`. 2FA (`TwoFactorSetupPage`, `TwoFactorCard`…): [auth-2fa.md](auth-2fa.md).

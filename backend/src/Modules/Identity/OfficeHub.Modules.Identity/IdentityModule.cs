@@ -74,6 +74,7 @@ public sealed class IdentityModule : IModule
 
         services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(72));
         services.AddScoped<UserSessions>();
+        services.AddScoped<NewSignInAlert>();
         services.AddHostedService<SessionCleaner>();
         services.AddScoped<AccountService>();
         services.AddScoped<IAccountService>(sp => sp.GetRequiredService<AccountService>());

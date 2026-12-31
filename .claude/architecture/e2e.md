@@ -27,4 +27,5 @@
 | Nhân sự, tài khoản / 2FA, hệ thống, bảo mật, hiệu năng, seed | [e2e/hr-system.md](e2e/hr-system.md) | 15 |
 | Nhân sự, tài khoản / 2FA, hệ thống, bảo mật, hiệu năng, seed (phần 2) | [e2e/hr-system-2.md](e2e/hr-system-2.md) | 10 |
 | Nhân sự, tài khoản / 2FA, hệ thống, bảo mật, hiệu năng, seed (phần 3) | [e2e/hr-system-3.md](e2e/hr-system-3.md) | 8 |
+| Nhân sự, tài khoản / 2FA, hệ thống, bảo mật, hiệu năng, seed (phần 4) | [e2e/hr-system-4.md](e2e/hr-system-4.md) | 1 |
 | Dựng môi trường: DB dev riêng, DB tạm (Postgres docker), Mailpit, lệnh dựng Api / Mcp / nginx / Vite cho `ai-usage-flow-e2e.ts`, `mcp-profiles-e2e.ts`… · admin / HR bắt buộc 2FA khi đăng nhập trong script | [e2e/setup.md](e2e/setup.md) | — |

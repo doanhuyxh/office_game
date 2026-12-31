@@ -46,6 +46,7 @@ public sealed class OfficePresenceTests : IAsyncLifetime
         public Task<AccountResult> ResetToTempPasswordAsync(Guid userId, string tempPassword, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<AccountResult> SetRolesAsync(Guid userId, IReadOnlyCollection<string> roles, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<AccountResult> ResetTwoFactorAsync(Guid userId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<AccountResult> SignOutAllDevicesAsync(Guid userId, CancellationToken ct = default) => throw new NotSupportedException();
         public Task SetActiveAsync(Guid userId, bool active, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<bool> SetBotAsync(Guid userId, bool isBot, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<bool> SetFullNameAsync(Guid userId, string fullName, CancellationToken ct = default) => throw new NotSupportedException();

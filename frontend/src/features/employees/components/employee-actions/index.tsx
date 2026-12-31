@@ -6,6 +6,7 @@ import {
   AlertDialogHeader, AlertDialogTitle,
 } from '@/components/common/alert-dialog';
 import { Button } from '@/components/common/button';
+import { confirmDialog } from '@/components/common/confirm-dialog';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/common/dropdown-menu';
@@ -14,6 +15,7 @@ import { EmployeePrivateDialog } from '@/features/profile';
 import { errorMessage } from '@/utils/errors';
 import {
   useReactivateEmployee, useResendInvite, useResetAccountPassword, useResetTwoFactor, useResignEmployee, useSetBot,
+  useSignOutAllDevices,
 } from '../../hooks/useOrg';
 import type { IEmployee } from '../../types/employee.types';
 import { CreateAccountDialog, ResignDialog, RolesDialog, TempPasswordDialog } from '../account-dialogs';
@@ -32,6 +34,10 @@ function canResetTwoFactor(e: IEmployee, meId: string | undefined, isAdmin: bool
   return !!a?.twoFactorEnabled && e.userId !== meId && (isAdmin || !a.roles.includes('admin'));
 }
 
+function canSignOutDevices(e: IEmployee, meId: string | undefined, isAdmin: boolean) {
+  return !!e.account && !e.account.invitePending && e.userId !== meId && (isAdmin || !e.account.roles.includes('admin'));
+}
+
 export function useEmployeeActions() {
   const [dialog, setDialog] = useState<DialogState>(null);
   const close = () => setDialog(null);
@@ -41,9 +47,21 @@ export function useEmployeeActions() {
   const resetPw = useResetAccountPassword();
   const reset2fa = useResetTwoFactor();
   const setBot = useSetBot();
+  const signOutAll = useSignOutAllDevices();
   const { data: me } = useMe();
   const isAdmin = hasRole(me, 'admin');
   const onError = (err: unknown) => toast.error(errorMessage(err));
+
+  const askSignOutAll = async (e: IEmployee) => {
+    const done = await confirmDialog({
+      title: `Đăng xuất mọi thiết bị của ${e.fullName}?`,
+      description: 'Mọi phiên đăng nhập trên web bị đăng xuất, nhân viên đăng nhập lại bằng mật khẩu hiện tại. Kết nối AI vẫn giữ nguyên.',
+      confirmText: 'Đăng xuất',
+      destructive: true,
+      onConfirm: () => signOutAll.mutateAsync(e.id),
+    });
+    if (done) toast.success(`Đã đăng xuất mọi thiết bị của ${e.fullName}`);
+  };
 
   const menu = (e: IEmployee, trigger?: ReactNode) => (
     <DropdownMenu>
@@ -74,6 +92,9 @@ export function useEmployeeActions() {
             </DropdownMenuItem>
             {canResetTwoFactor(e, me?.id, isAdmin) && (
               <DropdownMenuItem onClick={() => setDialog({ kind: 'reset2fa', employee: e })}>Đặt lại 2FA</DropdownMenuItem>
+            )}
+            {canSignOutDevices(e, me?.id, isAdmin) && (
+              <DropdownMenuItem onClick={() => askSignOutAll(e)}>Đăng xuất mọi thiết bị</DropdownMenuItem>
             )}
             {e.account && (
               <DropdownMenuItem onClick={() => setBot.mutate({ id: e.id, isBot: !e.account?.isBot }, {

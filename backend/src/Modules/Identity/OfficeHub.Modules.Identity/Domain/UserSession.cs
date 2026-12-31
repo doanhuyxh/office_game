@@ -3,8 +3,10 @@ namespace OfficeHub.Modules.Identity.Domain;
 public enum SessionEndReason
 {
     Logout, Replaced, UserRevoked, DeviceLimit, Expired, PasswordChanged, PasswordReset, TempPassword, TwoFactorChanged, TwoFactorReset,
-    Deactivated, RolesChanged,
+    Deactivated, RolesChanged, HrRevoked,
 }
+
+public sealed record SessionStart(Guid Id, string? Browser, string? Os, string? Ip, DateTimeOffset SignedInAt, bool HasOtherActive, bool KnownDevice);
 
 public sealed class UserSession
 {

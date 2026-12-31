@@ -35,6 +35,7 @@ public static class NotificationCategories
     public const string DocumentHandover = "document_handover";
     public const string ProjectMemberAdded = "project_member_added";
     public const string AccountSecurity = "account_security";
+    public const string NewDeviceSignIn = "new_device_sign_in";
     public const string NewsPublished = "news_published";
     public const string NewsComment = "news_comment";
     public const string NewsMention = "news_mention";

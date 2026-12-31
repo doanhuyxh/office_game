@@ -26,16 +26,22 @@ public static class SessionPrincipal
 public sealed class UserSessions(OfficeIdentityDbContext db, RuntimeConfig runtime, TimeProvider clock, IChangeAuditSink audit,
     AuthCacheInvalidator cache)
 {
-    public async Task StartAsync(Guid id, Guid userId, string? userName, DateTimeOffset signedInAt, SessionClient client, CancellationToken ct = default)
+    public async Task<SessionStart?> StartAsync(Guid id, Guid userId, string? userName, DateTimeOffset signedInAt, SessionClient client, CancellationToken ct = default)
     {
         List<UserSession> expired, over;
+        SessionStart start;
         await using (var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null)
         {
             if (tx is not null)
                 await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({"identity:sessions:" + userId}))", ct);
-            if (await db.UserSessions.AnyAsync(x => x.Id == id, ct)) return;
+            if (await db.UserSessions.AnyAsync(x => x.Id == id, ct)) return null;
+            var history = await db.UserSessions.AsNoTracking().Where(x => x.UserId == userId).ToListAsync(ct);
             var row = new UserSession { Id = id, UserId = userId, SignedInAt = signedInAt, LastSeenAt = clock.GetUtcNow() };
             Describe(row, client);
+            var device = SessionRules.DeviceKey(row.Browser, row.Os);
+            start = new SessionStart(id, row.Browser, row.Os, row.Ip, signedInAt,
+                history.Any(x => x.RevokedAt == null && !SessionRules.IsExpired(x, row.LastSeenAt, runtime.Session)),
+                history.Any(x => x.EndReason != SessionEndReason.UserRevoked && SessionRules.DeviceKey(x.Browser, x.Os) == device));
             db.UserSessions.Add(row);
             await db.SaveChangesAsync(ct);
             (expired, over) = await TrimAsync(userId, id, ct);
@@ -43,6 +49,7 @@ public sealed class UserSessions(OfficeIdentityDbContext db, RuntimeConfig runti
         }
         await cache.InvalidateAsync([.. expired.Concat(over).Select(x => AuthCacheTags.Session(x.Id))], ct);
         foreach (var ended in over) Audit(ended, ("web", userId, userName), id);
+        return start;
     }
 
     public async Task<List<UserSession>> ActiveAsync(Guid userId, CancellationToken ct = default)

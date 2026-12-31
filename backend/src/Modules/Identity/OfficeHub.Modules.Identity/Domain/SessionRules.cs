@@ -28,6 +28,17 @@ public static class SessionRules
         active.OrderByDescending(x => x.Id == keep).ThenByDescending(x => x.LastSeenAt).ThenByDescending(x => x.Id)
             .Skip(Math.Max(1, maxDevices)).ToList();
 
+    public static string DeviceKey(string? browser, string? os)
+    {
+        var name = browser ?? "";
+        var space = name.LastIndexOf(' ');
+        if (space > 0 && space < name.Length - 1 && char.IsAsciiDigit(name[space + 1])) name = name[..space];
+        return $"{name}|{os}";
+    }
+
+    public static bool ShouldAlertNewSignIn(bool isBot, DateTimeOffset? previousLoginAt, SessionStart start) =>
+        !isBot && previousLoginAt is not null && (start.HasOtherActive || !start.KnownDevice);
+
     public static Guid LegacySessionId(Guid userId, string? securityStamp, DateTimeOffset anchor) =>
         new(SHA256.HashData(Encoding.UTF8.GetBytes(
             string.Create(CultureInfo.InvariantCulture, $"officehub.session|{userId}|{securityStamp}|{anchor.ToUniversalTime():O}"))).AsSpan(0, 16));

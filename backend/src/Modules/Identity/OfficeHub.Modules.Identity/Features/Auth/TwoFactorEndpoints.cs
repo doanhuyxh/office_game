@@ -130,7 +130,7 @@ internal static class TwoFactorEndpoints
 
     private static async Task<Results<Ok<MeResponse>, ProblemHttpResult>> LoginAsync(
         LoginTwoFactorRequest req, UserManager<AppUser> users, SignInManager<AppUser> signIn, OfficeIdentityDbContext db, TimeProvider clock,
-        RuntimeConfig runtime, HttpContext ctx, UserSessions sessions)
+        RuntimeConfig runtime, HttpContext ctx, UserSessions sessions, NewSignInAlert alert)
     {
         var previous = ctx.User.GetSessionId();
         var user = await signIn.GetTwoFactorAuthenticationUserAsync();
@@ -161,7 +161,7 @@ internal static class TwoFactorEndpoints
         if (!result.Succeeded) return TypedResults.Problem(InvalidCode, statusCode: StatusCodes.Status401Unauthorized, title: "2fa_invalid");
 
         var now = clock.GetUtcNow();
-        await SessionSignIn.SignInAsync(ctx, signIn, sessions, user, req.RememberMe, now, previous, new Claim("amr", "mfa"));
+        await SessionSignIn.SignInAsync(ctx, signIn, sessions, alert, user, req.RememberMe, now, previous, new Claim("amr", "mfa"));
 
         user.LastLoginAt = now;
         await users.UpdateAsync(user);

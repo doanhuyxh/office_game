@@ -29,6 +29,17 @@
 - `confirm` = mật khẩu hiện tại hoặc mã 2FA, bỏ qua khi **phiên hiện tại** đăng nhập ≤ 10 phút (`ReauthRules.IsRecentLogin`, áp cả tạo token AI). Thiếu / sai → 400 + `AccessFailedAsync`.
 - Audit (`audit.changes`, entity `UserSession`): thu hồi bởi người dùng và do vượt giới hạn — ai, phiên nào, `FromSessionId`, lý do.
 
+## Báo đăng nhập thiết bị mới (TEST-358)
+
+- Sự kiện `people.new_device_sign_in`: chuông + email (luôn gửi, không tắt được) cho **chính chủ**: thiết bị, IP, giờ VN; bấm → `/profile?section=sessions` (thẻ Thiết bị đăng nhập).
+- Gửi khi đăng nhập (mật khẩu / sau bước 2FA) và: còn **phiên khác đang hoạt động**, hoặc **thiết bị chưa từng thấy** (`SessionRules.ShouldAlertNewSignIn`).
+- "Thiết bị" = tên trình duyệt **bỏ số phiên bản** + hệ điều hành, so với mọi phiên còn lưu của tài khoản (kể cả đã đóng, giữ 90 ngày); phiên bị chính chủ đăng xuất không tính là đã thấy.
+- Không gửi: lần đăng nhập đầu tiên (`LastLoginAt` trống, gồm sau lời mời / mật khẩu tạm), tài khoản bot, cookie cũ được tạo phiên bù. Lỗi gửi không làm hỏng đăng nhập.
+
+## HR đăng xuất mọi thiết bị (TEST-358)
+
+`POST /api/org/employees/{id}/account/sign-out-all` (`AuthPolicies.Hr`, token AI 403) → 204 · 404 (không có nhân viên / tài khoản) · 403 (chính mình; HR không phải admin với tài khoản admin). Đổi security stamp + đóng mọi phiên (`HrRevoked`), **không** thu hồi token AI. Không trả danh sách thiết bị / IP; audit `AppUser` chỉ ghi ai làm. FE: menu ⋯ của nhân viên.
+
 ## Kiểm tra
 
-`tests/OfficeHub.Modules.Identity.Tests/AuthCacheTests.cs`; e2e `scripts/dev/session-e2e.ts` (cả cookie cấp trước khi nâng cấp).
+E2E TEST-358: `scripts/dev/new-sign-in-e2e.ts`. `tests/OfficeHub.Modules.Identity.Tests/AuthCacheTests.cs`; e2e `scripts/dev/session-e2e.ts` (cả cookie cấp trước khi nâng cấp).

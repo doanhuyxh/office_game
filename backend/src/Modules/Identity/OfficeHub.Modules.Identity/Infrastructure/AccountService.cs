@@ -122,6 +122,18 @@ internal sealed class AccountService(
         return AccountResult.Ok(user.Id);
     }
 
+    public async Task<AccountResult> SignOutAllDevicesAsync(Guid userId, CancellationToken ct = default)
+    {
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null) return AccountResult.Fail("Không tìm thấy tài khoản");
+        await users.UpdateSecurityStampAsync(user);
+        await sessions.RevokeAllAsync(user.Id, SessionEndReason.HrRevoked, ct: ct);
+        var (source, actorId, actorName) = AuditActor.From(http);
+        audit.Enqueue(new ChangeRecord(clock.GetUtcNow(), source, actorId, actorName, OfficeIdentityDbContext.Schema, "AppUser", user.Id.ToString(),
+            user.FullName, "Modified", [new FieldChange("Sessions", null, "Đăng xuất mọi thiết bị")]));
+        return AccountResult.Ok(user.Id);
+    }
+
     public async Task SetActiveAsync(Guid userId, bool active, CancellationToken ct = default)
     {
         var user = await users.FindByIdAsync(userId.ToString());

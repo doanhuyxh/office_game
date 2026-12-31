@@ -38,7 +38,7 @@ internal static class AuthEndpoints
 
     private static async Task<Results<Ok<MeResponse>, ProblemHttpResult>> LoginAsync(
         LoginRequest req, HttpContext ctx, UserManager<AppUser> users, SignInManager<AppUser> signIn, OfficeIdentityDbContext db,
-        TimeProvider clock, LoginThrottle throttle, RuntimeConfig runtime, UserSessions sessions, CancellationToken ct)
+        TimeProvider clock, LoginThrottle throttle, RuntimeConfig runtime, UserSessions sessions, NewSignInAlert alert, CancellationToken ct)
     {
         var previous = ctx.User.GetSessionId();
         var login = (req.Login ?? "").Trim();
@@ -69,7 +69,7 @@ internal static class AuthEndpoints
         await throttle.SucceedAsync(account, ip, ct);
 
         var now = clock.GetUtcNow();
-        await SessionSignIn.SignInAsync(ctx, signIn, sessions, user, req.RememberMe, now, previous);
+        await SessionSignIn.SignInAsync(ctx, signIn, sessions, alert, user, req.RememberMe, now, previous);
 
         user.LastLoginAt = now;
         await users.UpdateAsync(user);
