@@ -275,6 +275,24 @@ export class Store {
     );
   }
 
+  retryLater(
+    job: Pick<Job, 'agent' | 'key' | 'label' | 'project_id' | 'kind'>,
+    untilIso: string,
+    reason: string,
+  ): number | null {
+    const id = this.enqueue(job.agent, job.key, job.label, job.project_id, job.kind);
+    if (id) this.hold(id, untilIso, reason);
+    return id;
+  }
+
+  release(agent: string, reasons: string[]): number {
+    const marks = reasons.map(() => '?').join(',');
+    return this.db.run(
+      `UPDATE jobs SET not_before = NULL WHERE agent = ? AND status = 'queued' AND reason IN (${marks})`,
+      [agent, ...reasons],
+    ).changes;
+  }
+
   requeue(id: number, reason: string) {
     this.db.run(
       `UPDATE jobs SET status = 'queued', started_at = NULL, rerun = NULL, reason = ? WHERE id = ? AND status = 'running'`,

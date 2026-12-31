@@ -1,3 +1,4 @@
+import { markUsageLimit } from '../../limit';
 import type { Adapter, ExecContext } from '../../types';
 
 export function fillArgs(template: string[], ctx: ExecContext): string[] {
@@ -40,6 +41,7 @@ export const customAdapter: Adapter = {
     if (typeof m.summary === 'string') r.summary = m.summary;
     if (typeof m.model === 'string' && m.model.trim()) r.model = m.model.trim();
     if (typeof m.is_error === 'boolean') r.isError = m.is_error;
+    if (r.isError) markUsageLimit(r, r.summary);
   },
   finish(tail, r) {
     if (!r.summary && tail.trim()) r.summary = tail.trim().slice(-2000);

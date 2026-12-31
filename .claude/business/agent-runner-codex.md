@@ -54,7 +54,7 @@ Vì không tắt hẳn được shell, **đừng dùng `codex` cho bot nghiệp 
 
 - `thread.started` → `sessionId`; `item.completed` loại `agent_message` → `summary` (lời cuối cùng).
 - `turn.completed` → cộng token, không lỗi. `turns` = số lần gọi công cụ xong (`command_execution`, `mcp_tool_call`, `file_change`, `web_search`) + 1 cho lượt trả lời cuối (gần với `num_turns` của claude).
-- Bình luận kết quả: không có chi phí USD nên ghi dòng `- Token: … token vào (… đọc từ cache) / … ra` (`resultComment`). `turn.failed` → `isError`, `errorKind = turn_failed`, `summary` = thông báo lỗi.
+- Bình luận kết quả: không có chi phí USD nên ghi dòng `- Token: … token vào (… đọc từ cache) / … ra` (`resultComment`). `turn.failed` → `isError`, `errorKind = turn_failed`, `summary` = thông báo lỗi; thông báo hết hạn mức → `errorKind = usage_limit` + giờ mở lại ([agent-runner-usage-limit.md](agent-runner-usage-limit.md)).
 - Dòng `{"type":"error"}` lẻ chỉ là báo thử lại ("Reconnecting… 2/5") — không tính lỗi.
 
 ## Đã kiểm

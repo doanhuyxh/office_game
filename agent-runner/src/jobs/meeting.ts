@@ -77,7 +77,7 @@ export function meetingJobs(services: JobServices): JobHandler<WakeOf<'meeting'>
           label: 'Phát biểu trong cuộc họp',
         });
         sessions.record(s, job, out, { cwd, resumed: !!resume });
-        sessions.finish(s, job, out);
+        sessions.finish(s, job, out, { retry: false });
       } finally {
         await afterTurn(s, job).catch((e) =>
           log('warn', 'không kiểm tra được lượt họp sau phiên', { job: job.id, agent: job.agent, error: errText(e) }),

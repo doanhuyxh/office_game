@@ -1,5 +1,6 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
+import { markUsageLimit } from '../../limit';
 import { mainModel, readModelUsage } from '../../model';
 import type { Adapter, ExecContext, ProbeResult } from '../../types';
 import { jsonLine, sharedHomeWarning } from '../shared';
@@ -211,7 +212,7 @@ export const claudeAdapter: Adapter = {
     if (typeof u.output_tokens === 'number') r.outputTokens = u.output_tokens;
     if (typeof m.result === 'string') r.summary = m.result;
     r.isError = m.is_error === true || (typeof m.subtype === 'string' && m.subtype !== 'success');
-    if (r.isError)
+    if (r.isError && !markUsageLimit(r, r.summary, m.api_error_status))
       r.errorKind =
         typeof m.api_error_status === 'number'
           ? `${m.terminal_reason ?? 'api_error'} ${m.api_error_status}`

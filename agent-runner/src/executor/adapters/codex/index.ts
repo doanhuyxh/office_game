@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { markUsageLimit } from '../../limit';
 import type { Adapter, ExecContext, ExecResult, ModelOption } from '../../types';
 import { ignoredLimitsWarning, jsonLine, readMcpServers, sharedHomeWarning, str } from '../shared';
 import { codexActivity, codexEvents } from './events';
@@ -84,8 +85,8 @@ export const codexAdapter: Adapter = {
       r.isError = false;
     } else if (m.type === 'turn.failed') {
       r.isError = true;
-      r.errorKind = 'turn_failed';
       r.summary = str(m.error?.message) || r.summary;
+      if (!markUsageLimit(r, str(m.error?.message))) r.errorKind = 'turn_failed';
     }
   },
   hasSession: codexHasSession,
