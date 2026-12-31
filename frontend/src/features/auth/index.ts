@@ -5,6 +5,7 @@ export { ForgotPasswordForm } from './components/forgot-password-form';
 export { AcceptInviteForm, ResetPasswordForm } from './components/set-password-form';
 export { TwoFactorSetupPage } from './components/two-factor-setup-page';
 export { TwoFactorCard } from './components/two-factor-card';
+export { SessionsCard } from './components/sessions-card';
 export { meQuery, useMe, useLogin, useChangePassword, useForgotPassword, useResetPassword } from './hooks/useAuth';
 export { useLogout } from './hooks/useLogout';
 export { useLoginTwoFactor, useTwoFactorStatus, useEnableTwoFactor, useDisableTwoFactor, useRegenerateRecoveryCodes } from './hooks/useTwoFactor';

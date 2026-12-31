@@ -53,3 +53,20 @@ export interface IPasswordPolicy {
   minLength: number; requireDigit: boolean; requireLowercase: boolean; requireUppercase: boolean; requireNonAlphanumeric: boolean;
   description: string;
 }
+
+export interface ISession {
+  id: string;
+  browser: string | null;
+  os: string | null;
+  userAgent: string | null;
+  ip: string | null;
+  signedInAt: string;
+  lastSeenAt: string;
+  current: boolean;
+}
+
+export interface ISessionList {
+  confirmRequired: boolean;
+  maxDevices: number;
+  sessions: ISession[];
+}

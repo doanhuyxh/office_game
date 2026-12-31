@@ -6,6 +6,7 @@ import { useLogin } from '../../hooks/useAuth';
 import { ApiError } from '@/services/api-client';
 import { PATHS } from '@/config/paths';
 import { safeReturnPath } from '../../utils/safeReturnPath';
+import { signedInMarker } from '../../utils/signedInMarker';
 import type { IMe } from '../../types/auth.types';
 import { AuthShell } from '../auth-shell';
 import { TwoFactorLoginStep } from '../two-factor-login-step';
@@ -19,6 +20,7 @@ export function LoginForm() {
   const [form, setForm] = useState({ login: '', password: '' });
   const [step, setStep] = useState<'password' | 'code'>('password');
   const [notice, setNotice] = useState('');
+  const [sessionEnded] = useState(signedInMarker.isSet);
 
   const done = (me: IMe) =>
     me.mustChangePassword
@@ -52,6 +54,11 @@ export function LoginForm() {
   return (
     <AuthShell title="Đăng nhập" description="Đăng nhập bằng email hoặc mã nhân viên">
       <form onSubmit={submit} className="grid gap-4">
+        {sessionEnded && (
+          <p role="status" data-testid="session-ended" className="rounded-md border bg-muted p-3 text-sm">
+            Phiên đăng nhập đã kết thúc: thiết bị này đã bị đăng xuất từ thiết bị khác hoặc phiên hết hạn. Đăng nhập lại để tiếp tục.
+          </p>
+        )}
         <FormField id="login" label="Email / Mã nhân viên" autoComplete="username" required autoFocus
           value={form.login} onChange={(e) => setForm({ ...form, login: e.target.value })} />
         <FormField id="password" label="Mật khẩu" type="password" autoComplete="current-password" required
