@@ -32,6 +32,8 @@ Back-end: `Domain/WikiShareRules.cs` (quy tắc thuần, test `WikiShareRulesTes
 - **Link Markdown giữa các trang** (`RewriteLinks`): url có `page={guid}` và `/projects/` hoặc `tab=wiki` → trang trong bản chia sẻ đổi thành `/s/{token}?page={id}`;
   trang ngoài (ngoài cây, dự án khác, đã xoá) đổi thành `wiki-share:not-shared` (FE hiện chữ thường, không lộ id nội bộ). Link khác giữ nguyên.
 
+- Khối ```` ```html ```` trên trang công khai hiện thành khung xem trước cách ly (TEST-352 — [projects-wiki-ui-layout.md](projects-wiki-ui-layout.md)).
+
 ## Schema và API
 
 Chi tiết: [projects-wiki-share-api.md](projects-wiki-share-api.md).

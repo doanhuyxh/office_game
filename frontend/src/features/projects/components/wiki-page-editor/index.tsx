@@ -125,7 +125,7 @@ export function WikiPageEditor({ projectId, page, parentId, parentTitle, maxCont
             <button type="button" className="underline" onClick={() => setLatestRaw((v) => !v)}>{latestRaw ? 'Xem dạng hiển thị' : 'Xem Markdown gốc'}</button>
           </div>
           <div className="max-h-72 overflow-y-auto">
-            {latestRaw ? <pre className="font-mono text-xs whitespace-pre-wrap wrap-anywhere">{latest.content}</pre> : <Markdown text={latest.content || '_(trống)_'} />}
+            {latestRaw ? <pre className="font-mono text-xs whitespace-pre-wrap wrap-anywhere">{latest.content}</pre> : <Markdown text={latest.content || '_(trống)_'} htmlPreview />}
           </div>
         </div>}
       </div>}
@@ -133,7 +133,7 @@ export function WikiPageEditor({ projectId, page, parentId, parentTitle, maxCont
       <FormField id="wiki-summary" label="Tóm tắt (một dòng, tuỳ chọn)" value={summary} maxLength={300} onChange={(e) => setSummary(e.target.value)} error={errors.summary}
         placeholder="Trang này nói về gì — hiện ở đầu trang và trong kết quả tìm" />
       <MarkdownEditor id="wiki-content" label={<span>Nội dung <span className="font-normal text-muted-foreground">({content.length.toLocaleString('vi-VN')}/{maxContent.toLocaleString('vi-VN')} ký tự)</span></span>}
-        value={content} onChange={setContent} preview={preview} onPreviewChange={setPreview} rows={18} maxLength={maxContent} minHeightClass="min-h-80"
+        value={content} onChange={setContent} preview={preview} onPreviewChange={setPreview} htmlPreview rows={18} maxLength={maxContent} minHeightClass="min-h-80"
         error={errors.content} placeholder="Viết bằng Markdown: ## Tiêu đề mục, - danh sách, **đậm**, `code`, bảng…" />
       <FormField id="wiki-note" label="Ghi chú thay đổi (tuỳ chọn)" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} error={errors.note}
         placeholder="vd Thêm mục quy trình deploy" />

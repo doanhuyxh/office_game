@@ -16,6 +16,7 @@
 | `edit_wiki_page(project, page, oldText, newText, replaceAll?, baseVersion?, note?)` | ghi | `GET` + `PUT /pages/{pid}` | TEST-253: tìm / thay ở Mcp (`ApplyEdit`, Ordinal, CRLF → LF) rồi `PUT` cả nội dung với version vừa đọc. Khớp 0 → lỗi; > 1 mà không `replaceAll` → lỗi kèm số chỗ. `baseVersion` có mà khác bản hiện tại → lỗi xung đột; không có → 409 lúc ghi thì đọc lại + áp lại một lần. Trả thêm `replaced` |
 | `move_wiki_page(project, page, parent?, after?)` | ghi | `PUT /pages/{pid}/move` | TEST-254: `parent` id / tiêu đề, `"root"` = gốc, trống = giữ cha; `after` như create (trống = cuối). Token AI được gọi `/move` (allowlist) — quyền như sửa trang |
 
+- Thiết kế giao diện: lưu bằng khối ```` ```html ```` trong trang (web hiện thành khung xem trước, TEST-352), sửa vài dòng bằng `edit_wiki_page`; HTML có chứa ba dấu huyền thì bọc hàng rào bốn dấu.
 - Kết quả ghi bỏ `content` (agent vừa gửi), thêm `contentLength`; mọi kết quả bỏ trường null (`ToolHelpers.Compact`).
 - Hồ sơ tool: 3 tool đọc có ở `chat` / `meeting` / `task`; 5 tool ghi chỉ ở `task` (và không hồ sơ) — `ToolProfiles` không đổi.
 - `get_project`: mô tả tool nêu `project.wikiPages` + `myAccess` `wiki` / `wikiEdit` / `wikiManage`; có sổ tay thì `list_wiki_pages` / `search_wiki` trước. Không trả nội dung sổ tay.

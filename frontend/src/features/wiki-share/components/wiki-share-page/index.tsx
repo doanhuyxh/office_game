@@ -243,7 +243,7 @@ export function WikiSharePage() {
                 {p.summary && <p className="text-sm text-muted-foreground">{p.summary}</p>}
                 <p className="text-xs text-muted-foreground">Cập nhật lúc {formatDateTime(p.updatedAt)}</p>
                 <div className="min-w-0 rounded-lg border bg-card p-4 wrap-anywhere sm:p-6" data-testid="wiki-share-content">
-                  {p.content.trim() ? <Markdown text={p.content} renderLink={renderLink} keepUrl={keepUrl} className="text-[15px]" />
+                  {p.content.trim() ? <Markdown text={p.content} renderLink={renderLink} keepUrl={keepUrl} className="text-[15px]" htmlPreview />
                     : <p className="text-sm text-muted-foreground">Trang chưa có nội dung.</p>}
                 </div>
                 <p className="pt-2 text-center text-xs text-muted-foreground">Bản xem trước chia sẻ từ OfficeHub{data.recipientName ? ` cho ${data.recipientName}` : ''} · hết hạn lúc {formatDateTime(data.expiresAt)}</p>

@@ -98,7 +98,7 @@ export function WikiPageView({ projectId, page, node, siblings, tree, maxDepth, 
         </div>
       </header>
       <div className="min-w-0 rounded-lg border p-4 wrap-anywhere @4xl/content:p-6" data-testid="wiki-page-content">
-        {page.content.trim() ? <Markdown text={page.content} headingIds={WIKI_HEADING_PREFIX} /> : <p className="text-sm text-muted-foreground">Trang chưa có nội dung.{page.canEdit && ' Bấm "Sửa" để viết.'}</p>}
+        {page.content.trim() ? <Markdown text={page.content} headingIds={WIKI_HEADING_PREFIX} htmlPreview /> : <p className="text-sm text-muted-foreground">Trang chưa có nội dung.{page.canEdit && ' Bấm "Sửa" để viết.'}</p>}
       </div>
       <WikiHistorySheet projectId={projectId} page={page} open={history} onClose={() => setHistory(false)} />
       {page.canManage && <WikiShareDialog projectId={projectId} tree={tree} pageId={page.id} open={sharing} onClose={() => setSharing(false)} />}

@@ -53,7 +53,7 @@ export function WikiHistorySheet({ projectId, page, open, onClose }: { projectId
               <div className="text-xs text-muted-foreground">{one.data.editedByName}{one.data.editedByBot && <BotBadge className="ml-1" />} · {formatDateTime(one.data.editedAt)}
                 {one.data.note && <> · {one.data.note}</>}</div>
               {one.data.summary && <p className="text-sm text-muted-foreground">{one.data.summary}</p>}
-              <div className="rounded-lg border p-3 wrap-anywhere">{one.data.content.trim() ? <Markdown text={one.data.content} /> : <p className="text-sm text-muted-foreground">Trang trống.</p>}</div>
+              <div className="rounded-lg border p-3 wrap-anywhere">{one.data.content.trim() ? <Markdown text={one.data.content} htmlPreview /> : <p className="text-sm text-muted-foreground">Trang trống.</p>}</div>
             </div>}
           </> : list.isLoading ? <Spinner /> : list.error ? <p className="text-sm text-destructive">{errorMessage(list.error)}</p> : <>
             <ul className="grid gap-1" data-testid="wiki-versions">

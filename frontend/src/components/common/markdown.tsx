@@ -3,6 +3,7 @@ import type { Parent, Root, RootContent, Text } from 'mdast';
 import ReactMarkdown, { type Components, defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { PluggableList } from 'unified';
+import { HtmlPreview } from '@/components/common/html-preview';
 import { cn } from '@/utils/cn';
 import { splitMentions } from '@/utils/mention';
 import { isTrustedMediaUrl } from '@/utils/trustedMedia';
@@ -32,6 +33,18 @@ const COMPONENTS: Components = {
   td: ({ node: _n, ...p }) => <td className="border px-2 py-1 align-top" {...p} />,
   input: ({ node: _n, className: _c, ...p }) => <input {...p} disabled className="absolute top-[0.3125em] left-0.5 m-0 size-3.5 accent-primary" />,
 };
+
+type PreProps = Parameters<Extract<Components['pre'], (p: never) => unknown>>[0];
+
+function HtmlBlock(props: PreProps) {
+  const code = props.node?.children[0];
+  if (code?.type === 'element' && code.tagName === 'code' && String(code.properties.className).toLowerCase() === 'language-html') {
+    const html = code.children.map((c) => (c.type === 'text' ? c.value : '')).join('');
+    if (html.trim()) return <HtmlPreview html={html} />;
+  }
+  const Pre = COMPONENTS.pre as (p: PreProps) => ReactNode;
+  return Pre(props);
+}
 
 export const markdownHeadingId = (prefix: string, line: number) => `${prefix}-L${line}`;
 
@@ -70,17 +83,18 @@ function remarkMentions(names: ReadonlyMap<string, string>) {
   return (tree: Root) => walk(tree);
 }
 
-export function Markdown({ text, className, noImages, mentions, headingIds, renderLink, keepUrl }: {
+export function Markdown({ text, className, noImages, mentions, headingIds, renderLink, keepUrl, htmlPreview }: {
   text: string; className?: string; noImages?: boolean; mentions?: ReadonlyMap<string, string>; headingIds?: string;
-  renderLink?: (href: string | undefined, children: ReactNode) => ReactNode | undefined; keepUrl?: (url: string) => boolean;
+  renderLink?: (href: string | undefined, children: ReactNode) => ReactNode | undefined; keepUrl?: (url: string) => boolean; htmlPreview?: boolean;
 }) {
   const components = useMemo(() => {
-    const base = noImages ? NO_IMAGES : COMPONENTS;
+    const images = noImages ? NO_IMAGES : COMPONENTS;
+    const base = htmlPreview ? { ...images, pre: HtmlBlock } : images;
     const withIds = headingIds ? withHeadingIds(base, headingIds) : base;
     if (!renderLink) return withIds;
     const Default = withIds.a as (p: object) => ReactNode;
     return { ...withIds, a: (p) => renderLink(p.href, p.children) ?? Default(p) } satisfies Components;
-  }, [noImages, headingIds, renderLink]);
+  }, [noImages, headingIds, renderLink, htmlPreview]);
   const urlTransform = useMemo(() => (keepUrl ? (url: string) => (keepUrl(url) ? url : defaultUrlTransform(url)) : defaultUrlTransform), [keepUrl]);
   const plugins = useMemo<PluggableList>(() => (mentions && mentions.size > 0 ? [remarkGfm, [remarkMentions, mentions]] : [remarkGfm]), [mentions]);
   return (

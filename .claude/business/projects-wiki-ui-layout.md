@@ -27,3 +27,21 @@
 - Lưu `localStorage` `officehub.projects.wiki-aside-width` (px; theo trình duyệt, **dùng chung mọi dự án**) — chỉ là tuỳ chọn hiển thị, không có API / BE.
   Khác vị trí mục lục (lưu server theo tài khoản + dự án — `tree.prefs`).
 - E2E: `scripts/dev/wiki-aside-resize-ui-e2e.ts`, phần đầu cố định `scripts/dev/wiki-aside-sticky-ui-e2e.ts` ([e2e/projects-5.md](../architecture/e2e/projects-5.md)).
+
+## Xem trước khối HTML (TEST-352)
+
+- Khối ```` ```html ```` (không phân biệt hoa thường, cả `~~~html`) trong **sổ tay** hiện thành khung xem trước thiết kế
+  (`components/common/html-preview`); khối trống / chỉ khoảng trắng giữ là mã. Bật bằng prop `htmlPreview` của `Markdown` ở: xem trang,
+  tab Xem trước khi soạn, "bản mới nhất" khi xung đột, lịch sử phiên bản, trang chia sẻ `/s/{token}`. **Không** bật ở bình luận việc,
+  mô tả dự án, hướng dẫn làm việc / cột, chat, transcript, màn chiếu 3D.
+- Thanh trên khung: Màn hình / Mã HTML · Máy tính (1280×800, thu nhỏ theo bề ngang) / Điện thoại (390×760) · phóng to (hộp thoại gần kín
+  màn hình). Mỗi khối giữ chế độ riêng. Bấm vào trong khung rồi thì Esc không đóng được hộp thoại (khung không chạy script) — dùng nút ✕.
+- **Cách ly (không nới)**: iframe `sandbox=""`, `referrerPolicy="no-referrer"`, `loading="lazy"`; `safe-document.ts` chèn đầu `<head>`
+  CSP `default-src 'none'; img-src data:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com`
+  và `meta referrer no-referrer`. CSP không chặn điều hướng khi bấm link nên còn bỏ: `meta[http-equiv]`, `meta[name=referrer]`, `base`,
+  `href` / `xlink:href` của `a` / `area` (thẻ khác chỉ giữ `#…` / `data:`), `<set>` / `<animate>` đổi `href`, `iframe` / `frame` / `object` /
+  `embed`, `link` (trừ stylesheet Google Fonts — `preconnect` / `dns-prefetch` không bị CSP chặn), `referrerpolicy`; làm cả trong
+  `<template>` (shadow root khai báo), phân tích lại tới khi không còn gì để bỏ.
+- Ảnh trong khung chỉ nhận `data:`. Mục lục (`utils/headings.ts`) đóng hàng rào đúng CommonMark (cùng ký tự, dài ≥ hàng mở) nên `##`
+  trong khối bốn dấu huyền không lọt vào mục lục.
+- E2E: `scripts/dev/wiki-html-preview-ui-e2e.ts` ([e2e/projects-6.md](../architecture/e2e/projects-6.md)).

@@ -4,7 +4,7 @@ import { Markdown } from '@/components/common/markdown';
 import { Textarea } from '@/components/common/textarea';
 
 export function MarkdownEditor({ id, label, value, onChange, preview, onPreviewChange, editable = true, rows = 10, maxLength, placeholder, error,
-  emptyText = 'Chưa có nội dung.', minHeightClass = '', fill = false }: {
+  emptyText = 'Chưa có nội dung.', minHeightClass = '', fill = false, htmlPreview }: {
   id: string;
   label: ReactNode;
   value: string;
@@ -19,6 +19,7 @@ export function MarkdownEditor({ id, label, value, onChange, preview, onPreviewC
   emptyText?: string;
   minHeightClass?: string;
   fill?: boolean;
+  htmlPreview?: boolean;
 }) {
   const grow = fill ? 'lg:flex-1 lg:overflow-y-auto' : '';
   return (
@@ -33,7 +34,7 @@ export function MarkdownEditor({ id, label, value, onChange, preview, onPreviewC
       </div>
       {preview || !editable
         ? <div className={`min-h-20 rounded-md border px-3 py-2 wrap-anywhere ${minHeightClass} ${grow}`} onDoubleClick={() => editable && onPreviewChange(false)}>
-            {value.trim() ? <Markdown text={value} /> : <p className="text-sm text-muted-foreground">{emptyText}</p>}
+            {value.trim() ? <Markdown text={value} htmlPreview={htmlPreview} /> : <p className="text-sm text-muted-foreground">{emptyText}</p>}
           </div>
         : <Textarea id={id} rows={rows} maxLength={maxLength} className={`font-mono text-xs ${minHeightClass} ${fill ? `${grow} lg:field-sizing-fixed` : ''}`} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />}
       {error && <p className="text-xs text-destructive">{error}</p>}
