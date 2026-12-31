@@ -109,13 +109,21 @@ const SECRET_RULES = `- Không đọc / tạo / sửa / in file .env, khoá, tok
 - Không cài phần mềm hệ thống / toàn cục, không sửa cấu hình git / gh / hệ thống. Được cài dependency của repo theo lockfile
   (vd bun install --frozen-lockfile, dotnet restore) khi hướng dẫn cột / dự án / chức vụ ghi.`;
 
-const TEST_KEYS_RULE = `- NGOẠI LỆ duy nhất của quy tắc về khoá: khi tự chạy e2e trên DB tạm, tạo một thư mục MỚI, trống, trong thư mục tạm ngoài repo và chỉ ở đó
-  được để tiến trình thử tự ghi / đọc hai loại khoá THỬ:
-  + khoá DataProtection (khoá ký cookie) của Api / Realtime TẠM: đặt DataProtection__KeysPath = đường dẫn tuyệt đối trong thư mục đó (hai host dùng chung);
-  + tệp officehub-e2e-2fa-keys-<cổng>.json (khoá 2FA của tài khoản thử) do script scripts/dev/*-e2e.ts ghi: chạy script với TMPDIR = thư mục đó
+const TEST_KEYS_RULE = `- NGOẠI LỆ duy nhất của quy tắc về khoá: khi tự chạy e2e trên DB tạm, bạn được dùng GIÁ TRỊ THỬ cho tiến trình / container TẠM
+  do chính bạn mở trong phiên này (Api, Realtime, Mcp, Postgres, Mailpit, S3 tạm). Giá trị thử gồm hai nhóm:
+  + Biến môi trường đặt ngay trên dòng lệnh mở tiến trình tạm, theo lệnh ở đầu script scripts/dev/*-e2e.ts (kể cả script mà nó trỏ tới):
+    Encryption__Key, các Chat__*Key, Seed__AdminPassword, mật khẩu Postgres / khoá S3 của container tạm, DataProtection__KeysPath…
+    Script ghi sẵn giá trị → dùng đúng giá trị đó. Script chỉ ghi chỗ trống (<base64 32 byte>, <≥32>, …) → tự sinh giá trị ngẫu nhiên
+    mới ngay trong lệnh (vd openssl rand -base64 32). Không ghi giá trị ra file, không dùng lại cho lượt khác.
+  + Tệp khoá do tiến trình thử tự ghi: tạo một thư mục MỚI, trống, trong thư mục tạm ngoài repo và chỉ ở đó được để
+    khoá DataProtection (khoá ký cookie) của Api / Realtime tạm (DataProtection__KeysPath = đường dẫn tuyệt đối trong thư mục đó, hai host
+    dùng chung) và tệp officehub-e2e-2fa-keys-<cổng>.json (khoá 2FA của tài khoản thử) do script ghi: chạy script với TMPDIR = thư mục đó
     (Windows: TEMP và TMP), không dùng lại tệp của lượt khác.
-  Bạn không mở / in / đính kèm nội dung khoá; dừng tiến trình rồi xoá thư mục đó trước khi kết thúc, cả khi e2e lỗi. Không dùng .keys/ có sẵn,
-  khoá thật hay khoá 2FA của tài khoản thật. File .env, token, ~/.ssh vẫn cấm như trên.`;
+  Api tạm báo thiếu một biến bắt buộc mà lệnh đầu script không nêu: biến đó là khoá / mật khẩu chỉ tiến trình tạm dùng → tự sinh như trên;
+  là URL hay khoá của dịch vụ ngoài → DỪNG, ghi tên biến vào bình luận.
+  Giá trị thử không bao giờ lấy từ .env, biến môi trường sẵn có của máy hay hệ thống thật. Không dùng .keys/ có sẵn, khoá thật hay
+  khoá 2FA của tài khoản thật. Bạn không mở / in / đính kèm nội dung khoá; dừng tiến trình rồi xoá thư mục đó trước khi kết thúc,
+  cả khi e2e lỗi. File .env, token, ~/.ssh vẫn cấm như trên.`;
 
 const REVIEW_DIR_RULE = `- Thư mục review dùng lại cho mọi việc: KHÔNG xoá node_modules / bin / obj (cache build, runner giữ lại giữa các lần), không git clean / reset
   trong đó (runner tự dọn trước mỗi phiên); container docker / tiến trình tạm đã mở phải dọn trước khi kết thúc.`;

@@ -88,11 +88,17 @@ describe('prompt theo dõi (TEST-180 / 187)', () => {
     for (const tools of ['shell', 'mcp'] as const)
       expect(followPrompt(w, { tools, baseBranch: 'main', resumed: false })).not.toContain('gh run list --commit');
   });
-  test('e2e: chỉ bản có repo được dùng khoá thử (DataProtection, 2FA) trong thư mục tạm; .env, token, khoá thật vẫn cấm', () => {
+  test('e2e: chỉ bản có repo được dùng giá trị thử cho tiến trình tạm (biến môi trường tự sinh, khoá DataProtection / 2FA trong thư mục tạm); .env, token, khoá thật vẫn cấm', () => {
     const repo = followPrompt(w, { tools: 'repo', baseBranch: 'main', resumed: false });
     for (const t of [
       'Không đọc / tạo / sửa / in file .env, khoá, token',
       'NGOẠI LỆ duy nhất của quy tắc về khoá',
+      'GIÁ TRỊ THỬ cho tiến trình / container TẠM',
+      'Encryption__Key',
+      'tự sinh giá trị ngẫu nhiên',
+      'Api tạm báo thiếu một biến bắt buộc',
+      'là URL hay khoá của dịch vụ ngoài → DỪNG',
+      'không bao giờ lấy từ .env, biến môi trường sẵn có của máy',
       'DataProtection__KeysPath',
       'officehub-e2e-2fa-keys-<cổng>.json',
       'TMPDIR = thư mục đó',
@@ -105,7 +111,8 @@ describe('prompt theo dõi (TEST-180 / 187)', () => {
       expect(repo).toContain(t);
     for (const tools of ['shell', 'mcp'] as const) {
       const p = followPrompt(w, { tools, baseBranch: 'main', resumed: false });
-      for (const t of ['NGOẠI LỆ', 'DataProtection', '2fa-keys']) expect(p).not.toContain(t);
+      for (const t of ['NGOẠI LỆ', 'DataProtection', '2fa-keys', 'Encryption__Key', 'tự sinh'])
+        expect(p).not.toContain(t);
     }
   });
   test('phiên nối tiếp: bỏ đọc lại vai trò, xem lại trạng thái hiện tại', () => {
