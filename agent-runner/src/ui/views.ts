@@ -1,3 +1,4 @@
+import { limitedUntil } from '../core/limit';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentWorkspaces, type RunnerConfig } from '../config';
@@ -69,6 +70,7 @@ export interface AgentCard {
   projects: string[];
   state: AgentStateKind;
   problem?: string;
+  limitedUntil?: string;
   running?: JobView;
   queued: number;
 }
@@ -80,6 +82,7 @@ export function agentCards(runner: Runner, store: Store): AgentCard[] {
     queued.set(j.agent, (queued.get(j.agent) ?? 0) + 1);
   return [...runner.agents.values()].map((s) => {
     const run = store.runningJob(s.cfg.employeeCode);
+    const limited = live ? limitedUntil(s) : undefined;
     const state: AgentStateKind = run ? 'run' : !live ? 'stopped' : s.enabled ? 'idle' : 'off';
     return {
       code: s.cfg.employeeCode,
@@ -91,6 +94,7 @@ export function agentCards(runner: Runner, store: Store): AgentCard[] {
       projects: s.cfg.projects.map((p) => p.projectCode),
       state,
       problem: live && !s.enabled ? s.problem : undefined,
+      limitedUntil: limited ? new Date(limited).toISOString() : undefined,
       running: run ? jobView(run) : undefined,
       queued: queued.get(s.cfg.employeeCode) ?? 0,
     };

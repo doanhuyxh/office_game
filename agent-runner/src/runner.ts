@@ -4,6 +4,7 @@ import { type AgentConfig, agentWorkspaces, type ProjectWorkspace, type RunnerCo
 import type { AgentState } from './core/agent';
 import { agentEnv, agentHome } from './core/env';
 import { Cleaner, type CleanupReport, formatBytes } from './core/cleanup';
+import { LIMIT_HOLD_REASON, LIMIT_REASONS, LIMIT_RETRY_REASON, limitedUntil } from './core/limit';
 import { jobDir, workDir } from './core/paths';
 import { RunnerStopped, Sessions } from './core/session';
 import { type DoctorContext, type DoctorOptions, diagnoseAgent, gitUnavailable } from './doctor/agent';
@@ -354,7 +355,7 @@ export class Runner {
     const ctl = new AbortController();
     this.running.set(job.id, ctl);
     try {
-      if (!handler.runsDuringMeeting && (await this.heldByMeeting(s, job))) return;
+      if (!handler.runsDuringMeeting && (this.heldByLimit(s, job) || (await this.heldByMeeting(s, job)))) return;
       log('info', 'bắt đầu job', fields);
       await handler.run(s, job, ctl.signal);
     } catch (e) {
@@ -387,6 +388,22 @@ export class Runner {
     const taskId = taskIdOf(job);
     if (taskId && this.cleanupAfterJob.delete(`${job.agent}\n${taskId}`))
       void this.cleanupClosedTask(s, { task_id: taskId, task_code: job.label });
+  }
+
+  private heldByLimit(s: AgentState, job: Job): boolean {
+    const until = limitedUntil(s);
+    if (!until) return false;
+    const reason = job.reason === LIMIT_RETRY_REASON ? LIMIT_RETRY_REASON : LIMIT_HOLD_REASON;
+    if (job.reason !== reason) log('info', 'hoãn job', { job: job.id, agent: job.agent, task: job.label, reason });
+    this.store.hold(job.id, new Date(until).toISOString(), reason);
+    return true;
+  }
+
+  liftLimit(s: AgentState): number {
+    s.limit = undefined;
+    const released = this.store.release(s.cfg.employeeCode, LIMIT_REASONS);
+    log('info', 'bỏ tạm nghỉ hết hạn mức — job chờ chạy lại ngay', { agent: s.cfg.employeeCode, released });
+    return released;
   }
 
   private async heldByMeeting(s: AgentState, job: Job): Promise<boolean> {

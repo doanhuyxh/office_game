@@ -167,6 +167,7 @@ export class UiServer {
     if (method === 'POST' && seg[1] === 'jobs' && seg[3] === 'stop') return this.stopJob(Number(seg[2]));
     if (method === 'POST' && seg[1] === 'jobs' && seg[3] === 'cancel') return this.cancelJob(Number(seg[2]));
     if (is('POST', '/api/run-now')) return this.runNow(String(body.agent ?? ''), String(body.task ?? ''));
+    if (is('POST', '/api/lift-limit')) return this.liftLimit(String(body.agent ?? ''));
     if (is('POST', '/api/sync-tasks')) return this.syncTasks();
     if (is('POST', '/api/pause')) return this.pause(!!body.paused);
     if (is('GET', '/api/live')) return { events: live.events, logs: live.logs };
@@ -260,6 +261,13 @@ export class UiServer {
       throw new HttpError(409, `Job #${id} không còn ở hàng đợi`);
     log('info', 'giao diện web: huỷ job đang chờ', { job: id });
     return { ok: true };
+  }
+
+  private liftLimit(agent: string) {
+    this.needLive();
+    const s = this.ctx.runner.agents.get(agent.toUpperCase());
+    if (!s) throw new HttpError(400, `Không có agent ${agent}`);
+    return { released: this.ctx.runner.liftLimit(s) };
   }
 
   private async runNow(agent: string, task: string) {

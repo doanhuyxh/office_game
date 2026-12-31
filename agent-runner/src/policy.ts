@@ -28,3 +28,6 @@ export const RESULT_LINGER_SEC = 120;
 export const CLEANUP_INTERVAL_MIN = 360;
 
 export const CLEANUP_MAX_TASK_CHECKS = 50;
+
+export const USAGE_LIMIT_RETRY_MIN = [15, 30, 60];
+export const USAGE_LIMIT_MARGIN_SEC = 60;

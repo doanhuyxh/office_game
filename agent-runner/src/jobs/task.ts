@@ -1,9 +1,10 @@
 import { workspaceFor } from '../config';
 import type { AgentState } from '../core/agent';
-import { RunnerStopped, succeeded } from '../core/session';
+import { limitRepeat, retryClock, usageLimited } from '../core/limit';
+import { firstLine, RunnerStopped, succeeded } from '../core/session';
 import { modelLine } from '../executor/model';
 import type { RunOutcome } from '../executor/run';
-import { log } from '../log';
+import { log, redact } from '../log';
 import { buildPrompt } from '../prompt';
 import type { Job } from '../store';
 import { checkTask } from '../validator';
@@ -80,7 +81,7 @@ export function taskJobs(services: JobServices): JobHandler<WakeOf<'task'>> {
     const ok = succeeded(out);
     desk.failure = ok ? published.failure : presenceFailure(out);
     const comment = resultComment(job, out, published.prUrl, published.note, ok, s.cfg.executor.model);
-    await s.hub.comment(job.key, comment);
+    if (!limitRepeat(job, out)) await s.hub.comment(job.key, comment);
     sessions.finish(s, job, out, { note: published.note, prUrl: published.prUrl ?? published.prUrls?.join(' ') });
   }
 
@@ -126,8 +127,9 @@ export function taskJobs(services: JobServices): JobHandler<WakeOf<'task'>> {
   };
 }
 
-export function presenceFailure(out: Pick<RunOutcome, 'exitCode' | 'timedOut' | 'isError'>): string {
+export function presenceFailure(out: Pick<RunOutcome, 'exitCode' | 'timedOut' | 'isError' | 'errorKind'>): string {
   if (out.timedOut) return 'Hết giờ';
+  if (usageLimited(out)) return 'Hết hạn mức AI';
   return out.isError ? 'CLI báo lỗi' : `Mã thoát ${out.exitCode}`;
 }
 
@@ -139,7 +141,15 @@ export function resultComment(
   ok: boolean,
   configuredModel?: string,
 ): string {
-  const status = ok ? 'phiên kết thúc' : out.timedOut ? 'HẾT GIỜ, đã dừng phiên' : 'phiên lỗi';
+  const limited = !ok && usageLimited(out);
+  const status = ok
+    ? 'phiên kết thúc'
+    : out.timedOut
+      ? 'HẾT GIỜ, đã dừng phiên'
+      : limited
+        ? `HẾT HẠN MỨC AI${out.retryAt ? `, runner tự chạy lại sau ${retryClock(out.retryAt)}` : ''}`
+        : 'phiên lỗi';
+  const error = !ok && out.isError ? redact(firstLine(out.summary)) : '';
   const duration = `${Math.round(out.durationSec / 60)} phút${out.turns ? ` · ${out.turns} lượt` : ''}`;
   const lines = [
     `**🤖 agent-runner** (${job.agent}) — ${status}`,
@@ -148,6 +158,7 @@ export function resultComment(
     `- Model: ${modelLine(out, configuredModel)}`,
     out.costUsd !== undefined ? `- Chi phí: ${costText(out)}` : null,
     out.costUsd === undefined && out.inputTokens ? `- Token: ${tokenText(out)}` : null,
+    error ? `- Lỗi CLI: ${error}` : null,
     note ? `- ${note}` : null,
   ];
   return lines.filter(Boolean).join('\n');

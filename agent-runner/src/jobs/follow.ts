@@ -1,6 +1,7 @@
 import { multiRepo, repoBaseBranches, type WorkspaceConfig, workspaceFor } from '../config';
 import type { AgentState } from '../core/agent';
 import { dirname } from 'node:path';
+import { limitRepeat } from '../core/limit';
 import { RunnerStopped, succeeded } from '../core/session';
 import type { TaskDetail } from '../hub/types';
 import { errText, log } from '../log';
@@ -117,7 +118,8 @@ export function followJobs(services: JobServices): JobHandler<WakeOf<'follow'>> 
     const ok = succeeded(out);
     if (!ok) desk.failure = presenceFailure(out);
     const note = NOTE[tools];
-    if (!ok || (await acted(s, before, wake.task_id)))
+    if (limitRepeat(job, out)) log('info', 'vẫn hết hạn mức — không bình luận lại', { job: job.id, task: job.label });
+    else if (!ok || (await acted(s, before, wake.task_id)))
       await s.hub.comment(wake.task_id, resultComment(job, out, undefined, note, ok, s.cfg.executor.model));
     else log('info', 'agent không có bước ở cột này — không bình luận chi phí', { job: job.id, task: job.label });
     sessions.finish(s, job, out, { note });

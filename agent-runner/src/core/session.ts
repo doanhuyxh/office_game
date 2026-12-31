@@ -13,6 +13,7 @@ import { AGENT_ENV, buildProjectPlugins, type Git, pluginNames, READONLY_ENV, TA
 import type { AgentState } from './agent';
 import { agentEnv } from './env';
 import { live } from './live';
+import { LIMIT_RETRY_REASON, pauseAgent, retryClock, usageLimited } from './limit';
 import { jobDir } from './paths';
 
 export class RunnerStopped extends Error {
@@ -98,6 +99,15 @@ export class Sessions {
       s.activity.flushNow();
     }
     if (signal.aborted) throw new RunnerStopped();
+    if (usageLimited(out)) {
+      out.retryAt = pauseAgent(s, out.retryAt).toISOString();
+      log('warn', 'CLI hết hạn mức — agent tạm nghỉ', {
+        ...jobFields(job),
+        until: retryClock(out.retryAt),
+        hits: s.limit?.hits,
+        error: redact(firstLine(out.summary)),
+      });
+    } else if (succeeded(out)) s.limit = undefined;
     if (out.model && !out.modelFromConfig && !modelMatches(exec.model, out.model))
       log('warn', 'model thật khác cấu hình', { ...jobFields(job), model: out.model, configured: exec.model });
     return out;
@@ -189,7 +199,12 @@ export class Sessions {
     void s.transcripts.flush().catch((e) => log('warn', 'gửi transcript lỗi', { agent: job.agent, error: errText(e) }));
   }
 
-  finish(s: AgentState, job: Job, out: RunOutcome, extra: { note?: string; prUrl?: string } = {}): boolean {
+  finish(
+    s: AgentState,
+    job: Job,
+    out: RunOutcome,
+    extra: { note?: string; prUrl?: string; retry?: boolean } = {},
+  ): boolean {
     const ok = succeeded(out);
     this.store.finish(job.id, ok ? 'done' : 'failed', {
       reason: failureReason(out) ?? (extra.note || null),
@@ -206,6 +221,8 @@ export class Sessions {
       executor: s.cfg.executor.kind,
       cli_ran: 1,
     });
+    if (usageLimited(out) && out.retryAt && extra.retry !== false)
+      this.store.retryLater(job, out.retryAt, LIMIT_RETRY_REASON);
     void s.usage.flush().catch((e) => log('warn', 'gửi mức dùng AI lỗi', { agent: job.agent, error: errText(e) }));
     void s.transcripts
       ?.flush()
@@ -223,8 +240,11 @@ export class Sessions {
   }
 }
 
+export const firstLine = (text: string | undefined) => (text ?? '').trim().split('\n')[0]!.slice(0, 300);
+
 function failureReason(out: RunOutcome): string | undefined {
   if (out.timedOut) return 'hết giờ';
+  if (usageLimited(out)) return `hết hạn mức AI — chạy lại sau ${retryClock(out.retryAt)}`;
   if (out.isError) return `CLI báo lỗi (${out.errorKind ?? out.exitCode})`;
   if (out.exitCode !== 0) return `mã thoát ${out.exitCode}`;
   return undefined;

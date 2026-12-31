@@ -43,6 +43,7 @@ export interface ExecResult {
   summary?: string;
   isError?: boolean;
   errorKind?: string;
+  retryAt?: string;
 }
 
 export interface ModelOption {

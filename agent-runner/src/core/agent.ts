@@ -19,4 +19,5 @@ export interface AgentState {
   enabled: boolean;
   problem?: string;
   model?: string;
+  limit?: { until: number; hits: number };
 }

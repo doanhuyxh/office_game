@@ -632,9 +632,14 @@ async function loadOverview() {
   try { S.overview = await api("/api/overview"); } catch { return; }
   renderOverview(); if (S.tab === "live") renderLiveAgents(); fillAgentSelects();
 }
+async function liftLimit(agent) {
+  try { const r = await api("/api/lift-limit", { method: "POST", body: { agent } }); toast(["ok", `${agent} chạy lại ngay`, `${r.released} job chờ được mở`]); loadOverview(); }
+  catch (e) { fail("Không bỏ được tạm nghỉ", e); }
+}
 function agentWork(a) {
   if (a.running) return `${a.running.label} — ${dur(a.running.startedAt)}${a.queued ? ` · ${a.queued} chờ` : ""}`;
   if (a.state === "stopped") return a.queued ? `${a.queued} job chờ` : "Runner đang tắt";
+  if (a.limitedUntil) return `Hết hạn mức AI · chạy lại sau ${fmtWhen(a.limitedUntil)}${a.queued ? ` · ${a.queued} việc chờ` : ""}`;
   return a.queued ? `Rảnh · ${a.queued} việc chờ` : "Rảnh";
 }
 function renderOverview() {
@@ -644,7 +649,7 @@ function renderOverview() {
       : a.state === "off" ? `<span class="badge err">Tắt</span>` : a.state === "stopped" ? `<span class="badge skip">Chưa chạy</span>` : `<span class="badge wait"><span class="dot"></span>Rảnh</span>`;
     const body = a.state === "off"
       ? `<div class="small" style="color:var(--err);font-weight:500">${esc(a.problem || "Kiểm tra không đạt")}</div><div><button class="btn sm" data-goto="doctor">Chạy doctor</button></div>`
-      : `<div class="work">${esc(agentWork(a))}</div>`;
+      : `<div class="work">${esc(agentWork(a))}</div>${a.limitedUntil && !a.running ? `<div><button class="btn sm" data-lift="${esc(a.code)}">Chạy lại ngay</button></div>` : ""}`;
     return `<article class="card agent ${a.state === "off" ? "off" : ""}">
       <div class="head"><div><div class="code">${esc(a.code)}</div><div class="name">${esc(a.name || a.bot)}</div></div>${badge}</div>
       <div><span class="chip">${esc(a.cli)}${a.model ? " · " + esc(a.model) : ""}</span></div>${body}
@@ -1090,6 +1095,7 @@ document.addEventListener("click", e => {
   const c = e.target.closest("[data-close]"); if (c) closeDlg();
   const o = e.target.closest("[data-open]"); if (o && !o.disabled) openDlg(o.dataset.open);
   const g = e.target.closest("[data-goto]"); if (g) go(g.dataset.goto);
+  const lift = e.target.closest("[data-lift]"); if (lift) liftLimit(lift.dataset.lift);
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape") { closeDlg(); closeJob(); } });
 function toast([kind, title, sub]) {
