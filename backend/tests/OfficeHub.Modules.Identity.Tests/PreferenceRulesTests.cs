@@ -56,6 +56,31 @@ public class PreferenceRulesTests
     }
 
     [Theory]
+    [InlineData("", 0, "auto")]
+    [InlineData(", \"darkDepth\": null, \"darkButton\": null", 0, "auto")]
+    [InlineData(", \"darkDepth\": 3, \"darkButton\": \"solid\"", 3, "solid")]
+    [InlineData(", \"darkDepth\": 9, \"darkButton\": \"auto\"", 3, "auto")]
+    [InlineData(", \"darkDepth\": -2", 0, "auto")]
+    [InlineData(", \"darkDepth\": 1.5", 2, "auto")]
+    public void Dark_options_are_defaulted_and_clamped(string extra, int depth, string button)
+    {
+        using var doc = JsonDocument.Parse($$"""{ "primary": "#000000", "surface": "#ffffff", "tint": 1, "radius": 0.5{{extra}} }""");
+        var s = PreferenceRules.ParseSeeds(doc.RootElement)!;
+        Assert.Equal((depth, button), (s.DarkDepth, s.DarkButton));
+    }
+
+    [Theory]
+    [InlineData("\"darkDepth\": \"3\"")]
+    [InlineData("\"darkButton\": \"Solid\"")]
+    [InlineData("\"darkButton\": \"url(x)\"")]
+    [InlineData("\"darkButton\": 1")]
+    public void Dark_options_outside_the_list_are_rejected(string extra)
+    {
+        using var doc = JsonDocument.Parse($$"""{ "primary": "#000000", "surface": "#ffffff", "tint": 1, "radius": 0.5, {{extra}} }""");
+        Assert.Null(PreferenceRules.ParseSeeds(doc.RootElement));
+    }
+
+    [Theory]
     [InlineData("""{ "mode": "night", "palette": "rose" }""", "theme.mode")]
     [InlineData("""{ "mode": "dark", "palette": "neon" }""", "theme.palette")]
     [InlineData("""{ "mode": "dark", "palette": "custom" }""", "theme.custom")]
@@ -103,6 +128,7 @@ public class PreferenceRulesTests
         Assert.Equal((t.Mode, t.Palette), (back.Mode, back.Palette));
         Assert.Equal(t.Customs, back.Customs);
         Assert.DoesNotContain("\"custom\":", json);
+        Assert.Contains("\"darkDepth\":0,\"darkButton\":\"auto\"", json);
     }
 
     private static string Item(string id) => $$"""{ "id": "{{id}}", "name": "Bộ {{id}}", "seeds": {{Seeds}} }""";

@@ -16,8 +16,8 @@ import { useTheme, type Theme } from '@/context/theme-provider';
 import { HEX_RE } from '@/utils/color';
 import { cn } from '@/utils/cn';
 import {
-  CUSTOMS_MAX, CUSTOM_PREFIX, DEFAULT_PALETTE, PALETTE_NAME_MAX, PALETTE_PRESETS, RADIUS_MAX, RADIUS_STEP, THEME_FILE_MAX_BYTES,
-  TINT_MAX, checkPalette, cleanPaletteName, derivePalette, findCustom, findPreset, parseThemeFile, toThemeFile, type PaletteSeeds,
+  CUSTOMS_MAX, CUSTOM_PREFIX, DARK_DEPTH_LABELS, DARK_DEPTH_MAX, DEFAULT_PALETTE, PALETTE_NAME_MAX, PALETTE_PRESETS, RADIUS_MAX, RADIUS_STEP, THEME_FILE_MAX_BYTES,
+  TINT_MAX, checkPalette, cleanPaletteName, derivePalette, findCustom, findPreset, parseThemeFile, toThemeFile, type DarkButton, type PaletteSeeds,
 } from '@/utils/theme-palette';
 
 const MODES: { value: Theme; label: string; icon: typeof Sun }[] = [
@@ -33,6 +33,11 @@ const TOAST_SPOTS: { value: ToastPosition; label: string; icon: typeof Sun }[] =
   { value: 'bottom-left', label: 'Dưới trái', icon: ArrowDownLeft },
   { value: 'bottom-center', label: 'Dưới giữa', icon: ArrowDown },
   { value: 'bottom-right', label: 'Dưới phải', icon: ArrowDownRight },
+];
+
+const DARK_BUTTON_OPTIONS: { value: DarkButton; label: string }[] = [
+  { value: 'auto', label: 'Tự làm sáng' },
+  { value: 'solid', label: 'Giữ màu đậm' },
 ];
 
 const MIN_BUTTON = 4.5;
@@ -55,10 +60,10 @@ function Swatch({ seeds, dark }: { seeds: PaletteSeeds; dark: boolean }) {
   );
 }
 
-function Preview({ seeds, dark }: { seeds: PaletteSeeds; dark: boolean }) {
-  const style = derivePalette(seeds)[dark ? 'dark' : 'light'] as CSSProperties;
+function Preview({ seeds, dark, testId = 'appearance-preview' }: { seeds: PaletteSeeds; dark: boolean; testId?: string }) {
+  const style = { ...derivePalette(seeds)[dark ? 'dark' : 'light'], '--sidebar-foreground': 'var(--foreground)' } as CSSProperties;
   return (
-    <div style={style} className="flex overflow-hidden rounded-lg border bg-background text-foreground" data-testid="appearance-preview">
+    <div style={style} className="flex overflow-hidden rounded-lg border bg-background text-foreground" data-testid={testId}>
       <div className="hidden w-28 shrink-0 flex-col gap-1 border-e bg-sidebar p-2 text-xs sm:flex">
         <span className="rounded-md bg-sidebar-accent px-2 py-1 font-medium text-sidebar-accent-foreground">Tổng quan</span>
         <span className="px-2 py-1 text-sidebar-foreground">Chấm công</span>
@@ -325,13 +330,49 @@ export function AppearanceDialog({ open, onOpenChange }: { open: boolean; onOpen
               />
             </div>
             <Preview seeds={draft} dark={dark} />
+            <div className="grid gap-3 border-t pt-3" data-testid="appearance-dark-options">
+              <div className="grid gap-0.5">
+                <h4 className="text-sm font-medium">Chế độ tối</h4>
+                <p className="text-xs text-muted-foreground">Hai tuỳ chọn dưới đây chỉ có tác dụng ở chế độ tối.</p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <RangeField
+                  id="appearance-dark-depth" label="Độ đậm nền tối" value={draft.darkDepth} min={0} max={DARK_DEPTH_MAX} step={1}
+                  display={DARK_DEPTH_LABELS[draft.darkDepth]} onChange={(v) => set('darkDepth', v)}
+                />
+                <div className="grid gap-1.5">
+                  <span className="text-sm font-medium">Kiểu nút khi tối</span>
+                  <div className="grid grid-cols-2 gap-2" role="group" aria-label="Kiểu nút khi tối">
+                    {DARK_BUTTON_OPTIONS.map((b) => (
+                      <Button
+                        key={b.value}
+                        type="button"
+                        variant={draft.darkButton === b.value ? 'secondary' : 'outline'}
+                        className={cn('min-w-0', draft.darkButton === b.value && 'ring-2 ring-ring')}
+                        aria-pressed={draft.darkButton === b.value}
+                        onClick={() => set('darkButton', b.value)}
+                        data-testid={`dark-button-${b.value}`}
+                      >
+                        <span className="truncate">{b.label}</span>
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              {!dark && (
+                <div className="grid gap-1.5">
+                  <span className="text-xs text-muted-foreground">Xem thử ở chế độ tối</span>
+                  <Preview seeds={draft} dark testId="appearance-preview-dark" />
+                </div>
+              )}
+            </div>
             {(check.button < MIN_BUTTON || check.link < MIN_LINK) && (
               <p className="flex items-start gap-1.5 text-xs text-warning" role="status">
                 <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
                 <span>
                   {check.button < MIN_BUTTON && `Chữ trên nút khó đọc (tương phản ${check.button.toFixed(1)}:1, nên ≥ ${MIN_BUTTON}:1). `}
                   {check.link < MIN_LINK && `Link / chữ màu chủ đạo khó đọc trên nền (${check.link.toFixed(1)}:1, nên ≥ ${MIN_LINK}:1). `}
-                  Hãy chọn màu chủ đạo đậm hoặc nhạt hơn.
+                  Hãy chọn màu chủ đạo đậm hoặc nhạt hơn{draft.darkButton === 'solid' && ', hoặc đổi kiểu nút khi tối sang «Tự làm sáng»'}.
                 </span>
               </p>
             )}

@@ -55,6 +55,7 @@
 | Biểu đồ vẽ bằng CSS + thẻ nổi (không thêm thư viện biểu đồ) | [frontend-charts.md](frontend-charts.md) |
 | Layout sidebar / header, PWA, mobile | [frontend-layout.md](frontend-layout.md) |
 | Theme: sáng / tối, bảng màu, tự chỉnh màu, xuất / nhập giao diện | [frontend-theme.md](frontend-theme.md) |
+| Theme đồng bộ theo tài khoản: `/api/me/preferences`, kiểm dữ liệu, vị trí toast | [frontend-theme-sync.md](frontend-theme-sync.md) |
 | Trang lỗi, lỗi tải chunk sau deploy, trang bảo trì khi API tắt | [frontend-errors.md](frontend-errors.md) |
 | Nút gửi dữ liệu có `loading` (vòng xoay, `onConfirm`, kiểm tra trong build) | [frontend-buttons.md](frontend-buttons.md) |
 | Ảnh / video ngoài, trình xem ảnh toàn màn hình `ImageViewer` | [frontend-media.md](frontend-media.md) |

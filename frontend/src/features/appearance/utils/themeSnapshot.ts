@@ -6,7 +6,11 @@ import type { IDisplayPreference, IPreferencesUpdate, IThemePreference } from '.
 export const toThemePreference = (mode: Theme, palette: string, customs: CustomPalette[] = []): IThemePreference => ({
   mode,
   palette,
-  customs: customs.map(({ id, name, seeds: { primary, surface, tint, radius } }) => ({ id, name, seeds: { primary, surface, tint, radius } })),
+  customs: customs.map(({ id, name, seeds: { primary, surface, tint, radius, darkDepth, darkButton } }) => ({
+    id,
+    name,
+    seeds: { primary, surface, tint, radius, darkDepth, darkButton },
+  })),
 });
 
 export const themeKey = (t: IThemePreference) => JSON.stringify(toThemePreference(t.mode, t.palette, t.customs));

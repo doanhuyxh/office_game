@@ -5,7 +5,12 @@ export interface PaletteSeeds {
   surface: string;
   tint: number;
   radius: number;
+  darkDepth: number;
+  darkButton: DarkButton;
 }
+
+export const DARK_BUTTONS = ['auto', 'solid'] as const;
+export type DarkButton = (typeof DARK_BUTTONS)[number];
 
 export interface PalettePreset {
   id: string;
@@ -29,11 +34,13 @@ export const DEFAULT_PALETTE = 'default';
 export const TINT_MAX = 5;
 export const RADIUS_MAX = 1.25;
 export const RADIUS_STEP = 0.125;
+export const DARK_DEPTH_LABELS = ['Như hiện nay', 'Đậm hơn', 'Rất đậm', 'Gần đen'];
+export const DARK_DEPTH_MAX = DARK_DEPTH_LABELS.length - 1;
 
 const preset = (id: string, label: string, primary: string, tint = 2, radius = 0.625): PalettePreset => ({
   id,
   label,
-  seeds: { primary, surface: primary, tint, radius },
+  seeds: { primary, surface: primary, tint, radius, darkDepth: 0, darkButton: 'auto' },
 });
 
 export const PALETTE_PRESETS: PalettePreset[] = [
@@ -63,6 +70,16 @@ const NEUTRALS = {
   },
 } as const;
 
+const DEEPEST_DARK: Partial<Record<keyof typeof NEUTRALS.dark, number>> = {
+  background: 0.145, card: 0.205, popover: 0.235, secondary: 0.25, muted: 0.25, accent: 0.25, border: 0.31, input: 0.42,
+  sidebar: 0.135, 'sidebar-accent': 0.25,
+};
+
+function neutralLightness(mode: 'light' | 'dark', key: string, l: number, depth: number) {
+  const deepest = mode === 'dark' ? DEEPEST_DARK[key as keyof typeof DEEPEST_DARK] : undefined;
+  return deepest == null ? l : l + (deepest - l) * (depth / DARK_DEPTH_MAX);
+}
+
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
 function onColor(bg: Oklch, darkText: number): Oklch {
@@ -87,18 +104,20 @@ function build(seeds: PaletteSeeds) {
   const hue = hexToOklch(seeds.surface).h;
   const chroma = (seeds.tint / TINT_MAX) * 0.03;
 
+  const lifted = fitGamut({ l: clamp(Math.max(base.l, 0.75), 0.75, 0.86), c: base.c * 0.85, h: base.h });
   const primary = {
     light: fitGamut(base),
-    dark: fitGamut({ l: clamp(Math.max(base.l, 0.75), 0.75, 0.86), c: base.c * 0.85, h: base.h }),
+    dark: seeds.darkButton === 'solid' ? fitGamut(base) : lifted,
   };
-  const ring = { light: fitGamut({ ...base, l: clamp(base.l + 0.15, 0.45, 0.7) }), dark: primary.dark };
+  const ring = { light: fitGamut({ ...base, l: clamp(base.l + 0.15, 0.45, 0.7) }), dark: lifted };
   const fg = { light: onColor(primary.light, 0.145), dark: onColor(primary.dark, 0.205) };
 
   const modes = (['light', 'dark'] as const).map((mode) => {
     const colors: Record<string, Oklch> = {};
     for (const [k, l] of Object.entries(NEUTRALS[mode])) {
       const near = l >= 0.95;
-      colors[k] = fitGamut({ l: chroma && l === 1 ? 0.995 : l, c: chroma * (near ? 0.5 : 1), h: hue });
+      const lightness = neutralLightness(mode, k, l, seeds.darkDepth);
+      colors[k] = fitGamut({ l: chroma && l === 1 ? 0.995 : lightness, c: chroma * (near ? 0.5 : 1), h: hue });
     }
     colors.primary = primary[mode];
     colors['primary-foreground'] = fg[mode];
@@ -139,15 +158,21 @@ export function parseSeeds(raw: unknown): PaletteSeeds | null {
   if (!raw || typeof raw !== 'object') return null;
   const o = raw as Record<string, unknown>;
   const { primary, surface, tint, radius } = o;
+  const darkDepth = o.darkDepth ?? 0;
+  const darkButton = o.darkButton ?? 'auto';
   if (typeof primary !== 'string' || !HEX_RE.test(primary)) return null;
   if (typeof surface !== 'string' || !HEX_RE.test(surface)) return null;
   if (typeof tint !== 'number' || !Number.isFinite(tint)) return null;
   if (typeof radius !== 'number' || !Number.isFinite(radius)) return null;
+  if (typeof darkDepth !== 'number' || !Number.isFinite(darkDepth)) return null;
+  if (!DARK_BUTTONS.includes(darkButton as DarkButton)) return null;
   return {
     primary: primary.toLowerCase(),
     surface: surface.toLowerCase(),
     tint: Math.round(clamp(tint, 0, TINT_MAX)),
     radius: Math.round(clamp(radius, 0, RADIUS_MAX) / RADIUS_STEP) * RADIUS_STEP,
+    darkDepth: Math.round(clamp(darkDepth, 0, DARK_DEPTH_MAX)),
+    darkButton: darkButton as DarkButton,
   };
 }
 
@@ -171,7 +196,7 @@ export function parseCustoms(raw: unknown): CustomPalette[] {
 
 export const findCustom = (customs: CustomPalette[], palette: string) => customs.find((c) => CUSTOM_PREFIX + c.id === palette);
 
-export const THEME_FILE_VERSION = 1;
+export const THEME_FILE_VERSION = 2;
 export const THEME_FILE_MAX_BYTES = 16 * 1024;
 
 export interface ThemeFile {

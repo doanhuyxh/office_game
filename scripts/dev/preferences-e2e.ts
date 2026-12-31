@@ -179,6 +179,22 @@ const gC = await C.c.get(P);
 ok('lần lưu đầu: theme + display gửi song song đều 200, không mất phần nào',
   both.every((r) => r.status === 200) && gC.body?.theme?.palette === 'rose' && gC.body?.display?.toastPosition === 'top-left', [both, gC]);
 
+// ---------- Thông số chế độ tối (TEST-355) ----------
+const deep = { ...set(0), seeds: { ...set(0).seeds, darkDepth: 3, darkButton: 'solid' } };
+const dk = await A.c.put(P, { theme: { mode: 'dark', palette: 'custom:bomau00', customs: [deep, set(1)] } });
+ok('lưu độ đậm nền tối + kiểu nút → 200', dk.status === 200 && dk.body?.theme?.customs?.[0]?.seeds?.darkDepth === 3 && dk.body.theme.customs[0].seeds.darkButton === 'solid', dk);
+A.c = new Client();
+await A.c.login(A.user, PW);
+const dk2 = (await A.c.get(P)).body?.theme?.customs;
+ok('đăng nhập lại đọc đúng thông số mới', dk2?.[0]?.seeds?.darkDepth === 3 && dk2[0].seeds.darkButton === 'solid', dk2);
+ok('bộ thiếu thông số mới → mặc định 0 / auto', dk2?.[1]?.seeds?.darkDepth === 0 && dk2[1].seeds.darkButton === 'auto', dk2);
+const dk3 = await A.c.put(P, { theme: { mode: 'dark', palette: 'custom:bomau00', customs: [{ ...deep, seeds: { ...deep.seeds, darkDepth: 99 } }] } });
+ok('độ đậm ngoài thang được kẹp về 3', dk3.body?.theme?.customs?.[0]?.seeds?.darkDepth === 3, dk3);
+for (const [name, extra] of [['kiểu nút lạ → 400', { darkButton: 'url(x)' }], ['độ đậm là chuỗi → 400', { darkDepth: '3' }]] as const) {
+  const r = await A.c.put(P, { theme: { mode: 'dark', palette: 'rose', customs: [{ ...set(1), seeds: { ...set(1).seeds, ...extra } }] } });
+  ok(name, r.status === 400 && !!r.body?.errors?.['theme.customs'], r);
+}
+
 // ---------- Xoá + quyền ----------
 const del = await A.c.put(P, { theme: null });
 ok('theme null → xoá (200, theme null)', del.status === 200 && del.body?.theme === null && (await A.c.get(P)).body?.theme === null, del);

@@ -12,7 +12,8 @@ public sealed class UserPreference
     public DateTimeOffset UpdatedAt { get; set; }
 }
 
-public sealed record ThemeSeeds(string Primary, string Surface, int Tint, double Radius);
+public sealed record ThemeSeeds(string Primary, string Surface, int Tint, double Radius,
+    int DarkDepth = 0, string DarkButton = PreferenceRules.DefaultDarkButton);
 
 public sealed record ThemeCustom(string Id, string Name, ThemeSeeds Seeds);
 
@@ -29,6 +30,9 @@ public static partial class PreferenceRules
     public const int NameMax = 60, TintMax = 5;
     public const double RadiusMax = 1.25, RadiusStep = 0.125;
     public const string CustomPalette = "custom";
+    public const int DarkDepthMax = 3;
+    public const string DefaultDarkButton = "auto";
+    public static readonly string[] DarkButtons = [DefaultDarkButton, "solid"];
     public static readonly string[] Modes = ["light", "dark", "system"];
     public static readonly string[] Palettes = ["default", "ocean", "teal", "forest", "sunset", "rose", "violet", "amethyst", "graphite"];
 
@@ -142,11 +146,21 @@ public static partial class PreferenceRules
         var surface = Str(s, "surface");
         if (primary is null || !HexRe().IsMatch(primary) || surface is null || !HexRe().IsMatch(surface)) return null;
         if (Num(s, "tint") is not { } tint || Num(s, "radius") is not { } radius) return null;
+        double depth = 0;
+        if (Has(s, "darkDepth"))
+        {
+            if (Num(s, "darkDepth") is not { } sent) return null;
+            depth = sent;
+        }
+        var button = Has(s, "darkButton") ? Str(s, "darkButton") : DefaultDarkButton;
+        if (button is null || !DarkButtons.Contains(button)) return null;
         return new ThemeSeeds(
             primary.ToLowerInvariant(),
             surface.ToLowerInvariant(),
             (int)Math.Round(Math.Clamp(tint, 0, TintMax), MidpointRounding.AwayFromZero),
-            Math.Round(Math.Clamp(radius, 0, RadiusMax) / RadiusStep, MidpointRounding.AwayFromZero) * RadiusStep);
+            Math.Round(Math.Clamp(radius, 0, RadiusMax) / RadiusStep, MidpointRounding.AwayFromZero) * RadiusStep,
+            (int)Math.Round(Math.Clamp(depth, 0, DarkDepthMax), MidpointRounding.AwayFromZero),
+            button);
     }
 
     public static string CleanName(string? name)
@@ -157,6 +171,8 @@ public static partial class PreferenceRules
     }
 
     public static bool TooLarge(string rawJson) => Encoding.UTF8.GetByteCount(rawJson) > MaxBytes;
+
+    private static bool Has(JsonElement o, string name) => o.TryGetProperty(name, out var v) && v.ValueKind != JsonValueKind.Null;
 
     private static string? Str(JsonElement o, string name) =>
         o.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
