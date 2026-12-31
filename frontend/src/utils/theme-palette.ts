@@ -33,6 +33,7 @@ export const PALETTE_PRESETS: PalettePreset[] = [
   preset('sunset', 'Hoàng hôn', '#c2410c'),
   preset('rose', 'Hoa đào', '#be185d'),
   preset('violet', 'Oải hương', '#6d28d9'),
+  preset('amethyst', 'Thạch anh tím', '#7e22ce', 0),
   preset('graphite', 'Than chì', '#3f3f46', 0),
 ];
 

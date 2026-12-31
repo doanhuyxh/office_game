@@ -13,12 +13,14 @@ public class PreferenceRulesTests
 
     private const string Seeds = """{ "primary": "#BE185D", "surface": "#be185d", "tint": 2, "radius": 0.625 }""";
 
-    [Fact]
-    public void Preset_palette_without_custom_is_accepted()
+    [Theory]
+    [InlineData("rose")]
+    [InlineData("amethyst")]
+    public void Preset_palette_without_custom_is_accepted(string palette)
     {
-        var t = Norm("""{ "mode": "dark", "palette": "rose", "custom": null }""", out var e);
+        var t = Norm($$"""{ "mode": "dark", "palette": "{{palette}}", "custom": null }""", out var e);
         Assert.Empty(e);
-        Assert.Equal(new ThemePreference("dark", "rose", null), t);
+        Assert.Equal(new ThemePreference("dark", palette, null), t);
     }
 
     [Fact]

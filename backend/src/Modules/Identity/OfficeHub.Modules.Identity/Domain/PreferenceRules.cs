@@ -27,7 +27,7 @@ public static partial class PreferenceRules
     public const double RadiusMax = 1.25, RadiusStep = 0.125;
     public const string CustomPalette = "custom";
     public static readonly string[] Modes = ["light", "dark", "system"];
-    public static readonly string[] Palettes = ["default", "ocean", "teal", "forest", "sunset", "rose", "violet", "graphite"];
+    public static readonly string[] Palettes = ["default", "ocean", "teal", "forest", "sunset", "rose", "violet", "amethyst", "graphite"];
 
     public static readonly string[] ToastPositions = ["top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right"];
     public const string DefaultToastPosition = "top-right";
