@@ -147,7 +147,7 @@ try {
   ok('Nội dung chiếm hết phần còn lại (không giới hạn 88rem)', await brA.evalJs(`(() => { const c = ${q('wiki-page-content')}.getBoundingClientRect(), t = ${q('wiki-toc')}.getBoundingClientRect();
     return t.left - c.right < 40; })()`));
   // Tuỳ chọn mục lục lưu ở server theo tài khoản + dự án: đổi bằng menu ⋯ → trái (dưới cây trang) → tải lại vẫn trái
-  await click(brA, q('wiki-toc-menu'), 400);
+  await clickAt(brA, q('wiki-toc-menu'));
   await click(brA, q('wiki-toc-move'), 1000);
   ok('Menu "Chuyển sang trái": mục lục vào rail trái, dưới cây trang', await brA.evalJs(`(() => { const t = ${q('wiki-toc')}, tr = ${q('wiki-tree')};
     return ${q('wiki-layout')}.dataset.tocSide === 'left' && !!t && t.getBoundingClientRect().top > tr.getBoundingClientRect().top && t.getBoundingClientRect().right < ${q('wiki-page-content')}.getBoundingClientRect().left; })()`));

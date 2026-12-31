@@ -1,6 +1,7 @@
 // E2E TEST-352: khối ```html trong sổ tay thành khung xem trước thiết kế (Chrome headless): xem trang, Mã HTML / Máy tính / Điện thoại / phóng to,
 // 5 khối độc lập, khối rỗng, tab Xem trước khi soạn, bản mới nhất khi xung đột, lịch sử, trang chia sẻ ẩn danh, mục lục, 375px, sáng / tối,
 // cách ly: máy chủ "chim mồi" đếm request ra ngoài (script, ảnh, CSS, font, form, link, meta refresh, iframe…), hồi quy mô tả / hướng dẫn / bình luận việc.
+// bàn phím trong khung phóng to (Tab vào / ra khung).
 // TẠO DỮ LIỆU THẬT → CHỈ DB tạm (không cần S3 / Realtime / Mcp). Api như đầu wiki-share-e2e.ts (cổng 5252, PG 15452), Vite trỏ Api:
 //   docker run -d --name e2e352-pg -e POSTGRES_USER=e2e -e POSTGRES_PASSWORD=e2e -e POSTGRES_DB=e2e -p 127.0.0.1:15452:5432 postgres:17-alpine
 //   VITE_API_TARGET=http://localhost:5252 bunx vite --port 5352 --strictPort   (trong frontend/)
@@ -84,6 +85,7 @@ const full = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><link r
 const fragment = '<div style="padding:40px;font:24px sans-serif"><button style="padding:12px 24px">Đăng nhập</button><p>Đoạn HTML không có khung trang: mảng[0](x)</p><p>[khác](/projects/p?tab=wiki&page=00000000-0000-0000-0000-0000000000aa)</p></div>';
 const tilde = '<p style="font:24px sans-serif;padding:24px">Hàng rào ngã</p>';
 const fenced = `<pre style="font:20px monospace;padding:24px">\n${F}\n## giả bốn dấu\n${F}\n</pre>`;
+const nested = '<p>[khác](/projects/p?tab=wiki&page=00000000-0000-0000-0000-0000000000bb)</p>';
 const tall = (t: string) => `<a style="display:block;height:60px;background:#ddd" ${t}>bấm</a>`;
 const evil = [
   '<style>body{margin:0}svg,form,button,div{display:block;margin:0;border:0;padding:0}</style>',
@@ -107,6 +109,7 @@ const evil = [
 const design = [
   '## Thật một', block('html', full), '## Mã thường', block('js', 'const a = 1;'), block('', 'khối không ghi ngôn ngữ'), block('html', '   \n  '),
   block('HTML', fragment), block('html', tilde, '~~~'), block('html', fenced, '````'), block('html', `<p>x</p>\n## giả trong khối`), '## Thật hai',
+  block('html', nested).replace(/^/gm, '> '),
 ].join('\n\n');
 
 const created = await json(PM.cookie, 'POST', '/api/projects', { code: `WH${stamp}`.toUpperCase(), name: 'Thiết kế trong sổ tay', kind: 'Internal', startOn: today, sequential: false, memberIds: [M.e.id],
@@ -221,7 +224,7 @@ try {
   await brA.go(URL_OF(page.id), 1000);
   await theme(brA, 'light', URL_OF(page.id));
   await waitFor(brA, q('html-preview'));
-  ok('5 khối html (html / HTML / ~~~ / bốn dấu / html có ##) thành khung', await count(brA, '[data-testid="wiki-page-content"] [data-testid="html-preview"]') === 5, await count(brA, '[data-testid="html-preview"]'));
+  ok('6 khối html (html / HTML / ~~~ / bốn dấu / html có ## / trong trích dẫn) thành khung', await count(brA, '[data-testid="wiki-page-content"] [data-testid="html-preview"]') === 6, await count(brA, '[data-testid="html-preview"]'));
   ok('khối js, khối không ghi ngôn ngữ, khối html trắng vẫn là mã', await count(brA, '[data-testid="wiki-page-content"] > div > pre') === 3, await count(brA, '[data-testid="wiki-page-content"] > div > pre'));
   ok('HTML đủ <!doctype><head> vẽ đúng', (await frameText(brA, 0))?.includes('Bảng điều khiển bán hàng') === true);
   ok('đoạn HTML rời vẽ đúng, chuỗi ](  giữ nguyên', (await frameText(brA, 1))?.includes('mảng[0](x)') === true);
@@ -256,6 +259,25 @@ try {
   ok('Esc đóng hộp thoại, focus về nút phóng to', await brA.evalJs(`!${q('html-preview-dialog')} && document.activeElement === ${nth(0)}.querySelector('[data-testid="html-preview-zoom"]')`) === true,
     await brA.evalJs(`document.activeElement?.outerHTML.slice(0, 200)`));
   await escInFrame(brA, 'đăng nhập');
+
+  const tabKey = async () => {
+    for (const type of ['keyDown', 'keyUp'] as const) await brA.send('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+    await brA.sleep(300);
+  };
+  const inFrame = () => brA.evalJs(`document.activeElement?.tagName === 'IFRAME'`);
+  await clickAt(brA, `${nth(0)}.querySelector('[data-testid="html-preview-zoom"]')`);
+  await brA.sleep(1000);
+  const over = await brA.evalJs(`(() => { const b = ${q('html-preview-dialog')}.querySelector('iframe').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`) as { x: number; y: number };
+  await brA.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...over, pointerType: 'mouse' });
+  let tabs = 0;
+  while (tabs < 10 && !(await inFrame())) { await tabKey(); tabs++; }
+  ok('bàn phím: con trỏ đang nằm trên khung, Tab vẫn vào được khung phóng to', await inFrame() === true, tabs);
+  let out = 0;
+  while (out < 10 && await inFrame()) { await tabKey(); out++; }
+  ok('bàn phím: Tab tiếp thoát khỏi khung, focus vẫn trong hộp thoại (không kẹt)', await brA.evalJs(`!!document.activeElement?.closest('[data-testid="html-preview-dialog"]') && document.activeElement.tagName !== 'IFRAME'`) === true,
+    await brA.evalJs('document.activeElement?.outerHTML.slice(0, 200)'));
+  await escape(brA);
+  ok('bàn phím: ra khỏi khung rồi Esc đóng hộp thoại', await brA.evalJs(`!${q('html-preview-dialog')}`) === true);
 
   const wide = await scaleOf(brA, `${nth(0)}.querySelector('iframe')`);
   await viewport(brA, 1100, 800); await brA.sleep(1200);
@@ -300,9 +322,9 @@ try {
 
   await click(brA, q('wiki-edit'), 1000);
   await click(brA, btn('Xem trước', q('wiki-editor')), 1200);
-  ok('tab Xem trước khi soạn có khung', await count(brA, '[data-testid="wiki-editor"] [data-testid="html-preview"]') === 5);
+  ok('tab Xem trước khi soạn có khung', await count(brA, '[data-testid="wiki-editor"] [data-testid="html-preview"]') === 6);
   await brA.evalJs(`${btn('Mã HTML', nth(0))}.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`); await brA.sleep(500);
-  ok('nhấp đúp trên khung không đổi về tab Viết, không gửi form', await count(brA, '[data-testid="wiki-editor"] [data-testid="html-preview"]') === 5 && !(await brA.evalJs(`!!document.querySelector('#wiki-content')`)));
+  ok('nhấp đúp trên khung không đổi về tab Viết, không gửi form', await count(brA, '[data-testid="wiki-editor"] [data-testid="html-preview"]') === 6 && !(await brA.evalJs(`!!document.querySelector('#wiki-content')`)));
   const cur = (await json(PM.cookie, 'GET', `${W}/pages/${page.id}`)).body;
   await json(PM.cookie, 'PUT', `${W}/pages/${page.id}`, { baseVersion: cur.version, content: design + '\n\nPM thêm.' });
   await setVal(brA, '#wiki-title', 'Bảng điều khiển 2');
@@ -326,10 +348,11 @@ try {
   ok('trong khung: không còn link, meta refresh, base, iframe lồng; chỉ CSP của ta', await frameIn(brA, q('html-preview-frame'), `document.querySelectorAll('a[href], base, iframe, object, embed, meta[http-equiv="refresh"]').length === 0 && document.querySelectorAll('meta[http-equiv]').length === 1`) === true);
 
   await brC.go(`${BASE}${pathOf(sDesign)}`, 1500);
-  ok('trang chia sẻ ẩn danh có 5 khung', await waitFor(brC, q('wiki-share-content')) && await waitFor(brC, `document.querySelectorAll('[data-testid="html-preview"]').length === 5`));
+  ok('trang chia sẻ ẩn danh có 6 khung', await waitFor(brC, q('wiki-share-content')) && await waitFor(brC, `document.querySelectorAll('[data-testid="html-preview"]').length === 6`));
   await brC.evalJs('window.scrollTo(0, 0)'); await brC.sleep(2000);
   await brC.shot(`${SHOTS}/6-chia-se.png`);
   ok('trang chia sẻ: link Markdown nằm trong khối html không bị đổi', await brC.evalJs(`${nth(1)}.querySelector('iframe').srcdoc.includes('[khác](/projects/p?tab=wiki&amp;page=00000000-0000-0000-0000-0000000000aa)')`) === true);
+  ok('trang chia sẻ: link trong khối html nằm trong trích dẫn không bị đổi', await brC.evalJs(`${nth(5)}.querySelector('iframe').srcdoc.includes('page=00000000-0000-0000-0000-0000000000bb)')`) === true);
   await brC.evalJs('window.scrollTo(0, 0)');
   await escInFrame(brC, 'chia sẻ ẩn danh');
   await attack(brC, `${BASE}${pathOf(sBad)}`, 'trang chia sẻ (ẩn danh, cách ly mặc định của Chrome)');

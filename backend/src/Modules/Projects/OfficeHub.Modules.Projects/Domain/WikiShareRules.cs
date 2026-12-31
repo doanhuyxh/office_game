@@ -121,6 +121,9 @@ public static class WikiShareRules
     private static readonly Regex PageParam = new(@"[?&]page=(?<id>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
+    private static readonly Regex QuoteMark = new(@"^ {0,3}> ?", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex ListMark = new(@"^ {0,3}(?:[-*+]|\d{1,9}[.)])(?: {1,4}(?! )| |$)", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
     private static readonly Regex FenceLine = new(@"^ {0,3}(?<mark>`{3,}(?=[^`]*$)|~{3,})(?<info>.*)$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
@@ -137,11 +140,25 @@ public static class WikiShareRules
         var result = new StringBuilder(content.Length);
         var copied = 0;
         string? open = null;
+        var containers = new List<int>();
         for (var start = 0; start < content.Length;)
         {
             var newline = content.IndexOf('\n', start);
             var end = newline < 0 ? content.Length : newline + 1;
-            var fence = FenceLine.Match(content[start..end].TrimEnd('\r', '\n'));
+            var rest = content[start..end].TrimEnd('\r', '\n').Replace("\t", "    ");
+            var matched = MatchContainers(containers, ref rest);
+            if (open is not null && matched < containers.Count)
+            {
+                result.Append(content, copied, start - copied);
+                copied = start;
+                open = null;
+            }
+            if (open is null)
+            {
+                containers.RemoveRange(matched, containers.Count - matched);
+                OpenContainers(containers, ref rest);
+            }
+            var fence = FenceLine.Match(rest);
             var mark = fence.Groups["mark"].Value;
             if (open is null && fence.Success)
             {
@@ -159,6 +176,37 @@ public static class WikiShareRules
         }
         var tail = content[copied..];
         return result.Append(open is null ? RewriteText(tail, shared, publicHref) : tail).ToString();
+    }
+
+    private static int MatchContainers(List<int> containers, ref string rest)
+    {
+        var matched = 0;
+        foreach (var width in containers)
+        {
+            if (width == 0)
+            {
+                var quote = QuoteMark.Match(rest);
+                if (!quote.Success) break;
+                rest = rest[quote.Length..];
+            }
+            else if (string.IsNullOrWhiteSpace(rest)) rest = "";
+            else if (rest.Length > width && rest.AsSpan(0, width).IndexOfAnyExcept(' ') < 0) rest = rest[width..];
+            else break;
+            matched++;
+        }
+        return matched;
+    }
+
+    private static void OpenContainers(List<int> containers, ref string rest)
+    {
+        while (true)
+        {
+            var quote = QuoteMark.Match(rest);
+            var m = quote.Success ? quote : ListMark.Match(rest);
+            if (!m.Success) return;
+            containers.Add(quote.Success ? 0 : m.Length);
+            rest = rest[m.Length..];
+        }
     }
 
     private static string RewriteText(string text, IReadOnlySet<Guid> shared, Func<Guid, string> publicHref) =>

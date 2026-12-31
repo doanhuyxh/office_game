@@ -281,6 +281,32 @@ public class WikiShareRulesTests
         Assert.Equal($"[A](/w/T?page={A})\n{code}", r);
     }
 
+    [Theory]
+    [InlineData("> ```html\n> {0}\n> ```")]
+    [InlineData(">> ~~~\n>> > ```\n>> {0}\n>> ~~~")]
+    [InlineData("- mục\n\n    ```html\n\n    {0}\n    ```")]
+    [InlineData("1. ```html\n   {0}\n   ```")]
+    [InlineData("- a\n  - > ```\n    > {0}\n    > ```")]
+    public void RewriteLinks_keeps_fenced_code_in_quote_and_list(string block)
+    {
+        var link = $"[A](/projects/p?tab=wiki&page={A})";
+        var code = string.Format(block, link);
+        var r = WikiShareRules.RewriteLinks($"{code}\n\n{link}", new HashSet<Guid> { A }, _ => "/w");
+        Assert.Equal($"{code}\n\n[A](/w)", r);
+    }
+
+    [Theory]
+    [InlineData("> ```\n> x\n{0}")]
+    [InlineData("- ```\n  x\n{0}")]
+    [InlineData("    ```\n\n{0}")]
+    [InlineData("> x\n\n    > ```\n{0}")]
+    public void RewriteLinks_fence_ends_with_its_container(string block)
+    {
+        var link = $"[Khác](/projects/p?tab=wiki&page={Other})";
+        var r = WikiShareRules.RewriteLinks(string.Format(block, link), new HashSet<Guid> { A }, _ => "/w");
+        Assert.DoesNotContain(Other.ToString(), r);
+    }
+
     [Fact]
     public void RewriteLinks_resumes_after_fence_and_ignores_inline_backticks()
     {

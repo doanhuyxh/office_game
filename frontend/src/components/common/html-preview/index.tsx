@@ -22,11 +22,22 @@ function useKeepFocusInDialog(ref: RefObject<HTMLIFrameElement | null>, enabled:
       const frame = ref.current;
       if (frame && document.activeElement === frame && frame.matches(':hover')) frame.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
     };
-    const onBlur = () => { timer = window.setTimeout(reclaim); };
+    let tabbing = false;
+    const onKey = (e: KeyboardEvent) => { tabbing = e.type === 'keydown' && e.key === 'Tab'; };
+    const onBlur = () => {
+      timer = window.setTimeout(() => {
+        if (!tabbing) reclaim();
+        tabbing = false;
+      });
+    };
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('keyup', onKey, true);
     window.addEventListener('blur', onBlur);
     window.addEventListener('pointerup', reclaim);
     return () => {
       window.clearTimeout(timer);
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('keyup', onKey, true);
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('pointerup', reclaim);
     };

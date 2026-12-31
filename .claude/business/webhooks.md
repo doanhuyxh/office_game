@@ -39,6 +39,8 @@ tham số (path / query / body), phản hồi, giới hạn (body, rate limit), 
   không tồn tại / không chứa đoạn cuối của đường dẫn; trùng id hoặc method + path; `AuthSettings` không phải tên biến `Section__Key`.
 - Luật 10 [AGENTS.md](../../AGENTS.md): thêm / sửa / xoá endpoint loại trên → sửa catalog + file này (số endpoint, bảng nhóm) + Sổ tay `TEST`.
 
+`POST /api/csp-report` ghi log nội dung báo cáo sau khi che query, `#` và chuỗi ≥ 40 ký tự (`CspReportLog`) để token link `/s/` không vào log.
+
 ## Màn hình
 
 `/webhooks` — "Webhook nhận dữ liệu", menu nhóm **Quản trị** dưới "Hệ thống", chỉ admin (`PAGE_ROLES`). `features/webhooks/`: thẻ tổng
